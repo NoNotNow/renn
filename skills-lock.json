@@ -81,6 +81,7 @@
     },
     "retro": {
       "source": "mattpocock/skills",
+      "ref": "main",
       "sourceType": "github",
       "skillPath": "skills/engineering/retro/SKILL.md",
       "computedHash": "b8d55851a2909e26c2dbb2e8563719c87b3b700559f604e4df344f8c27e21047"
