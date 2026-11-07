@@ -13,6 +13,7 @@ import type { Entity, Rotation, Shape, Vec3 } from '@/types/world'
 import { quaternionToEuler } from '@/utils/rotationUtils'
 import { stripVisualBase } from '@/utils/visualBaseQuaternion'
 import { attachPreventCanvasCtrlClickContextMenu } from '@/input/preventCanvasCtrlClickContextMenu'
+import { claimPointer, releaseAllPointerClaims, releasePointer } from '@/input/pointerClaims'
 import { paintTextureBlob } from '@/utils/texturePaint'
 import { setNdcFromPointerEvent } from '@/utils/pointerNdc'
 
@@ -487,6 +488,7 @@ export function installBuilderPickAndGizmo(
     const st = paintStroke
     paintStroke = null
     if (!st || !p.texturePaint) return
+    releasePointer(st.pointerId)
     try {
       p.domElement.releasePointerCapture(st.pointerId)
     } catch {
@@ -561,6 +563,9 @@ export function installBuilderPickAndGizmo(
             mapAssetId: sourceId,
             workingBlob: strokeBlob,
           }
+          // Declare ownership so the touch camera recognizer never orbits with this finger
+          // (pointerEvents "implicit capture" is not a usable signal — see pointerClaims.ts).
+          claimPointer(e.pointerId)
           try {
             p.domElement.setPointerCapture(e.pointerId)
           } catch {
@@ -628,8 +633,10 @@ export function installBuilderPickAndGizmo(
       window.cancelAnimationFrame(paintFlushRaf)
       paintFlushRaf = 0
     }
+    if (paintStroke) releasePointer(paintStroke.pointerId)
     paintStroke = null
     pendingPaintUv = null
+    releaseAllPointerClaims()
     p.domElement.removeEventListener('pointermove', onPaintPointerMove)
     p.domElement.removeEventListener('pointerup', onPaintPointerEnd)
     p.domElement.removeEventListener('pointercancel', onPaintPointerEnd)

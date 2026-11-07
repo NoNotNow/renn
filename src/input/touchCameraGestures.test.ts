@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import {
   TouchCameraGestureRecognizer,
   useTouchCameraGestures,
 } from './touchCameraGestures'
+import { claimPointer, releaseAllPointerClaims, releasePointer } from '@/input/pointerClaims'
 import type { RawMouseDragState } from '@/input/rawMouseDrag'
 import type { RawWheelState } from '@/types/transformer'
 
@@ -119,6 +120,10 @@ function fireTouch(target: Element | Window, type: 'pointerdown' | 'pointermove'
 }
 
 describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
+  beforeEach(() => {
+    releaseAllPointerClaims()
+  })
+
   it('two-finger drag feeds the orbit drag ref the frame loop consumes', () => {
     const containerRef = makeContainerRef()
     const sinks = makeSinks()
@@ -226,7 +231,11 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
     expect(sinks.wheelRef.current.pinchDelta).toBe(50)
   })
 
-  it('does not claim a pointer that another surface captured (gizmo handle / texture paint)', () => {
+  it('implicit browser pointer capture (every real touch pointerdown) must NOT skip the pointer', () => {
+    // Per spec every touch pointerdown gets implicit capture by the browser, and three.js
+    // TransformControls captures canvas pointerdowns too — hasPointerCapture is always true
+    // for touch on real devices. The recognizer must ignore that signal entirely
+    // (regression: on-device two-finger orbit was dead because of that check).
     const containerRef = makeContainerRef()
     const target = document.createElement('div')
     target.hasPointerCapture = vi.fn(() => true)
@@ -235,13 +244,48 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
     renderHook(() => useTouchCameraGestures(containerRef, sinks))
 
     act(() => {
-      const down = new PointerEvent('pointerdown', { pointerType: 'touch', pointerId: 5, button: 0, bubbles: true })
-      target.dispatchEvent(down)
+      fireTouch(target, 'pointerdown', 5, 100, 100)
+      fireTouch(target, 'pointerdown', 6, 200, 100)
+      fireTouch(window, 'pointermove', 5, 110, 100)
+      fireTouch(window, 'pointermove', 6, 210, 100)
+      fireTouch(window, 'pointermove', 5, 140, 100)
+    })
+
+    // Same arithmetic as the first drag test: finger 6's move decides orbit (+10 mid
+    // emittable — finger 5's earlier move only shifted the pre-decision baseline),
+    // finger 5's continuation adds +30 → 40.
+    expect(sinks.orbitDragRef.current.deltaX).toBe(40)
+    expect(sinks.orbitDragRef.current.deltaY).toBe(0)
+    expect(target.hasPointerCapture).not.toHaveBeenCalled()
+  })
+
+  it('pointers explicitly claimed via the registry (texture paint) never join camera gestures', () => {
+    const containerRef = makeContainerRef()
+    const sinks = makeSinks()
+    renderHook(() => useTouchCameraGestures(containerRef, sinks))
+    claimPointer(5)
+
+    act(() => {
+      fireTouch(containerRef.current, 'pointerdown', 5, 100, 100)
+      fireTouch(containerRef.current, 'pointerdown', 6, 200, 100)
       fireTouch(window, 'pointermove', 5, 500, 500)
+      fireTouch(window, 'pointermove', 6, 250, 100)
     })
 
     expect(sinks.orbitDragRef.current.deltaX).toBe(0)
-    expect(target.hasPointerCapture).toHaveBeenCalledWith(5)
+    expect(sinks.wheelRef.current.pinchDelta).toBe(0)
+
+    // Released pointer is touchable again on the next gesture.
+    releasePointer(5)
+    act(() => {
+      fireTouch(containerRef.current, 'pointerdown', 5, 100, 100)
+      fireTouch(containerRef.current, 'pointerdown', 6, 200, 100)
+      fireTouch(window, 'pointermove', 5, 110, 100)
+      fireTouch(window, 'pointermove', 6, 210, 100)
+    })
+    // Orbit latches on finger 6's move and emits +10 mid (finger 5's earlier +10 only
+    // shifted the pre-decision baseline) — same rule as the plain two-finger drag test.
+    expect(sinks.orbitDragRef.current.deltaX).toBe(10)
   })
 
   it('isBlocked (gizmo drag active) suppresses gesture feeding', () => {

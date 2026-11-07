@@ -10,10 +10,14 @@
  * 2. The gesture pipeline itself (recognizer → orbit/pinch sinks → camera pixels) against
  *    the real `vite build` artifact via CDP multitouch (Input.dispatchTouchEvent — synthetic
  *    dispatched PointerEvents would bypass the gesture-cancellation behaviour this checks).
+ *    Recognition is asserted through the app's `[touch]` diagnostic lines (helpers/
+ *    touchDiag.ts), not just pixel diffs — the example world's AV car keeps moving, so
+ *    canvas pixels change even when the recognizer rejected every finger.
  *
  * Run: npx playwright test --config playwright.touch.config.ts
  */
 import { test, expect, type Page } from '@playwright/test'
+import { collectTouchDiag, expectGestureAccepted } from './helpers/touchDiag'
 
 const EXAMPLE = 'self_drive_av'
 
@@ -123,6 +127,7 @@ test('two-finger drag orbits the camera (production build, phone layout, drawer-
     leftDrawerOpen: false,
     rightDrawerOpen: false,
   })
+  const diag = collectTouchDiag(page)
   await installProbe(page)
   const before = await page.locator('canvas').first().screenshot()
 
@@ -152,6 +157,7 @@ test('two-finger drag orbits the camera (production build, phone layout, drawer-
   expect(probe.cancel, 'pointercancel: browser took over the gesture').toBe(0)
   expect(probe.moveIds.length, 'per-finger move pointers did not stream').toBeGreaterThanOrEqual(2)
   expect(probe.containerDown, 'touch pointerdown never reached the scene container').toBeGreaterThanOrEqual(2)
+  expectGestureAccepted(diag, 'orbit')
 
   const after = await page.locator('canvas').first().screenshot()
   expect(after.equals(before), 'camera did not react to the two-finger drag').toBe(false)
@@ -164,6 +170,7 @@ test('two-finger pinch zooms (production build, phone layout, drawer-closed)', a
     leftDrawerOpen: false,
     rightDrawerOpen: false,
   })
+  const diag = collectTouchDiag(page)
   await installProbe(page)
   const before = await page.locator('canvas').first().screenshot()
 
@@ -191,6 +198,7 @@ test('two-finger pinch zooms (production build, phone layout, drawer-closed)', a
 
   const probe = await readProbe(page)
   expect(probe.cancel, 'pointercancel: browser took over the gesture').toBe(0)
+  expectGestureAccepted(diag, 'pinch')
   const after = await page.locator('canvas').first().screenshot()
   expect(after.equals(before), 'camera did not react to the pinch').toBe(false)
 })

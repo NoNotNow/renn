@@ -23,6 +23,7 @@ import { syncDirectionalLightShadowFocusToCamera } from '@/utils/shadowBounds'
 import { isLogicVerificationExclusiveStepping } from '@/agent/logicVerificationExclusiveStepping'
 import { emptySceneFrameTiming, type SceneFrameTiming } from '@/runtime/frameTiming'
 import { processActiveDebugForcesInPlace, type ActiveDebugForce } from '@/runtime/debugForces'
+import { tdLoop } from '@/input/touchDiagnostics'
 
 export type { ActiveDebugForce }
 
@@ -302,10 +303,23 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
       drag.deltaX = 0
       drag.deltaY = 0
     }
+    const orbitZoomApplied = orbitWheel.zoomLog
     if (orbitWheel.zoomLog !== 0) {
       ctrl.zoomByLog(orbitWheel.zoomLog)
       orbitWheel.zoomLog = 0
     }
+    // [touch] diagnostics — what the loop consumed this frame (see touchDiagnostics.ts);
+    // compares applied values against the pixels the recognizer wrote since the last log.
+    tdLoop({
+      editNav: editNavigationModeRef.current,
+      control: String(orbitCfg?.control ?? '?'),
+      mode: String(orbitCfg?.mode ?? '?'),
+      followWheelOrbit: followCameraWheelOrbit,
+      gizmoDrag,
+      appliedOrbitDx: orbitDx,
+      appliedOrbitDy: orbitDy,
+      appliedZoomLog: orbitZoomApplied,
+    })
     if (editNavigationModeRef.current) {
       const selPivot = averageUnlockedSelectionWorldPosition(
         registryRef.current,

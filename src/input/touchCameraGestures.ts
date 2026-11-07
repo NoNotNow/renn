@@ -13,7 +13,10 @@
  * - 1-finger drag does nothing (reserved for future touch selection on the canvas).
  * - Pointers starting inside a `[data-touch-input-sink]` element (e.g. the HUD steering
  *   wheel) are not tracked, so a wheel finger never compromises a two-finger camera
- *   gesture — wheel steering and camera gestures work simultaneously.
+ *   gesture — wheel steering and camera gestures work simultaneously. Pointers claimed
+ *   via the in-app registry (texture paint strokes, `pointerClaims.ts`) are skipped too —
+ *   `hasPointerCapture` is deliberately NOT consulted: the browser gives every touch
+ *   pointer implicit capture at pointerdown, so it would reject every canvas finger.
  * - 2-finger pan is not implemented (CameraController has no pan primitive).
  *
  * Gestures never `setPointerCapture`, so gizmo handles and texture paint keep their own
@@ -22,7 +25,17 @@
 
 import { useEffect, useRef, type RefObject } from 'react'
 import type { RawMouseDragState } from '@/input/rawMouseDrag'
+import { isPointerClaimed } from '@/input/pointerClaims'
 import type { RawWheelState } from '@/types/transformer'
+import {
+  tdBanner,
+  tdContainerDown,
+  tdRawTouch,
+  tdRecognizer,
+  tdRecognizerFrame,
+  tdSinkWrite,
+  tdWindowPointer,
+} from '@/input/touchDiagnostics'
 
 export type TouchCameraGestureKind = 'none' | 'orbit' | 'pinch'
 
@@ -233,38 +246,68 @@ export function useTouchCameraGestures(
 
     const recognizer = new TouchCameraGestureRecognizer()
 
+    // [touch] diagnostics — see touchDiagnostics.ts. Device-failure triage: what the
+    // browser delivered, what the recognizer decided, what reached the camera sinks.
+    tdBanner(container, 'scene')
+    const onDiagWindowDown = (e: PointerEvent): void => tdWindowPointer('down', e)
+    const onDiagWindowMove = (e: PointerEvent): void => tdWindowPointer('move', e)
+    const onDiagWindowCancel = (e: PointerEvent): void => tdWindowPointer('cancel', e)
+    window.addEventListener('pointerdown', onDiagWindowDown, true)
+    window.addEventListener('pointermove', onDiagWindowMove, true)
+    window.addEventListener('pointercancel', onDiagWindowCancel, true)
+    const onDiagRawTouchStart = (e: TouchEvent): void => tdRawTouch('touchstart', e)
+    const onDiagRawTouchMove = (e: TouchEvent): void => tdRawTouch('touchmove', e)
+    container.addEventListener('touchstart', onDiagRawTouchStart, { passive: true })
+    container.addEventListener('touchmove', onDiagRawTouchMove, { passive: true })
+
     /** True when another surface (gizmo handle, texture paint) already owns this pointer. */
-    const pointerIsClaimed = (e: PointerEvent): boolean => {
-      const target = e.target
-      if (target instanceof Element && typeof target.hasPointerCapture === 'function') {
-        try {
-          return target.hasPointerCapture(e.pointerId)
-        } catch {
-          return false
-        }
-      }
-      return false
-    }
+    const pointerIsClaimed = (e: PointerEvent): boolean => isPointerClaimed(e.pointerId)
+
+    let gestureFrames = 0
+    let lastFrameKind: 'none' | 'orbit' | 'pinch' = 'none'
 
     const applyFrame = (frame: TouchGestureFrame): void => {
       const current = sinksRef.current
       if (current.isBlocked?.()) return
+      if (lastFrameKind !== frame.kind && frame.kind !== 'none') {
+        lastFrameKind = frame.kind
+        tdRecognizer('decided', { kind: frame.kind })
+      }
+      if (frame.kind === 'none') return
+      gestureFrames++
+      tdRecognizerFrame(frame)
       if (frame.kind === 'orbit' && current.orbitDragRef.current) {
         current.orbitDragRef.current.deltaX += frame.orbitX
         current.orbitDragRef.current.deltaY += frame.orbitY
+        tdSinkWrite('orbit', frame.orbitX, frame.orbitY, true)
       } else if (frame.kind === 'pinch' && current.wheelRef.current) {
         current.wheelRef.current.pinchDelta += frame.pinchPx
+        tdSinkWrite('pinch', frame.pinchPx, 0, true)
+      } else {
+        tdSinkWrite(frame.kind, 0, 0, false)
       }
     }
 
     const onPointerDown = (e: PointerEvent): void => {
       if (e.pointerType !== 'touch') return
-      if (sinksRef.current.isBlocked?.() || pointerIsClaimed(e)) return
-      // Fingers that start inside a `[data-touch-input-sink]` (e.g. the HUD steering wheel
-      // strip) belong to that surface — never to the camera recognizer.
-      const { target } = e
-      if (target instanceof Element && target.closest('[data-touch-input-sink]')) return
-      recognizer.pointerDown(e.pointerId, e.clientX, e.clientY)
+      let skip: string | null = null
+      if (sinksRef.current.isBlocked?.()) {
+        skip = 'gizmo-dragging'
+      } else if (pointerIsClaimed(e)) {
+        skip = 'pointer-claimed (paint stroke)'
+      } else {
+        const { target } = e
+        if (target instanceof Element && target.closest('[data-touch-input-sink]')) {
+          skip = 'touch-input-sink (wheel strip)'
+        }
+      }
+      tdContainerDown(e, skip)
+      if (skip) return
+      if (recognizer.pointerDown(e.pointerId, e.clientX, e.clientY) === 'pinch') {
+        gestureFrames = 0
+        lastFrameKind = 'none'
+        tdRecognizer('twoDown')
+      }
     }
 
     const onPointerMove = (e: PointerEvent): void => {
@@ -272,16 +315,24 @@ export function useTouchCameraGestures(
       applyFrame(recognizer.pointerMove(e.pointerId, e.clientX, e.clientY))
     }
 
-    const onPointerEnd = (e: PointerEvent): void => {
+    const onPointerEnd = (e: PointerEvent, cancelled: boolean): void => {
       if (e.pointerType !== 'touch') return
-      recognizer.pointerEnd(e.pointerId)
+      const tracked = recognizer.pointerEnd(e.pointerId)
+      if (cancelled) {
+        tdRecognizer('cancel')
+      } else if (tracked && gestureFrames > 0) {
+        tdRecognizer('end', { frames: gestureFrames })
+      }
     }
+
+    const onPointerUp = (e: PointerEvent): void => onPointerEnd(e, false)
+    const onPointerCancel = (e: PointerEvent): void => onPointerEnd(e, true)
 
     // pointerdown on the canvas host; move/up/cancel on window so fast drags don't escape.
     container.addEventListener('pointerdown', onPointerDown)
     window.addEventListener('pointermove', onPointerMove)
-    window.addEventListener('pointerup', onPointerEnd)
-    window.addEventListener('pointercancel', onPointerEnd)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerCancel)
 
     // Belt and braces for iOS Safari: browsers may still take over a canvas touch as a page
     // gesture (and pointercancel it) when some ancestor re-enables panning. A non-passive
@@ -305,11 +356,16 @@ export function useTouchCameraGestures(
     return () => {
       container.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerup', onPointerEnd)
-      window.removeEventListener('pointercancel', onPointerEnd)
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerCancel)
       container.removeEventListener('touchmove', onContainerTouchMove)
       container.removeEventListener('gesturestart', onContainerGestureEvent)
       container.removeEventListener('gesturechange', onContainerGestureEvent)
+      window.removeEventListener('pointerdown', onDiagWindowDown, true)
+      window.removeEventListener('pointermove', onDiagWindowMove, true)
+      window.removeEventListener('pointercancel', onDiagWindowCancel, true)
+      container.removeEventListener('touchstart', onDiagRawTouchStart)
+      container.removeEventListener('touchmove', onDiagRawTouchMove)
     }
   }, [containerRef])
 }

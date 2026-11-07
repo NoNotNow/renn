@@ -14,8 +14,9 @@
 import { useEffect, type RefObject } from 'react'
 import type { RawDriveTouchState } from '@/types/transformer'
 import { clamp } from '@/utils/numberUtils'
+import { tdBanner, tdStrip } from '@/input/touchDiagnostics'
 
-/** Below this axis magnitude the value snaps to 0 (a resting thumb must not creep the car). */
+// Below this axis magnitude the value snaps to 0 (a resting thumb must not creep the car).
 const DEAD_ZONE = 0.05
 
 export function zeroTouchDrive(): RawDriveTouchState {
@@ -33,6 +34,7 @@ export function attachTouchDriveStrip(
   let primaryPointerId: number | null = null
   let originX = 0
   let originY = 0
+  let moves = 0
 
   const reset = (): void => {
     primaryPointerId = null
@@ -52,11 +54,15 @@ export function attachTouchDriveStrip(
     primaryPointerId = e.pointerId
     originX = e.clientX
     originY = e.clientY
+    moves = 0
+    let captured = false
     try {
       strip.setPointerCapture(e.pointerId)
+      captured = true
     } catch {
       // Capture is an optimization; the strip still sees moves that stay inside it.
     }
+    tdStrip('down', { pid: e.pointerId, type: e.pointerType, capture: captured })
   }
 
   const onPointerMove = (e: PointerEvent): void => {
@@ -68,25 +74,41 @@ export function attachTouchDriveStrip(
     state.drive = clamp(-(e.clientY - originY) / r, -1, 1)
     if (Math.abs(state.steer) < DEAD_ZONE) state.steer = 0
     if (Math.abs(state.drive) < DEAD_ZONE) state.drive = 0
+    if (moves === 0) tdStrip('firstMove')
+    moves++
+    tdStrip('axes', { steer: state.steer, drive: state.drive, moves })
   }
 
-  const onPointerEnd = (e: PointerEvent): void => {
+  const onPointerUp = (e: PointerEvent): void => {
     if (e.pointerId !== primaryPointerId) return
+    tdStrip('up', { moves })
+    reset()
+  }
+
+  const onPointerCancel = (e: PointerEvent): void => {
+    if (e.pointerId !== primaryPointerId) return
+    tdStrip('cancel')
+    reset()
+  }
+
+  const onLostCapture = (e: PointerEvent): void => {
+    if (e.pointerId !== primaryPointerId) return
+    tdStrip('lostCapture')
     reset()
   }
 
   strip.addEventListener('pointerdown', onPointerDown)
   strip.addEventListener('pointermove', onPointerMove)
-  strip.addEventListener('pointerup', onPointerEnd)
-  strip.addEventListener('pointercancel', onPointerEnd)
-  strip.addEventListener('lostpointercapture', onPointerEnd)
+  strip.addEventListener('pointerup', onPointerUp)
+  strip.addEventListener('pointercancel', onPointerCancel)
+  strip.addEventListener('lostpointercapture', onLostCapture)
 
   return () => {
     strip.removeEventListener('pointerdown', onPointerDown)
     strip.removeEventListener('pointermove', onPointerMove)
-    strip.removeEventListener('pointerup', onPointerEnd)
-    strip.removeEventListener('pointercancel', onPointerEnd)
-    strip.removeEventListener('lostpointercapture', onPointerEnd)
+    strip.removeEventListener('pointerup', onPointerUp)
+    strip.removeEventListener('pointercancel', onPointerCancel)
+    strip.removeEventListener('lostpointercapture', onLostCapture)
     reset()
   }
 }
@@ -106,6 +128,7 @@ export function useTouchDriveStrip(
     const state = stateRef.current
     if (!strip || !state) return
     strip.dataset.touchInputSink = ''
+    tdBanner(strip, 'wheel-strip')
     return attachTouchDriveStrip(strip, state)
   }, [stripRef, stateRef])
 }

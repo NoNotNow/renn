@@ -5,9 +5,13 @@
  * like a phone browser does — synthetic dispatched PointerEvents would bypass the gesture
  * cancellation this spec exists to catch) and asserts:
  * - touch pointer events stream (moves) and never pointercancel on the canvas,
+ * - the recognizer genuinely accepted the gesture (`[touch]` diagnostic lines via
+ *   helpers/touchDiag.ts — pixel diffs alone are too weak: the world's AV car keeps
+ *   moving, so canvas pixels change even when every finger was rejected),
  * - the camera reacts (canvas pixels change).
  */
 import { test, expect } from '@playwright/test'
+import { collectTouchDiag, expectGestureAccepted } from './helpers/touchDiag'
 
 const EXAMPLE = 'self_drive_av'
 
@@ -68,24 +72,32 @@ async function muliTouchDrag(
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
       touchPoints: [
-        { x: x0 + (x0 - 100) * 0, y: y0 - 80 * t, id: 0 },
-        { x: x1 + 80 * t, y: y1 - 80 * t, id: 1 },
+        { x: x0, y: y0 - 60 * t, id: 0 },
+        { x: x1 + 40 * t, y: y1 - 60 * t, id: 1 },
       ],
     })
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
+// At 800x400 the open builder drawers overlay the canvas from both sides: only
+// roughly x ∈ [300, 460] is unobstructed canvas (verified via elementFromPoint).
+// Every finger and every move frame of the gestures below stays inside that window
+// (the old coordinates, e.g. x=500/550, hit sidebar DOM and never reached the
+// recognizer — the pixel diffs still "passed" because the example AV car keeps moving).
+
 test('two-finger drag streams touch pointer moves, never pointercancels, orbits the camera', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
+  const diag = collectTouchDiag(page)
   const before = await canvasSnapshot(page)
 
-  await muliTouchDrag(cdp, 300, 200, 500, 200)
+  await muliTouchDrag(cdp, 300, 220, 420, 220)
   await page.waitForTimeout(400)
 
   const p = await probe(page)
   expect(p.cancel, 'iOS-style pointercancel: browser took over the gesture (touch-action)').toBe(0)
   expect(p.move, 'no touch pointermove streamed from the canvas').toBeGreaterThan(16)
+  expectGestureAccepted(diag, 'orbit')
 
   const after = await canvasSnapshot(page)
   expect(after.equals(before), 'camera did not react to the two-finger drag').toBe(false)
@@ -93,28 +105,30 @@ test('two-finger drag streams touch pointer moves, never pointercancels, orbits 
 
 test('pinch zoom reacts (canvas pixels change in both directions)', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
+  const diag = collectTouchDiag(page)
   const before = await canvasSnapshot(page)
 
-  // Spread: 200 -> 100 px apart around a fixed midpoint.
+  // Spread: 80 -> 180 px apart around a fixed midpoint, staying inside the canvas window.
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [
-      { x: 350, y: 200, id: 0 },
-      { x: 350 + 200, y: 200, id: 1 },
+      { x: 330, y: 220, id: 0 },
+      { x: 410, y: 220, id: 1 },
     ],
   })
   for (let i = 1; i <= 10; i++) {
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
       touchPoints: [
-        { x: 350 - 10 * i, y: 200, id: 0 },
-        { x: 350 + 200 + 10 * i, y: 200, id: 1 },
+        { x: 330 - 5 * i, y: 220, id: 0 },
+        { x: 410 + 5 * i, y: 220, id: 1 },
       ],
     })
   }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await page.waitForTimeout(400)
 
+  expectGestureAccepted(diag, 'pinch')
   const close = await canvasSnapshot(page)
   expect(close.equals(before), 'spread pinch did not zoom').toBe(false)
 
@@ -123,16 +137,16 @@ test('pinch zoom reacts (canvas pixels change in both directions)', async ({ pag
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [
-      { x: 250, y: 200, id: 0 },
-      { x: 550, y: 200, id: 1 },
+      { x: 320, y: 220, id: 0 },
+      { x: 430, y: 220, id: 1 },
     ],
   })
   for (let i = 1; i <= 10; i++) {
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
       touchPoints: [
-        { x: 250 + 15 * i, y: 200, id: 0 },
-        { x: 550 - 15 * i, y: 200, id: 1 },
+        { x: 320 + 15 * i, y: 220, id: 0 },
+        { x: 430 - 15 * i, y: 220, id: 1 },
       ],
     })
   }
