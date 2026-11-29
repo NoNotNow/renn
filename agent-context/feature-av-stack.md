@@ -6,6 +6,7 @@ classic autonomy architecture — **sense → plan → control → safety** — 
 
 Sources: `public/global/transformers/av-stack/*.js` · fixture/builder: `src/test/fixtures/avStackWorld.ts`
 (`applyAvStack`) · tests: `src/test/scenarios/av-stack.integration.test.ts`.
+Route memory (learned per-car map, waypoint via `av.carrot`): [feature-av-route-memory.md](./feature-av-route-memory.md).
 
 ## Use it in any project (global library)
 
