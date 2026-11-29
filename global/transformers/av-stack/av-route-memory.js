@@ -20,7 +20,10 @@
   {"key": "memMaxEdges", "type": "integer", "default": 6000, "group": "Memory limits", "min": 100, "description": "Edge cap per car."},
   {"key": "memMaxBytes", "type": "number", "default": 8388608, "group": "Memory limits", "unit": "B", "min": 100000, "description": "Memory estimate cap per car (graph, index and work data). Default 8 MiB keeps a ~11-car world under the 100 MB route-memory budget."},
   {"key": "memTile", "type": "number", "default": 16, "group": "Memory limits", "unit": "m", "min": 4, "description": "Tile size of the spatial node index (the eviction unit)."},
-  {"key": "memDebugDraw", "type": "boolean", "default": true, "label": "Draw memory graph", "group": "Debug", "description": "Draw the memory graph, the active memory route and its waypoint (cyan) in the Builder visualize mode."}
+  {"key": "memDebugDraw", "type": "boolean", "default": true, "label": "Draw memory graph", "group": "Debug", "description": "Draw the memory graph, the active memory route and its waypoint (cyan) in the Builder visualize mode."},
+  {"key": "memMapDraw", "type": "boolean", "default": true, "label": "Draw the area memory", "group": "Debug", "description": "Draw the occupancy grid (av.map) as cell ticks: dark green free, bright green driven, red static blockers, orange dynamic blockers. A rotating window per frame keeps the overlay budget."},
+  {"key": "memMapCells", "type": "number", "default": 90, "group": "Debug", "min": 0, "step": 10, "advanced": true, "description": "Cell ticks drawn per frame (the window rotates through the grid, so the whole map builds up over a few frames)."},
+  {"key": "memMapRange", "type": "number", "default": 70, "group": "Debug", "unit": "m", "min": 0, "advanced": true, "description": "Cell ticks are drawn within this distance of the car."}
 ]
 */
 // AV stack · PLAN / route memory (Arbeitstitel av-route-memory).
@@ -595,11 +598,14 @@ function transform(input, dt, params, state, api) {
 
   function watchText() {
     var nn = countNodes(), ne = g.edges.length, kb = Math.round(g.bytes / 1024)
+    // area memory (av.map from av-perception): total cells and their split, so the grid is visible in the Watch panel
+    var mp = av.map
+    var mt = mp ? ' map' + mp.cells + 'c ' + (mp.free + mp.driven) + 'f ' + mp.occ + 'o' : ''
     if (state.carrotOn && state.route) {
       var wp = av.mem && av.mem.wp ? av.mem.wp : null
-      return 'on n' + nn + ' e' + ne + ' ' + kb + 'kb' + (wp ? ' wp(' + wp[0] + ',' + wp[1] + ')' : '') + ' c' + (state.route.cost | 0) + (state.route.gateway ? ' gw' : '')
+      return 'on n' + nn + ' e' + ne + ' ' + kb + 'kb' + mt + (wp ? ' wp(' + wp[0] + ',' + wp[1] + ')' : '') + ' c' + (state.route.cost | 0) + (state.route.gateway ? ' gw' : '')
     }
-    return 'off n' + nn + ' e' + ne + ' ' + kb + 'kb'
+    return 'off n' + nn + ' e' + ne + ' ' + kb + 'kb' + mt
   }
 
   // Builder visualize mode: cyan memory route + waypoint mast, green driven / light-blue seen / red blocked edges,
@@ -607,6 +613,40 @@ function transform(input, dt, params, state, api) {
   function draw() {
     var y = pos[1]
     var CY = '#00e5ff'
+    // area memory: a rotating window of cell ticks per frame, so the whole free area builds up over a few frames
+    // without spending the overlay budget at once. dark green = free (seen), bright green = driven, red = static
+    // blocker, orange = dynamic blocker. Unknown cells are simply not drawn.
+    var mp = av.map
+    if (mp && mp.tiles && params.memMapDraw !== false) {
+      var cellsPer = params.memMapCells != null ? params.memMapCells : 90
+      var mapR = params.memMapRange != null ? params.memMapRange : 70
+      var tiles = []
+      mp.tiles.forEach(function (tt) { tiles.push(tt) })
+      var per = mp.tile * mp.tile
+      var span = mp.cell * mp.tile
+      var totalCells = tiles.length * per
+      if (totalCells > 0) {
+        var idx = (state.mapCur || 0) % totalCells
+        var drawn = 0
+        var guard = 0
+        while (drawn < cellsPer && guard++ < totalCells) {
+          var ti = (idx / per) | 0
+          var ci = idx - ti * per
+          idx = idx + 1 >= totalCells ? 0 : idx + 1
+          var tt2 = tiles[ti]
+          var st = tt2.a[ci]
+          if (st === 0) continue
+          var cxx = tt2.x * span + (ci % mp.tile + 0.5) * mp.cell
+          var czz = tt2.z * span + (((ci / mp.tile) | 0) + 0.5) * mp.cell
+          var dxm = cxx - px
+          var dzm = czz - pz
+          if (dxm * dxm + dzm * dzm > mapR * mapR) continue
+          api.visualizeLine([cxx, y + 0.15, czz], [cxx, y + 0.6, czz], st === 3 ? '#ff1744' : st === 4 ? '#ff9100' : st === 2 ? '#00e676' : '#2e7d32')
+          drawn++
+        }
+        state.mapCur = idx
+      }
+    }
     if (state.carrotOn && av.memRoute && av.memRoute.length > 1) {
       var path = av.memRoute
       var maxSeg = 24
