@@ -1,0 +1,103 @@
+# Plan — Flächengedächtnis (tri-state Occupancy + Regionen) für den AV-Stack
+
+Status: Entscheidung getroffen (Design-Session), **nicht implementiert**.
+Ersetzt schrittweise das reine Wegegedächtnis aus [feature-av-route-memory.md](./feature-av-route-memory.md).
+
+## Problem
+
+`av-route-memory` speichert heute ein Beweisprotokoll: gefahrene Spuren (Kanten) plus Öffnungen aus einem
+12-Strahlen-Survey. Das beantwortet „wo bin ich durchgekommen", nicht „was weiß ich über die Fläche". Konsequenzen:
+
+- In der Visualisierung ist nur der Weg zu sehen — keine Fläche, kein Unbekanntes.
+- Freie Fläche entsteht heute nur als Nebenprodukt beim Löschen alter Gedächtniszellen (`av-perception.js`,
+  `hullClear`-Schleife); sie wird nie gespeichert. `av.smap` enthält ausschließlich **belegte** Zellen (statische Körper).
+- Sackgassen und Räume werden nicht erkannt, sondern nachträglich über Pocket-Tiefe/Reversals behandelt.
+
+## Entscheidungen (getroffen)
+
+1. **Struktur: Hybrid.** Ein tri-state Zellgitter trägt die Evidenz, ein Graph aus freien Regionen + Öffnungen ist die
+   Routing- und Denkebene.
+2. **Evidenzquelle: Wahrnehmung.** `av-perception` läuft die Strahlen ohnehin ab und veröffentlicht das Gitter. Die
+   Memory-Stage strahlt nicht selbst.
+3. **Unbekannt: nur als Vorstoß.** Unbekannte Zellen kosten ein Vielfaches (`memUnknownCost`, Start 4×) und werden nur
+   benutzt, wenn kein bekannter Weg existiert; die Auswahl folgt der Frontiere mit dem besten Verhältnis aus
+   Erkenntnisgewinn und Restdistanz zum Ziel.
+
+## Datenmodell
+
+### Ebene 1 — Gitter (Evidenz)
+
+| Feld | Wert |
+|---|---|
+| Zellgröße | 0,5 m (feiner als `av.smap` mit 1 m, weil Fahrbahnbreite und Türbreiten unterschieden werden müssen) |
+| Zellzustand | 0 = unbekannt, 1 = frei (gesehen), 2 = frei (gefahren), 3 = belegt |
+| Belegt-Evidenz | Strahltreffer auf statischen Körper → dauerhaft; dynamische Körper → TTL 15 s (wie heutiges `memoryTtl`) |
+| Frei-Evidenz | alle Zellen, die ein Strahl auf dem Weg zum Treffer quert, mit Fahrzeugbreite als Querschnitt; Trefferweite ohne Treffer bis `rayLen` |
+| Fahrspur | gefahrene Fahrzeugbreite wird als Zustand 2 (stärkere Evidenz) gesetzt |
+| Grenzen | Tile-Hash wie heute; Eviction nach Region und Alter, Gesamtdeckel 8 MiB pro Auto |
+
+Veröffentlicht wird per Referenz mit Versionszähler, analog zu `av.smap { list, ver }`:
+`av.map = { ver, w, h, cell, origin, bits }` — Lesevertrag „read-only für Consumer".
+
+### Ebene 2 — Regionen (Denken)
+
+- Connected Components über alle freien Zellen (Union-Find je Tile) → **Region** mit Fläche, Bounding-Box, Zellzahl.
+- **Öffnung** = freier Querschnitt zwischen zwei Regionen, schmaler als `openMaxWidth` (Start 6 m). Jede Öffnung trägt
+  Breite und Richtung; das ist die Kante im Regionsgraphen.
+- **Frontiere** = Grenze von frei zu unbekannt, als Linienzug je Region. Bewertung: Erkenntnisgewinn (Frontierlänge ×
+  erwartete Sichtweite) ÷ (Fahrdistanz vom Auto + Restdistanz zum Ziel).
+- **Sackgasse** = Region mit genau einer Öffnung → Zuschlag schon beim Anfahren, nicht erst beim Herausfahren.
+
+## Routing
+
+Kosten pro Zellschritt: Länge × Zellkosten (`frei gefahren` 1,0 · `frei gesehen` 1,0 + `memSeenPenalty` ·
+`belegt` ∞ · `unbekannt` `memUnknownCost`) + Wendekosten wie heute (`memTurnPenalty`).
+
+- Bekannter Weg vorhanden → kürzeste bekannte Strecke gewinnt automatisch (Unbekannt ist teurer).
+- Kein bekannter Weg → Vorstoß zur bestbewerteten Frontiere; dabei wird der Weg durch Unbekanntes bevorzugt, der die
+  Restdistanz zum Ziel verkürzt (Frontier-Exploration).
+- `av.carrot`-Vertrag bleibt unverändert: ein Wegpunkt, nur wenn der Route-Planer auf bekanntem Grund keinen Plan hat
+  (`feature-av-route-memory.md`, Abschnitt Aktivierungsvertrag). Die Stage fährt nie selbst.
+
+## Schnittstellen (Seam)
+
+```
+av-perception   → observiert Strahlen → Gitter (tri-state) → av.map {ver, ...}
+av-route-memory → liest av.map       → Regionen/Öffnungen/Frontiere → Dijkstra/A* → av.carrot, av.mem
+```
+
+Das Gitter- und Regionsmodul ist **rein** (keine `api.*`-Aufrufe, kein Blackboard) und wird mit Strahlen-Fixtures
+getestet; die Stage bleibt Adapter. Damit ist die Kernlogik ohne Simulation prüfbar — wie die heutige Lernmechanik.
+
+## Inkremente (jedes einzeln abnehmbar)
+
+1. **Gitter**: tri-state Zellen, Strahlmarkierung mit DDA, Tile-Eviction, 8-MiB-Deckel. Abnahme: Strahl-Fixture erzeugt
+   erwartete frei/belegt-Muster; Speicher bleibt unter dem Deckel; `memory: false` bit-identisch.
+2. **Evidenz in der Wahrnehmung**: `av.map` veröffentlichen, Freiflachen aus vorhandenen Strahlen mitnehmen. Abnahme:
+   bestehende Szenariensuiten unverändert grün (sie lesen `av.map` nicht), Watch-Row zeigt Zellzahlen; Visualisierung
+   grün frei / grau unbekannt / rot belegt.
+3. **Regionen + Öffnungen + Sackgassen** aus dem Gitter. Abnahme: Labyrinth-Fixture (zwei Gänge, Tür) ergibt zwei
+   Regionen mit einer Öffnung; eine Sackgasse wird als Region mit einer Öffnung erkannt.
+4. **Router** mit Zellkosten und Frontier-Vorstoß; `av.carrot`-Aktivierung unverändert. Abnahme: im bekannten Labyrinth
+   dieselbe Route wie heute; im unbekannten Labyrinth ein Vorstoß zur richtigen Frontiere; kein Wegpunkt durch belegte
+   Zellen (Wandtest).
+5. **Abnahme-Vergleich**: dasselbe Labyrinth mit/ohne Flächengedächtnis, Welt vor jedem Lauf neu geladen
+   (`.cursor/rules/agent-headless-defined-start.mdc`): Wegstrecke, Reversals, Zeit bis zum Ausgang.
+
+## Was vom heutigen Modul bleibt
+
+- `av.carrot`-Aktivierungsgates (kein Plan / `reached === false` / `goalBad` / off-map) — unverändert.
+- Gefahrene Korridore als **stärkere** Evidenz (Zustand 2) statt als eigener Graph.
+- Wendekosten, Seen-Penalty, Limits/Eviction, `av.mem`-Watch-Row und die Visualisierungsfarben (cyan Route zusätzlich
+  zu Flächenfarben).
+
+## Risiken / offene Punkte
+
+- **Speicher**: 0,5 m kostet viermal so viele Zellen wie 1 m. Tile-Eviction und der 8-MiB-Deckel sind die Bremse; zu
+  prüfen ist, ob Regionen statt Zellen den Großteil der Laufzeit tragen können.
+- **CPU**: DDA über alle Strahlen pro Tick — die `hullClear`-Schleife macht das heute schon, es kommt nur das Schreiben
+  des freien Zellzustands hinzu.
+- **Stale Frei-Evidenz**: dynamische Körper können frei Gewordenes wieder belegen. Route-Planer prüft weiterhin hart
+  gegen aktuelle Belegung; der Vorstoß darf nur so weit gehen, wie AEB/Local-Planer ihn tragen.
+- **Ehrliche Grenze**: ein Vorstoß durch Unbekanntes kann in eine Sackgasse führen — genau deshalb die
+  Sackgassen-Erkennung aus Regionen vor dem Einfahren, nicht erst danach.

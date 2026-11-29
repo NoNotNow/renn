@@ -41,6 +41,7 @@
 | Self-driving **Player Car copy** in hunt_repair2 (status + `/improve-car`) | `improve-car-player-copy.md` |
 | AV car stuck / jittering in a real world: deterministic runs, triggers, scene replay, pipe timing | `feature-av-lab.md` |
 | Learned per-car route memory (Wegegedächtnis: graph of driven lanes + seen openings, waypoint via `av.carrot`) | `feature-av-route-memory.md` |
+| Planned: area memory (tri-state occupancy grid + free regions, frontier push through unknown, waypoint via `av.carrot`) | `plan-av-occupancy-memory.md` |
 
 ## Tech stack (quick ref)
 
