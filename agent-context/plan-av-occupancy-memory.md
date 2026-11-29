@@ -1,6 +1,7 @@
 # Plan — Flächengedächtnis (tri-state Occupancy + Regionen) für den AV-Stack
 
-Status: Entscheidung getroffen (Design-Session), **nicht implementiert**.
+Status: **umgesetzt (T1–T5)** — Grid in `av-perception.js`, Regionen + Router in `av-route-memory.js`.
+Siehe „Was gelandet ist" am Ende für die Abweichungen zum ursprünglichen Entwurf.
 Ersetzt schrittweise das reine Wegegedächtnis aus [feature-av-route-memory.md](./feature-av-route-memory.md).
 
 ## Problem
@@ -148,3 +149,30 @@ Datei: `src/test/scenarios/av-route-memory.integration.test.ts`.
 Inhalt: dasselbe Labyrinth mit und ohne Flächengedächtnis, Welt je Lauf frisch (defined start): Wegstrecke, Reversals,
 Zeit bis zum Ausgang.
 Abnahme: dokumentierte Zahlen im Testkommentar, mit Gedächtnis nicht schlechter als ohne.
+
+## Was gelandet ist (und wo es vom Entwurf abweicht)
+
+Umgesetzt wie entschieden: tri-state Gitter (0 unbekannt / 1 frei gesehen / 2 frei gefahren / 3 statisch belegt /
+4 dynamisch belegt) mit Vorrangregeln, Evidenz aus den **vorhandenen** Strahlen (kein zusätzlicher Raycast), 0,5 m
+Zellen, Tile-Eviction unter `occCells` (600k ≈ 0,6 MB/Auto), Publikation als `av.map { ver, cell, tile, tiles, cells,
+free, driven, occ, dyn, bytes }`, Router mit Zellkosten und Unbekannt-Zuschlag, Regionen aus der Freifläche.
+
+Bewusste Abweichungen:
+
+1. **Frontier-Auswahl ohne Erkenntnisgewinn-Score.** Statt „Frontierlänge × erwartete Sichtweite ÷ Distanz" macht der
+   A* selbst die Arbeit: Unbekanntes kostet `memUnknownCost` (4), das Ziel in unbekanntem Raum wird über die
+   **beste erreichbare Annäherung** angesteuert (`reached: false`, `frontier: true`). Ein Regelwerk statt zwei.
+2. **Öffnungen sind implizit.** Sie werden nicht als Türobjekte materialisiert, sondern als schmale Freifläche
+   (schmaler als 2 × `memOpenHalf`) zwischen zwei Kernen. Für Routing und Sackgassen reicht das; eine explizite
+   Türliste wäre der nächste Verfeinerungsschritt.
+3. **Sackgasse = Fläche mit höchstens einem Nachbarn.** Damit gilt auch ein Raum mit einer einzigen Tür als Sackgasse —
+   was der Fahrpraxis entspricht (hineinfahren heißt zurückfahren), aber nicht der umgangssprachlichen Bedeutung.
+   Der Zuschlag greift nur, wenn das Ziel nicht in dieser Fläche liegt.
+4. **Der Spurgraph bleibt.** Ohne veröffentlichtes `av.map` (oder mit `memGrid: false`) routet die Stage weiter auf
+   den gefahrenen Kanten. Das hält die alten Abnahmetests gültig und erlaubt einen A/B-Vergleich pro Welt.
+5. **Flächenevidenz ist an die Wahrnehmung gekoppelt.** `occGrid: false` schaltet sie ab; dann gibt es kein `av.map`
+   und die Memory-Stage fällt auf den Spurgraphen zurück.
+
+Noch offen (bewusst nicht in diesem Run): echter Fahrvergleich „mit/ohne Flächengedächtnis" in einer Mazedarwin-Welt
+über Zeit und Reversals (die Abnahme läuft bisher auf Fahrer- und Sim-Smoke-Ebene), explizite Türobjekte,
+Distanztransform-basierte Pfadverbreiterung für den lokalen Planer.

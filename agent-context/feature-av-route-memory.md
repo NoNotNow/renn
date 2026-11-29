@@ -72,6 +72,29 @@ nodes longest; the 8 MiB per car default keeps an 11-car world under the 100 MB 
 Fixture note: `src/test/fixtures/avEvasionArena.ts` strips the `memory` binding param when it loads its source world, so
 the demo setting of `self_hunt_flexible` does not leak into the evasion/maze scenarios.
 
+## Area memory (tri-state occupancy grid), 2026-xx
+
+`av-perception` publishes `av.map`: a 0.5 m grid of what the rays prove — unknown / free (seen) / free (driven) /
+occupied (static, permanent) / occupied (dynamic, decays after `occDynTtl`). Evidence comes from the rays that were
+cast anyway; the hull footprint is written as driven each frame. Tiles (16 × 16 cells) are the eviction unit, the cell
+budget is `occCells` (600k ≈ 0.6 MB per car). Params: `occGrid` (default on), `occCell`, `occTile`, `occRange`,
+`occCells`, `occDynTtl`.
+
+`av-route-memory` routes on that grid when it is present (`memGrid`, default on): A* with cell costs — driven 1, seen
+`1 + memSeenPenalty`, dynamic blocker like seen, unknown `memUnknownCost` (4), static impassable — plus a dead-end
+penalty (`memDeadPenalty`) and a frontier push when the goal lies in unknown space. So a known route wins automatically
+and unknown ground is only entered as a push; the waypoint contract (`av.carrot`, activation gates) is unchanged.
+Free regions come from the grid: cores are free cells at least `memOpenHalf` clear of anything not free, connected
+components of the cores are the areas, an area with at most one neighbour is a dead end. Analysis every
+`memRegionEvery` seconds.
+
+Without a published map (or with `memGrid: false`) the lane-graph router keeps running — the two modes coexist, which
+is what the acceptance tests exercise. Debug drawing: dark green free, bright green driven, red static, orange dynamic,
+in a rotating window (`memMapCells` per frame, `memMapRange`); the `av.mem` watch row reports `map<cells>c <free>f
+<occ>o` plus the region count.
+
+Design and deviations: [plan-av-occupancy-memory.md](./plan-av-occupancy-memory.md).
+
 ## Status
 
 Not yet part of any preset default: `memory: true` is set per world (demo: the focus car of
