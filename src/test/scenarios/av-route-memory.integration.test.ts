@@ -18,6 +18,11 @@ import type { RennWorld } from '@/types/world'
  * joined by a door at x in (-4, 4) in the wall z = 6.
  */
 const src = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-route-memory.js'), 'utf8')
+const percSrc = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-perception.js'), 'utf8')
+/** Perception's grid helpers: build the area memory the stage would see, from the same walls. */
+const perc = new Function(
+  `${percSrc}; return { occStore, occSetAt, occMarkFree, occMarkDrive, occPublish, OCC_OCC }`,
+)() as any
 const transform = new Function(`${src}; return transform`)() as (input: any, dt: number, params: any, state: any, api: any) => any
 
 type P = [number, number]
@@ -186,4 +191,55 @@ describe('route memory in the real stack (headless sim)', () => {
     expect(Number.isFinite(r.endPos[0]) && Number.isFinite(r.endPos[2])).toBe(true)
     expect(Math.hypot(r.endPos[0] - r.startPos[0], r.endPos[2] - r.startPos[2])).toBeGreaterThan(5)
   }, 120_000)
+
+  it('routes from area evidence alone: no driven lanes, only free / occupied cells', () => {
+    // Build the grid the way av-perception does: the hull as driven, rays as free up to the hit, the hit as occupied.
+    const g = perc.occStore({}, 0.5, 16)
+    const cast = (x: number, z: number) => {
+      for (let k = 0; k < 48; k++) {
+        const a = (k * Math.PI) / 24
+        const d: P = [Math.cos(a), Math.sin(a)]
+        const r = rayWalls(LABYRINTH)([x, 0, z], [d[0], 0, d[1]], 60)
+        const far = r.hit ? r.distance - 1 : 60
+        perc.occMarkFree(g, x, z, x + d[0] * far, z + d[1] * far, 1, 2)
+        if (r.hit) perc.occSetAt(g, x + d[0] * r.distance, z + d[1] * r.distance, perc.OCC_OCC, 1, 2, true)
+      }
+    }
+    // drive corridor A and corridor B (learning run, but only the grid is kept — the lane graph stays empty)
+    for (let i = 0; i <= 160; i++) cast(-40 + i * 0.25, 0)
+    for (let i = 0; i <= 140; i++) cast(0, i * 0.25)
+    for (let i = 0; i <= 160; i++) perc.occMarkDrive(g, -40 + i * 0.25, 0, 0, 2.15, 1.15, 1, 2)
+    for (let i = 0; i <= 140; i++) perc.occMarkDrive(g, 0, i * 0.25, Math.PI / 2, 2.15, 1.15, 1, 2)
+    const map = perc.occPublish(g)
+    expect(map.occ).toBeGreaterThan(0)
+    expect(map.driven).toBeGreaterThan(0)
+
+    const d = labyrinthDriver({ memory: true, memSurveyEvery: 0.1 })
+    d.setGoal([0, 30])
+    const r = d.step(-18, 0, 0, { map })
+    // the grid router takes over: no graph, no learned node, still a waypoint toward the door
+    expect(d.state.g.nodes.length).toBe(0) // nothing was learned on the lane graph
+    expect(r.av.mem.on).toBe(1)
+    expect(r.av.mem.map).toBeGreaterThan(0)
+    expect(r.av.mem.regions).toBeGreaterThan(0)
+    expect(r.av.carrot).toBeDefined()
+    // still inside corridor A (|z| < 6) and ahead of the car. Unlike the lane router the grid router may use the
+    // whole free width, so the waypoint need not sit exactly on the driven centre line.
+    expect(Math.abs(r.av.carrot[1])).toBeLessThan(6)
+    expect(r.av.carrot[0]).toBeGreaterThan(-19)
+    expect(r.av.carrot[0]).toBeLessThan(6)
+    // and the stored route leads through the door into corridor B
+    const route = r.av.memRoute as P[]
+    expect(route.some((q) => Math.abs(q[0]) < 4 && q[1] > 8)).toBe(true)
+    // the mission target is untouched
+    expect(r.input.target.pose.position).toEqual([0, 0, 30])
+  })
+
+  it('without the area memory and without lanes there is nothing to route on (fallback)', () => {
+    const d = labyrinthDriver({ memory: true, memGrid: false })
+    d.setGoal([0, 30])
+    const r = d.step(-18, 0, 0)
+    expect(r.av.carrot).toBeUndefined()
+    expect(r.av.mem?.on ?? 0).toBe(0)
+  })
 })

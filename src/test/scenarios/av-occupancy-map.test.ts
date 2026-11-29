@@ -9,6 +9,16 @@ import path from 'node:path'
  * Driven end-to-end behaviour is covered by the maze/evasion/fleet suites and the route-memory acceptance tests.
  */
 const src = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-perception.js'), 'utf8')
+const memSrc = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-route-memory.js'), 'utf8')
+const mem = new Function(`${memSrc}; return { mapStateAt, mapCellState, gridPlan, leadPoint, mapRegions }`)() as {
+  mapStateAt: (mp: any, x: number, z: number) => number
+  mapCellState: (mp: any, cx: number, cz: number) => number
+  gridPlan: (mp: any, fx: number, fz: number, gx: number, gz: number, o?: any) => { path: Array<[number, number]>; cost: number; reached: boolean; frontier: boolean; expanded: number }
+  leadPoint: (p: Array<[number, number]>, lead: number) => [number, number] | null
+  mapRegions: (mp: any, o?: any) => { regions: Array<{ id: number; cells: number; cx: number; cz: number }>; deadRegions: Record<number, number>; deadCells: Set<number> }
+}
+const { gridPlan, leadPoint, mapRegions, mapStateAt } = mem
+
 const api = new Function(
   `${src}; return { occStore, occSetAt, occRead, occMarkFree, occMarkDrive, occEvict, occPublish, OCC_FREE, OCC_DRIVEN, OCC_OCC, OCC_DYN }`,
 )() as {
@@ -131,5 +141,153 @@ describe('occupancy grid: tri-state evidence', () => {
     const size = g.tiles.size
     occEvict(g, 0, 0, 600000)
     expect(g.tiles.size).toBe(size)
+  })
+})
+
+/** Synthetic occupancy map: world rects are filled with a state, everything else stays unknown (0). */
+function makeMap(sizeM = 80, cell = 0.5, tile = 16) {
+  const cells = Math.ceil(sizeM / cell)
+  const span = cell * tile
+  const tiles = new Map<string, { a: Uint8Array; t: number; x: number; z: number }>()
+  const counts = [0, 0, 0, 0, 0]
+  const tilesX = Math.ceil(cells / tile)
+  for (let tx = 0; tx < tilesX; tx++) {
+    for (let tz = 0; tz < tilesX; tz++) {
+      const a = new Uint8Array(tile * tile)
+      counts[0] += a.length
+      tiles.set(`${tx},${tz}`, { a, t: 0, x: tx, z: tz })
+    }
+  }
+  const mp = {
+    ver: 1,
+    cell,
+    tile,
+    tiles,
+    get cells() { return tiles.size * tile * tile },
+    get free() { return counts[1] },
+    get driven() { return counts[2] },
+    get occ() { return counts[3] + counts[4] },
+    get dyn() { return counts[4] },
+    bytes: tiles.size * (tile * tile + 64),
+  }
+  /** Fill the world rectangle x0..x1 / z0..z1 (metres) with one state. */
+  const rect = (x0: number, z0: number, x1: number, z1: number, v: number) => {
+    for (let x = x0; x < x1; x += cell / 2) {
+      for (let z = z0; z < z1; z += cell / 2) {
+        const tx = Math.floor(x / span)
+        const tz = Math.floor(z / span)
+        const t = tiles.get(`${tx},${tz}`)
+        if (!t) continue
+        const i = Math.floor(x / cell) - tx * tile + (Math.floor(z / cell) - tz * tile) * tile
+        if (t.a[i] === v) continue
+        counts[t.a[i]]--
+        counts[v]++
+        t.a[i] = v
+      }
+    }
+  }
+  return { mp, rect }
+}
+
+describe('occupancy grid: A* router', () => {
+  it('routes through a door between two rooms and leaves the walls alone', () => {
+    const { mp, rect } = makeMap()
+    rect(0, 0, 10, 20, 2) // room A, driven
+    rect(10, 8, 12, 12, 2) // door
+    rect(12, 0, 22, 20, 2) // room B, driven
+    rect(9.5, 0, 10, 8, 3) // wall south of the door
+    rect(9.5, 12, 10, 20, 3) // wall north of the door
+    const plan = gridPlan(mp, 2, 10, 20, 10, { unknownCost: 4 })
+    expect(plan.reached).toBe(true)
+    expect(plan.path.length).toBeGreaterThan(20)
+    // the door is the only connection: the route crosses x ~ 11
+    expect(plan.path.some((p) => Math.abs(p[0] - 11) < 1.5)).toBe(true)
+    // never through a static blocker
+    for (const p of plan.path) expect(mapStateAt(mp, p[0], p[1]) === 3).toBe(false)
+  })
+
+  it('a known detour wins over a shorter unknown shortcut (memUnknownCost)', () => {
+    const { mp, rect } = makeMap()
+    rect(0, 0, 32, 4, 2) // near driven corridor (start)
+    rect(0, 16, 32, 20, 2) // far driven corridor (goal)
+    rect(30, 0, 34, 20, 2) // driven connection at the east end: the detour
+    rect(0, 4, 30, 16, 0) // unseen band between the corridors: the straight shortcut
+    // start bottom-left, goal top-left: straight through the unknown band, or the long known way round
+    const cheap = gridPlan(mp, 2, 2, 2, 18, { unknownCost: 1, maxCells: 40000 })
+    const costly = gridPlan(mp, 2, 2, 2, 18, { unknownCost: 8, maxCells: 40000 })
+    expect(cheap.reached).toBe(true)
+    expect(costly.reached).toBe(true)
+    // a cheap unknown cuts through the band interior; an expensive one keeps to the driven corridors
+    const inBand = (p: [number, number]) => p[0] < 28 && p[1] > 6 && p[1] < 14
+    expect(cheap.path.some(inBand)).toBe(true)
+    expect(costly.path.some(inBand)).toBe(false)
+    expect(costly.cost).toBeGreaterThan(cheap.cost)
+  })
+
+  it('pushes into unknown space toward a goal it cannot reach and reports it as a frontier', () => {
+    const { mp, rect } = makeMap()
+    rect(0, 0, 10, 10, 2) // one small known area
+    const plan = gridPlan(mp, 2, 5, 60, 5, { unknownCost: 4, maxCells: 4000 })
+    expect(plan.reached).toBe(false)
+    expect(plan.frontier).toBe(true)
+    const last = plan.path[plan.path.length - 1]
+    expect(last[0]).toBeGreaterThan(20) // it pushed well beyond the known area
+  })
+
+  it('never plans into a static blocker even when the goal sits behind one', () => {
+    const { mp, rect } = makeMap()
+    rect(0, 0, 10, 10, 2)
+    rect(9.5, 0, 10.5, 10, 3) // wall
+    const plan = gridPlan(mp, 2, 5, 20, 5, { unknownCost: 1, maxCells: 4000 })
+    for (const p of plan.path) expect(mapStateAt(mp, p[0], p[1])).not.toBe(3)
+  })
+})
+
+describe('occupancy grid: free regions and dead ends', () => {
+  it('separates two wide areas by a narrow passage and reports both', () => {
+    const { mp, rect } = makeMap()
+    rect(0, 0, 10, 20, 2)
+    rect(10, 9, 12, 11, 2) // 2 m passage: narrower than 2 x memOpenHalf, so not part of a core
+    rect(12, 0, 22, 20, 2)
+    const rg = mapRegions(mp, { openHalf: 3 })
+    expect(rg.regions.length).toBe(2)
+    // the two cores touch each other through the passage
+    expect(rg.regions[0].cells).toBeGreaterThan(10)
+    expect(rg.regions[1].cells).toBeGreaterThan(10)
+    // each has exactly one neighbour: by definition a single-connection area
+    expect(Object.keys(rg.deadRegions).length).toBe(2)
+    expect(rg.deadCells.size).toBeGreaterThan(0)
+  })
+
+  it('a stub pocket is a dead end, and a goal inside it is still reached', () => {
+    const { mp, rect } = makeMap()
+    rect(0, 0, 20, 20, 2) // wide room
+    rect(20, 9, 26, 11, 2) // 2 m corridor out (no core: too narrow)
+    rect(26, 4, 32, 16, 2) // stub pocket at the end
+    const rg = mapRegions(mp, { openHalf: 3 })
+    expect(rg.regions.length).toBe(2)
+    // the goal sits in the stub: the dead-end penalty must not make it unreachable
+    const plan = gridPlan(mp, 2, 10, 29, 10, { deadCells: rg.deadCells, deadCost: 3 })
+    expect(plan.reached).toBe(true)
+    expect(plan.path[plan.path.length - 1][0]).toBeGreaterThan(27)
+  })
+
+  it('routing keeps the lead point ahead of the car and stops before sharp corners', () => {
+    const path: Array<[number, number]> = [
+      [0, 0],
+      [10, 0],
+      [10, 10],
+    ]
+    const p = leadPoint(path, 18)
+    expect(p).not.toBeNull()
+    // the corner at (10, 0) is a ~90 degree turn: the waypoint stops there instead of turning
+    expect(p![0]).toBeCloseTo(10, 1)
+    expect(p![1]).toBeCloseTo(0, 1)
+    // on a straight run the waypoint is `lead` metres ahead
+    const straight = leadPoint([
+      [0, 0],
+      [30, 0],
+    ], 18)
+    expect(straight![0]).toBeCloseTo(18, 1)
   })
 })

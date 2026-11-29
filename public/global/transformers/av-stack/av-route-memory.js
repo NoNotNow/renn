@@ -23,7 +23,13 @@
   {"key": "memDebugDraw", "type": "boolean", "default": true, "label": "Draw memory graph", "group": "Debug", "description": "Draw the memory graph, the active memory route and its waypoint (cyan) in the Builder visualize mode."},
   {"key": "memMapDraw", "type": "boolean", "default": true, "label": "Draw the area memory", "group": "Debug", "description": "Draw the occupancy grid (av.map) as cell ticks: dark green free, bright green driven, red static blockers, orange dynamic blockers. A rotating window per frame keeps the overlay budget."},
   {"key": "memMapCells", "type": "number", "default": 90, "group": "Debug", "min": 0, "step": 10, "advanced": true, "description": "Cell ticks drawn per frame (the window rotates through the grid, so the whole map builds up over a few frames)."},
-  {"key": "memMapRange", "type": "number", "default": 70, "group": "Debug", "unit": "m", "min": 0, "advanced": true, "description": "Cell ticks are drawn within this distance of the car."}
+  {"key": "memMapRange", "type": "number", "default": 70, "group": "Debug", "unit": "m", "min": 0, "advanced": true, "description": "Cell ticks are drawn within this distance of the car."},
+  {"key": "memGrid", "type": "boolean", "default": true, "label": "Route on the area memory", "group": "Area memory", "description": "When av.map (the occupancy grid) is present, route on the grid instead of the driven-lane graph: cell costs keep a known route ahead and only push into unknown cells when no known way exists."},
+  {"key": "memUnknownCost", "type": "number", "default": 4, "group": "Area memory", "unit": "x", "min": 1, "description": "Cost multiplier of an unknown cell relative to a driven one. 4 = unknown is only entered as a push when no known route exists."},
+  {"key": "memDeadPenalty", "type": "number", "default": 3, "group": "Area memory", "unit": "x", "min": 0, "description": "Extra cost multiplier inside a dead-end region (a free area with at most one neighbouring region) when the goal is not there."},
+  {"key": "memOpenHalf", "type": "number", "default": 3, "group": "Area memory", "unit": "m", "min": 1, "description": "Half width that separates wide areas (regions) from narrow passages: free space narrower than 2x this is an opening, not a region."},
+  {"key": "memRegionEvery", "type": "number", "default": 1, "group": "Area memory", "unit": "s", "min": 0.2, "advanced": true, "description": "Period of the region analysis (cores, openings, dead ends)."},
+  {"key": "memPlanCells", "type": "number", "default": 24000, "group": "Area memory", "min": 500, "step": 500, "advanced": true, "description": "A* expansion budget per plan (bounds the CPU cost of one routing step)."}
 ]
 */
 // AV stack · PLAN / route memory (Arbeitstitel av-route-memory).
@@ -56,6 +62,308 @@
 // keep their overlay budget.
 // Diagnostics: watch row `av.mem` (on/off, nodes, edges, KiB, ops, waypoint, cost) in the existing Watch panel.
 // Simulated time only (av.ego.t) — no wall-clock time anywhere.
+// ---------------------------------------------------------------------------------------------------------------------
+// Area memory — grid router and free-region analysis over av.map (published by av-perception).
+// Pure functions (no api calls), unit-testable on their own. Cell states: 0 unknown | 1 free seen | 2 free driven
+// | 3 static blocker | 4 dynamic blocker. The router prefers driven over seen over unknown, so a known route wins
+// automatically and an unknown area is only entered as a frontier push.
+function mapStateAt(mp, x, z) {
+  var tx = Math.floor(x / (mp.cell * mp.tile))
+  var tz = Math.floor(z / (mp.cell * mp.tile))
+  var t = mp.tiles.get(tx + ',' + tz)
+  if (!t) return 0
+  var cx = Math.floor(x / mp.cell) - tx * mp.tile
+  var cz = Math.floor(z / mp.cell) - tz * mp.tile
+  return t.a[cx + cz * mp.tile]
+}
+
+function mapCellState(mp, cx, cz) {
+  var tx = Math.floor(cx / mp.tile)
+  var tz = Math.floor(cz / mp.tile)
+  var t = mp.tiles.get(tx + ',' + tz)
+  if (!t) return 0
+  return t.a[cx - tx * mp.tile + (cz - tz * mp.tile) * mp.tile]
+}
+
+/** Binary min-heap on [priority, value] pairs (array-backed, no closures in the hot loop). */
+function heapPush(h, p, v) {
+  h.push([p, v])
+  var i = h.length - 1
+  while (i > 0) {
+    var pi = (i - 1) >> 1
+    if (h[pi][0] <= h[i][0]) break
+    var tmp = h[pi]
+    h[pi] = h[i]
+    h[i] = tmp
+    i = pi
+  }
+}
+
+function heapPop(h) {
+  var top = h[0]
+  var last = h.pop()
+  if (h.length > 0) {
+    h[0] = last
+    var i = 0
+    for (;;) {
+      var l = 2 * i + 1
+      var r = l + 1
+      var m = i
+      if (l < h.length && h[l][0] < h[m][0]) m = l
+      if (r < h.length && h[r][0] < h[m][0]) m = r
+      if (m === i) break
+      var tmp2 = h[m]
+      h[m] = h[i]
+      h[i] = tmp2
+      i = m
+    }
+  }
+  return top
+}
+
+/**
+ * A* over the occupancy grid. Cell costs: driven 1, seen 1 + memSeenPenalty, dynamic blocker 1 + penalty, unknown
+ * memUnknownCost, static blocker impassable. A goal in unknown space is approached by the closest cell the search
+ * reaches (frontier push), so one rule covers "shortest known route" and "explore toward the goal".
+ * Returns { path: [[x, z], ...], cost, reached, frontier } — path starts at the start cell centre.
+ */
+function gridPlan(mp, fx, fz, gxw, gzw, o) {
+  o = o || {}
+  var cell = mp.cell
+  var seenPen = o.seenPenalty != null ? o.seenPenalty : 1
+  var unkCost = o.unknownCost != null ? o.unknownCost : 4
+  var maxN = o.maxCells != null ? o.maxCells : 24000
+  var deadCost = o.deadCost != null ? o.deadCost : 3
+  var dead = o.deadCells || null
+  var sx = Math.floor(fx / cell)
+  var sz = Math.floor(fz / cell)
+  var gx = Math.floor(gxw / cell)
+  var gz = Math.floor(gzw / cell)
+  var key = function (cx, cz) { return (cx + 4194304) * 8388608 + (cz + 4194304) }
+  var gScore = new Map()
+  var from = new Map()
+  var closed = new Set()
+  var open = []
+  var hEst = function (cx, cz) {
+    var dx = cx - gx
+    var dz = cz - gz
+    return Math.sqrt(dx * dx + dz * dz) * cell
+  }
+  var sk = key(sx, sz)
+  gScore.set(sk, 0)
+  heapPush(open, hEst(sx, sz), [sx, sz])
+  var bestKey = sk
+  var bestH = hEst(sx, sz)
+  var bestNode = [sx, sz]
+  var expanded = 0
+  var dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]]
+  while (open.length > 0 && expanded < maxN) {
+    var cur = heapPop(open)[1]
+    var ck = key(cur[0], cur[1])
+    if (closed.has(ck)) continue
+    closed.add(ck)
+    expanded++
+    var ch = hEst(cur[0], cur[1])
+    if (ch < bestH) { bestH = ch; bestKey = ck; bestNode = cur }
+    if (cur[0] === gx && cur[1] === gz) break
+    var cg = gScore.get(ck)
+    for (var di = 0; di < 8; di++) {
+      var nx = cur[0] + dirs[di][0]
+      var nz = cur[1] + dirs[di][1]
+      var nk = key(nx, nz)
+      if (closed.has(nk)) continue
+      var st = mapCellState(mp, nx, nz)
+      var cc
+      if (st === 3) continue
+      else if (st === 2) cc = 1
+      else if (st === 1) cc = 1 + seenPen
+      else if (st === 4) cc = 1 + seenPen
+      else cc = unkCost
+      if (dead && dead.has(nk) && !(nx === gx && nz === gz)) cc += deadCost
+      var ng = cg + cc * dirs[di][2] * cell
+      var oldG = gScore.get(nk)
+      if (oldG !== undefined && oldG <= ng) continue
+      gScore.set(nk, ng)
+      from.set(nk, ck)
+      heapPush(open, ng + hEst(nx, nz), [nx, nz])
+    }
+  }
+  var reached = bestKey === key(gx, gz)
+  var path = []
+  var kk = bestKey
+  var guard = 0
+  while (kk !== undefined && guard++ < 200000) {
+    var cx2 = Math.floor(kk / 8388608) - 4194304
+    var cz2 = kk - (cx2 + 4194304) * 8388608 - 4194304
+    path.push([(cx2 + 0.5) * cell, (cz2 + 0.5) * cell])
+    if (kk === sk) break
+    kk = from.get(kk)
+  }
+  path.reverse()
+  var lastState = mapCellState(mp, bestNode[0], bestNode[1])
+  return { path: path, cost: gScore.get(bestKey) || 0, reached: reached, frontier: lastState === 0, expanded: expanded }
+}
+
+/** Waypoint `lead` metres along a polyline, stopping before a corner sharper than ~49 degrees. */
+function leadPoint(path, lead) {
+  if (!path || path.length === 0) return null
+  var acc = 0
+  var out = path[path.length - 1]
+  for (var i = 1; i < path.length; i++) {
+    var sx = path[i][0] - path[i - 1][0]
+    var sz = path[i][1] - path[i - 1][1]
+    var segL = Math.sqrt(sx * sx + sz * sz)
+    if (segL <= 0) continue
+    if (i > 1) {
+      var hx = path[i - 1][0] - path[i - 2][0]
+      var hz = path[i - 1][1] - path[i - 2][1]
+      var hl2 = Math.sqrt(hx * hx + hz * hz)
+      if (hl2 > 0 && (sx * hx + sz * hz) / (segL * hl2) < 0.65) return [path[i - 1][0], path[i - 1][1]]
+    }
+    if (acc + segL >= lead) {
+      var r = (lead - acc) / segL
+      return [path[i - 1][0] + sx * r, path[i - 1][1] + sz * r]
+    }
+    acc += segL
+    out = path[i]
+  }
+  return out
+}
+
+/**
+ * Free regions of the grid: cores = free cells at least `openHalf` from anything not free (rooms, wide areas),
+ * connected components of the cores are the regions. Cells of a core with at most one neighbouring region form a
+ * dead end. Returns { regions: [{ id, cells, cx, cz }], regionOf: Map(cellKey -> id), deadCells: Set(cellKey) }.
+ * `decim` decimates the grid (1 m analysis on a 0.5 m grid keeps this cheap enough to run every second).
+ */
+function mapRegions(mp, o) {
+  o = o || {}
+  var openHalf = o.openHalf != null ? o.openHalf : 3
+  var decim = o.decim != null ? o.decim : 2
+  var cell = mp.cell * decim
+  var free = o.freeStates || { 1: 1, 2: 1 }
+  var tiles = []
+  mp.tiles.forEach(function (t) { tiles.push(t) })
+  if (tiles.length === 0) return { regions: [], regionOf: new Map(), deadCells: new Set() }
+  var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+  var span = mp.cell * mp.tile
+  for (var i = 0; i < tiles.length; i++) {
+    minX = Math.min(minX, tiles[i].x * span)
+    maxX = Math.max(maxX, (tiles[i].x + 1) * span)
+    minZ = Math.min(minZ, tiles[i].z * span)
+    maxZ = Math.max(maxZ, (tiles[i].z + 1) * span)
+  }
+  var w = Math.max(1, Math.ceil((maxX - minX) / cell))
+  var h = Math.max(1, Math.ceil((maxZ - minZ) / cell))
+  if (w * h > 400 * 400) return { regions: [], regionOf: new Map(), deadCells: new Set() }
+  var idx = function (cx, cz) { return cx + cz * w }
+  var st = new Uint8Array(w * h)
+  for (var ix = 0; ix < w; ix++) {
+    for (var iz = 0; iz < h; iz++) {
+      var wx = minX + (ix + 0.5) * cell
+      var wz = minZ + (iz + 0.5) * cell
+      st[idx(ix, iz)] = mapStateAt(mp, wx, wz)
+    }
+  }
+  // clearance from anything that is not free (blocked or unknown), two-pass chamfer in cell units
+  var INF = 1e6
+  var dist = new Float32Array(w * h)
+  for (var p = 0; p < dist.length; p++) dist[p] = free[st[p]] ? INF : 0
+  for (var z1 = 0; z1 < h; z1++) {
+    for (var x1 = 0; x1 < w; x1++) {
+      var q = idx(x1, z1)
+      var d = dist[q]
+      if (d === 0) continue
+      if (x1 > 0) d = Math.min(d, dist[q - 1] + 1)
+      if (z1 > 0) d = Math.min(d, dist[q - w] + 1)
+      if (x1 > 0 && z1 > 0) d = Math.min(d, dist[q - w - 1] + 1.4142)
+      if (x1 < w - 1 && z1 > 0) d = Math.min(d, dist[q - w + 1] + 1.4142)
+      dist[q] = d
+    }
+  }
+  for (var z2 = h - 1; z2 >= 0; z2--) {
+    for (var x2 = w - 1; x2 >= 0; x2--) {
+      var q2 = idx(x2, z2)
+      var d2 = dist[q2]
+      if (d2 === 0) continue
+      if (x2 < w - 1) d2 = Math.min(d2, dist[q2 + 1] + 1)
+      if (z2 < h - 1) d2 = Math.min(d2, dist[q2 + w] + 1)
+      if (x2 < w - 1 && z2 < h - 1) d2 = Math.min(d2, dist[q2 + w + 1] + 1.4142)
+      if (x2 > 0 && z2 < h - 1) d2 = Math.min(d2, dist[q2 + w - 1] + 1.4142)
+      dist[q2] = d2
+    }
+  }
+  // cores: free and at least openHalf clear; connected components of the cores are the regions
+  var need = openHalf / cell
+  var regionOfCell = new Int32Array(w * h).fill(-1)
+  var regions = []
+  var stack = []
+  for (var s0 = 0; s0 < w * h; s0++) {
+    if (regionOfCell[s0] >= 0 || dist[s0] < need) continue
+    var rid = regions.length
+    var cnt = 0
+    var sx2 = 0
+    var sz2 = 0
+    regionOfCell[s0] = rid
+    stack.push(s0)
+    while (stack.length > 0) {
+      var c0 = stack.pop()
+      var cxx = c0 % w
+      var czz = (c0 - cxx) / w
+      cnt++
+      sx2 += cxx
+      sz2 += czz
+      for (var d3 = 0; d3 < 4; d3++) {
+        var nx2 = cxx + (d3 === 0 ? 1 : d3 === 1 ? -1 : 0)
+        var nz2 = czz + (d3 === 2 ? 1 : d3 === 3 ? -1 : 0)
+        if (nx2 < 0 || nz2 < 0 || nx2 >= w || nz2 >= h) continue
+        var n0 = idx(nx2, nz2)
+        if (regionOfCell[n0] >= 0 || dist[n0] < need) continue
+        regionOfCell[n0] = rid
+        stack.push(n0)
+      }
+    }
+    regions.push({ id: rid, cells: cnt, cx: minX + (sx2 / cnt + 0.5) * cell, cz: minZ + (sz2 / cnt + 0.5) * cell })
+  }
+  // dead ends: a region whose touching regions (through narrow cells) number at most one
+  var touch = []
+  for (var r0 = 0; r0 < regions.length; r0++) touch.push({})
+  for (var z3 = 0; z3 < h; z3++) {
+    for (var x3 = 0; x3 < w; x3++) {
+      var c1 = idx(x3, z3)
+      var r1 = regionOfCell[c1]
+      if (r1 < 0) continue
+      for (var d4 = 0; d4 < 4; d4++) {
+        var nx3 = x3 + (d4 === 0 ? 1 : d4 === 1 ? -1 : 0)
+        var nz3 = z3 + (d4 === 2 ? 1 : d4 === 3 ? -1 : 0)
+        if (nx3 < 0 || nz3 < 0 || nx3 >= w || nz3 >= h) continue
+        var c2 = idx(nx3, nz3)
+        var r2 = regionOfCell[c2]
+        if (r2 >= 0 && r2 !== r1) {
+          touch[r1][r2] = 1
+          touch[r2][r1] = 1
+        }
+      }
+    }
+  }
+  var deadRegions = {}
+  for (var r3 = 0; r3 < regions.length; r3++) if (Object.keys(touch[r3]).length <= 1) deadRegions[r3] = 1
+  // cells of dead-end regions, as router keys (dead-end penalty applies when the goal is not in that region)
+  var deadCells = new Set()
+  if (o.markDead !== false) {
+    for (var c5 = 0; c5 < w * h; c5++) {
+      var rr = regionOfCell[c5]
+      if (rr < 0 || !deadRegions[rr]) continue
+      var cx5 = c5 % w
+      var cz5 = (c5 - cx5) / w
+      var wx5 = minX + (cx5 + 0.5) * cell
+      var wz5 = minZ + (cz5 + 0.5) * cell
+      deadCells.add((Math.floor(wx5 / mp.cell) + 4194304) * 8388608 + (Math.floor(wz5 / mp.cell) + 4194304))
+    }
+  }
+  return { regions: regions, deadRegions: deadRegions, deadCells: deadCells, w: w, h: h, ox: minX, oz: minZ, cell: cell }
+}
+
 function transform(input, dt, params, state, api) {
   if (params.memory !== true) return {}
   var av = input.av
@@ -489,7 +797,69 @@ function transform(input, dt, params, state, api) {
     }
   }
 
+  // Grid router: A* over av.map with cell costs (driven < seen < unknown), dead-end penalty from the region analysis,
+  // frontier push when the goal lies in unknown space. Same av.carrot contract as the lane router: it only ever
+  // proposes a waypoint, never clears one, and stays out of flee / override.
+  function routeGrid() {
+    var mp = av.map
+    var every = params.memRegionEvery != null ? params.memRegionEvery : 1
+    var rg = state.rg
+    if (!rg || !rg.t || now - rg.t > every) {
+      rg = state.rg = mapRegions(mp, { openHalf: params.memOpenHalf != null ? params.memOpenHalf : 3 })
+      rg.t = now
+    }
+    var plan = gridPlan(mp, px, pz, tgt[0], tgt[2], {
+      seenPenalty: params.memSeenPenalty != null ? params.memSeenPenalty : 1,
+      unknownCost: params.memUnknownCost != null ? params.memUnknownCost : 4,
+      deadCost: params.memDeadPenalty != null ? params.memDeadPenalty : 3,
+      maxCells: params.memPlanCells != null ? params.memPlanCells : 24000,
+      deadCells: rg.deadCells,
+    })
+    out.planOps = plan.expanded
+    if (!plan.path || plan.path.length < 2) {
+      state.route = null
+      state.carrotOn = false
+      av.mem = { on: 0, nodes: countNodes(), edges: g.edges.length, kb: Math.round(g.bytes / 1024), map: mp.cells, regions: rg.regions.length, ops: out.planOps }
+      av.memRoute = null
+      return
+    }
+    var path = plan.path.slice()
+    path[0] = [px, pz]
+    var lead = params.memLead != null ? params.memLead : 18
+    var remain = pathLen(path)
+    var active = remain > lead + 10 && !av.override
+    if (active) {
+      // the planner keeps control while its plan stays on observed ground; unknown share hands over
+      var offMap = 0
+      var samples = 0
+      if (av.routePath && av.routePath.length > 1) {
+        var stride = Math.max(1, Math.ceil(av.routePath.length / 40))
+        for (var si = 0; si < av.routePath.length; si += stride) {
+          samples++
+          if (mapStateAt(mp, av.routePath[si][0], av.routePath[si][1]) === 0) offMap++
+        }
+      }
+      var plannerReach = !!(av.route && av.route.reached !== false)
+      var activate = !av.carrot || plannerReach === false || av.goalBad === true || (samples > 0 && offMap / samples > (params.memOffMapShare != null ? params.memOffMapShare : 0.4))
+      if (activate) {
+        var wp = leadPoint(path, lead)
+        if (wp) {
+          state.carrotOn = true
+          av.carrot = [wp[0], wp[1]]
+          av.mem = { on: 1, nodes: countNodes(), edges: g.edges.length, kb: Math.round(g.bytes / 1024), map: mp.cells, regions: rg.regions.length, wp: [Math.round(wp[0] * 10) / 10, Math.round(wp[1] * 10) / 10], cost: Math.round(plan.cost), gateway: plan.frontier ? 1 : 0, ops: out.planOps }
+          av.memRoute = path
+          return
+        }
+      }
+    }
+    state.carrotOn = false
+    av.mem = { on: 0, nodes: countNodes(), edges: g.edges.length, kb: Math.round(g.bytes / 1024), map: mp.cells, regions: rg.regions.length, ops: out.planOps }
+    av.memRoute = null
+  }
+
   function routeStep() {
+    // Area memory first: with av.map present the grid router owns the waypoint (cell costs instead of lanes).
+    if (av.map && av.map.tiles && params.memGrid !== false) return routeGrid()
     var grid = wallGrid()
     var goalKey = Math.floor(tgt[0] / 4) + ',' + Math.floor(tgt[2] / 4)
     var fails = state.fails || (state.fails = {})
