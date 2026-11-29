@@ -26,6 +26,7 @@ const STAGES: Record<AvStackLogicalStage, StageMeta> = {
   perception: { id: `${P}perception`, name: 'AV Perception', priority: 3 },
   waypointViz: { id: `${P}waypoint_viz`, name: 'AV Waypoint overlay', priority: 3.1 },
   routePlanner: { id: `${P}route_planner`, name: 'AV Route planner', priority: 3.8 },
+  routeMemory: { id: `${P}route_memory`, name: 'AV Route memory', priority: 3.9 },
   motionPlanner: { id: `${P}motion_planner`, name: 'AV Motion planner', priority: 4 },
   speedPlanner: { id: `${P}speed_planner`, name: 'AV Speed planner', priority: 4.5 },
   neural: { id: `${P}neural`, name: 'AV Neural drive (policy v2)', priority: 4.55 },
@@ -55,6 +56,7 @@ export const AV_GLOBAL_PARAM_DEFS: PipeParamDef[] = [
   { key: 'overrideHold', label: 'Manual override hold', type: 'number', default: 1, min: 0, unit: 's', group: 'Manual', description: 'Seconds after the last key event (restarted while held) the autopilot yields.' },
   { key: 'neuralMode', label: 'Neural drive mode', type: 'enum', options: [{ value: 'off' }, { value: 'always' }, { value: 'auto' }], default: 'off', group: 'Neural', description: "'off' = classic stack only (bit-identical); 'always' = the evolved net drives whenever allowed (debug); 'auto' = it takes over in crowded surroundings and hands back when they clear. Only for the 4 x 8 car of the example worlds." },
   { key: 'neuralVMax', label: 'Neural speed cap', type: 'number', default: 30, min: 0, unit: 'm/s', group: 'Neural', description: 'Upper bound of the net target speed while it drives.' },
+  { key: 'memory', label: 'Route memory (learned lanes + openings)', type: 'boolean', default: false, group: 'Memory', description: 'Learn a per-car route memory graph (driven lanes + seen openings) and supply an optional next waypoint to the local planner via av.carrot when the route planner has no plan on known corridors. Off = the stage does nothing.' },
   { key: 'debugDraw', label: 'Draw debug vectors (Builder visualize mode)', type: 'boolean', default: true, group: 'Debug' },
 ]
 
@@ -109,7 +111,7 @@ export function buildAvStackGlobalBehaviorLibrary(): GlobalBehaviorLibrary {
 
   const raw: Record<string, { name: string; members: TransformerPipe['members']; paramDefs?: PipeParamDef[] }> = {
     [`${P}sense`]: { name: 'AV Sense (ego, perception, overlay)', members: [st(STAGES.ego.id), st(STAGES.perception.id), st(STAGES.waypointViz.id)], paramDefs: AV_LAYER_PARAM_DEFS },
-    [`${P}plan_route`]: { name: 'AV Route planner', members: [st(STAGES.routePlanner.id)], paramDefs: AV_LAYER_PARAM_DEFS },
+    [`${P}plan_route`]: { name: 'AV Route planner', members: [st(STAGES.routePlanner.id), st(STAGES.routeMemory.id)], paramDefs: AV_LAYER_PARAM_DEFS },
     [`${P}plan_local`]: { name: 'AV Local planner', members: [st(STAGES.motionPlanner.id), st(STAGES.speedPlanner.id)], paramDefs: AV_LAYER_PARAM_DEFS },
     [`${P}plan`]: { name: 'AV Plan', members: [sub(`${P}plan_route`), sub(`${P}plan_local`), st(STAGES.supervisor.id)] },
     [`${P}control`]: { name: 'AV Control', members: [st(STAGES.lateral.id), st(STAGES.longitudinal.id), st(STAGES.neural.id)] },

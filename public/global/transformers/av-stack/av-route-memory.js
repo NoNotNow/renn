@@ -1,0 +1,659 @@
+/* @params
+[
+  {"key": "memory", "type": "boolean", "default": false, "label": "Route memory", "group": "Memory", "description": "Learn a per-car route memory graph (driven lanes + observed openings) and supply an optional next waypoint to the local planner via av.carrot when the route planner has no plan on known corridors. Off = the stage does nothing."},
+  {"key": "memNodeRun", "type": "number", "default": 24, "group": "Memory", "unit": "m", "min": 4, "description": "Maximum driven run before a support node is committed (long straight stretches stay one edge)."},
+  {"key": "memTurnThresh", "type": "number", "default": 0.6, "group": "Memory", "unit": "rad", "min": 0.1, "description": "Cumulative heading change that commits a turn node (the junctions of a labyrinth)."},
+  {"key": "memNodeMerge", "type": "number", "default": 4, "group": "Memory", "unit": "m", "min": 0.5, "description": "Nodes closer than this snap together when the car drove the connection (corridors either side of a thin wall stay separate)."},
+  {"key": "memOpenMin", "type": "number", "default": 14, "group": "Memory", "unit": "m", "min": 2, "description": "Minimum free ray length for an observed opening (a gap between walls)."},
+  {"key": "memSightMax", "type": "number", "default": 60, "group": "Memory", "unit": "m", "min": 5, "description": "Maximum length of a seen corridor edge; only the actually seen, vehicle-wide corridor is confirmed."},
+  {"key": "memSurveyEvery", "type": "number", "default": 1.5, "group": "Memory", "unit": "s", "min": 0.2, "description": "Period of the opening survey (~12 rays plus up to 3 corridor fans per survey)."},
+  {"key": "memSeenPenalty", "type": "number", "default": 1, "group": "Memory", "unit": "x", "min": 0, "description": "Route cost surcharge of merely seen edges (per metre: 1 + penalty on top of driven edges). At similar length the driven way wins; on a big detour the short seen way wins."},
+  {"key": "memTurnPenalty", "type": "number", "default": 6, "group": "Memory", "unit": "m/rad", "min": 0, "description": "Route cost per radian of heading change at a node (manoeuvre room: tight connections cost more)."},
+  {"key": "memLead", "type": "number", "default": 18, "group": "Memory", "unit": "m", "min": 5, "description": "Look-ahead of the memory waypoint along the route (stops before sharp corners)."},
+  {"key": "memOffMapShare", "type": "number", "default": 0.4, "group": "Memory", "min": 0, "max": 1, "description": "Share of the route planner's path that may lie beyond the known corridors before the memory carrot takes over. The planner's optimistic routes through unknown maze interior activate the memory."},
+  {"key": "memCorridorR", "type": "number", "default": 12, "group": "Memory", "unit": "m", "min": 3, "description": "Radius of the known corridors around the graph (planner-path off-map test, goal and car connection radius)."},
+  {"key": "memBlockTime", "type": "number", "default": 1, "group": "Memory", "unit": "s", "min": 0.1, "description": "Seconds of a blocked local plan while driving a memory edge before that edge is temporarily blocked."},
+  {"key": "memBlockTtl", "type": "number", "default": 12, "group": "Memory", "unit": "s", "min": 1, "description": "How long a temporarily blocked edge stays out of the route (moved obstacles are re-tested after this)."},
+  {"key": "memGatewayHold", "type": "number", "default": 8, "group": "Memory", "unit": "s", "min": 1, "description": "Seconds the car may sit at a gateway (observed opening leading to an unknown goal) without goal progress before the attempt is marked failed for this goal."},
+  {"key": "memGatewayFailTtl", "type": "number", "default": 60, "group": "Memory", "unit": "s", "min": 1, "description": "How long a failed gateway is not retried for the same goal."},
+  {"key": "memMaxNodes", "type": "integer", "default": 4000, "group": "Memory limits", "min": 100, "description": "Node cap per car; the farthest tile is evicted first (junctions, openings and the active route are kept longest)."},
+  {"key": "memMaxEdges", "type": "integer", "default": 6000, "group": "Memory limits", "min": 100, "description": "Edge cap per car."},
+  {"key": "memMaxBytes", "type": "number", "default": 8388608, "group": "Memory limits", "unit": "B", "min": 100000, "description": "Memory estimate cap per car (graph, index and work data). Default 8 MiB keeps a ~11-car world under the 100 MB route-memory budget."},
+  {"key": "memTile", "type": "number", "default": 16, "group": "Memory limits", "unit": "m", "min": 4, "description": "Tile size of the spatial node index (the eviction unit)."},
+  {"key": "memDebugDraw", "type": "boolean", "default": true, "label": "Draw memory graph", "group": "Debug", "description": "Draw the memory graph, the active memory route and its waypoint (cyan) in the Builder visualize mode."}
+]
+*/
+// AV stack · PLAN / route memory (Arbeitstitel av-route-memory).
+// Per-car, per-loaded-world graph memory of driven lanes and observed openings; Dijkstra over it delivers an OPTIONAL
+// next waypoint to the local route planning. End goal, goal arrival, flee decisions, obstacle avoidance and AEB keep
+// their owners (av-ego, av-motion-planner, av-aeb): this stage only ever sets `av.carrot`, and only when the route
+// planner has no plan on known corridors. Without `memory: true` it returns {} before touching anything (bit-identical
+// off).
+//
+// Graph (state, RAM only for this trip):
+//   nodes: support points on long runs, turn nodes (the junctions of a labyrinth), observed openings (gaps between
+//          walls, confirmed by ray), kind 0/1/3.
+//   edges: simplified drivable path, length, evidence 'driven' (0) / 'seen' (1), temporary block (blkT).
+// Learning: the pose trail is committed at turns / run length; nodes snap together only where the car drove the
+// connection; seen corridors are confirmed vehicle-wide (raycastSpread) up to the sight limit and wall-checked against
+// the static map (av.smap), so two corridors either side of a thin wall never merge. A pose jump (teleport / reset /
+// crash) breaks the trail: no edge is invented across it. Edges upgrade 'seen' -> 'driven' when the car drives them.
+// Routing: Dijkstra, edge cost = length * (1 + memSeenPenalty for seen edges) + memTurnPenalty * heading change at
+// nodes; temporarily blocked edges are excluded. The carrot activates when the route planner has no plan on known
+// corridors (no carrot / partial plan / the plan's path leaves the known corridors) — otherwise the existing planner
+// keeps steering. The route is kept; it is re-planned on a goal change, a blocked edge or a stale route. When the goal
+// is not connected to the graph, the route may end at the best observed opening (drive cost + straight-line estimate);
+// failed gateway attempts are remembered per goal so the same dead end is not retried.
+// Limits: tiles (memTile) are the spatial index and the eviction unit; long straight runs are simplified first,
+// junctions, openings and the active route are kept longest; evicting a tile drops all incident edges. The memory
+// estimate includes the graph, the index and work data; per-car cap memMaxBytes (default 8 MiB) keeps a ~11-car world
+// under the 100 MB route-memory budget.
+// Visualization (Builder visualize mode, Debug group): green driven / light-blue seen / red blocked edges, node ticks
+// at junctions and openings, cyan active memory route + cyan waypoint mast. Lean (<= ~50 lines) so the later stages
+// keep their overlay budget.
+// Diagnostics: watch row `av.mem` (on/off, nodes, edges, KiB, ops, waypoint, cost) in the existing Watch panel.
+// Simulated time only (av.ego.t) — no wall-clock time anywhere.
+function transform(input, dt, params, state, api) {
+  if (params.memory !== true) return {}
+  var av = input.av
+  if (!av || !av.ego) return {}
+  // av-ego's preset table + mazeProfile under this stage's params (binding / scope / stage params win); cached while the sources are the same objects
+  if (av.preset || av.profile) params = state.pmP === params && state.pmB === av.preset && state.pmO === av.profile ? state.pm : ((state.pmP = params), (state.pmB = av.preset), (state.pmO = av.profile), (state.pm = Object.assign({}, av.preset, params, av.profile)))
+  var e = av.ego
+  var now = e.t
+  var g = state.g || (state.g = { nodes: [], edges: [], tiles: {}, bytes: 0 })
+  if (state.node === undefined) state.node = -1
+  var trail = state.trail || (state.trail = [])
+  var pos = input.position
+  var px = pos[0], pz = pos[2]
+  var hdg = Math.atan2(e.fwd[2], e.fwd[0])
+  var vw = av.vehicle && av.vehicle.width ? av.vehicle.width : 4
+  var halfW = vw / 2
+  var out = { planOps: 0 }
+
+  // --- learn ---------------------------------------------------------------
+  if (state.lastT !== undefined) {
+    var dStep = Math.sqrt((px - state.lastX) * (px - state.lastX) + (pz - state.lastZ) * (pz - state.lastZ))
+    var dtNow = now - state.lastT
+    // teleport / reset / crash: a pose jump never becomes an edge
+    if (dStep > Math.max(6, (e.speedF || 0) * dtNow * 4 + 3) || dtNow > 2 || dtNow < 0) {
+      trail.length = 0
+      state.node = -1
+      state.trailLen = 0
+      state.hdgAcc = 0
+      state.lastTrailX = undefined
+    } else {
+      // push a trail point when the car moved >= 0.5 m since the LAST TRAIL POINT (per-tick displacement at
+      // 10-15 m/s is only 0.17-0.25 m: a per-tick threshold would never push)
+      if (state.lastTrailX === undefined) { state.lastTrailX = state.lastX; state.lastTrailZ = state.lastZ }
+      var dTrail = Math.sqrt((px - state.lastTrailX) * (px - state.lastTrailX) + (pz - state.lastTrailZ) * (pz - state.lastTrailZ))
+      if (dTrail >= 0.5) {
+        trail.push([px, pz])
+        state.trailLen = (state.trailLen || 0) + dTrail
+        state.lastTrailX = px
+        state.lastTrailZ = pz
+      }
+      var dh = Math.abs(angDelta(hdg, state.lastHdg))
+      state.hdgAcc = (state.hdgAcc || 0) + dh
+      if (state.hdgAcc >= (params.memTurnThresh != null ? params.memTurnThresh : 0.6)) commitNode(1)
+      else if ((state.trailLen || 0) >= (params.memNodeRun != null ? params.memNodeRun : 24)) commitNode(0)
+    }
+  }
+  state.lastX = px; state.lastZ = pz; state.lastHdg = hdg; state.lastT = now
+
+  // blocked local plan while the memory drives (last frame's local plan, carried by av-ego) -> block evidence
+  if (av.prevBlocked && state.carrotOn) {
+    state.blockAcc = (state.blockAcc || 0) + dt
+    if (state.blockAcc >= (params.memBlockTime != null ? params.memBlockTime : 1)) {
+      state.blockAcc = 0
+      var eb = nearestEdgeTo(px, pz)
+      if (eb >= 0) {
+        g.edges[eb].blkT = now + (params.memBlockTtl != null ? params.memBlockTtl : 12)
+        state.route = null
+      }
+    }
+  } else state.blockAcc = 0
+
+  // opening survey (budgeted: ~12 rays + up to 3 corridor fans, every memSurveyEvery s)
+  if (now - (state.surveyT || -1e9) >= (params.memSurveyEvery != null ? params.memSurveyEvery : 1.5)) {
+    state.surveyT = now
+    survey()
+  }
+
+  // --- route ---------------------------------------------------------------
+  var tgt = input.target && input.target.pose && input.target.pose.position
+  if (!tgt || av.escape || av.override) {
+    state.carrotOn = false
+    state.route = null
+  } else {
+    routeStep()
+  }
+
+  // --- diagnostics + viz -----------------------------------------------------
+  api.watch('av.mem', watchText())
+  if (params.memDebugDraw !== false) draw()
+  return {}
+
+  function angDelta(a, b) {
+    var d = a - b
+    while (d > Math.PI) d -= 2 * Math.PI
+    while (d < -Math.PI) d += 2 * Math.PI
+    return d
+  }
+
+  function tileKey(x, z) {
+    var t = params.memTile != null ? params.memTile : 16
+    return Math.floor(x / t) + ',' + Math.floor(z / t)
+  }
+
+  function nearestNode(x, z, r) {
+    var t = params.memTile != null ? params.memTile : 16
+    var tx = Math.floor(x / t), tz = Math.floor(z / t)
+    var best = -1, bestD = r * r
+    for (var ix = tx - 1; ix <= tx + 1; ix++) {
+      for (var iz = tz - 1; iz <= tz + 1; iz++) {
+        var bucket = g.tiles[ix + ',' + iz]
+        if (!bucket) continue
+        for (var i = 0; i < bucket.length; i++) {
+          var n = g.nodes[bucket[i]]
+          if (!n) continue
+          var dx = n.x - x, dz = n.z - z, d2 = dx * dx + dz * dz
+          if (d2 <= bestD) { bestD = d2; best = bucket[i] }
+        }
+      }
+    }
+    return best
+  }
+
+  function addNode(x, z, kind, t) {
+    var idx = g.nodes.length
+    g.nodes.push({ x: x, z: z, kind: kind, t: t })
+    var k = tileKey(x, z)
+    ;(g.tiles[k] || (g.tiles[k] = [])).push(idx)
+    g.bytes += 96
+    return idx
+  }
+
+  function edgeBetween(a, b) {
+    for (var i = 0; i < g.edges.length; i++) {
+      var ed = g.edges[i]
+      if ((ed.a === a && ed.b === b) || (ed.a === b && ed.b === a)) return ed
+    }
+    return null
+  }
+
+  function pathLen(pts) {
+    var L = 0
+    for (var i = 1; i < pts.length; i++) L += Math.sqrt((pts[i][0] - pts[i - 1][0]) * (pts[i][0] - pts[i - 1][0]) + (pts[i][1] - pts[i - 1][1]) * (pts[i][1] - pts[i - 1][1]))
+    return L
+  }
+
+  // pts ordered from a to b; evidence 0 = driven, 1 = seen
+  function addEdge(a, b, pts, ev) {
+    var ex = edgeBetween(a, b)
+    var L = pathLen(pts)
+    if (ex) {
+      if (ex.ev === 1 && ev === 0) { // the car drove it: ground truth replaces the seen corridor
+        g.bytes += 24 * (pts.length - ex.pts.length)
+        ex.pts = pts
+        ex.len = L
+        ex.ev = 0
+      }
+      return ex
+    }
+    var ordered = g.nodes[a].x === pts[0][0] && g.nodes[a].z === pts[0][1] ? pts : pts.slice().reverse()
+    g.edges.push({ a: a < b ? a : b, b: a < b ? b : a, pts: ordered, len: L, ev: ev, blkT: -1 })
+    g.bytes += 128 + 24 * pts.length
+    return g.edges[g.edges.length - 1]
+  }
+
+  function dropFromTile(nodeIdx) {
+    var n = g.nodes[nodeIdx]
+    if (!n) return
+    var bucket = g.tiles[tileKey(n.x, n.z)]
+    if (bucket) {
+      var i = bucket.indexOf(nodeIdx)
+      if (i >= 0) bucket.splice(i, 1)
+    }
+  }
+
+  // simplify long straight runs: a support node with exactly two incident edges and no real bend dissolves into one edge
+  function simplifyAt(nodeIdx) {
+    var n = g.nodes[nodeIdx]
+    if (!n || n.kind !== 0) return
+    var inc = []
+    for (var i = 0; i < g.edges.length && inc.length <= 2; i++) {
+      var ed = g.edges[i]
+      if (ed.a === nodeIdx || ed.b === nodeIdx) inc.push(ed)
+    }
+    if (inc.length !== 2) return
+    var e1 = inc[0], e2 = inc[1]
+    var a = e1.a === nodeIdx ? e1.b : e1.a
+    var c = e2.a === nodeIdx ? e2.b : e2.a
+    var ptsA = e1.a === nodeIdx ? e1.pts : e1.pts.slice().reverse()
+    var ptsC = e2.a === nodeIdx ? e2.pts : e2.pts.slice().reverse()
+    var pA = ptsA[0], pC = ptsC[ptsC.length - 1]
+    var dx = pC[0] - pA[0], dz = pC[1] - pA[1]
+    var L2 = dx * dx + dz * dz
+    if (L2 < 1) return
+    var tt = ((n.x - pA[0]) * dx + (n.z - pA[1]) * dz) / L2
+    var cx = pA[0] + dx * Math.max(0, Math.min(1, tt)), cz = pA[1] + dz * Math.max(0, Math.min(1, tt))
+    if (Math.sqrt((n.x - cx) * (n.x - cx) + (n.z - cz) * (n.z - cz)) > 0.5) return
+    // do not dissolve the active route's nodes
+    if (state.route && state.route.nodes && state.route.nodes.indexOf(nodeIdx) >= 0) return
+    var pts = ptsA.slice(0, -1).concat(ptsC)
+    g.bytes -= 128 + 24 * ptsA.length + 128 + 24 * ptsC.length + 96
+    g.edges.splice(g.edges.indexOf(e1), 1)
+    g.edges.splice(g.edges.indexOf(e2), 1)
+    g.nodes[nodeIdx] = null
+    dropFromTile(nodeIdx)
+    addEdge(a, c, pts, e1.ev === 0 || e2.ev === 0 ? 0 : 1)
+    if (state.node === nodeIdx) state.node = a
+  }
+
+  // commit the current trail at the car pose as a node (kind 0 support, 1 turn, 2 junction)
+  function commitNode(kind) {
+    var p = trail.length ? trail[trail.length - 1] : [px, pz]
+    var snap = nearestNode(p[0], p[1], params.memNodeMerge != null ? params.memNodeMerge : 4)
+    if (snap >= 0 && snap !== state.node && (state.trailLen || 0) >= 0.5) {
+      // spatially close counts as connected ONLY with a proven drivable link: the drive proves trail -> p, but the
+      // last hop p -> node (up to memNodeMerge) must be wall-free, or two corridors either side of a thin wall merge
+      var grid0 = wallGrid()
+      var np = g.nodes[snap]
+      if (np && !segmentFree(grid0, p[0], p[1], np.x, np.z, halfW + 0.5)) snap = -1
+    }
+    if (snap >= 0) {
+      // the car drove the connection: a drivable link is proven, nodes may merge
+      if (state.node >= 0 && state.node !== snap && (state.trailLen || 0) > 0.5) {
+        var full = [[g.nodes[state.node].x, g.nodes[state.node].z]].concat(trail.slice(0, -1)).concat([p])
+        addEdge(state.node, snap, full, 0)
+      }
+      state.node = snap
+      state.trailLen = 0
+      state.hdgAcc = 0
+      trail.length = 0
+      trail.push(p)
+      return snap
+    }
+    var idx = addNode(p[0], p[1], kind, now)
+    if (state.node >= 0 && (state.trailLen || 0) > 0.5) {
+      var full2 = [[g.nodes[state.node].x, g.nodes[state.node].z]].concat(trail.slice(0, -1)).concat([p])
+      addEdge(state.node, idx, full2, 0)
+      simplifyAt(state.node)
+    }
+    state.node = idx
+    state.trailLen = 0
+    state.hdgAcc = 0
+    trail.length = 0
+    trail.push(p)
+    enforceCaps()
+    return idx
+  }
+
+  // wall cells of the persistent static map on a 2 m grid, rebuilt when the map version moves
+  function wallGrid() {
+    var smap = av.smap || av.prevSmap
+    if (!smap || !smap.list) return null
+    if (state.wall && state.wallVer === smap.ver) return state.wall
+    var grid = {}
+    var list = smap.list
+    for (var i = 0; i < list.length; i++) {
+      var k = Math.floor(list[i][0] / 2) + ',' + Math.floor(list[i][1] / 2)
+      grid[k] = 1
+    }
+    state.wall = grid
+    state.wallVer = smap.ver
+    return grid
+  }
+
+  function segmentFree(grid, x1, z1, x2, z2, half) {
+    if (!grid) return true
+    var d = Math.sqrt((x2 - x1) * (x2 - x1) + (z2 - z1) * (z2 - z1))
+    var steps = Math.max(1, Math.ceil(d))
+    for (var i = 0; i <= steps; i++) {
+      var x = x1 + ((x2 - x1) * i) / steps, z = z1 + ((z2 - z1) * i) / steps
+      var cx = Math.floor(x / 2), cz = Math.floor(z / 2)
+      for (var ix = cx - 1; ix <= cx + 1; ix++) {
+        for (var iz = cz - 1; iz <= cz + 1; iz++) {
+          if (!grid[ix + ',' + iz]) continue
+          var wx = ix * 2 + 1, wz = iz * 2 + 1
+          var dx = wx - x, dz = wz - z
+          if (dx * dx + dz * dz <= (half + 1) * (half + 1)) return false
+        }
+      }
+    }
+    return true
+  }
+
+  // observe openings: free rays flanked by blocked neighbours, vehicle-wide corridor confirmed, wall-checked to the current node
+  function survey() {
+    var grid = wallGrid()
+    var rays = 12
+    var openMin = params.memOpenMin != null ? params.memOpenMin : 14
+    var sightMax = params.memSightMax != null ? params.memSightMax : 60
+    var reach = []
+    for (var k = 0; k < rays; k++) {
+      var a = hdg + (k * 2 * Math.PI) / rays
+      var dx = Math.cos(a), dz = Math.sin(a)
+      var rr = api.raycast([px + dx * 2.5, pos[1] + 0.5, pz + dz * 2.5], [dx, 0, dz], sightMax + 2)
+      reach.push(rr.hit ? rr.distance : sightMax + 2)
+    }
+    var cands = []
+    for (var c = 0; c < rays && cands.length < 3; c++) {
+      var prevR = reach[(c + rays - 1) % rays], nextR = reach[(c + 1) % rays]
+      if (reach[c] >= openMin && (prevR < openMin * 0.8 || nextR < openMin * 0.8)) cands.push(c)
+    }
+    for (var ci = 0; ci < cands.length; ci++) {
+      var ang = hdg + (cands[ci] * 2 * Math.PI) / rays
+      var dir = [Math.cos(ang), 0, Math.sin(ang)]
+      var far = Math.min(reach[cands[ci]], (params.memSightMax != null ? params.memSightMax : 60) + 2)
+      var spread = api.raycastSpread([px + dir[0] * 2.5, pos[1] + 0.5, pz + dir[2] * 2.5], dir, far + 2, vw + 1.0, 3)
+      var corridor = spread.hit ? spread.distance - 1.5 : far
+      if (corridor < openMin) continue
+      var ox = px + dir[0] * Math.min(corridor, params.memSightMax != null ? params.memSightMax : 60)
+      var oz = pz + dir[2] * Math.min(corridor, params.memSightMax != null ? params.memSightMax : 60)
+      if (state.node < 0) continue
+      var nx = g.nodes[state.node]
+      if (!segmentFree(grid, nx.x, nx.z, ox, oz, halfW + 0.5)) {
+        // the line from the last node clips a wall: commit the trail first (the car pose is where the ray was cast)
+        // and connect from there; if even the pose -> opening line is walled (stale ray), skip
+        commitNode(0)
+        if (state.node < 0) continue
+        nx = g.nodes[state.node]
+        if (!segmentFree(grid, nx.x, nx.z, ox, oz, halfW + 0.5)) continue
+      }
+      var snap = nearestNode(ox, oz, params.memNodeMerge != null ? params.memNodeMerge : 4)
+      var target = snap >= 0 ? snap : addNode(ox, oz, 3, now)
+      if (target !== state.node) {
+        var existing = edgeBetween(state.node, target)
+        if (!existing || existing.ev === 1) addEdge(state.node, target, [[nx.x, nx.z], [ox, oz]], 1)
+      }
+      enforceCaps()
+    }
+  }
+
+  function nearestNodeDist(x, z) {
+    var n = nearestNode(x, z, params.memCorridorR != null ? params.memCorridorR : 12)
+    if (n < 0) return 1e9
+    var nd = g.nodes[n]
+    return Math.sqrt((nd.x - x) * (nd.x - x) + (nd.z - z) * (nd.z - z))
+  }
+
+  // dijkstra over the sparse graph (heap array, linear extract on small graphs); node chain or null
+  function shortestPath(fromNode, toNode) {
+    var n = g.nodes.length
+    var dist = new Array(n), prev = new Array(n), done = new Array(n)
+    for (var i = 0; i < n; i++) { dist[i] = Infinity; prev[i] = -1; done[i] = false }
+    dist[fromNode] = 0
+    var heap = [fromNode], ops = 0
+    while (heap.length) {
+      // pop the smallest dist (small graphs: linear extract keeps this allocation-free)
+      var u = -1, bu = Infinity, ui = -1
+      for (var h = 0; h < heap.length; h++) if (dist[heap[h]] < bu) { bu = dist[heap[h]]; u = heap[h]; ui = h }
+      heap[ui] = heap[heap.length - 1]; heap.pop()
+      if (done[u]) continue
+      done[u] = true
+      if (u === toNode) break
+      for (var ei = 0; ei < g.edges.length; ei++) {
+        var ed = g.edges[ei]
+        if (ed.blkT > now) continue
+        var v = -1, outDir = null
+        if (ed.a === u) { v = ed.b; outDir = [g.nodes[ed.b].x - g.nodes[ed.a].x, g.nodes[ed.b].z - g.nodes[ed.a].z] }
+        else if (ed.b === u) { v = ed.a; outDir = [g.nodes[ed.a].x - g.nodes[ed.b].x, g.nodes[ed.a].z - g.nodes[ed.b].z] }
+        if (v < 0 || g.nodes[v] == null || done[v]) continue
+        var turn = 0
+        if (prev[u] >= 0) {
+          var inDir = [g.nodes[u].x - g.nodes[prev[u]].x, g.nodes[u].z - g.nodes[prev[u]].z]
+          turn = Math.abs(angDelta(Math.atan2(inDir[1], inDir[0]), Math.atan2(outDir[1], outDir[0])))
+        }
+        var w = ed.len * (ed.ev === 1 ? 1 + (params.memSeenPenalty != null ? params.memSeenPenalty : 1) : 1) + turn * (params.memTurnPenalty != null ? params.memTurnPenalty : 6)
+        ops++
+        if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; prev[v] = u; heap.push(v) }
+      }
+    }
+    if (!isFinite(dist[toNode])) return null
+    var chain = []
+    for (var c = toNode; c >= 0; c = prev[c]) chain.push(c)
+    chain.reverse()
+    out.planOps += ops
+    return { nodes: chain, cost: dist[toNode] }
+  }
+
+  function connectGoalToGraph(gx, gz, grid) {
+    // the goal joins the graph only over a verified connection (wall-free corridor on the static map)
+    var cand = nearestNode(gx, gz, params.memCorridorR != null ? params.memCorridorR : 12)
+    if (cand >= 0 && segmentFree(grid, gx, gz, g.nodes[cand].x, g.nodes[cand].z, halfW + 0.5)) return cand
+    return -1
+  }
+
+  function nearestEdgeTo(x, z) {
+    var best = -1, bestD = 1e18
+    for (var i = 0; i < g.edges.length; i++) {
+      var ed = g.edges[i]
+      var mx = (g.nodes[ed.a].x + g.nodes[ed.b].x) / 2 - x, mz = (g.nodes[ed.a].z + g.nodes[ed.b].z) / 2 - z
+      var d2 = mx * mx + mz * mz
+      if (d2 < bestD) { bestD = d2; best = i }
+    }
+    return best
+  }
+
+  function countNodes() {
+    var c = 0
+    for (var i = 0; i < g.nodes.length; i++) if (g.nodes[i]) c++
+    return c
+  }
+
+  function enforceCaps() {
+    var maxN = params.memMaxNodes != null ? params.memMaxNodes : 4000
+    var maxE = params.memMaxEdges != null ? params.memMaxEdges : 6000
+    var maxB = params.memMaxBytes != null ? params.memMaxBytes : 8388608
+    var guard = 0
+    while ((countNodes() > maxN || g.edges.length > maxE || g.bytes > maxB) && guard++ < 8) {
+      var keep = {}
+      if (state.route && state.route.nodes) for (var ri = 0; ri < state.route.nodes.length; ri++) keep[state.route.nodes[ri]] = 1
+      if (state.node >= 0) keep[state.node] = 1
+      var t = params.memTile != null ? params.memTile : 16
+      var bestKey = null, bestD = -1
+      for (var key in g.tiles) {
+        if (!g.tiles[key] || !g.tiles[key].length) continue
+        var parts = key.split(',')
+        var cx = (Number(parts[0]) + 0.5) * t, cz = (Number(parts[1]) + 0.5) * t
+        var bad = false
+        for (var bi = 0; bi < g.tiles[key].length && !bad; bi++) if (keep[g.tiles[key][bi]]) bad = true
+        if (bad) continue
+        var d2 = (cx - px) * (cx - px) + (cz - pz) * (cz - pz)
+        if (d2 > bestD) { bestD = d2; bestKey = key }
+      }
+      if (bestKey === null) return
+      var bucket = g.tiles[bestKey]
+      for (var di = 0; di < bucket.length; di++) {
+        g.nodes[bucket[di]] = null
+        g.bytes -= 96
+      }
+      for (var ei = g.edges.length - 1; ei >= 0; ei--) {
+        var edg = g.edges[ei]
+        if (g.nodes[edg.a] == null || g.nodes[edg.b] == null) {
+          g.bytes -= 128 + 24 * edg.pts.length
+          g.edges.splice(ei, 1)
+        }
+      }
+      delete g.tiles[bestKey]
+      if (state.route && state.route.nodes) {
+        for (var ri2 = 0; ri2 < state.route.nodes.length; ri2++) {
+          if (g.nodes[state.route.nodes[ri2]] == null) { state.route = null; break }
+        }
+      }
+    }
+  }
+
+  function routeStep() {
+    var grid = wallGrid()
+    var goalKey = Math.floor(tgt[0] / 4) + ',' + Math.floor(tgt[2] / 4)
+    var fails = state.fails || (state.fails = {})
+    var route = state.route
+    var stale = !route || route.goalKey !== goalKey || g.edges.length !== route.edgeN || now - route.t > 10
+    if (stale) {
+      var carNode = state.node
+      if (carNode < 0 || g.nodes[carNode] == null) {
+        var nearCar = nearestNode(px, pz, (params.memCorridorR != null ? params.memCorridorR : 12) / 2)
+        if (nearCar >= 0 && segmentFree(grid, px, pz, g.nodes[nearCar].x, g.nodes[nearCar].z, halfW + 0.5)) carNode = nearCar
+      }
+      if (carNode < 0 || g.nodes[carNode] == null) { state.route = null; state.carrotOn = false; return }
+      var goalNode = connectGoalToGraph(tgt[0], tgt[2], grid)
+      var gateway = false
+      if (goalNode < 0) {
+        // goal in unknown space: route to the best reachable observed opening (drive cost + straight-line estimate)
+        var best = -1, bestScore = Infinity, bestPath = null
+        for (var i = 0; i < g.nodes.length; i++) {
+          var nn = g.nodes[i]
+          if (!nn || nn.kind !== 3) continue
+          if (fails[goalKey + ':' + i] > now) continue
+          var res = shortestPath(carNode, i)
+          if (!res) continue
+          var est = Math.sqrt((nn.x - tgt[0]) * (nn.x - tgt[0]) + (nn.z - tgt[2]) * (nn.z - tgt[2]))
+          var score = res.cost + est
+          if (score < bestScore) { bestScore = score; best = i; bestPath = res }
+        }
+        if (best < 0) { state.route = null; state.carrotOn = false; return }
+        route = { goalKey: goalKey, nodes: bestPath.nodes, cost: bestScore, gateway: true, edgeN: g.edges.length, t: now, gnode: best }
+        state.route = route
+      } else {
+        var res2 = shortestPath(carNode, goalNode)
+        if (!res2) { state.route = null; state.carrotOn = false; return }
+        route = { goalKey: goalKey, nodes: res2.nodes, cost: res2.cost, gateway: false, edgeN: g.edges.length, t: now }
+        state.route = route
+      }
+    }
+    // gateway progress guard: sitting at the gateway without goal progress is a failed attempt for this goal
+    if (route.gateway) {
+      var gn = g.nodes[route.gnode]
+      var dg = Math.sqrt((gn.x - px) * (gn.x - px) + (gn.z - pz) * (gn.z - pz))
+      if (dg < 10 && now - route.t > (params.memGatewayHold != null ? params.memGatewayHold : 8)) {
+        fails[goalKey + ':' + route.gnode] = now + (params.memGatewayFailTtl != null ? params.memGatewayFailTtl : 60)
+        state.route = null
+        state.carrotOn = false
+        return
+      }
+    }
+    // route polyline from the car pose along the trail back to the node chain
+    var path = [[px, pz]]
+    for (var ti = trail.length - 1; ti >= 0; ti--) path.push(trail[ti])
+    for (var ni = 1; ni < route.nodes.length; ni++) {
+      var ed2 = edgeBetween(route.nodes[ni - 1], route.nodes[ni])
+      if (!ed2) { state.route = null; state.carrotOn = false; return } // edge evicted / lost
+      var pts = ed2.pts
+      var fwdDir = g.nodes[route.nodes[ni - 1]].x === pts[0][0] && g.nodes[route.nodes[ni - 1]].z === pts[0][1]
+      var seq = fwdDir ? pts : pts.slice().reverse()
+      for (var pi = 1; pi < seq.length; pi++) path.push(seq[pi])
+    }
+    // carrot: memLead ahead along the path, stopping before sharp corners
+    var lead = params.memLead != null ? params.memLead : 18
+    var acc = 0, carrot = path[path.length - 1]
+    for (var wi = 1; wi < path.length; wi++) {
+      var sx = path[wi][0] - path[wi - 1][0], sz = path[wi][1] - path[wi - 1][1]
+      var segL = Math.sqrt(sx * sx + sz * sz)
+      if (segL <= 0) continue
+      if (wi > 1) {
+        var hx = path[wi - 1][0] - path[wi - 2][0], hz = path[wi - 1][1] - path[wi - 2][1]
+        var hl = Math.sqrt(hx * hx + hz * hz)
+        if (hl > 0 && (sx * hx + sz * hz) / (segL * hl) < 0.65) break // corner > ~49 deg: stop here
+      }
+      if (acc + segL >= lead) {
+        var r = (lead - acc) / segL
+        carrot = [path[wi - 1][0] + sx * r, path[wi - 1][1] + sz * r]
+        break
+      }
+      acc += segL
+      carrot = path[wi]
+    }
+    var remain = pathLen(path)
+    var active = remain > lead + 10 && !av.override
+    if (active) {
+      // take over only when the route planner has no plan on known corridors
+      var offMap = 0, samples = 0
+      if (av.routePath && av.routePath.length > 1) {
+        var stride = Math.max(1, Math.ceil(av.routePath.length / 40))
+        for (var si = 0; si < av.routePath.length; si += stride) {
+          samples++
+          if (nearestNodeDist(av.routePath[si][0], av.routePath[si][1]) > (params.memCorridorR != null ? params.memCorridorR : 12)) offMap++
+        }
+      }
+      var plannerReach = !!(av.route && av.route.reached !== false)
+      var activate = !av.carrot || plannerReach === false || av.goalBad === true || (samples > 0 && offMap / samples > (params.memOffMapShare != null ? params.memOffMapShare : 0.4))
+      if (activate) {
+        state.carrotOn = true
+        av.carrot = [carrot[0], carrot[1]]
+        av.mem = { on: 1, nodes: countNodes(), edges: g.edges.length, kb: Math.round(g.bytes / 1024), ops: out.planOps, wp: [Math.round(carrot[0] * 10) / 10, Math.round(carrot[1] * 10) / 10], cost: Math.round(route.cost), gateway: route.gateway ? 1 : 0 }
+        av.memRoute = path
+        return
+      }
+    }
+    state.carrotOn = false
+    av.mem = { on: 0, nodes: countNodes(), edges: g.edges.length, kb: Math.round(g.bytes / 1024), ops: out.planOps }
+    av.memRoute = null
+  }
+
+  function watchText() {
+    var nn = countNodes(), ne = g.edges.length, kb = Math.round(g.bytes / 1024)
+    if (state.carrotOn && state.route) {
+      var wp = av.mem && av.mem.wp ? av.mem.wp : null
+      return 'on n' + nn + ' e' + ne + ' ' + kb + 'kb' + (wp ? ' wp(' + wp[0] + ',' + wp[1] + ')' : '') + ' c' + (state.route.cost | 0) + (state.route.gateway ? ' gw' : '')
+    }
+    return 'off n' + nn + ' e' + ne + ' ' + kb + 'kb'
+  }
+
+  // Builder visualize mode: cyan memory route + waypoint mast, green driven / light-blue seen / red blocked edges,
+  // node ticks at junctions and openings (<= ~50 lines so the later stages keep their overlay budget)
+  function draw() {
+    var y = pos[1]
+    var CY = '#00e5ff'
+    if (state.carrotOn && av.memRoute && av.memRoute.length > 1) {
+      var path = av.memRoute
+      var maxSeg = 24
+      var step = Math.max(1, Math.ceil((path.length - 1) / maxSeg))
+      var prev = path[0]
+      for (var i = step; i < path.length + step - 1; i += step) {
+        var cp = path[Math.min(i, path.length - 1)]
+        api.visualizeLine([prev[0], y + 0.7, prev[1]], [cp[0], y + 0.7, cp[1]], CY)
+        prev = cp
+      }
+    }
+    if (state.carrotOn && av.carrot) {
+      api.visualizeLine([av.carrot[0], y - 0.5, av.carrot[1]], [av.carrot[0], y + 10, av.carrot[1]], CY)
+      api.visualizeLine([av.carrot[0] - 1.5, y + 0.4, av.carrot[1]], [av.carrot[0], y + 0.4, av.carrot[1] + 1.5], CY)
+      api.visualizeLine([av.carrot[0], y + 0.4, av.carrot[1] + 1.5], [av.carrot[0] + 1.5, y + 0.4, av.carrot[1]], CY)
+      api.visualizeLine([av.carrot[0] + 1.5, y + 0.4, av.carrot[1]], [av.carrot[0], y + 0.4, av.carrot[1] - 1.5], CY)
+      api.visualizeLine([av.carrot[0], y + 0.4, av.carrot[1] - 1.5], [av.carrot[0] - 1.5, y + 0.4, av.carrot[1]], CY)
+    }
+    // nearest edges as a->b lines, coloured by evidence / block
+    var cand = []
+    for (var ei = 0; ei < g.edges.length; ei++) {
+      var ed = g.edges[ei]
+      var na = g.nodes[ed.a], nb = g.nodes[ed.b]
+      if (!na || !nb) continue
+      var mx = (na.x + nb.x) / 2 - px, mz = (na.z + nb.z) / 2 - pz
+      cand.push([mx * mx + mz * mz, ei])
+    }
+    cand.sort(function (a, b) { return a[0] - b[0] })
+    var maxEdgeLines = 12
+    for (var di = 0; di < cand.length && di < maxEdgeLines; di++) {
+      var e2 = g.edges[cand[di][1]]
+      var a2 = g.nodes[e2.a], b2 = g.nodes[e2.b]
+      var col = e2.blkT > now ? '#ff1744' : e2.ev === 1 ? '#40c4ff' : '#00e676'
+      api.visualizeLine([a2.x, y + 0.6, a2.z], [b2.x, y + 0.6, b2.z], col)
+    }
+    // node ticks: junctions / openings only, nearest 8
+    var nodesCand = []
+    for (var ni = 0; ni < g.nodes.length; ni++) {
+      var n2 = g.nodes[ni2 = ni]
+      if (!n2 || n2.kind === 0) continue
+      var dx2 = n2.x - px, dz2 = n2.z - pz
+      nodesCand.push([dx2 * dx2 + dz2 * dz2, ni2])
+    }
+    nodesCand.sort(function (a, b) { return a[0] - b[0] })
+    for (var di2 = 0; di2 < nodesCand.length && di2 < 8; di2++) {
+      var n3 = g.nodes[nodesCand[di2][1]]
+      api.visualizeLine([n3.x, y + 0.5, n3.z], [n3.x, y + 5, n3.z], n3.kind === 3 ? '#40c4ff' : '#e0e0e0')
+    }
+  }
+}

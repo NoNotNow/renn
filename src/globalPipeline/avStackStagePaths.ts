@@ -16,6 +16,7 @@ export const AV_STACK_STAGE_FILES = {
   perception: 'av-perception.js',
   waypointViz: 'av-waypoint-viz.js',
   routePlanner: 'av-route-planner.js',
+  routeMemory: 'av-route-memory.js',
   motionPlanner: 'av-motion-planner.js',
   speedPlanner: 'av-speed-planner.js',
   neural: 'av-neural.js',

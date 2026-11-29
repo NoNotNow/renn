@@ -42,6 +42,7 @@ const STAGE_META: Record<FixtureStage, { id: string; name: string; priority: num
   perception: { id: 'av_perception', name: 'AV Perception', priority: 3 },
   waypointViz: { id: 'av_waypoint_viz', name: 'AV Waypoint overlay', priority: 3.1 },
   routePlanner: { id: 'av_route_planner', name: 'AV Route planner', priority: 3.8 },
+  routeMemory: { id: 'av_route_memory', name: 'AV Route memory', priority: 3.9 },
   motionPlanner: { id: 'av_motion_planner', name: 'AV Motion planner', priority: 4 },
   speedPlanner: { id: 'av_speed_planner', name: 'AV Speed planner', priority: 4.5 },
   supervisor: { id: 'av_supervisor', name: 'AV Supervisor', priority: 4.6 },
@@ -149,7 +150,7 @@ export function applyAvStack(world: RennWorld, options: AvStackOptions = {}): Re
   const pipes: Record<string, TransformerPipe> = {
     av_sense: pipe('av_sense', [st('av_ego'), st('av_perception'), st('av_waypoint_viz')]),
     av_plan_local: pipe('av_plan_local', [st('av_motion_planner'), st('av_speed_planner')]),
-    av_plan_route: pipe('av_plan_route', [st('av_route_planner')]),
+    av_plan_route: pipe('av_plan_route', [st('av_route_planner'), st('av_route_memory')]),
     av_plan: pipe('av_plan', [sub('av_plan_route'), sub('av_plan_local'), st('av_supervisor')]),
     av_control: pipe('av_control', [st('av_control_lateral'), st('av_control_longitudinal')]),
     av_safety: pipe('av_safety', [st('av_aeb')]),
@@ -184,7 +185,7 @@ export function applyAvStack(world: RennWorld, options: AvStackOptions = {}): Re
     ...(Object.keys(scopeParams).length ? { scopeParams } : {}),
   }
 
-  const flat = [...(options.manualInput ? ['av_input'] : []), missionId, 'av_ego', 'av_perception', 'av_waypoint_viz', 'av_route_planner', 'av_motion_planner', 'av_speed_planner', 'av_supervisor', 'av_control_lateral', 'av_control_longitudinal', 'av_aeb', 'tf_car'].filter(
+  const flat = [...(options.manualInput ? ['av_input'] : []), missionId, 'av_ego', 'av_perception', 'av_waypoint_viz', 'av_route_planner', 'av_route_memory', 'av_motion_planner', 'av_speed_planner', 'av_supervisor', 'av_control_lateral', 'av_control_longitudinal', 'av_aeb', 'tf_car'].filter(
     (id) => transformers[id]?.enabled !== false,
   )
   return {

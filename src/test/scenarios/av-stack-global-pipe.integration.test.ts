@@ -50,7 +50,7 @@ describe('AV stack as a shipped global pipe', () => {
       expect(world.transformerPipes?.[id], id).toBeDefined()
     }
     // 12 AV stages + the neural drive stage (appended last in the control pipe) + the manual-override input stage (first in the autopilot pipe)
-    expect(Object.keys(world.transformers ?? {}).length).toBe(14)
+    expect(Object.keys(world.transformers ?? {}).length).toBe(15)
   })
 
   it('the autopilot pipe alone has no mission and no actuator (bring your own)', () => {
