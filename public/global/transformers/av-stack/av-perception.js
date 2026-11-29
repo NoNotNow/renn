@@ -54,7 +54,13 @@
   {"key": "sweepRange", "type": "number", "default": 45, "group": "Sensing", "unit": "m", "min": 0, "advanced": true},
   {"key": "sweepStepDeg", "type": "number", "default": 10, "group": "Sensing", "unit": "°", "min": 0, "advanced": true},
   {"key": "threatIds", "type": "json", "label": "Threat entity ids", "group": "Evasion", "description": "Entity ids of bodies to track and evade (e.g. pursuers).", "advanced": true},
-  {"key": "tickEvery", "type": "number", "default": 1, "min": 1, "step": 1, "description": "Engine feature: this stage runs only every N-th frame (accumulated dt); 1 = every frame. Never use it on controllers.", "label": "Run every N-th frame", "group": "Performance", "advanced": true}
+  {"key": "tickEvery", "type": "number", "default": 1, "min": 1, "step": 1, "description": "Engine feature: this stage runs only every N-th frame (accumulated dt); 1 = every frame. Never use it on controllers.", "label": "Run every N-th frame", "group": "Performance", "advanced": true},
+  {"key": "occGrid", "type": "boolean", "default": true, "label": "Occupancy grid (free / occupied / unknown)", "group": "Occupancy", "description": "Keep a tri-state cell grid of what the rays prove: free (seen through), driven (the hull passed), occupied (a hit, static bodies permanent) and unknown (never observed). Published as av.map; consumers read it read-only. Off = nothing is stored and no av.map is written."},
+  {"key": "occCell", "type": "number", "default": 0.5, "group": "Occupancy", "unit": "m", "min": 0.25, "advanced": true, "description": "Grid cell size. 0.5 m resolves door widths and lane width; 1 m is four times cheaper."},
+  {"key": "occTile", "type": "number", "default": 16, "group": "Occupancy", "min": 4, "step": 1, "advanced": true, "description": "Cells per tile edge (tiles are the eviction unit; 16 x 16 cells)."},
+  {"key": "occRange", "type": "number", "default": 45, "group": "Occupancy", "unit": "m", "min": 0, "advanced": true, "description": "Free evidence is written up to this distance along each ray (matches memClearRange; beyond it the area stays unknown)."},
+  {"key": "occCells", "type": "number", "default": 600000, "group": "Occupancy", "min": 10000, "step": 1000, "advanced": true, "description": "Cell budget per car. Beyond it the tiles farthest from the car are dropped first (0.5 m cells: ~0.6 MB)."},
+  {"key": "occDynTtl", "type": "number", "default": 2, "group": "Occupancy", "unit": "s", "min": 0, "advanced": true, "description": "A cell blocked by a dynamic body decays back to free after this long without a fresh hit (matches dynTtl). Static bodies stay occupied forever."}
 ]
 */
 // AV stack · SENSE / perception.
@@ -81,6 +87,161 @@
 // Economy (budget 'eco'): while the motion planner is fixated on a free, visible goal (av.prevFix, see av-motion-planner.js) the dense cone is a narrow one
 // (fixConeDeg 24, fwdStepDeg 3) around the aim direction, sides every ecoSideEvery 6th frame, the coarse 360 sweep every ecoSweepEvery 20th frame, extra ray planes every 2nd frame.
 // params: drivableArea [xmin, xmax, zmin, zmax] (virtual walls at the edge), edgeStep, rayCount, fovDeg, sensorRange, memoryTtl, memoryCell, vehicleWidth, vehicleLength
+// ---------------------------------------------------------------------------------------------------------------------
+// Occupancy grid — tri-state area memory (occupancy memory). Pure helpers, no api calls, so they are unit-testable on
+// their own. Cell states: 0 unknown | 1 free (a ray passed through) | 2 free + driven (the hull passed)
+// | 3 occupied by a static body (permanent) | 4 occupied by a dynamic body (decays to free after occDynTtl).
+// Precedence: static occupied wins over everything; driven wins over seen; dynamic occupied is overwritten as soon as
+// a ray proves the cell free (a car that drove on leaves no ghost). Tiles (occTile^2 cells) are the eviction unit.
+// Storage lives in state.og (non-enumerable: scene dumps / state clones skip it) and is published read-only as
+// av.map = { ver, cell, tile, tiles, cells, free, occ, bytes }. Tile record { a: Uint8Array, t: last touch, x, z }.
+var OCC_UNKNOWN = 0
+var OCC_FREE = 1
+var OCC_DRIVEN = 2
+var OCC_OCC = 3
+var OCC_DYN = 4
+
+function occStore(state, cell, tile) {
+  var g = state.og
+  if (g && g.cell === cell && g.tile === tile) return g
+  g = { cell: cell, tile: tile, tiles: new Map(), ver: 0, cells: 0, bytes: 0, n: [0, 0, 0, 0, 0] }
+  Object.defineProperty(state, 'og', { value: g, writable: true, enumerable: false, configurable: true })
+  return g
+}
+
+/** Tile record for world (x, z), created on demand. A stale tile first decays its dynamic blockers back to free. */
+function occTileAt(g, x, z, create, now, ttl) {
+  var span = g.cell * g.tile
+  var tx = Math.floor(x / span)
+  var tz = Math.floor(z / span)
+  var key = tx + ',' + tz
+  var t = g.tiles.get(key)
+  if (!t) {
+    if (!create) return null
+    t = { a: new Uint8Array(g.tile * g.tile), t: now, x: tx, z: tz }
+    g.tiles.set(key, t)
+    g.cells += t.a.length
+    g.bytes += t.a.length + 64
+    g.n[OCC_UNKNOWN] += t.a.length
+    return t
+  }
+  if (now - t.t > ttl) {
+    var a = t.a
+    for (var i = 0; i < a.length; i++) if (a[i] === OCC_DYN) { a[i] = OCC_FREE; g.n[OCC_DYN]--; g.n[OCC_FREE]++; g.ver++ }
+  }
+  return t
+}
+
+/** Write one cell with the precedence rules; returns the stored state. */
+function occSetAt(g, x, z, v, now, ttl, create) {
+  var t = occTileAt(g, x, z, create, now, ttl)
+  if (!t) return OCC_UNKNOWN
+  var cx = Math.floor(x / g.cell)
+  var cz = Math.floor(z / g.cell)
+  var i = cx - t.x * g.tile + (cz - t.z * g.tile) * g.tile
+  var cur = t.a[i]
+  var nv = cur
+  if (v === OCC_OCC) nv = OCC_OCC
+  else if (v === OCC_DRIVEN) nv = cur === OCC_OCC ? OCC_OCC : OCC_DRIVEN
+  else if (v === OCC_DYN) nv = cur === OCC_OCC ? OCC_OCC : OCC_DYN
+  else if (v === OCC_FREE) nv = cur === OCC_OCC || cur === OCC_DRIVEN || cur === OCC_FREE ? cur : OCC_FREE
+  if (nv !== cur) {
+    t.a[i] = nv
+    t.t = now
+    g.n[cur]--
+    g.n[nv]++
+    g.ver++
+  }
+  return nv
+}
+
+/** Cell state at world (x, z); 0 = unknown (also for cells never observed). */
+function occRead(g, x, z) {
+  var t = occTileAt(g, x, z, false, 0, 1e9)
+  if (!t) return OCC_UNKNOWN
+  var cx = Math.floor(x / g.cell)
+  var cz = Math.floor(z / g.cell)
+  return t.a[cx - t.x * g.tile + (cz - t.z * g.tile) * g.tile]
+}
+
+/** Free evidence along a segment: exact grid traversal (Amanatides-Woo), one write per crossed cell. */
+function occMarkFree(g, x0, z0, x1, z1, now, ttl) {
+  var cell = g.cell
+  var dx = x1 - x0
+  var dz = z1 - z0
+  if (!isFinite(dx) || !isFinite(dz)) return
+  var cx = Math.floor(x0 / cell)
+  var cz = Math.floor(z0 / cell)
+  var ex = Math.floor(x1 / cell)
+  var ez = Math.floor(z1 / cell)
+  var stepX = dx > 0 ? 1 : -1
+  var stepZ = dz > 0 ? 1 : -1
+  var tMaxX = dx !== 0 ? ((dx > 0 ? cx + 1 : cx) * cell - x0) / dx : Infinity
+  var tMaxZ = dz !== 0 ? ((dz > 0 ? cz + 1 : cz) * cell - z0) / dz : Infinity
+  var tDx = dx !== 0 ? Math.abs(cell / dx) : Infinity
+  var tDz = dz !== 0 ? Math.abs(cell / dz) : Infinity
+  occSetAt(g, (cx + 0.5) * cell, (cz + 0.5) * cell, OCC_FREE, now, ttl, true)
+  var guard = 0
+  while ((cx !== ex || cz !== ez) && guard++ < 8192) {
+    if (tMaxX < tMaxZ) {
+      cx += stepX
+      tMaxX += tDx
+    } else {
+      cz += stepZ
+      tMaxZ += tDz
+    }
+    occSetAt(g, (cx + 0.5) * cell, (cz + 0.5) * cell, OCC_FREE, now, ttl, true)
+  }
+}
+
+/** Driven evidence: every cell the hull covers this frame becomes OCC_DRIVEN (stronger than "seen free"). */
+function occMarkDrive(g, px, pz, yaw, hl, hw, now, ttl) {
+  var cell = g.cell
+  var c = Math.cos(yaw)
+  var s = Math.sin(yaw)
+  var x0 = Math.floor((px - hl) / cell)
+  var x1 = Math.floor((px + hl) / cell)
+  var z0 = Math.floor((pz - hl) / cell)
+  var z1 = Math.floor((pz + hl) / cell)
+  for (var cx = x0; cx <= x1; cx++) {
+    for (var cz = z0; cz <= z1; cz++) {
+      var wx = (cx + 0.5) * cell - px
+      var wz = (cz + 0.5) * cell - pz
+      var lx = wx * c + wz * s
+      var lz = -wx * s + wz * c
+      if (lx > hw || lx < -hw || lz > hl || lz < -hl) continue
+      occSetAt(g, (cx + 0.5) * cell, (cz + 0.5) * cell, OCC_DRIVEN, now, ttl, true)
+    }
+  }
+}
+
+/** Drop the tiles farthest from the car until the cell budget holds (0.85 of it, so eviction is not per frame). */
+function occEvict(g, px, pz, maxCells) {
+  if (g.cells <= maxCells) return
+  var span = g.cell * g.tile
+  var keys = []
+  g.tiles.forEach(function (t, k) {
+    var dx = (t.x + 0.5) * span - px
+    var dz = (t.z + 0.5) * span - pz
+    keys.push([k, dx * dx + dz * dz, t])
+  })
+  keys.sort(function (a, b) { return b[1] - a[1] })
+  var target = maxCells * 0.85
+  for (var i = 0; i < keys.length && g.cells > target; i++) {
+    var t = keys[i][2]
+    for (var c = 0; c < t.a.length; c++) g.n[t.a[c]]--
+    g.cells -= t.a.length
+    g.bytes -= t.a.length + 64
+    g.tiles.delete(keys[i][0])
+    g.ver++
+  }
+}
+
+/** Read-only view for consumers (av.map). The tiles Map and its arrays are shared — readers never mutate. */
+function occPublish(g) {
+  return { ver: g.ver, cell: g.cell, tile: g.tile, tiles: g.tiles, cells: g.cells, free: g.n[OCC_FREE], driven: g.n[OCC_DRIVEN], occ: g.n[OCC_OCC] + g.n[OCC_DYN], dyn: g.n[OCC_DYN], bytes: g.bytes }
+}
+
 function transform(input, dt, params, state, api) {
   var av = input.av
   // av-ego's preset table (params.preset) under this stage's own params (binding / scope / stage params win); cached while both are the same objects
@@ -311,7 +472,7 @@ function transform(input, dt, params, state, api) {
     if (r.hit) {
       if (draw && i % rayStride === 0) api.visualizeLine(origin, api.vec.offsetAlong(origin, dir, r.distance), '#ff4d4d')
       ranges.push(r.distance)
-      rayInfo.push([dir, tHull, r.distance])
+      rayInfo.push([dir, tHull, r.distance, 0])
       var hx = origin[0] + dir[0] * r.distance
       var hz = origin[2] + dir[2] * r.distance
       // body class per entity (cached): 1 = static (map / plain memory), 2 = plane, 0 = dynamic / kinematic (marks follow the body)
@@ -323,6 +484,7 @@ function transform(input, dt, params, state, api) {
           bt = state.bt[r.entityId] = !he ? 2 : he.shape && he.shape.type === 'plane' ? 2 : he.bodyType === 'static' ? 1 : 0
         }
       }
+      rayInfo[rayInfo.length - 1][3] = bt
       if (useSmap && bt === 1) hits.push([Math.atan2(s, c), r.entityId, hx, hz])
       else {
         var mcx = Math.round(hx / cell)
@@ -352,7 +514,7 @@ function transform(input, dt, params, state, api) {
       if (c < -0.9 && r.distance < rearClear) rearClear = r.distance
     } else {
       ranges.push(rayRange)
-      rayInfo.push([dir, tHull, rayRange])
+      rayInfo.push([dir, tHull, rayRange, -1])
     }
   }
   // Free-space clearing: a remembered obstacle that a fresh ray now passes straight through is gone (a car that drove
@@ -398,6 +560,27 @@ function transform(input, dt, params, state, api) {
         }
       }
     }
+  }
+  // Occupancy grid (params.occGrid !== false): tri-state area memory from the rays that were cast anyway — no extra
+  // raycasts. Free up to one metre before the hit, the hit cell occupied (static permanent, dynamic decaying after
+  // occDynTtl), plus the hull footprint as driven evidence. Published read-only as av.map; off = nothing is stored.
+  if (params.occGrid !== false) {
+    var og = occStore(state, params.occCell || 0.5, params.occTile || 16)
+    var occR = params.occRange != null ? params.occRange : 45
+    var occTtl = params.occDynTtl != null ? params.occDynTtl : 2
+    var oYaw = Math.atan2(e.fwd ? e.fwd[2] : 0, e.fwd ? e.fwd[0] : 1)
+    occMarkDrive(og, pos[0], pos[2], oYaw, hl, hw, e.t, occTtl)
+    for (var oi = 0; oi < rayInfo.length; oi++) {
+      var oDir = rayInfo[oi][0]
+      var oFrom = rayInfo[oi][1]
+      var oTo = rayInfo[oi][2]
+      var oCls = rayInfo[oi][3]
+      var oEnd = Math.min(oTo - 1.0, occR)
+      if (oEnd > oFrom) occMarkFree(og, pos[0] + oDir[0] * oFrom, pos[2] + oDir[2] * oFrom, pos[0] + oDir[0] * oEnd, pos[2] + oDir[2] * oEnd, e.t, occTtl)
+      if (oCls === 1 || oCls === 0) occSetAt(og, pos[0] + oDir[0] * oTo, pos[2] + oDir[2] * oTo, oCls === 1 ? OCC_OCC : OCC_DYN, e.t, occTtl, true)
+    }
+    occEvict(og, pos[0], pos[2], params.occCells || 600000)
+    av.map = occPublish(og)
   }
   if (useSmap) {
     if (!state.sm) state.sm = { cells: {}, list: [], buckets: {} }

@@ -101,3 +101,50 @@ getestet; die Stage bleibt Adapter. Damit ist die Kernlogik ohne Simulation prü
   gegen aktuelle Belegung; der Vorstoß darf nur so weit gehen, wie AEB/Local-Planer ihn tragen.
 - **Ehrliche Grenze**: ein Vorstoß durch Unbekanntes kann in eine Sackgasse führen — genau deshalb die
   Sackgassen-Erkennung aus Regionen vor dem Einfahren, nicht erst danach.
+
+## Tickets für den AFK-Run
+
+Run-Tracker: `test-results/av-occupancy-memory/STATUS.md`. Reihenfolge ist bindend; jedes Ticket ist einzeln committet
+und deployed.
+
+### T1 — tri-state Gitter in der Wahrnehmung
+
+Dateien: `public/global/transformers/av-stack/av-perception.js`, `src/test/scenarios/av-occupancy-map.test.ts` (neu).
+Inhalt: Zellzustände 0 unbekannt / 1 frei-gesehen / 2 frei-gefahren / 3 belegt; DDA-Markierung `frei` entlang jedes
+vorhandenen Strahls bis zur Trefferweite, Trefferzelle `belegt` (statisch dauerhaft, dynamisch mit `memoryTtl`);
+Tile-Hash, Speicherzählung, Eviction unter dem Deckel; gefahrene Fahrzeugbreite als Zustand 2.
+Abnahme: Strahl-Fixtures ergeben erwartete Muster; Deckel greift; ohne `staticMap`/`memory` bleibt das Verhalten der
+Stage unverändert (gleiche Blackboard-Ausgaben wie vorher); `npm run av:quick` grün.
+
+### T2 — `av.map` veröffentlichen und zeichnen
+
+Dateien: `av-perception.js` (Publish), `av-route-memory.js` (Debug-Zeichnung, `memDebugDraw`).
+Inhalt: `av.map = { ver, cell, w, h, ox, oz, bits }` als Referenz plus Versionszähler (Konvention wie `av.smap`);
+Zeichnung grün frei / grau unbekannt / rot belegt mit Draw-Deckel pro Frame.
+Abnahme: Watch-Row zeigt Zellzahlen; Zeichnung erscheint nur im Visualize-Modus; Suiten unverändert grün (niemand liest
+`av.map` außer der Memory-Stage).
+
+### T3 — Regionen, Öffnungen, Sackgassen
+
+Datei: `av-route-memory.js` (reine Funktionen, per `new Function` testbar), Tests in `av-occupancy-map.test.ts`.
+Inhalt: Connected Components über freie Zellen → Region (Fläche, BBox, Zellzahl); Öffnungen als schmale freie
+Querschnitte zwischen Regionen mit Breite und Richtung; Frontiere als Grenze frei/unbekannt je Region; Sackgasse =
+Region mit einer Öffnung.
+Abnahme: Labyrinth-Fixture (zwei Gänge, Tür) ergibt zwei Regionen mit genau einer Öffnung; eine Sackgasse wird als
+solche erkannt.
+
+### T4 — Router mit Zellkosten und Frontier-Vorstoß
+
+Datei: `av-route-memory.js`.
+Inhalt: A*/Dijkstra über Zellen mit Zellkosten (gefahren 1,0 · gesehen 1 + `memSeenPenalty` · belegt ∞ · unbekannt
+`memUnknownCost`, Start 4) + Wendekosten; bekannte Strecke gewinnt automatisch; ohne bekannten Weg Vorstoß zur
+bestbewerteten Frontiere; `av.carrot`-Aktivierungsgates unverändert.
+Abnahme: im bekannten Labyrinth Route wie bisher; im unbekannten Labyrinth Vorstoß zur richtigen Frontiere; kein
+Wegpunkt durch belegte Zellen; Route-Memory-Unit/Acceptance-Tests angepasst und grün.
+
+### T5 — Abnahme-Vergleich
+
+Datei: `src/test/scenarios/av-route-memory.integration.test.ts`.
+Inhalt: dasselbe Labyrinth mit und ohne Flächengedächtnis, Welt je Lauf frisch (defined start): Wegstrecke, Reversals,
+Zeit bis zum Ausgang.
+Abnahme: dokumentierte Zahlen im Testkommentar, mit Gedächtnis nicht schlechter als ohne.

@@ -180,6 +180,8 @@ describe('route memory in the real stack (headless sim)', () => {
     const row = r.watch['av.mem']
     expect(typeof row).toBe('string')
     expect(row as string).toMatch(/n\d+ e\d+ \d+kb/)
+    // the area memory from av-perception is reported too (cells, free, occupied)
+    expect(row as string).toMatch(/map\d+c \d+f \d+o/)
     // the stack still drives with the memory on (defined start -> moved, no NaN)
     expect(Number.isFinite(r.endPos[0]) && Number.isFinite(r.endPos[2])).toBe(true)
     expect(Math.hypot(r.endPos[0] - r.startPos[0], r.endPos[2] - r.startPos[2])).toBeGreaterThan(5)

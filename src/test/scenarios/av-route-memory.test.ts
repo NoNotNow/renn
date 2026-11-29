@@ -220,6 +220,26 @@ describe('route memory (av-route-memory)', () => {
     expect(throughDoor).toEqual([])
   })
 
+  it('draws the area memory cells read from av.map (free / driven / occupied colours)', () => {
+    const d = driver({ memory: true })
+    const a = new Uint8Array(256)
+    a[0] = 1 // free
+    a[1] = 2 // driven
+    a[2] = 3 // static blocker
+    a[3] = 4 // dynamic blocker
+    const tiles = new Map<string, { a: Uint8Array; t: number; x: number; z: number }>()
+    tiles.set('0,0', { a, t: 0, x: 0, z: 0 })
+    const avMap = { ver: 1, cell: 0.5, tile: 16, tiles, cells: 1024, free: 1, driven: 1, occ: 2, dyn: 1, bytes: 1088 }
+    d.step(1, 1, 0, { map: avMap })
+    const colours = new Set(d.lines.map((l) => l.color))
+    expect(colours.has('#2e7d32')).toBe(true) // free
+    expect(colours.has('#00e676')).toBe(true) // driven
+    expect(colours.has('#ff1744')).toBe(true) // static blocker
+    expect(colours.has('#ff9100')).toBe(true) // dynamic blocker
+    // the watch row reports the grid counts
+    expect(d.watch['av.mem'] as string).toMatch(/map1024c 2f 2o/)
+  })
+
   it('diagnostics: the watch row reports nodes, edges and KiB', () => {
     const d = driver({ memory: true })
     for (let i = 0; i <= 240; i++) d.step(i * 0.25, 0, 0)
