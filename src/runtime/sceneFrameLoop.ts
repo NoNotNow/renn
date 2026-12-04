@@ -23,6 +23,13 @@ import { syncDirectionalLightShadowFocusToCamera } from '@/utils/shadowBounds'
 import { isLogicVerificationExclusiveStepping } from '@/agent/logicVerificationExclusiveStepping'
 import { emptySceneFrameTiming, type SceneFrameTiming } from '@/runtime/frameTiming'
 import { processActiveDebugForcesInPlace, type ActiveDebugForce } from '@/runtime/debugForces'
+import {
+  aimRearViewCamera,
+  ensureRearViewCamera,
+  renderRearViewMirror,
+  resolveRearViewEyeInto,
+  resolveRearViewPaneRect,
+} from '@/runtime/rearViewMirror'
 import { tdLoop } from '@/input/touchDiagnostics'
 
 export type { ActiveDebugForce }
@@ -89,6 +96,56 @@ export function planSemiFixedPushFrames(input: {
 
 const hudVelScratch: Vec3 = [0, 0, 0]
 const hudFwdScratch: Vec3 = [0, 0, 0]
+const rearViewEyeScratch: Vec3 = [0, 0, 0]
+const rearViewFwdScratch: Vec3 = [0, 0, 0]
+
+/** What the HUD rear-view mirror looks at: a world position plus the heading it belongs to. */
+interface RearViewPose {
+  eye: Vec3
+  forward: Vec3
+}
+
+/**
+ * Mirror target: the followed body (the HUD camera `target`, i.e. the player car) — the camera goes
+ * *behind* it (see `resolveRearViewEyeInto`) so the pane shows the road instead of the inside of the car.
+ * Without a target the drive camera itself is mirrored, so a free/orbit play camera still gets a view of
+ * what is behind it.
+ */
+function resolveRearViewPose(input: {
+  cameraCtrlRef: MutableRefObject<CameraController | null>
+  registryRef: MutableRefObject<SimulationFramePort | null>
+  camera: THREE.PerspectiveCamera
+}): RearViewPose | null {
+  const targetId = (input.cameraCtrlRef.current?.getConfig().target ?? '').trim()
+  const registry = input.registryRef.current
+  if (targetId && registry) {
+    const bodyCentre = registry.getPosition(targetId)
+    if (
+      bodyCentre &&
+      registry.getForwardVectorInto(targetId, rearViewFwdScratch) &&
+      resolveRearViewEyeInto(
+        { bodyCentre, forward: rearViewFwdScratch, bodySize: registry.getWorldSize(targetId) },
+        rearViewEyeScratch,
+      )
+    ) {
+      return { eye: rearViewEyeScratch, forward: rearViewFwdScratch }
+    }
+  }
+  // Camera looks down its local −Z; the third column of the world matrix is that axis.
+  const m = input.camera.matrixWorld.elements
+  const fx = -m[8]
+  const fy = -m[9]
+  const fz = -m[10]
+  if (!(fx !== 0 || fy !== 0 || fz !== 0)) return null
+  rearViewFwdScratch[0] = fx
+  rearViewFwdScratch[1] = fy
+  rearViewFwdScratch[2] = fz
+  const p = input.camera.position
+  rearViewEyeScratch[0] = p.x
+  rearViewEyeScratch[1] = p.y
+  rearViewEyeScratch[2] = p.z
+  return { eye: rearViewEyeScratch, forward: rearViewFwdScratch }
+}
 
 export interface SceneFrameLoopInputs {
   isCancelled: () => boolean
@@ -116,6 +173,8 @@ export interface SceneFrameLoopInputs {
   cam: THREE.PerspectiveCamera | null
   lastEditorPoseWriteTimeRef: MutableRefObject<number>
   showGameHud: boolean
+  /** Optional: HUD rear-view mirror camera slot (created on first HUD frame); absent = no mirror pass. */
+  rearViewCameraRef?: MutableRefObject<THREE.PerspectiveCamera | null>
   lastHudDriveRef: MutableRefObject<{ speedMs: number; wheelAngle: number } | null>
   setHudDrive: (v: { speedMs: number; wheelAngle: number }) => void
   skyDomeRef: MutableRefObject<THREE.Mesh | null>
@@ -445,6 +504,30 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     input.beforeWebGlRender?.()
     syncDirectionalLightShadowFocusToCamera(loadedScene, cam)
     rend.render(loadedScene, cam)
+
+    // HUD rear-view mirror: second pass into the pane rect, after the main pass filled the canvas.
+    // `resolveRearViewPose` reads the camera world matrix, which the render above just refreshed.
+    if (showGameHud) {
+      const rearCam = ensureRearViewCamera(input.rearViewCameraRef, cam)
+      const pane = resolveRearViewPaneRect(
+        rend.domElement?.clientWidth ?? 0,
+        rend.domElement?.clientHeight ?? 0,
+      )
+      const pose = rearCam && pane.width > 0 ? resolveRearViewPose({ cameraCtrlRef, registryRef, camera: cam }) : null
+      if (
+        rearCam &&
+        pose &&
+        aimRearViewCamera({
+          camera: rearCam,
+          eye: pose.eye,
+          forward: pose.forward,
+          aspect: pane.width / pane.height,
+        })
+      ) {
+        renderRearViewMirror({ renderer: rend, scene: loadedScene, camera: rearCam, pane })
+      }
+    }
+
     input.css2dRenderer?.render(loadedScene, cam)
     if (timing) {
       timing.renderCalls = rend.info.render.calls

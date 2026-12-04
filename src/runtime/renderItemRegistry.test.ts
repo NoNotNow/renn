@@ -40,6 +40,7 @@ describe('renderItemRegistryPorts', () => {
       getPosition: () => null,
       getForwardVectorInto: () => false,
       getCar2WheelAngle: () => null,
+      getWorldSize: () => 0,
     }
 
     stub.setRawInputGetter(() => null)

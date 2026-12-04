@@ -27,6 +27,8 @@ export interface SimulationFramePort {
   getPosition(id: string): Vec3 | null
   getForwardVectorInto(id: string, out: Vec3): boolean
   getCar2WheelAngle(id: string): number | null
+  /** Max edge of the entity's world-space AABB in metres (0 when unknown) — HUD rear-view placement. */
+  getWorldSize(id: string): number
 }
 
 /** World-position lookup for selection pivot / gizmo centroid. */

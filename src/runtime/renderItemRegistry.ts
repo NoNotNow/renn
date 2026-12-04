@@ -484,6 +484,12 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     this.physicsWorld?.syncBodyToCache(id)
   }
 
+  /** Max edge of the entity's world AABB in metres (0 when unknown); see {@link RenderItem.worldSize}. */
+  getWorldSize(id: string): number {
+    const size = this.items.get(id)?.worldSize ?? 0
+    return Number.isFinite(size) && size > 0 ? size : 0
+  }
+
   getRotation(id: string): Rotation | null {
     const item = this.items.get(id)
     if (!item) return null

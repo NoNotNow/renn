@@ -350,6 +350,8 @@ function SceneViewInner({
   const [hudDamage, setHudDamage] = useState(0)
   const [hudDrive, setHudDrive] = useState({ speedMs: 0, wheelAngle: 0 })
   const lastHudDriveRef = useRef<{ speedMs: number; wheelAngle: number } | null>(null)
+  /** HUD rear-view mirror camera; lazily created by the frame loop on the first HUD frame. */
+  const rearViewCameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const gizmoDraggingRef = useRef(false)
   // Touch camera gestures (1-finger orbit, 2-finger pinch zoom) feed the same refs the
   // middle-mouse drag / trackpad pinch use; gizmo drags keep precedence.
@@ -714,6 +716,7 @@ function SceneViewInner({
       showGameHudRef,
       hudPatchBridgeRef,
       lastHudDriveRef,
+      rearViewCameraRef,
       skyDomeRef,
       coordinateOverlayDisplayVidRef,
     }),
@@ -768,6 +771,7 @@ function SceneViewInner({
       showGameHudRef,
       hudPatchBridgeRef,
       lastHudDriveRef,
+      rearViewCameraRef,
       skyDomeRef,
       coordinateOverlayDisplayVidRef,
     ],

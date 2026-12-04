@@ -153,6 +153,8 @@ export interface SceneRuntimeHandleBag {
   showGameHudRef: MutableRefObject<boolean>
   hudPatchBridgeRef: MutableRefObject<(patch: HudPatch) => void>
   lastHudDriveRef: MutableRefObject<{ speedMs: number; wheelAngle: number } | null>
+  /** HUD rear-view mirror camera (created on the first HUD frame, reused afterwards). */
+  rearViewCameraRef: MutableRefObject<THREE.PerspectiveCamera | null>
   skyDomeRef: MutableRefObject<THREE.Mesh | null>
   coordinateOverlayDisplayVidRef: MutableRefObject<string | null>
 }

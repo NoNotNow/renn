@@ -26,6 +26,7 @@ import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import type { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import type { ScriptRunner } from '@/scripts/scriptRunner'
 import type { CameraController } from '@/camera/cameraController'
+import { resolveRearViewPaneRect } from '@/runtime/rearViewMirror'
 
 function makeWorld(distanceCulling?: false | { maxDistance?: number }): RennWorld {
   return {
@@ -782,5 +783,136 @@ describe('runSceneFrame — script collision and update gating', () => {
     expect(runOnCollision).toHaveBeenCalledTimes(2)
     expect(runOnCollision).toHaveBeenNthCalledWith(1, 'a', 'b', 0.42, culled)
     expect(runOnCollision).toHaveBeenNthCalledWith(2, 'b', 'a', 0.42, culled)
+  })
+})
+
+describe('runSceneFrame — HUD rear-view mirror', () => {
+  const W = 1000
+  const H = 600
+
+  function mirrorRenderer() {
+    const render = vi.fn()
+    const viewports: number[][] = []
+    const renderer = {
+      domElement: { clientWidth: W, clientHeight: H },
+      shadowMap: { enabled: true, autoUpdate: true },
+      render,
+      setScissorTest: vi.fn(),
+      setViewport: vi.fn((x: number, y: number, w: number, h: number) => viewports.push([x, y, w, h])),
+      setScissor: vi.fn(),
+    } as unknown as THREE.WebGLRenderer
+    return { renderer, render, viewports }
+  }
+
+  function mirrorCtrl(targetId: string): CameraController {
+    return {
+      getConfig: () => ({ control: 'free', mode: 'follow', target: targetId }),
+      setForceFreeFlyNavigation: () => {},
+      setFreeFlyInput: () => {},
+      setOrbitDelta: () => {},
+      zoomByLog: () => {},
+      setEditNavigationOrbitPivot: () => {},
+      update: () => {},
+    } as unknown as CameraController
+  }
+
+  /** Car at the origin facing −Z with a 4 m long body. */
+  function mirrorReg(): RenderItemRegistry {
+    return {
+      get culledSleepingEntityIds() {
+        return new Set<string>()
+      },
+      applyDistanceCulling: () => {},
+      clearDistanceCulling: () => {},
+      getPosition: () => [0, 0, 0],
+      getForwardVectorInto: (_id: string, out: Vec3) => {
+        out[0] = 0
+        out[1] = 0
+        out[2] = -1
+        return true
+      },
+      getCar2WheelAngle: () => 0,
+      getWorldSize: () => 4,
+    } as unknown as RenderItemRegistry
+  }
+
+  function mirrorInput() {
+    const { renderer, render, viewports } = mirrorRenderer()
+    const cam = new THREE.PerspectiveCamera(60, W / H, 0.1, 1000)
+    cam.position.set(0, 4, -9)
+    cam.lookAt(0, 1, 0)
+    const scene = new THREE.Scene()
+    const rearViewCameraRef = { current: null as THREE.PerspectiveCamera | null }
+    const input = makeBaseInput({
+      showGameHud: true,
+      cam,
+      rend: renderer,
+      loadedScene: scene,
+      cameraCtrlRef: { current: mirrorCtrl('car-1') },
+      registryRef: { current: mirrorReg() },
+      rearViewCameraRef,
+    })
+    return { input, render, viewports, scene, cam, rearViewCameraRef }
+  }
+
+  it('renders a second pass from behind the car into the HUD pane', () => {
+    const { input, render, viewports, scene, cam, rearViewCameraRef } = mirrorInput()
+    runSceneFrame(input)
+
+    expect(render).toHaveBeenCalledTimes(2)
+    expect(render).toHaveBeenNthCalledWith(1, scene, cam)
+    const rearCam = rearViewCameraRef.current
+    expect(rearCam).not.toBeNull()
+    expect(render).toHaveBeenNthCalledWith(2, scene, rearCam)
+    // Behind the 4 m body: 4/2 + 0.5 m clearance along −forward (+Z), lifted above the body centre.
+    expect(rearCam!.position.z).toBeCloseTo(2.5)
+    expect(rearCam!.position.y).toBeCloseTo(0.4)
+    expect(rearCam!.position.x).toBeCloseTo(0)
+    // Looks further away from the car, slightly down.
+    const dir = rearCam!.getWorldDirection(new THREE.Vector3())
+    expect(dir.z).toBeGreaterThan(0.9)
+    expect(dir.y).toBeLessThan(0)
+    // Viewport is the top-centre pane, in GL (bottom-left origin) coordinates.
+    const pane = resolveRearViewPaneRect(W, H)
+    expect(viewports[0]).toEqual([pane.x, H - pane.y - pane.height, pane.width, pane.height])
+    // Restored to the full canvas for the next main pass.
+    expect(viewports[1]).toEqual([0, 0, W, H])
+  })
+
+  it('reuses one mirror camera across frames', () => {
+    const { input, rearViewCameraRef } = mirrorInput()
+    runSceneFrame(input)
+    const first = rearViewCameraRef.current
+    runSceneFrame(input)
+    expect(rearViewCameraRef.current).toBe(first)
+  })
+
+  it('draws nothing extra without the HUD or without a camera slot', () => {
+    const hudOff = mirrorInput()
+    runSceneFrame(makeBaseInput({ ...hudOff.input, showGameHud: false }))
+    expect(hudOff.render).toHaveBeenCalledTimes(1)
+
+    const noSlot = mirrorInput()
+    runSceneFrame({ ...noSlot.input, rearViewCameraRef: undefined })
+    expect(noSlot.render).toHaveBeenCalledTimes(1)
+  })
+
+  it('mirrors the drive camera when no body is followed', () => {
+    const { input, render, cam, scene } = mirrorInput()
+    input.cameraCtrlRef = { current: mirrorCtrl('') }
+    cam.position.set(3, 5, 7)
+    cam.lookAt(3, 5, 0)
+    // The mock renderer does not refresh matrices the way `WebGLRenderer.render` does.
+    cam.updateMatrixWorld()
+    runSceneFrame(input)
+
+    expect(render).toHaveBeenCalledTimes(2)
+    const rearCam = (render.mock.calls[1]?.[1] ?? null) as THREE.PerspectiveCamera | null
+    expect(rearCam).not.toBeNull()
+    expect(rearCam!.position.toArray()).toEqual([3, 5, 7])
+    const dir = rearCam!.getWorldDirection(new THREE.Vector3())
+    // Drive camera looks −Z, so the mirror looks +Z.
+    expect(dir.z).toBeGreaterThan(0.9)
+    expect(render).toHaveBeenNthCalledWith(1, scene, cam)
   })
 })

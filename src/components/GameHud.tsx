@@ -1,7 +1,12 @@
 import type { CSSProperties, RefObject } from 'react'
-import { memo, useId, useRef } from 'react'
+import { memo, useEffect, useId, useRef, useState } from 'react'
 import type { RawDriveTouchState } from '@/types/transformer'
 import { useTouchDriveStrip } from '@/input/touchDriveInput'
+import {
+  REAR_VIEW_BEZEL_PX,
+  type RearViewPaneRect,
+  resolveRearViewPaneRect,
+} from '@/runtime/rearViewMirror'
 
 import steeringWheelImg from '@/assets/game-hud-steering-wheel.png'
 
@@ -286,8 +291,82 @@ function SteeringWheelHud({ wheelAngle }: { wheelAngle: number }) {
   )
 }
 
+const EMPTY_PANE: RearViewPaneRect = { x: 0, y: 0, width: 0, height: 0 }
+const MIRROR_RADIUS_PX = 12
+
 /**
- * Play-mode overlay: score (green), damage (red); tach bottom-left, wheel bottom-center (lower 40% clipped).
+ * Chrome around the rear-view pane. The pane itself is *not* DOM — `runSceneFrame` renders a second
+ * WebGL pass into exactly this rectangle (`resolveRearViewPaneRect`), so the frame only draws the glass
+ * tint and the bezel on top of the canvas.
+ */
+function RearViewMirrorFrame() {
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const [pane, setPane] = useState<RearViewPaneRect>(EMPTY_PANE)
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+    const measure = (): void => {
+      const next = resolveRearViewPaneRect(host.clientWidth, host.clientHeight)
+      setPane((prev) =>
+        prev.x === next.x && prev.y === next.y && prev.width === next.width && prev.height === next.height
+          ? prev
+          : next,
+      )
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [])
+
+  const bezel = REAR_VIEW_BEZEL_PX
+  return (
+    <div
+      ref={hostRef}
+      aria-hidden
+      style={{ position: 'absolute', inset: 0, zIndex: 52, pointerEvents: 'none' }}
+    >
+      {pane.width > 0 ? (
+        <div
+          style={{
+            position: 'absolute',
+            left: pane.x - bezel,
+            top: pane.y - bezel,
+            width: pane.width + bezel * 2,
+            height: pane.height + bezel * 2,
+            boxSizing: 'border-box',
+            borderRadius: MIRROR_RADIUS_PX,
+            /* Border only — any background here would paint over the rendered pane (content box). */
+            border: `${bezel}px solid rgba(206, 214, 230, 0.92)`,
+            boxShadow: `
+              0 0 0 1px rgba(255, 255, 255, 0.28),
+              0 0 0 2px rgba(14, 17, 24, 0.8),
+              0 10px 26px rgba(0, 0, 0, 0.5)
+            `,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Barely-there glass sheen: the pane must stay as bright as the main view. */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              borderRadius: MIRROR_RADIUS_PX - bezel,
+              background:
+                'linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.06) 100%)',
+              boxShadow: 'inset 0 0 10px rgba(0, 0, 0, 0.16)',
+            }}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * Play-mode overlay: score (green), damage (red); tach bottom-left, wheel bottom-center (lower 40% clipped),
+ * rear-view mirror top-center.
  */
 export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngle, touchDriveRef }: GameHudProps) {
   /** Touch strip: touch-only analog steering wheel (offset from touch-down; lift = release). */
@@ -325,6 +404,7 @@ export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngl
           }
         `}
       </style>
+      <RearViewMirrorFrame />
       <div
         role="status"
         aria-label="Game status"
