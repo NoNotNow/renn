@@ -94,7 +94,7 @@
 // Precedence: static occupied wins over everything; driven wins over seen; dynamic occupied is overwritten as soon as
 // a ray proves the cell free (a car that drove on leaves no ghost). Tiles (occTile^2 cells) are the eviction unit.
 // Storage lives in state.og (non-enumerable: scene dumps / state clones skip it) and is published read-only as
-// av.map = { ver, cell, tile, tiles, cells, free, occ, bytes }. Tile record { a: Uint8Array, t: last touch, x, z }.
+// av.map provides cell reads, bounds, and a cursor for visiting cells. Tile fields support older stages and clones.
 var OCC_UNKNOWN = 0
 var OCC_FREE = 1
 var OCC_DRIVEN = 2
@@ -155,13 +155,17 @@ function occSetAt(g, x, z, v, now, ttl, create) {
   return nv
 }
 
-/** Cell state at world (x, z); 0 = unknown (also for cells never observed). */
+/** Cell state by integer grid coordinate; missing tiles are unknown. Reads never decay or create cells. */
+function occReadCell(g, cx, cz) {
+  var tx = Math.floor(cx / g.tile)
+  var tz = Math.floor(cz / g.tile)
+  var t = g.tiles.get(tx + ',' + tz)
+  return t ? t.a[cx - tx * g.tile + (cz - tz * g.tile) * g.tile] : OCC_UNKNOWN
+}
+
+/** Cell state at world (x, z). */
 function occRead(g, x, z) {
-  var t = occTileAt(g, x, z, false, 0, 1e9)
-  if (!t) return OCC_UNKNOWN
-  var cx = Math.floor(x / g.cell)
-  var cz = Math.floor(z / g.cell)
-  return t.a[cx - t.x * g.tile + (cz - t.z * g.tile) * g.tile]
+  return occReadCell(g, Math.floor(x / g.cell), Math.floor(z / g.cell))
 }
 
 /** Free evidence along a segment: exact grid traversal (Amanatides-Woo), one write per crossed cell. */
@@ -237,9 +241,53 @@ function occEvict(g, px, pz, maxCells) {
   }
 }
 
-/** Read-only view for consumers (av.map). The tiles Map and its arrays are shared — readers never mutate. */
+/** World bounds of allocated cells, or null until there is any evidence. */
+function occBounds(g) {
+  if (g.tiles.size === 0) return null
+  var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+  var span = g.cell * g.tile
+  g.tiles.forEach(function (t) {
+    minX = Math.min(minX, t.x * span)
+    maxX = Math.max(maxX, (t.x + 1) * span)
+    minZ = Math.min(minZ, t.z * span)
+    maxZ = Math.max(maxZ, (t.z + 1) * span)
+  })
+  return { minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ }
+}
+
+/** Visit known cell centers in storage order, wrapping once or stopping when visit returns true. */
+function occVisitCells(g, cursor, visit) {
+  if (!g.cells) return 0
+  var tiles = Array.from(g.tiles.values())
+  var per = g.tile * g.tile
+  var span = g.cell * g.tile
+  var idx = cursor % g.cells
+  for (var count = 0; count < g.cells; count++) {
+    var ti = Math.floor(idx / per)
+    var ci = idx - ti * per
+    var t = tiles[ti]
+    var cellState = t.a[ci]
+    idx = idx + 1 === g.cells ? 0 : idx + 1
+    if (cellState === OCC_UNKNOWN) continue
+    var x = t.x * span + (ci % g.tile + 0.5) * g.cell
+    var z = t.z * span + (Math.floor(ci / g.tile) + 0.5) * g.cell
+    if (visit(x, z, cellState)) break
+  }
+  return idx
+}
+
+/** Read-only view of the live grid. Lookup and iteration do not copy cell data. */
 function occPublish(g) {
-  return { ver: g.ver, cell: g.cell, tile: g.tile, tiles: g.tiles, cells: g.cells, free: g.n[OCC_FREE], driven: g.n[OCC_DRIVEN], occ: g.n[OCC_OCC] + g.n[OCC_DYN], dyn: g.n[OCC_DYN], bytes: g.bytes }
+  // Keep the original data shape for saved stage overrides and structured clones.
+  return Object.defineProperties({
+    ver: g.ver, cell: g.cell, tile: g.tile, tiles: g.tiles, cells: g.cells,
+    free: g.n[OCC_FREE], driven: g.n[OCC_DRIVEN], occ: g.n[OCC_OCC] + g.n[OCC_DYN], dyn: g.n[OCC_DYN], bytes: g.bytes,
+  }, {
+    stateAt: { value: function (x, z) { return occRead(g, x, z) } },
+    cellState: { value: function (cx, cz) { return occReadCell(g, cx, cz) } },
+    bounds: { value: function () { return occBounds(g) } },
+    visitCells: { value: function (cursor, visit) { return occVisitCells(g, cursor, visit) } },
+  })
 }
 
 function transform(input, dt, params, state, api) {
