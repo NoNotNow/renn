@@ -37,8 +37,9 @@ import type { PolicyEpisodeMetrics } from '@/policyEvolution/episode'
 import { aggregateKindMin, episodeValues } from '@/policyEvolution/es'
 import { placeholderSchlauGenome } from '@/policyEvolution/schlauTraining'
 import { parseSchlauKey, parseSchlauKinds, SCHLAU_HOLDOUT_PER_KIND, SCHLAU_KINDS, schlauHoldoutKeys, type SchlauKind } from '@/policyEvolution/schlauCourses'
-import { hiddenOfSchlau, N_IN_SCHLAU } from '@/policyEvolution/schlauPolicy'
-import { hiddenOfSchlau2, schlauNetOf } from '@/policyEvolution/schlauDeep'
+import { hiddenOfSchlau } from '@/policyEvolution/schlauPolicy'
+import { assertSchlauCandidatePolicy, resolveSchlauCandidateGenome } from '@/policyEvolution/schlauCandidates'
+import { hiddenOfSchlau2, type SchlauNet } from '@/policyEvolution/schlauDeep'
 import type { SchlauWorkerJob } from './worker-schlau'
 
 /** a decision eval never goes below the decision-grade band (8 holdouts per kind; a 3-setup report is noise) */
@@ -58,16 +59,7 @@ export interface SchlauCandidateSource {
   gen: number | null
   source: string
   genome: number[]
-}
-
-/** Shape + numbers check of a schlau genome — EITHER net (1-layer: 29 H + 2; deep 'schlau2': H^2 + 30 H + 2); a v3 genome passes the LENGTH of the 1-layer net only — the policy tag guards it, see resolveSchlauCandidate. */
-function schlauGenomeOrThrow(genome: unknown, where: string): number[] {
-  if (!Array.isArray(genome) || !genome.length || !(genome as unknown[]).every((x) => typeof x === 'number' && Number.isFinite(x)))
-    throw new Error(`${where}: no schlau genome (expected an array of finite numbers, got ${Array.isArray(genome) ? `an array of ${genome.length}` : typeof genome})`)
-  const g = genome as number[]
-  if (!schlauNetOf(g.length))
-    throw new Error(`${where}: genome of ${g.length} numbers is no schlau net (${N_IN_SCHLAU} inputs; 1-layer: 29 H + 2; deep schlau2: H^2 + 30 H + 2)`)
-  return g
+  net: SchlauNet
 }
 
 /**
@@ -81,31 +73,37 @@ export function resolveSchlauCandidate(
   opts: { candidate?: string; source?: string } = {},
 ): SchlauCandidateSource {
   if (typeof doc !== 'object' || doc === null) throw new Error(`${opts.source ?? 'policy file'}: not a JSON object`)
-  const d = doc as { policy?: unknown; gen?: unknown; genome?: unknown; epochBest?: { gen?: unknown; genome?: unknown }; best?: { gen?: unknown; genome?: unknown }; candidates?: unknown }
+  type CandidateFields = { gen?: unknown; genome?: unknown; net?: unknown }
+  const d = doc as CandidateFields & {
+    policy?: unknown
+    epochBest?: CandidateFields
+    best?: CandidateFields
+    candidates?: unknown
+  }
   const source = opts.source ?? 'policy file'
-  if (d.policy !== undefined && d.policy !== 'schlau')
-    throw new Error(`${source}: policy is ${JSON.stringify(d.policy)}, not 'schlau' (schlau and v3 genomes share the 29 H + 2 length formula — never feed one into the other's stage)`)
+  assertSchlauCandidatePolicy(d.policy, source)
   if (opts.candidate !== undefined) {
     if (!Array.isArray(d.candidates)) throw new Error(`${source}: --candidate ${opts.candidate} needs a candidates[] export (like public/policy-evolution/schlau-candidates.json)`)
     const sel = opts.candidate
-    const entry = /^\d+$/.test(sel) ? (d.candidates as Array<Record<string, unknown>>)[Number(sel)] : (d.candidates as Array<Record<string, unknown>>).find((c) => c.id === sel)
+    const entry = /^\d+$/.test(sel) ? (d.candidates as Array<Record<string, unknown>>)[Number(sel)] : (d.candidates as Array<Record<string, unknown>>).find((c) => c?.id === sel)
     if (!entry) throw new Error(`${source}: no candidate ${JSON.stringify(sel)} in the candidates export`)
+    const sourceWithCandidate = `${source}#${sel}`
     return {
       id: String(entry.id ?? sel),
       label: String(entry.label ?? entry.id ?? sel),
       gen: typeof entry.gen === 'number' ? entry.gen : null,
-      source: `${source}#${sel}`,
-      genome: schlauGenomeOrThrow(entry.genome, `${source}#${sel}`),
+      source: sourceWithCandidate,
+      ...resolveSchlauCandidateGenome(entry.genome, sourceWithCandidate, entry.net),
     }
   }
-  const raw = d.genome ?? d.epochBest?.genome ?? d.best?.genome
-  const id = d.genome !== undefined ? 'genome' : d.epochBest !== undefined ? 'epochBest' : 'best'
+  const id = d.genome != null ? 'genome' : d.epochBest?.genome != null ? 'epochBest' : 'best'
+  const selected = id === 'genome' ? d : d[id]
   return {
     id,
     label: d.best?.gen !== undefined || d.epochBest?.gen !== undefined ? `schlau gen ${d.best?.gen ?? d.epochBest?.gen}` : 'schlau candidate',
     gen: typeof (d.best?.gen ?? d.epochBest?.gen ?? d.gen) === 'number' ? ((d.best?.gen ?? d.epochBest?.gen ?? d.gen) as number) : null,
     source,
-    genome: schlauGenomeOrThrow(raw, source),
+    ...resolveSchlauCandidateGenome(selected?.genome, source, d.net, id === 'genome' ? undefined : selected?.net),
   }
 }
 
@@ -277,8 +275,9 @@ async function main() {
   const kinds: SchlauKind[] = arg('kinds') !== undefined ? parseSchlauKinds(arg('kinds')!) : [...SCHLAU_KINDS]
   const holdoutPerKind = assertDecisionGradeHoldout(num('holdout-per-kind', SCHLAU_HOLDOUT_PER_KIND))
   const candidate: SchlauCandidateSource = placeholder
-    ? { id: 'placeholder', label: 'schlau (untrained placeholder)', gen: null, source: 'placeholderSchlauGenome()', genome: placeholderSchlauGenome() }
+    ? { id: 'placeholder', label: 'schlau (untrained placeholder)', gen: null, source: 'placeholderSchlauGenome()', genome: placeholderSchlauGenome(), net: 'schlau' }
     : resolveSchlauCandidate(JSON.parse(fs.readFileSync(policyFile!, 'utf8')), { candidate: arg('candidate'), source: policyFile! })
+  const { net, ...candidateInfo } = candidate
   const label = arg('label') ?? candidate.label
   const keys = schlauHoldoutKeys(holdoutPerKind, kinds)
   const pool = new SchlauPool(num('workers', Math.max(1, os.cpus().length - 1)))
@@ -291,13 +290,13 @@ async function main() {
   const report = {
     schema: 'renn.policy-evolution.schlau-candidate-eval/1',
     policy: 'schlau' as const,
-    candidate: { ...candidate, label },
+    candidate: { ...candidateInfo, label },
     evaluatedAt: new Date().toISOString(),
     kinds: [...kinds],
     holdoutPerKind,
     episodes: keys.length,
-    hidden: schlauNetOf(candidate.genome.length) === 'schlau2' ? hiddenOfSchlau2(candidate.genome.length) : hiddenOfSchlau(candidate.genome.length), // per-layer width (deep) / hidden size (1-layer)
-    net: schlauNetOf(candidate.genome.length),
+    hidden: net === 'schlau2' ? hiddenOfSchlau2(candidate.genome.length) : hiddenOfSchlau(candidate.genome.length), // per-layer width (deep) / hidden size (1-layer)
+    net,
     elapsedSec: Math.round((Date.now() - t0) / 1000),
     total: {
       finishes,

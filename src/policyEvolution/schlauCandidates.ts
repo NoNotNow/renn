@@ -14,6 +14,40 @@
  * stage that predates the deep support.
  */
 import type { MazeCandidatesFile } from './mazeCandidates'
+import { schlauNetOf, type SchlauNet } from './schlauDeep'
+
+/** Older exports omit the policy tag. An explicit tag matters because Schlau and v3 can have the same weight count. */
+export function assertSchlauCandidatePolicy(policy: unknown, source: string): void {
+  if (policy !== undefined && policy !== 'schlau') {
+    throw new Error(`${source}: policy is ${JSON.stringify(policy)}, not 'schlau'`)
+  }
+}
+
+/** Resolve the net from the weight count and verify any supplied net tags. */
+export function resolveSchlauCandidateGenome(
+  genome: unknown,
+  source: string,
+  ...netTags: unknown[]
+): { genome: number[]; net: SchlauNet } {
+  if (!Array.isArray(genome) || genome.length === 0) {
+    throw new Error(`${source}: no schlau genome (expected a non-empty array of finite numbers)`)
+  }
+  for (const weight of genome) {
+    if (typeof weight !== 'number' || !Number.isFinite(weight)) {
+      throw new Error(`${source}: no schlau genome (expected a non-empty array of finite numbers)`)
+    }
+  }
+  const net = schlauNetOf(genome.length)
+  if (!net) {
+    throw new Error(`${source}: genome of ${genome.length} numbers is no schlau net (1-layer: 29 H + 2; deep: H^2 + 30 H + 2)`)
+  }
+  for (const tag of netTags) {
+    if (tag != null && tag !== net) {
+      throw new Error(`${source}: net tag '${tag}' contradicts the genome length ${genome.length} (decides '${net}')`)
+    }
+  }
+  return { genome, net }
+}
 
 /** Fetches the exported schlau candidates; null when the file is missing (older deploy / nothing exported yet) or unparseable. */
 export async function fetchSchlauCandidates(baseUrl: string): Promise<MazeCandidatesFile | null> {
@@ -22,6 +56,11 @@ export async function fetchSchlauCandidates(baseUrl: string): Promise<MazeCandid
     if (!res.ok) return null
     const file = (await res.json()) as MazeCandidatesFile
     if (!Array.isArray(file.candidates)) return null
+    assertSchlauCandidatePolicy(file.policy, 'schlau-candidates.json')
+    for (const candidate of file.candidates) {
+      const source = `schlau-candidates.json#${candidate.id}`
+      resolveSchlauCandidateGenome(candidate.genome, source, candidate.net)
+    }
     return file
   } catch {
     return null

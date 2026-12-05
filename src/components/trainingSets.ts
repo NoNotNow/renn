@@ -22,7 +22,7 @@ import {
   schlauCarId,
   schlauTrainingMeta,
 } from '@/policyEvolution/schlauTraining'
-import { fetchSchlauCandidates } from '@/policyEvolution/schlauCandidates'
+import { fetchSchlauCandidates, resolveSchlauCandidateGenome } from '@/policyEvolution/schlauCandidates'
 import {
   focusSchlauMazeRoute,
   SCHLAU_MAZE_WORLDS,
@@ -175,6 +175,14 @@ export const WF_TRAINING_SET: TrainingSet = {
   loadLogLabel: 'Load widen-freeze world into builder',
 }
 
+const schlauCandidates: NonNullable<TrainingSet['candidates']> = {
+  fetch: fetchSchlauCandidates,
+  apply: (world, candidate) => {
+    const { genome } = resolveSchlauCandidateGenome(candidate.genome, `Schlau candidate ${candidate.id}`, candidate.net)
+    return applySchlauCandidate(world, genome)
+  },
+}
+
 /**
  * The schlau training set: the twenty schlau worlds (all `goal_box` arena mazes and the `goal_wall` gate runs since
  * 2026-10-23, plus the `goal_turn` dead-end shunt rotation tier of handoff 2026-10-23 Task 1 — the empty open
@@ -200,7 +208,7 @@ export const SCHLAU_TRAINING_SET: TrainingSet = {
   noun: 'goal',
   focus: focusSchlauGoal,
   loadLogLabel: 'Load schlau training world into builder',
-  candidates: { fetch: fetchSchlauCandidates, apply: (world, candidate) => applySchlauCandidate(world, candidate.genome) },
+  candidates: schlauCandidates,
 }
 
 /**
@@ -231,7 +239,7 @@ export const SCHLAU_MAZE_TRAINING_SET: TrainingSet = {
   noun: 'way',
   focus: focusSchlauMazeRoute,
   loadLogLabel: 'Load schlau maze world into builder',
-  candidates: { fetch: fetchSchlauCandidates, apply: (world, candidate) => applySchlauCandidate(world, candidate.genome) },
+  candidates: schlauCandidates,
 }
 
 /**

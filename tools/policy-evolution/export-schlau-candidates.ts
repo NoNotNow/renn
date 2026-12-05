@@ -5,7 +5,7 @@
  * (or the untrained placeholder until one is shipped). One flat candidate list (id / label / genome / gen / detail),
  * the same MazeCandidatesFile shape as candidates.json — but `policy: 'schlau'` and SCHLAU-shaped genomes
  * (26 inputs, len = 29 H + 2; the v3 length formula collides, the layout does not — every candidate is checked
- * with ensureSchlauGenome, never ensureV3Inputs).
+ * against its declared policy and net metadata).
  *
  * Every candidate also gets headless SCORES over the six schlau training worlds (`scores`: per world the one car's
  * score, measured with the same scoreTrainingWorldStages run as the maze candidates) — the dialog's health dots
@@ -37,8 +37,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ensureSchlauGenome } from '../../src/policyEvolution/exampleWorld'
-import { schlauNetOf } from '../../src/policyEvolution/schlauDeep'
+import { assertSchlauCandidatePolicy, resolveSchlauCandidateGenome } from '../../src/policyEvolution/schlauCandidates'
 import {
   SCHLAU_GOAL_PREFIX,
   SCHLAU_GOAL_REACH_M,
@@ -79,9 +78,10 @@ interface RunIsland {
 interface SchlauRunFile {
   /** ALWAYS 'schlau' — schlau genomes are length-identical to v3 genomes (29 H + 2); the tag is the only difference */
   policy?: string
+  net?: unknown
   source?: string
   state?: { gen?: number; islands?: RunIsland[] }
-  best?: { gen?: number; island?: number; genome?: number[] }
+  best?: { gen?: number; island?: number; genome?: number[]; net?: unknown }
 }
 
 interface ExportedCandidate {
@@ -107,7 +107,8 @@ export interface SchlauLatestBestFile {
   schema?: string
   source?: string
   policy?: string
-  best?: { gen?: number; island?: number; genome?: number[] }
+  net?: unknown
+  best?: { gen?: number; island?: number; genome?: number[]; net?: unknown }
 }
 
 /** One per-kind slice of the decision band as the eval report carries it (eval-schlau-candidate.ts). */
@@ -123,6 +124,7 @@ export interface SchlauEvalKindReport {
  */
 export interface SchlauEvalReport {
   schema?: string
+  policy?: unknown
   /** net tag of the eval'd genome — must match the genome length (schlauNetOf); a contradiction is refused. */
   net?: 'schlau' | 'schlau2'
   candidate: { id?: string; label?: string; gen?: number | null; source?: string; genome: number[] }
@@ -154,21 +156,18 @@ export function mergeFastBest(
   latestBest: SchlauLatestBestFile,
   now: Date = new Date(),
 ): SchlauCandidatesFile {
-  if (latestBest.policy != null && latestBest.policy !== 'schlau')
-    throw new Error(`latest-best.json policy '${latestBest.policy}' is not 'schlau' — never export a non-schlau genome as a schlau candidate`)
-  if (existing != null && existing.policy != null && existing.policy !== 'schlau')
-    throw new Error(`existing candidates file policy '${existing.policy}' is not 'schlau' — the fast path never merges into another policy's file`)
-  const genome = latestBest.best?.genome
-  if (!Array.isArray(genome) || genome.length === 0 || !genome.every((w) => typeof w === 'number' && Number.isFinite(w)))
-    throw new Error('latest-best.json has no usable best.genome (non-empty finite number array)')
-  ensureSchlauGenome(genome)
+  assertSchlauCandidatePolicy(latestBest.policy, 'latest-best.json')
+  assertSchlauCandidatePolicy(existing?.policy, 'existing candidates file')
+  const { genome, net } = resolveSchlauCandidateGenome(
+    latestBest.best?.genome, 'latest-best.json best.genome', latestBest.net, latestBest.best?.net,
+  )
   const best: ExportedCandidate = {
     id: 'best',
     label: 'Best',
     gen: latestBest.best?.gen ?? null,
     genome,
-    net: schlauNetOf(genome.length) ?? undefined,
-    detail: `latest best by train fitness${latestBest.best?.island != null ? ` (island ${latestBest.best.island})` : ''}${schlauNetOf(genome.length) === 'schlau2' ? ' · deep schlau2 net' : ''} — fresh export, headless scores pending`,
+    net,
+    detail: `latest best by train fitness${latestBest.best?.island != null ? ` (island ${latestBest.best.island})` : ''}${net === 'schlau2' ? ' · deep schlau2 net' : ''} — fresh export, headless scores pending`,
   }
   if (existing == null) {
     return {
@@ -210,17 +209,11 @@ export function mergeDeepEvalBests(
     if (report.schema !== 'renn.policy-evolution.schlau-candidate-eval/1')
       throw new Error(`report ${i}: schema '${String(report.schema)}' is not 'renn.policy-evolution.schlau-candidate-eval/1' — the --deep path only merges decision evals`)
     const label = report.candidate.label
-    const genome = report.candidate.genome
+    assertSchlauCandidatePolicy(report.policy, `report ${i}`)
     if (!label || typeof label !== 'string') throw new Error(`report ${i}: no candidate.label (the entry id)`)
     if (label === 'best' || label === 'shipped' || label === 'placeholder' || label.startsWith('island-'))
       throw new Error(`report ${i}: candidate label '${label}' is reserved (best/shipped/placeholder/island-*) — a deep best needs its own stable id (e.g. 'schlau2-boxturn-g100')`)
-    if (!Array.isArray(genome) || genome.length === 0 || !genome.every((w) => typeof w === 'number' && Number.isFinite(w)))
-      throw new Error(`report ${i} (${label}): no usable candidate.genome (non-empty finite number array)`)
-    ensureSchlauGenome(genome)
-    const net = schlauNetOf(genome.length)
-    if (!net) throw new Error(`report ${i} (${label}): genome of ${genome.length} numbers is no schlau net (1-layer: 29 H + 2; deep: H^2 + 30 H + 2)`)
-    if (report.net != null && report.net !== net)
-      throw new Error(`report ${i} (${label}): net tag '${report.net}' contradicts the genome length ${genome.length} (decides '${net}') — never export a mismatched tag`)
+    const { genome, net } = resolveSchlauCandidateGenome(report.candidate.genome, `report ${i} (${label})`, report.net)
     const perKindList = report.perKind ?? []
     if (perKindList.length === 0 || perKindList.some((k) => !k.kind || !Number.isFinite(k.episodes) || !Number.isFinite(k.finished)))
       throw new Error(`report ${i} (${label}): no usable perKind band (kind/episodes/finished per kind)`)
@@ -252,8 +245,7 @@ export function mergeDeepEvalBests(
       candidates: entries,
     }
   }
-  if (existing.policy != null && existing.policy !== 'schlau')
-    throw new Error(`existing candidates file policy '${existing.policy}' is not 'schlau' — the deep path never merges into another policy's file`)
+  assertSchlauCandidatePolicy(existing.policy, 'existing candidates file')
   const candidates = existing.candidates.map((c) => ({ ...c }))
   for (const entry of entries) {
     const at = candidates.findIndex((c) => c.id === entry.id)
@@ -314,7 +306,8 @@ async function main(): Promise<void> {
   let runFile: string | null = null
   if (process.argv[2]) runFile = resolve(root, process.argv[2])
   else if (existsSync(latestBestPath)) {
-    const lb = JSON.parse(readFileSync(latestBestPath, 'utf8')) as { source?: string }
+    const lb = JSON.parse(readFileSync(latestBestPath, 'utf8')) as SchlauLatestBestFile
+    assertSchlauCandidatePolicy(lb.policy, latestBestPath)
     if (!lb.source) throw new Error('latest-best.json has no source — pass the run file as an argument')
     runFile = resolve(root, lb.source)
   }
@@ -325,56 +318,56 @@ async function main(): Promise<void> {
   const candidates: ExportedCandidate[] = []
   const islands = run?.state?.islands ?? []
   for (const [k, island] of islands.entries()) {
-    const genome = island.es.theta
-    if (!genome || genome.length === 0) throw new Error(`island ${k} has no es.theta`)
+    const { genome, net } = resolveSchlauCandidateGenome(island.es.theta, `island ${k} es.theta`, run?.net)
     candidates.push({
       id: `island-${k}`,
       label: `I${k + 1}`,
       gen: run?.state?.gen ?? null,
       genome,
+      net,
       detail: `island ${k + 1} center · age ${island.age ?? '?'} · origin ${island.origin ?? '?'} · stagn ${island.stagn ?? '?'} · lastCenter ${island.lastCenter ?? '?'} · bestScore ${num(island.bestScore)}`,
     })
   }
 
   const best = run?.best?.genome
   if (best && best.length > 0) {
+    const { genome, net } = resolveSchlauCandidateGenome(best, `${runFile} best.genome`, run?.net, run?.best?.net)
     candidates.push({
       id: 'best',
       label: 'Best',
       gen: run?.best?.gen ?? null,
-      genome: best,
+      genome,
+      net,
       detail: `latest best by train fitness${run?.best?.island != null ? ` (island ${run.best.island})` : ''}`,
     })
   }
 
   if (existsSync(shippedPath)) {
-    const shipped = JSON.parse(readFileSync(shippedPath, 'utf8')) as { genome?: number[]; source?: string }
+    const shipped = JSON.parse(readFileSync(shippedPath, 'utf8')) as { genome?: number[]; source?: string; policy?: unknown; net?: unknown }
+    assertSchlauCandidatePolicy(shipped.policy, shippedPath)
     if (shipped.genome && shipped.genome.length > 0) {
+      const { genome, net } = resolveSchlauCandidateGenome(shipped.genome, shippedPath, shipped.net)
       const genMatch = /generation (\d+)/.exec(shipped.source ?? '')
       candidates.push({
         id: 'shipped',
         label: 'Shipped',
         gen: genMatch ? Number(genMatch[1]) : null,
-        genome: shipped.genome,
+        genome,
+        net,
         detail: 'shippedPolicySchlau.json (the shipped schlau policy)',
       })
     }
   }
   if (!candidates.some((c) => c.id === 'shipped')) {
+    const { genome, net } = resolveSchlauCandidateGenome(placeholderSchlauGenome(), 'Schlau placeholder')
     candidates.push({
       id: 'placeholder',
       label: 'Placeholder',
       gen: null,
-      genome: placeholderSchlauGenome(),
+      genome,
+      net,
       detail: 'untrained placeholder net (no shippedPolicySchlau.json yet)',
     })
-  }
-
-  // schlau shape on EVERY candidate (either net; never ensureV3Inputs — a v3 genome is not a schlau genome despite
-  // the same length) + the net tag (the length alone decides; the tag documents it for the dialog)
-  for (const c of candidates) {
-    ensureSchlauGenome(c.genome)
-    c.net = schlauNetOf(c.genome.length) ?? undefined
   }
 
   // headless scores per candidate over the six schlau training worlds (same measurement as the exporters' --score):

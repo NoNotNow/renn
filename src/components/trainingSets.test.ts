@@ -100,6 +100,9 @@ describe('SCHLAU_MAZE_TRAINING_SET (the Schlau Mazes tab of the training dialog)
       expect(transformers(swapped)[id]!.params!.w).toEqual(replacement)
       expect(transformers(swapped)[id]!.params!.w).not.toEqual(baked)
     }
+    for (const set of [SCHLAU_TRAINING_SET, SCHLAU_MAZE_TRAINING_SET]) {
+      expect(() => set.candidates!.apply(world, { ...candidate, net: 'schlau2' })).toThrow(/net tag/)
+    }
     // the set's apply IS applySchlauCandidate (the schlau-shaped swap, never the v3 one)
     expect(transformers(SCHLAU_MAZE_TRAINING_SET.candidates!.apply(world, { ...candidate, genome: replacement } as MazeCandidate))).toEqual(
       transformers(applySchlauCandidate(world, replacement)),

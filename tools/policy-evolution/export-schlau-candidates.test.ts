@@ -84,8 +84,8 @@ describe('mergeFastBest', () => {
     expect(() => mergeFastBest(null, { ...latestBest(1), best: { gen: 1, genome: [] } })).toThrow(/best\.genome/)
     expect(() => mergeFastBest(null, { ...latestBest(1), best: { gen: 1, genome: [1, 'x', 3] as unknown as number[] } })).toThrow(/best\.genome/)
     // a 30-number genome fits NEITHER net (1-layer: 29 H + 2; deep: H^2 + 30 H + 2 — the disjoint length sets)
-    expect(() => mergeFastBest(null, { ...latestBest(1), best: { gen: 1, genome: Array.from({ length: 30 }, (_, i) => i) } })).toThrow(/fits neither net/)
-    expect(() => mergeFastBest({ ...existingFile([]), policy: 'v3' }, latestBest(1))).toThrow(/another policy/)
+    expect(() => mergeFastBest(null, { ...latestBest(1), best: { gen: 1, genome: Array.from({ length: 30 }, (_, i) => i) } })).toThrow(/no schlau net/)
+    expect(() => mergeFastBest({ ...existingFile([]), policy: 'v3' }, latestBest(1))).toThrow(/not 'schlau'/)
   })
 })
 
@@ -102,10 +102,14 @@ describe('mergeFastBest: net versioning (deep schlau)', () => {
     expect(best.detail).toMatch(/deep schlau2 net/)
   })
 
+  it('checks the declared net of latest-best.json', () => {
+    expect(() => mergeFastBest(null, { ...latestBest(1), net: 'schlau2' })).toThrow(/net tag/)
+  })
+
   it('REFUSES a deep genome only when it is no schlau net at all — an old 1-layer file keeps loading as the fallback', () => {
     // a v3-length genome is still accepted by the 1-layer check (the policy tag guards, not this merge) — unchanged
     expect(() => mergeFastBest(existingFile([]), latestBest(122))).not.toThrow()
-    expect(() => mergeFastBest(existingFile([]), { ...latestBest(123), best: { gen: 123, genome: [1, 2, 3] } })).toThrow(/fits neither net/)
+    expect(() => mergeFastBest(existingFile([]), { ...latestBest(123), best: { gen: 123, genome: [1, 2, 3] } })).toThrow(/no schlau net/)
   })
 })
 
@@ -243,6 +247,12 @@ describe('mergeDeepEvalBests (the --deep path)', () => {
     expect(merged.schema).toBe('renn.policy-evolution.candidates/1')
     expect(merged.policy).toBe('schlau')
     expect(merged.candidates.map((c) => c.id)).toEqual(['schlau2-boxturn-g100'])
+  })
+
+  it('accepts legacy untagged reports and rejects an explicitly incompatible policy', () => {
+    const untagged = { ...report('schlau2-x-g1', 1, 1), net: undefined }
+    expect(mergeDeepEvalBests(null, [untagged]).candidates[0]?.net).toBe('schlau2')
+    expect(() => mergeDeepEvalBests(null, [{ ...untagged, policy: 'v3' }])).toThrow(/not 'schlau'/)
   })
 
   it('refuses a wrong-schema report, a net tag that contradicts the genome, a non-schlau genome and reserved ids', () => {

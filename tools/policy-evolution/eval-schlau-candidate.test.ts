@@ -79,6 +79,16 @@ describe('resolveSchlauCandidate', () => {
     expect(resolveSchlauCandidate({ genome: genome() }).genome).toEqual(genome())
   })
 
+  it('checks the net tags of the selected genome', () => {
+    const deep = Array.from({ length: 66 }, () => 0.5)
+    expect(resolveSchlauCandidate({ genome: deep, net: 'schlau2' }).genome).toBe(deep)
+    expect(() => resolveSchlauCandidate({ genome: deep, net: 'schlau' })).toThrow(/net tag/)
+    expect(() => resolveSchlauCandidate({ best: { genome: deep, net: 'schlau' } })).toThrow(/net tag/)
+    const doc = { candidates: [{ id: 'legacy', genome: genome() }, { id: 'bad', genome: deep, net: 'schlau' }] }
+    expect(resolveSchlauCandidate(doc, { candidate: 'legacy' }).genome).toHaveLength(60)
+    expect(() => resolveSchlauCandidate(doc, { candidate: 'bad' })).toThrow(/net tag/)
+  })
+
   it('refuses genomes without a schlau shape and non-array / non-finite genomes', () => {
     expect(() => resolveSchlauCandidate({ genome: [0.1, 0.2] })).toThrow(/29 H \+ 2/)
     expect(() => resolveSchlauCandidate({})).toThrow(/no schlau genome/)

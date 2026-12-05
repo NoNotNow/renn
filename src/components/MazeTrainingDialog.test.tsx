@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import MazeTrainingDialog, { routeTileThumbHeightPx } from './MazeTrainingDialog'
+import { placeholderSchlauGenome } from '@/policyEvolution/schlauTraining'
 import { CRUX_TRAINING_SET, SCHLAU_MAZE_TRAINING_SET, trainingSetsOfCar, WF_TRAINING_SET } from './trainingSets'
 import { SCHLAU_MAZE_WORLDS, type SchlauMazeTrainingMeta } from '@/policyEvolution/schlauMaze'
 import { theme } from '@/config/theme'
@@ -1159,7 +1160,7 @@ describe('MazeTrainingDialog (Schlau Mazes set)', () => {
 
   it('reads the SCHLAU candidates file (not candidates.json): a pick persists per set and the next tile start carries it', async () => {
     const user = userEvent.setup()
-    const candidates = [makeCandidate('best', 'schlau best')]
+    const candidates = [{ ...makeCandidate('best', 'schlau best'), genome: placeholderSchlauGenome() }]
     stubFetchWithSchlauMazeMeta(candidates)
     const onPlay = vi.fn()
     render(<MazeTrainingDialog trainingSet={SCHLAU_MAZE_TRAINING_SET} onPlayExampleWorld={onPlay} />)
@@ -1198,7 +1199,7 @@ describe('MazeTrainingDialog (Schlau Mazes set)', () => {
         },
       },
     }
-    stubFetchWithSchlauMazeMeta([deep, makeCandidate('shipped', 'Shipped')])
+    stubFetchWithSchlauMazeMeta([deep, { ...makeCandidate('shipped', 'Shipped'), genome: placeholderSchlauGenome() }])
     const onPlay = vi.fn()
     render(<MazeTrainingDialog trainingSet={SCHLAU_MAZE_TRAINING_SET} onPlayExampleWorld={onPlay} />)
     await user.click(await screen.findByTestId('schlauMaze-training-candidates'))
