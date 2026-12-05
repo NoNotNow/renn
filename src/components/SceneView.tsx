@@ -136,7 +136,7 @@ export interface SceneViewProps {
   /** Optional: e.g. Builder `setCameraTarget` when the play avatar changes (+/− or script). */
   onCurrentAvatarChange?: (entityId: string | null) => void
   /** Builder: persist painted texture after pointer-up (single-entity brush stroke). */
-  onTexturePaintStrokeEnd?: (payload: TexturePaintStrokePayload) => void | Promise<void>
+  onTexturePaintStrokeEnd?: (payload: TexturePaintStrokePayload) => string | void | Promise<string | void>
   /** Builder: snapshot before a brush stroke (undo). */
   pushUndoBeforePaintStroke?: () => void
   /** Builder: brush stroke RGB (0–1). */

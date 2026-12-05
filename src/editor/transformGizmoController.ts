@@ -13,8 +13,7 @@ import type { Entity, Rotation, Shape, Vec3 } from '@/types/world'
 import { quaternionToEuler } from '@/utils/rotationUtils'
 import { stripVisualBase } from '@/utils/visualBaseQuaternion'
 import { attachPreventCanvasCtrlClickContextMenu } from '@/input/preventCanvasCtrlClickContextMenu'
-import { claimPointer, releaseAllPointerClaims, releasePointer } from '@/input/pointerClaims'
-import { paintTextureBlob } from '@/utils/texturePaint'
+import { createViewportPaintStroke, type ViewportPaintOptions } from './viewportPaintStroke'
 import { setNdcFromPointerEvent } from '@/utils/pointerNdc'
 
 const _gizmoScratchQuat = new THREE.Quaternion()
@@ -76,24 +75,14 @@ export function isBuilderGizmoMode(value: unknown): value is BuilderGizmoMode {
  */
 export const BUILDER_VARIABLE_OVERLAY_GROUP_WIDTH = 3
 
-/** Default brush radius in texture pixels (Builder paint tool). */
-export const TEXTURE_PAINT_RADIUS_PX = 6
-
-/** Min/max brush radius in texture pixels (Builder UI slider). */
-export const TEXTURE_BRUSH_RADIUS_MIN = 1
-export const TEXTURE_BRUSH_RADIUS_MAX = 800
-
-/** Default brush RGBA when no `getBrushRgba` is provided (matches legacy default). */
-export const DEFAULT_TEXTURE_BRUSH_RGBA: readonly [number, number, number, number] = [0.12, 0.12, 0.14, 1]
-
-/** Default brush RGB (0–1) for Builder UI / SceneView prop. */
-export const DEFAULT_TEXTURE_BRUSH_RGB: Vec3 = [0.12, 0.12, 0.14]
-
-export interface TexturePaintStrokePayload {
-  entityId: string
-  mapAssetId: string
-  newBlob: Blob
-}
+export {
+  DEFAULT_TEXTURE_BRUSH_RGBA,
+  DEFAULT_TEXTURE_BRUSH_RGB,
+  TEXTURE_BRUSH_RADIUS_MAX,
+  TEXTURE_BRUSH_RADIUS_MIN,
+  TEXTURE_PAINT_RADIUS_PX,
+  type TexturePaintStrokePayload,
+} from './viewportPaintStroke'
 
 export interface BuilderPoseCommit {
   position: Vec3
@@ -125,22 +114,7 @@ export interface InstallBuilderPickAndGizmoParams {
   /** Set true while user drags a gizmo handle (for camera orbit gating). */
   setGizmoDragging: (dragging: boolean) => void
   /** When set, brush mode can paint albedo textures on the selected entity. */
-  texturePaint?: {
-    getAssets: () => Map<string, Blob>
-    /** RGBA in 0–1 (alpha from Builder brush opacity). */
-    getBrushRgba: () => readonly [number, number, number, number]
-    /** Texture-space radius in pixels; clamped to [TEXTURE_BRUSH_RADIUS_MIN, TEXTURE_BRUSH_RADIUS_MAX]. */
-    getBrushRadiusPx?: () => number
-    /** When set (e.g. layer compositor), paint this asset id instead of `entity.material.map`. */
-    getPaintTargetAssetId?: (entityId: string) => string | null
-    /**
-     * When no paintable blob exists yet (e.g. no `material.map`), create a default composite texture
-     * and return the layer asset + blob to paint. Used for first 3D brush stroke on an untextured entity.
-     */
-    prepareWorldPaintStroke?: (entityId: string) => Promise<{ mapAssetId: string; blob: Blob } | null>
-    pushUndoBeforePaintStroke: () => void
-    onStrokeEnd: (payload: TexturePaintStrokePayload) => void | Promise<void>
-  }
+  texturePaint?: ViewportPaintOptions
 }
 
 type MultiDragState = {
@@ -203,15 +177,7 @@ export function installBuilderPickAndGizmo(
     obj.scale.set(sx, sy, sz)
   }
 
-  type PaintStrokeState = {
-    pointerId: number
-    entityId: string
-    mapAssetId: string
-    workingBlob: Blob
-  }
-  let paintStroke: PaintStrokeState | null = null
-  let pendingPaintUv: { u: number; v: number } | null = null
-  let paintFlushRaf = 0
+  const paintStroke = p.texturePaint && createViewportPaintStroke(p.domElement, p.texturePaint)
 
   const setNdcFromEvent = (e: PointerEvent): void => {
     setNdcFromPointerEvent(ndc, e, p.domElement)
@@ -442,82 +408,21 @@ export function installBuilderPickAndGizmo(
     restoreCombinedTransformGizmoIfNeeded(controls, p.getGizmoMode())
   }
 
-  const getStrokeColor = (): readonly [number, number, number, number] =>
-    p.texturePaint?.getBrushRgba?.() ?? DEFAULT_TEXTURE_BRUSH_RGBA
-
-  const getStrokeRadiusPx = (): number => {
-    const g = p.texturePaint?.getBrushRadiusPx
-    const raw = typeof g === 'function' ? g() : TEXTURE_PAINT_RADIUS_PX
-    const n = Math.round(Number(raw))
-    if (!Number.isFinite(n)) return TEXTURE_PAINT_RADIUS_PX
-    return Math.min(TEXTURE_BRUSH_RADIUS_MAX, Math.max(TEXTURE_BRUSH_RADIUS_MIN, n))
-  }
-
-  const flushPaintMove = (): void => {
-    paintFlushRaf = 0
-    if (!paintStroke || !pendingPaintUv) return
-    const { u, v } = pendingPaintUv
-    pendingPaintUv = null
-    void paintTextureBlob(paintStroke.workingBlob, {
-      u,
-      v,
-      radiusPx: getStrokeRadiusPx(),
-      color: getStrokeColor(),
-    })
-      .then((next) => {
-        if (paintStroke) paintStroke.workingBlob = next
-      })
-      .catch((err) => {
-        console.error('[texture paint]', err)
-      })
-  }
-
-  const schedulePaintMoveFlush = (): void => {
-    if (paintFlushRaf !== 0) return
-    paintFlushRaf = window.requestAnimationFrame(() => {
-      flushPaintMove()
-    })
-  }
-
-  const endPaintStroke = async (): Promise<void> => {
-    if (paintFlushRaf !== 0) {
-      window.cancelAnimationFrame(paintFlushRaf)
-      paintFlushRaf = 0
-    }
-    pendingPaintUv = null
-    const st = paintStroke
-    paintStroke = null
-    if (!st || !p.texturePaint) return
-    releasePointer(st.pointerId)
-    try {
-      p.domElement.releasePointerCapture(st.pointerId)
-    } catch {
-      /* ignore */
-    }
-    await p.texturePaint.onStrokeEnd({
-      entityId: st.entityId,
-      mapAssetId: st.mapAssetId,
-      newBlob: st.workingBlob,
-    })
-  }
-
   const onPaintPointerMove = (e: PointerEvent): void => {
-    if (!paintStroke || e.pointerId !== paintStroke.pointerId) return
+    const entityId = paintStroke?.getEntityId(e.pointerId)
+    if (!entityId) return
     setNdcFromEvent(e)
     p.scene.updateMatrixWorld(true)
     raycaster.setFromCamera(ndc, p.camera)
-    const hits = raycaster.intersectObjects(getEntityMeshes(), true)
-    const h = hits[0]
-    const root = h?.object ? findEntityRootForPicking(h.object) : null
-    const hid = root?.userData.entityId as string | undefined
-    if (!h?.uv || hid !== paintStroke.entityId) return
-    pendingPaintUv = { u: h.uv.x, v: h.uv.y }
-    schedulePaintMoveFlush()
+    const hit = raycaster.intersectObjects(getEntityMeshes(), true)[0]
+    const root = hit?.object ? findEntityRootForPicking(hit.object) : null
+    if (hit?.uv && root?.userData.entityId === entityId) {
+      paintStroke?.move(e.pointerId, hit.uv)
+    }
   }
 
   const onPaintPointerEnd = (e: PointerEvent): void => {
-    if (!paintStroke || e.pointerId !== paintStroke.pointerId) return
-    void endPaintStroke()
+    paintStroke?.end(e.pointerId)
   }
 
   controls.addEventListener('objectChange', onObjectChange)
@@ -538,9 +443,8 @@ export function installBuilderPickAndGizmo(
     const entityRoot = hit?.object ? findEntityRootForPicking(hit.object) : null
 
     const paintMode = p.getGizmoMode() === 'paint'
-    const tp = p.texturePaint
 
-    if (paintMode && tp) {
+    if (paintMode && paintStroke) {
       const selected = p.getSelectedIds()
       if (
         selected.length === 1 &&
@@ -548,62 +452,17 @@ export function installBuilderPickAndGizmo(
         hit?.uv &&
         (entityRoot.userData.entityId as string) === selected[0]
       ) {
-        const sid = selected[0]!
-        const entity = p.getEntity(sid)
-        const mapId = entity?.material?.map
-        const paintTargetId = tp.getPaintTargetAssetId?.(sid) ?? null
-        const paintSourceId = paintTargetId ?? mapId
-        const blob = paintSourceId ? tp.getAssets().get(paintSourceId) : undefined
-
-        const beginPaintStroke = (sourceId: string, strokeBlob: Blob): void => {
-          tp.pushUndoBeforePaintStroke()
-          paintStroke = {
-            pointerId: e.pointerId,
-            entityId: sid,
-            mapAssetId: sourceId,
-            workingBlob: strokeBlob,
-          }
-          // Declare ownership so the touch camera recognizer never orbits with this finger
-          // (pointerEvents "implicit capture" is not a usable signal — see pointerClaims.ts).
-          claimPointer(e.pointerId)
-          try {
-            p.domElement.setPointerCapture(e.pointerId)
-          } catch {
-            /* ignore */
-          }
-          const uv = hit.uv
-          if (!uv) return
-          void paintTextureBlob(strokeBlob, {
-            u: uv.x,
-            v: uv.y,
-            radiusPx: getStrokeRadiusPx(),
-            color: getStrokeColor(),
-          })
-            .then((next) => {
-              if (paintStroke?.pointerId === e.pointerId) paintStroke.workingBlob = next
-            })
-            .catch((err) => {
-              console.error('[texture paint]', err)
-            })
-        }
-
-        if (paintSourceId && blob) {
-          beginPaintStroke(paintSourceId, blob)
-          return
-        }
-
-        let cancelled = false
-        const onEarlyEnd = (): void => {
-          cancelled = true
-        }
-        p.domElement.addEventListener('pointerup', onEarlyEnd, { once: true })
-        p.domElement.addEventListener('pointercancel', onEarlyEnd, { once: true })
-        void (tp.prepareWorldPaintStroke?.(sid) ?? Promise.resolve(null)).then((prep) => {
-          p.domElement.removeEventListener('pointerup', onEarlyEnd)
-          p.domElement.removeEventListener('pointercancel', onEarlyEnd)
-          if (cancelled || !prep || p.getGizmoMode() !== 'paint') return
-          beginPaintStroke(prep.mapAssetId, prep.blob)
-        })
+        const entityId = selected[0]
+        paintStroke.start(
+          e.pointerId,
+          entityId,
+          hit.uv,
+          () => p.getEntity(entityId)?.material?.map,
+          () => {
+            const ids = p.getSelectedIds()
+            return p.getGizmoMode() === 'paint' && ids.length === 1 && ids[0] === entityId
+          },
+        )
         return
       }
       if (!entityRoot) {
@@ -629,14 +488,7 @@ export function installBuilderPickAndGizmo(
 
   const dispose = (): void => {
     disposePreventCtrlContextMenu()
-    if (paintFlushRaf !== 0) {
-      window.cancelAnimationFrame(paintFlushRaf)
-      paintFlushRaf = 0
-    }
-    if (paintStroke) releasePointer(paintStroke.pointerId)
-    paintStroke = null
-    pendingPaintUv = null
-    releaseAllPointerClaims()
+    paintStroke?.dispose()
     p.domElement.removeEventListener('pointermove', onPaintPointerMove)
     p.domElement.removeEventListener('pointerup', onPaintPointerEnd)
     p.domElement.removeEventListener('pointercancel', onPaintPointerEnd)

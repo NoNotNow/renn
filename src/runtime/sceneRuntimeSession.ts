@@ -140,7 +140,7 @@ export interface SceneRuntimeHandleBag {
   >
   onCurrentAvatarChangeRef: MutableRefObject<((entityId: string | null) => void) | undefined>
   onTexturePaintStrokeEndRef: MutableRefObject<
-    ((payload: import('@/editor/transformGizmoController').TexturePaintStrokePayload) => void | Promise<void>) | undefined
+    ((payload: import('@/editor/transformGizmoController').TexturePaintStrokePayload) => string | void | Promise<string | void>) | undefined
   >
   pushUndoBeforePaintStrokeRef: MutableRefObject<(() => void) | undefined>
   textureBrushRgbRef: MutableRefObject<Vec3>
