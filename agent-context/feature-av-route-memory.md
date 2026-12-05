@@ -80,6 +80,10 @@ cast anyway; the hull footprint is written as driven each frame. Tiles (16 × 16
 budget is `occCells` (600k ≈ 0.6 MB per car). Params: `occGrid` (default on), `occCell`, `occTile`, `occRange`,
 `occCells`, `occDynTtl`.
 
+Route memory reads the live view through world and grid-coordinate lookups, bounds, and a resumable cell visitor.
+Those operations share the backing grid in memory. The published data retains the original tile fields for older
+route-memory overrides and structured clones. New route memory adapts that data shape when the read methods are absent.
+
 `av-route-memory` routes on that grid when it is present (`memGrid`, default on): A* with cell costs — driven 1, seen
 `1 + memSeenPenalty`, dynamic blocker like seen, unknown `memUnknownCost` (4), static impassable — plus a dead-end
 penalty (`memDeadPenalty`) and a frontier push when the goal lies in unknown space. So a known route wins automatically

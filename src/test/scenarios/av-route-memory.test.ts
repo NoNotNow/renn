@@ -222,14 +222,16 @@ describe('route memory (av-route-memory)', () => {
 
   it('draws the area memory cells read from av.map (free / driven / occupied colours)', () => {
     const d = driver({ memory: true })
-    const a = new Uint8Array(256)
-    a[0] = 1 // free
-    a[1] = 2 // driven
-    a[2] = 3 // static blocker
-    a[3] = 4 // dynamic blocker
-    const tiles = new Map<string, { a: Uint8Array; t: number; x: number; z: number }>()
-    tiles.set('0,0', { a, t: 0, x: 0, z: 0 })
-    const avMap = { ver: 1, cell: 0.5, tile: 16, tiles, cells: 1024, free: 1, driven: 1, occ: 2, dyn: 1, bytes: 1088 }
+    const avMap = {
+      cellState: (x: number) => x >= 0 && x < 4 ? x + 1 : 0,
+      visitCells: (cursor: number, visit: (x: number, z: number, state: number) => boolean) => {
+        for (let i = cursor; i < 4; i++) {
+          if (visit(i * 0.5 + 0.25, 0.25, i + 1)) return i + 1
+        }
+        return cursor
+      },
+      cells: 256, free: 1, driven: 1, occ: 2,
+    }
     d.step(1, 1, 0, { map: avMap })
     const colours = new Set(d.lines.map((l) => l.color))
     expect(colours.has('#2e7d32')).toBe(true) // free
@@ -237,7 +239,7 @@ describe('route memory (av-route-memory)', () => {
     expect(colours.has('#ff1744')).toBe(true) // static blocker
     expect(colours.has('#ff9100')).toBe(true) // dynamic blocker
     // the watch row reports the grid counts
-    expect(d.watch['av.mem'] as string).toMatch(/map1024c 2f 2o/)
+    expect(d.watch['av.mem'] as string).toMatch(/map256c 2f 2o/)
   })
 
   it('diagnostics: the watch row reports nodes, edges and KiB', () => {

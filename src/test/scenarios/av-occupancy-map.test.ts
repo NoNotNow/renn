@@ -10,14 +10,13 @@ import path from 'node:path'
  */
 const src = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-perception.js'), 'utf8')
 const memSrc = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-route-memory.js'), 'utf8')
-const mem = new Function(`${memSrc}; return { mapStateAt, mapCellState, gridPlan, leadPoint, mapRegions }`)() as {
-  mapStateAt: (mp: any, x: number, z: number) => number
-  mapCellState: (mp: any, cx: number, cz: number) => number
+const mem = new Function(`${memSrc}; return { readAreaMap, gridPlan, leadPoint, mapRegions }`)() as {
+  readAreaMap: (mp: any) => any
   gridPlan: (mp: any, fx: number, fz: number, gx: number, gz: number, o?: any) => { path: Array<[number, number]>; cost: number; reached: boolean; frontier: boolean; expanded: number }
   leadPoint: (p: Array<[number, number]>, lead: number) => [number, number] | null
   mapRegions: (mp: any, o?: any) => { regions: Array<{ id: number; cells: number; cx: number; cz: number }>; deadRegions: Record<number, number>; deadCells: Set<number> }
 }
-const { gridPlan, leadPoint, mapRegions, mapStateAt } = mem
+const { readAreaMap, gridPlan, leadPoint, mapRegions } = mem
 
 const api = new Function(
   `${src}; return { occStore, occSetAt, occRead, occMarkFree, occMarkDrive, occEvict, occPublish, OCC_FREE, OCC_DRIVEN, OCC_OCC, OCC_DYN }`,
@@ -28,7 +27,7 @@ const api = new Function(
   occMarkFree: (g: any, x0: number, z0: number, x1: number, z1: number, now: number, ttl: number) => void
   occMarkDrive: (g: any, px: number, pz: number, yaw: number, hl: number, hw: number, now: number, ttl: number) => void
   occEvict: (g: any, px: number, pz: number, maxCells: number) => void
-  occPublish: (g: any) => Record<string, unknown>
+  occPublish: (g: any) => any
   OCC_FREE: number
   OCC_DRIVEN: number
   OCC_OCC: number
@@ -102,11 +101,39 @@ describe('occupancy grid: tri-state evidence', () => {
     occMarkFree(g, 0, 0, 3, 0, 1, 2)
     const pub = occPublish(g)
     expect(pub.cell).toBe(0.5)
-    expect(pub.tile).toBe(16)
     expect(pub.ver).toBe(g.ver)
     expect(pub.cells).toBe(g.cells)
     expect(typeof pub.bytes).toBe('number')
-    expect(pub.tiles instanceof Map).toBe(true)
+    expect(pub.stateAt(1, 0)).toBe(OCC_FREE)
+    expect(pub.cellState(2, 0)).toBe(OCC_FREE)
+    expect(pub.stateAt(-0.5, 0)).toBe(0)
+    expect(pub.bounds()).toEqual({ minX: 0, maxX: 8, minZ: 0, maxZ: 8 })
+    expect(Object.keys(pub)).not.toContain('stateAt')
+
+    const visits: number[][] = []
+    const cursor = pub.visitCells(0, (x: number, z: number, state: number) => {
+      visits.push([x, z, state])
+      return true
+    })
+    pub.visitCells(cursor, (x: number, z: number, state: number) => {
+      visits.push([x, z, state])
+      return true
+    })
+    expect(visits).toEqual([[0.25, 0.25, OCC_FREE], [0.75, 0.25, OCC_FREE]])
+
+    // A structured clone retains the older data shape and takes the compatibility path.
+    const wireMap = structuredClone(pub)
+    expect(wireMap.tiles).toBeInstanceOf(Map)
+    expect(wireMap.stateAt).toBeUndefined()
+    const legacy = readAreaMap(wireMap)
+    expect(legacy.bounds()).toEqual(pub.bounds())
+    expect(legacy.stateAt(1, 0)).toBe(pub.stateAt(1, 0))
+    const legacyVisits: number[][] = []
+    expect(legacy.visitCells(0, (x: number, z: number, state: number) => {
+      legacyVisits.push([x, z, state])
+      return true
+    })).toBe(cursor)
+    expect(legacyVisits).toEqual(visits.slice(0, 1))
   })
 
   it('the version counter moves on every change (consumers cache on it)', () => {
@@ -145,74 +172,43 @@ describe('occupancy grid: tri-state evidence', () => {
 })
 
 /** Synthetic occupancy map: world rects are filled with a state, everything else stays unknown (0). */
-function makeMap(sizeM = 80, cell = 0.5, tile = 16) {
-  const cells = Math.ceil(sizeM / cell)
-  const span = cell * tile
-  const tiles = new Map<string, { a: Uint8Array; t: number; x: number; z: number }>()
-  const counts = [0, 0, 0, 0, 0]
-  const tilesX = Math.ceil(cells / tile)
-  for (let tx = 0; tx < tilesX; tx++) {
-    for (let tz = 0; tz < tilesX; tz++) {
-      const a = new Uint8Array(tile * tile)
-      counts[0] += a.length
-      tiles.set(`${tx},${tz}`, { a, t: 0, x: tx, z: tz })
-    }
-  }
-  const mp = {
-    ver: 1,
-    cell,
-    tile,
-    tiles,
-    get cells() { return tiles.size * tile * tile },
-    get free() { return counts[1] },
-    get driven() { return counts[2] },
-    get occ() { return counts[3] + counts[4] },
-    get dyn() { return counts[4] },
-    bytes: tiles.size * (tile * tile + 64),
-  }
-  /** Fill the world rectangle x0..x1 / z0..z1 (metres) with one state. */
+function makeMap() {
+  const g = grid()
+  const cell = 0.5
   const rect = (x0: number, z0: number, x1: number, z1: number, v: number) => {
-    for (let x = x0; x < x1; x += cell / 2) {
-      for (let z = z0; z < z1; z += cell / 2) {
-        const tx = Math.floor(x / span)
-        const tz = Math.floor(z / span)
-        const t = tiles.get(`${tx},${tz}`)
-        if (!t) continue
-        const i = Math.floor(x / cell) - tx * tile + (Math.floor(z / cell) - tz * tile) * tile
-        if (t.a[i] === v) continue
-        counts[t.a[i]]--
-        counts[v]++
-        t.a[i] = v
-      }
+    for (let x = x0; x < x1; x += cell) {
+      for (let z = z0; z < z1; z += cell) occSetAt(g, x, z, v, 0, 2, true)
     }
   }
-  return { mp, rect }
+  return { map: () => occPublish(g), rect }
 }
 
 describe('occupancy grid: A* router', () => {
   it('routes through a door between two rooms and leaves the walls alone', () => {
-    const { mp, rect } = makeMap()
+    const { map, rect } = makeMap()
     rect(0, 0, 10, 20, 2) // room A, driven
     rect(10, 8, 12, 12, 2) // door
     rect(12, 0, 22, 20, 2) // room B, driven
     rect(9.5, 0, 10, 8, 3) // wall south of the door
     rect(9.5, 12, 10, 20, 3) // wall north of the door
+    const mp = map()
     const plan = gridPlan(mp, 2, 10, 20, 10, { unknownCost: 4 })
     expect(plan.reached).toBe(true)
     expect(plan.path.length).toBeGreaterThan(20)
     // the door is the only connection: the route crosses x ~ 11
     expect(plan.path.some((p) => Math.abs(p[0] - 11) < 1.5)).toBe(true)
     // never through a static blocker
-    for (const p of plan.path) expect(mapStateAt(mp, p[0], p[1]) === 3).toBe(false)
+    for (const p of plan.path) expect(mp.stateAt(p[0], p[1]) === 3).toBe(false)
   })
 
   it('a known detour wins over a shorter unknown shortcut (memUnknownCost)', () => {
-    const { mp, rect } = makeMap()
+    const { map, rect } = makeMap()
     rect(0, 0, 32, 4, 2) // near driven corridor (start)
     rect(0, 16, 32, 20, 2) // far driven corridor (goal)
     rect(30, 0, 34, 20, 2) // driven connection at the east end: the detour
     rect(0, 4, 30, 16, 0) // unseen band between the corridors: the straight shortcut
     // start bottom-left, goal top-left: straight through the unknown band, or the long known way round
+    const mp = map()
     const cheap = gridPlan(mp, 2, 2, 2, 18, { unknownCost: 1, maxCells: 40000 })
     const costly = gridPlan(mp, 2, 2, 2, 18, { unknownCost: 8, maxCells: 40000 })
     expect(cheap.reached).toBe(true)
@@ -225,8 +221,9 @@ describe('occupancy grid: A* router', () => {
   })
 
   it('pushes into unknown space toward a goal it cannot reach and reports it as a frontier', () => {
-    const { mp, rect } = makeMap()
+    const { map, rect } = makeMap()
     rect(0, 0, 10, 10, 2) // one small known area
+    const mp = map()
     const plan = gridPlan(mp, 2, 5, 60, 5, { unknownCost: 4, maxCells: 4000 })
     expect(plan.reached).toBe(false)
     expect(plan.frontier).toBe(true)
@@ -235,20 +232,22 @@ describe('occupancy grid: A* router', () => {
   })
 
   it('never plans into a static blocker even when the goal sits behind one', () => {
-    const { mp, rect } = makeMap()
+    const { map, rect } = makeMap()
     rect(0, 0, 10, 10, 2)
     rect(9.5, 0, 10.5, 10, 3) // wall
+    const mp = map()
     const plan = gridPlan(mp, 2, 5, 20, 5, { unknownCost: 1, maxCells: 4000 })
-    for (const p of plan.path) expect(mapStateAt(mp, p[0], p[1])).not.toBe(3)
+    for (const p of plan.path) expect(mp.stateAt(p[0], p[1])).not.toBe(3)
   })
 })
 
 describe('occupancy grid: free regions and dead ends', () => {
   it('separates two wide areas by a narrow passage and reports both', () => {
-    const { mp, rect } = makeMap()
+    const { map, rect } = makeMap()
     rect(0, 0, 10, 20, 2)
     rect(10, 9, 12, 11, 2) // 2 m passage: narrower than 2 x memOpenHalf, so not part of a core
     rect(12, 0, 22, 20, 2)
+    const mp = map()
     const rg = mapRegions(mp, { openHalf: 3 })
     expect(rg.regions.length).toBe(2)
     // the two cores touch each other through the passage
@@ -260,10 +259,11 @@ describe('occupancy grid: free regions and dead ends', () => {
   })
 
   it('a stub pocket is a dead end, and a goal inside it is still reached', () => {
-    const { mp, rect } = makeMap()
+    const { map, rect } = makeMap()
     rect(0, 0, 20, 20, 2) // wide room
     rect(20, 9, 26, 11, 2) // 2 m corridor out (no core: too narrow)
     rect(26, 4, 32, 16, 2) // stub pocket at the end
+    const mp = map()
     const rg = mapRegions(mp, { openHalf: 3 })
     expect(rg.regions.length).toBe(2)
     // the goal sits in the stub: the dead-end penalty must not make it unreachable

@@ -67,22 +67,55 @@
 // Pure functions (no api calls), unit-testable on their own. Cell states: 0 unknown | 1 free seen | 2 free driven
 // | 3 static blocker | 4 dynamic blocker. The router prefers driven over seen over unknown, so a known route wins
 // automatically and an unknown area is only entered as a frontier push.
-function mapStateAt(mp, x, z) {
-  var tx = Math.floor(x / (mp.cell * mp.tile))
-  var tz = Math.floor(z / (mp.cell * mp.tile))
-  var t = mp.tiles.get(tx + ',' + tz)
-  if (!t) return 0
-  var cx = Math.floor(x / mp.cell) - tx * mp.tile
-  var cz = Math.floor(z / mp.cell) - tz * mp.tile
-  return t.a[cx + cz * mp.tile]
-}
-
-function mapCellState(mp, cx, cz) {
-  var tx = Math.floor(cx / mp.tile)
-  var tz = Math.floor(cz / mp.tile)
-  var t = mp.tiles.get(tx + ',' + tz)
-  if (!t) return 0
-  return t.a[cx - tx * mp.tile + (cz - tz * mp.tile) * mp.tile]
+/** A saved world can still override perception with a stage that publishes the original tiled view. */
+function readAreaMap(map) {
+  if (!map || typeof map.cellState === 'function') return map
+  if (!map.tiles) return null
+  var cell = map.cell
+  var tile = map.tile
+  var span = cell * tile
+  var per = tile * tile
+  function cellState(cx, cz) {
+    var tx = Math.floor(cx / tile)
+    var tz = Math.floor(cz / tile)
+    var t = map.tiles.get(tx + ',' + tz)
+    return t ? t.a[cx - tx * tile + (cz - tz * tile) * tile] : 0
+  }
+  return {
+    cell: cell,
+    cells: map.cells,
+    cellState: cellState,
+    stateAt: function (x, z) { return cellState(Math.floor(x / cell), Math.floor(z / cell)) },
+    bounds: function () {
+      if (!map.tiles.size) return null
+      var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+      map.tiles.forEach(function (t) {
+        minX = Math.min(minX, t.x * span)
+        maxX = Math.max(maxX, (t.x + 1) * span)
+        minZ = Math.min(minZ, t.z * span)
+        maxZ = Math.max(maxZ, (t.z + 1) * span)
+      })
+      return { minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ }
+    },
+    visitCells: function (cursor, visit) {
+      var tiles = Array.from(map.tiles.values())
+      var total = tiles.length * per
+      if (!total) return 0
+      var idx = cursor % total
+      for (var count = 0; count < total; count++) {
+        var ti = Math.floor(idx / per)
+        var ci = idx - ti * per
+        var t = tiles[ti]
+        var st = t.a[ci]
+        idx = idx + 1 === total ? 0 : idx + 1
+        if (!st) continue
+        var x = t.x * span + (ci % tile + 0.5) * cell
+        var z = t.z * span + (Math.floor(ci / tile) + 0.5) * cell
+        if (visit(x, z, st)) break
+      }
+      return idx
+    },
+  }
 }
 
 /** Binary min-heap on [priority, value] pairs (array-backed, no closures in the hot loop). */
@@ -172,7 +205,7 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
       var nz = cur[1] + dirs[di][1]
       var nk = key(nx, nz)
       if (closed.has(nk)) continue
-      var st = mapCellState(mp, nx, nz)
+      var st = mp.cellState(nx, nz)
       var cc
       if (st === 3) continue
       else if (st === 2) cc = 1
@@ -200,7 +233,7 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
     kk = from.get(kk)
   }
   path.reverse()
-  var lastState = mapCellState(mp, bestNode[0], bestNode[1])
+  var lastState = mp.cellState(bestNode[0], bestNode[1])
   return { path: path, cost: gScore.get(bestKey) || 0, reached: reached, frontier: lastState === 0, expanded: expanded }
 }
 
@@ -242,17 +275,9 @@ function mapRegions(mp, o) {
   var decim = o.decim != null ? o.decim : 2
   var cell = mp.cell * decim
   var free = o.freeStates || { 1: 1, 2: 1 }
-  var tiles = []
-  mp.tiles.forEach(function (t) { tiles.push(t) })
-  if (tiles.length === 0) return { regions: [], regionOf: new Map(), deadCells: new Set() }
-  var minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
-  var span = mp.cell * mp.tile
-  for (var i = 0; i < tiles.length; i++) {
-    minX = Math.min(minX, tiles[i].x * span)
-    maxX = Math.max(maxX, (tiles[i].x + 1) * span)
-    minZ = Math.min(minZ, tiles[i].z * span)
-    maxZ = Math.max(maxZ, (tiles[i].z + 1) * span)
-  }
+  var bounds = mp.bounds()
+  if (!bounds) return { regions: [], regionOf: new Map(), deadCells: new Set() }
+  var minX = bounds.minX, maxX = bounds.maxX, minZ = bounds.minZ, maxZ = bounds.maxZ
   var w = Math.max(1, Math.ceil((maxX - minX) / cell))
   var h = Math.max(1, Math.ceil((maxZ - minZ) / cell))
   if (w * h > 400 * 400) return { regions: [], regionOf: new Map(), deadCells: new Set() }
@@ -262,7 +287,7 @@ function mapRegions(mp, o) {
     for (var iz = 0; iz < h; iz++) {
       var wx = minX + (ix + 0.5) * cell
       var wz = minZ + (iz + 0.5) * cell
-      st[idx(ix, iz)] = mapStateAt(mp, wx, wz)
+      st[idx(ix, iz)] = mp.stateAt(wx, wz)
     }
   }
   // clearance from anything that is not free (blocked or unknown), two-pass chamfer in cell units
@@ -381,6 +406,7 @@ function transform(input, dt, params, state, api) {
   var vw = av.vehicle && av.vehicle.width ? av.vehicle.width : 4
   var halfW = vw / 2
   var out = { planOps: 0 }
+  var areaMap = readAreaMap(av.map)
 
   // --- learn ---------------------------------------------------------------
   if (state.lastT !== undefined) {
@@ -800,8 +826,7 @@ function transform(input, dt, params, state, api) {
   // Grid router: A* over av.map with cell costs (driven < seen < unknown), dead-end penalty from the region analysis,
   // frontier push when the goal lies in unknown space. Same av.carrot contract as the lane router: it only ever
   // proposes a waypoint, never clears one, and stays out of flee / override.
-  function routeGrid() {
-    var mp = av.map
+  function routeGrid(mp) {
     var every = params.memRegionEvery != null ? params.memRegionEvery : 1
     var rg = state.rg
     if (!rg || !rg.t || now - rg.t > every) {
@@ -836,7 +861,7 @@ function transform(input, dt, params, state, api) {
         var stride = Math.max(1, Math.ceil(av.routePath.length / 40))
         for (var si = 0; si < av.routePath.length; si += stride) {
           samples++
-          if (mapStateAt(mp, av.routePath[si][0], av.routePath[si][1]) === 0) offMap++
+          if (mp.stateAt(av.routePath[si][0], av.routePath[si][1]) === 0) offMap++
         }
       }
       var plannerReach = !!(av.route && av.route.reached !== false)
@@ -859,7 +884,7 @@ function transform(input, dt, params, state, api) {
 
   function routeStep() {
     // Area memory first: with av.map present the grid router owns the waypoint (cell costs instead of lanes).
-    if (av.map && av.map.tiles && params.memGrid !== false) return routeGrid()
+    if (areaMap && params.memGrid !== false) return routeGrid(areaMap)
     var grid = wallGrid()
     var goalKey = Math.floor(tgt[0] / 4) + ',' + Math.floor(tgt[2] / 4)
     var fails = state.fails || (state.fails = {})
@@ -986,35 +1011,19 @@ function transform(input, dt, params, state, api) {
     // area memory: a rotating window of cell ticks per frame, so the whole free area builds up over a few frames
     // without spending the overlay budget at once. dark green = free (seen), bright green = driven, red = static
     // blocker, orange = dynamic blocker. Unknown cells are simply not drawn.
-    var mp = av.map
-    if (mp && mp.tiles && params.memMapDraw !== false) {
+    if (areaMap && params.memMapDraw !== false) {
       var cellsPer = params.memMapCells != null ? params.memMapCells : 90
       var mapR = params.memMapRange != null ? params.memMapRange : 70
-      var tiles = []
-      mp.tiles.forEach(function (tt) { tiles.push(tt) })
-      var per = mp.tile * mp.tile
-      var span = mp.cell * mp.tile
-      var totalCells = tiles.length * per
-      if (totalCells > 0) {
-        var idx = (state.mapCur || 0) % totalCells
+      if (cellsPer > 0) {
         var drawn = 0
-        var guard = 0
-        while (drawn < cellsPer && guard++ < totalCells) {
-          var ti = (idx / per) | 0
-          var ci = idx - ti * per
-          idx = idx + 1 >= totalCells ? 0 : idx + 1
-          var tt2 = tiles[ti]
-          var st = tt2.a[ci]
-          if (st === 0) continue
-          var cxx = tt2.x * span + (ci % mp.tile + 0.5) * mp.cell
-          var czz = tt2.z * span + (((ci / mp.tile) | 0) + 0.5) * mp.cell
-          var dxm = cxx - px
-          var dzm = czz - pz
-          if (dxm * dxm + dzm * dzm > mapR * mapR) continue
-          api.visualizeLine([cxx, y + 0.15, czz], [cxx, y + 0.6, czz], st === 3 ? '#ff1744' : st === 4 ? '#ff9100' : st === 2 ? '#00e676' : '#2e7d32')
+        state.mapCur = areaMap.visitCells(state.mapCur || 0, function (x, z, cellState) {
+          var dxm = x - px
+          var dzm = z - pz
+          if (dxm * dxm + dzm * dzm > mapR * mapR) return false
+          api.visualizeLine([x, y + 0.15, z], [x, y + 0.6, z], cellState === 3 ? '#ff1744' : cellState === 4 ? '#ff9100' : cellState === 2 ? '#00e676' : '#2e7d32')
           drawn++
-        }
-        state.mapCur = idx
+          return drawn >= cellsPer
+        })
       }
     }
     if (state.carrotOn && av.memRoute && av.memRoute.length > 1) {
