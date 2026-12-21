@@ -29,6 +29,7 @@
   {"key": "memDeadPenalty", "type": "number", "default": 3, "group": "Area memory", "unit": "x", "min": 0, "description": "Extra cost multiplier inside a dead-end region (a free area with at most one neighbouring region) when the goal is not there."},
   {"key": "memOpenHalf", "type": "number", "default": 3, "group": "Area memory", "unit": "m", "min": 1, "description": "Half width that separates wide areas (regions) from narrow passages: free space narrower than 2x this is an opening, not a region."},
   {"key": "memRegionEvery", "type": "number", "default": 1, "group": "Area memory", "unit": "s", "min": 0.2, "advanced": true, "description": "Period of the region analysis (cores, openings, dead ends)."},
+  {"key": "memPlanEvery", "type": "number", "default": 0.1, "group": "Area memory", "unit": "s", "min": 0, "advanced": true, "description": "Minimum interval between grid searches while the car and goal stay nearby. Zero searches every frame."},
   {"key": "memPlanCells", "type": "number", "default": 24000, "group": "Area memory", "min": 500, "step": 500, "advanced": true, "description": "A* expansion budget per plan (bounds the CPU cost of one routing step)."}
 ]
 */
@@ -407,9 +408,11 @@ function transform(input, dt, params, state, api) {
   var halfW = vw / 2
   var out = { planOps: 0 }
   var areaMap = readAreaMap(av.map)
+  var useGrid = !!areaMap && params.memGrid !== false
 
-  // --- learn ---------------------------------------------------------------
-  if (state.lastT !== undefined) {
+  // Grid routing does not read the lane graph. Avoid building it or
+  // surveying openings for every car while the grid owns routing.
+  if (!useGrid && state.lastT !== undefined) {
     var dStep = Math.sqrt((px - state.lastX) * (px - state.lastX) + (pz - state.lastZ) * (pz - state.lastZ))
     var dtNow = now - state.lastT
     // teleport / reset / crash: a pose jump never becomes an edge
@@ -439,7 +442,7 @@ function transform(input, dt, params, state, api) {
   state.lastX = px; state.lastZ = pz; state.lastHdg = hdg; state.lastT = now
 
   // blocked local plan while the memory drives (last frame's local plan, carried by av-ego) -> block evidence
-  if (av.prevBlocked && state.carrotOn) {
+  if (!useGrid && av.prevBlocked && state.carrotOn) {
     state.blockAcc = (state.blockAcc || 0) + dt
     if (state.blockAcc >= (params.memBlockTime != null ? params.memBlockTime : 1)) {
       state.blockAcc = 0
@@ -452,7 +455,7 @@ function transform(input, dt, params, state, api) {
   } else state.blockAcc = 0
 
   // opening survey (budgeted: ~12 rays + up to 3 corridor fans, every memSurveyEvery s)
-  if (now - (state.surveyT || -1e9) >= (params.memSurveyEvery != null ? params.memSurveyEvery : 1.5)) {
+  if (!useGrid && now - (state.surveyT || -1e9) >= (params.memSurveyEvery != null ? params.memSurveyEvery : 1.5)) {
     state.surveyT = now
     survey()
   }
@@ -462,6 +465,7 @@ function transform(input, dt, params, state, api) {
   if (!tgt || av.escape || av.override) {
     state.carrotOn = false
     state.route = null
+    state.gridPlan = null
   } else {
     routeStep()
   }
@@ -829,18 +833,71 @@ function transform(input, dt, params, state, api) {
   function routeGrid(mp) {
     var every = params.memRegionEvery != null ? params.memRegionEvery : 1
     var rg = state.rg
-    if (!rg || !rg.t || now - rg.t > every) {
+    if (!rg || rg.nextT == null || now >= rg.nextT || now < rg.t) {
+      // Spread the expensive region rebuilds across cars after the first
+      // analysis. A stable entity hash keeps headless runs deterministic.
+      var firstRegion = !rg || now < rg.t
       rg = state.rg = mapRegions(mp, { openHalf: params.memOpenHalf != null ? params.memOpenHalf : 3 })
       rg.t = now
+      if (firstRegion) {
+        var id = input.entityId || ''
+        var hash = 0
+        for (var hi = 0; hi < id.length; hi++) hash = (hash * 31 + id.charCodeAt(hi)) >>> 0
+        rg.nextT = now + every * (0.1 + 0.9 * (hash % 1000) / 999)
+      } else {
+        rg.nextT = now + every
+      }
     }
-    var plan = gridPlan(mp, px, pz, tgt[0], tgt[2], {
-      seenPenalty: params.memSeenPenalty != null ? params.memSeenPenalty : 1,
-      unknownCost: params.memUnknownCost != null ? params.memUnknownCost : 4,
-      deadCost: params.memDeadPenalty != null ? params.memDeadPenalty : 3,
-      maxCells: params.memPlanCells != null ? params.memPlanCells : 24000,
-      deadCells: rg.deadCells,
-    })
-    out.planOps = plan.expanded
+    // The grid search is advisory and can expand thousands of cells. Reuse it
+    // briefly while the car and goal remain close to the searched positions.
+    // The local planner and emergency braking still run independently.
+    var planEvery = params.memPlanEvery != null ? params.memPlanEvery : 0.1
+    var seenPenalty = params.memSeenPenalty != null ? params.memSeenPenalty : 1
+    var unknownCost = params.memUnknownCost != null ? params.memUnknownCost : 4
+    var deadCost = params.memDeadPenalty != null ? params.memDeadPenalty : 3
+    var maxCells = params.memPlanCells != null ? params.memPlanCells : 24000
+    var cached = state.gridPlan
+    var reuse = planEvery > 0 && cached && now >= cached.t && now - cached.t < planEvery &&
+      cached.tiles === av.map.tiles && cached.cell === mp.cell && cached.regions === rg &&
+      cached.seenPenalty === seenPenalty && cached.unknownCost === unknownCost &&
+      cached.deadCost === deadCost && cached.maxCells === maxCells &&
+      (px - cached.x) * (px - cached.x) + (pz - cached.z) * (pz - cached.z) < 25 &&
+      (tgt[0] - cached.gx) * (tgt[0] - cached.gx) + (tgt[2] - cached.gz) * (tgt[2] - cached.gz) < 25
+    var reuseStart = 0
+    if (reuse) {
+      // Advance the cached path origin as the car moves along it.
+      var nearPath = cached.plan.path
+      var nearD = Infinity
+      for (var pi = 0; pi < nearPath.length && pi <= 16; pi++) {
+        var pdx = nearPath[pi][0] - px, pdz = nearPath[pi][1] - pz
+        var pd = pdx * pdx + pdz * pdz
+        if (pd < nearD) { nearD = pd; reuseStart = pi }
+      }
+      // Replan if a static blocker appears. Dynamic cells remain traversable
+      // in gridPlan and are handled by the local obstacle planner.
+      for (var ni = reuseStart + 1; ni < nearPath.length && ni <= reuseStart + 12; ni++) {
+        var ns = mp.stateAt(nearPath[ni][0], nearPath[ni][1])
+        if (ns === 3) { reuse = false; break }
+      }
+    }
+    var plan
+    if (reuse) {
+      plan = cached.plan
+    } else {
+      plan = gridPlan(mp, px, pz, tgt[0], tgt[2], {
+        seenPenalty: seenPenalty,
+        unknownCost: unknownCost,
+        deadCost: deadCost,
+        maxCells: maxCells,
+        deadCells: rg.deadCells,
+      })
+      out.planOps = plan.expanded
+      state.gridPlan = {
+        t: now, x: px, z: pz, gx: tgt[0], gz: tgt[2], tiles: av.map.tiles, cell: mp.cell,
+        regions: rg, seenPenalty: seenPenalty, unknownCost: unknownCost, deadCost: deadCost,
+        maxCells: maxCells, plan: plan,
+      }
+    }
     if (!plan.path || plan.path.length < 2) {
       state.route = null
       state.carrotOn = false
@@ -848,7 +905,7 @@ function transform(input, dt, params, state, api) {
       av.memRoute = null
       return
     }
-    var path = plan.path.slice()
+    var path = plan.path.slice(reuse ? reuseStart : 0)
     path[0] = [px, pz]
     var lead = params.memLead != null ? params.memLead : 18
     var remain = pathLen(path)
