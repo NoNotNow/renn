@@ -93,9 +93,11 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
   const { handles, host, loadedScene } = ctx
   let lastRafTime: number | null = null
   let simAccumulator = 0
+  let transformerFrameIndex = 0
 
   const animate = (rafTime: number): void => {
     if (ctx.isCancelled()) return
+    transformerFrameIndex += 1
     handles.frameRef.current = ctx.requestAnimationFrame(animate)
 
     const sim = resolveSimulationSettings(handles.worldRef.current.world.simulation)
@@ -127,6 +129,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       renderInterpolationAlpha: number
     }): void => {
       runSceneFrame({
+        transformerFrameIndex,
         isCancelled: ctx.isCancelled,
         fixedDt: opts.fixedDt,
         skipSimulation: opts.skipSimulation,

@@ -854,19 +854,33 @@ export class CustomCodeTransformer implements Transformer {
   private tickDt = 0
   private tickHeld: { top: Record<string, unknown>; av: Record<string, unknown>; out: TransformOutput } | null = null
   private tickPhase = -1
+  private tickLastFrame: number | undefined
+  private tickMode = ''
 
   /**
    * Stage tick decimation (generic, param-driven): with `tickEvery` N > 1 the stage body runs on every Nth call only
    * (phase staggered per ENTITY so cars do not all plan in the same frame; all decimated stages of one entity share the phase, so stages with the same N run in the same frame and a stage that post-processes another's output in place, e.g. speed planner on the motion plan, stays consistent; N = 2 and N = 4 nest). In between, the blackboard
    * contributions of the last run (every key of `input.av` and of `input` the stage added or replaced) are re-published
    * and its force / torque / color output is repeated (impulses are not). The body gets the accumulated dt of the
-   * skipped calls. Put the param on a stage-member scope (`scopeParams`), never stack-wide.
+   * skipped calls. With `tickEveryFrame`, the cadence uses animation frames,
+   * and catch-up physics steps in the same frame share the held result. The
+   * controlled entity runs immediately. Only continuous outputs are held.
+   * A positive `tickMaxDt` runs early on the next distinct frame when
+   * accumulated simulation time reaches that many seconds.
    */
   transform(input: TransformInput, dt: number): TransformOutput {
-    const every = Math.floor(Number(this.liveParams.tickEvery))
-    if (!(every > 1)) {
+    const frameEvery = Math.floor(Number(this.liveParams.tickEveryFrame))
+    const frameMode = Number.isFinite(frameEvery) && frameEvery > 1 && Number.isFinite(input.frameIndex)
+    const every = frameMode ? frameEvery : Math.floor(Number(this.liveParams.tickEvery))
+    const mode = frameMode ? `frame:${every}` : `tick:${every}`
+    if (mode !== this.tickMode) {
       this.tickHeld = null
       this.tickDt = 0
+      this.tickN = 0
+      this.tickLastFrame = undefined
+      this.tickMode = mode
+    }
+    if (!Number.isFinite(every) || !(every > 1)) {
       return this.transformNow(input, dt)
     }
     if (this.tickPhase < 0) {
@@ -877,9 +891,20 @@ export class CustomCodeTransformer implements Transformer {
     }
     this.tickDt += dt
     const n = this.tickN++
+    const frame = input.frameIndex
+    const maxDt = Number(this.liveParams.tickMaxDt)
+    const maxDtDue = frameMode && Number.isFinite(maxDt) && maxDt > 0 &&
+      frame !== this.tickLastFrame && this.tickDt >= maxDt
+    // A render frame can contain no physics step. Run at the next available
+    // step after crossing the assigned frame, even when that frame was skipped.
+    const due = (frameMode && input.forceTransformerUpdate === true) || maxDtDue ? true : frameMode
+      ? frame !== undefined && this.tickLastFrame !== undefined &&
+        (frame < this.tickLastFrame ||
+          Math.floor((frame + this.tickPhase) / every) > Math.floor((this.tickLastFrame + this.tickPhase) / every))
+      : (n + this.tickPhase) % every === 0
     const inp = input as unknown as Record<string, unknown>
     const held = this.tickHeld
-    if (held && (n + this.tickPhase) % every !== 0) {
+    if (held && !due) {
       Object.assign(inp, held.top)
       const av = inp.av as Record<string, unknown> | undefined
       if (av) Object.assign(av, held.av)
@@ -890,13 +915,14 @@ export class CustomCodeTransformer implements Transformer {
     const avBefore: Record<string, unknown> = avObj ? { ...avObj } : {}
     const out = this.transformNow(input, this.tickDt)
     this.tickDt = 0
+    this.tickLastFrame = frame
     const top: Record<string, unknown> = {}
     for (const k of Object.keys(inp)) if (k !== 'av' && inp[k] !== topBefore[k]) top[k] = inp[k]
     const avHeld: Record<string, unknown> = {}
     const avAfter = inp.av as Record<string, unknown> | undefined
     if (avAfter) for (const k of Object.keys(avAfter)) if (avAfter[k] !== avBefore[k] || !(k in avBefore)) avHeld[k] = avAfter[k]
-    const { impulse: _imp, ...rest } = out as TransformOutput & { impulse?: unknown }
-    this.tickHeld = { top, av: avHeld, out: rest as TransformOutput }
+    const { impulse: _imp, addRotation: _rot, setPose: _pose, ...rest } = out
+    this.tickHeld = { top, av: avHeld, out: rest }
     return out
   }
 

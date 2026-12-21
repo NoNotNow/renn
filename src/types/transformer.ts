@@ -179,6 +179,12 @@ export interface TransformInput {
   /** Frame delta time in seconds. */
   deltaTime: number
 
+  /** Render frame index shared by all physics catch-up steps in that frame. */
+  frameIndex?: number
+
+  /** Run opted-in stages immediately for the currently controlled entity. */
+  forceTransformerUpdate?: boolean
+
   /** Id of the owning entity. */
   entityId: string
 

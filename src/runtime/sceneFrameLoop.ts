@@ -185,6 +185,8 @@ export interface SceneFrameLoopInputs {
    */
   recordFrameTiming: boolean
   frameTimingRef: MutableRefObject<SceneFrameTiming | null>
+  /** Shared by all simulation steps in one animation frame. */
+  transformerFrameIndex?: number
   /** Optional: run at the very start of each frame (before physics / transformers). */
   onFrameStart?: () => void
   /** Optional: run after simulation advances, immediately before the WebGL `render` call. */
@@ -309,7 +311,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
           const rawInput: RawInput = getRawInputSnapshot(rawKeyboardRef, rawWheelRef, touchDriveRef?.current ?? null)
           registryRef.current.setRawInputGetter(() => rawInput)
           const wind = worldRef.current.world.wind
-          registryRef.current.executeTransformers(dt, wind)
+          registryRef.current.executeTransformers(dt, wind, input.transformerFrameIndex)
         }
         if (timing) {
           const n = performance.now()

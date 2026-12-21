@@ -105,6 +105,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   /** Reused `TransformInput` for executeTransformers (one entity per iteration; cleared each time). */
   /** Accumulated dt of sleeping chain entities between their low-rate ticks (see executeTransformers). */
   private readonly _sleepTickDt = new Map<string, number>()
+  private _transformerFrameIndex = 0
   private readonly _tfPosition: Vec3 = [0, 0, 0]
   private readonly _tfRotation: Rotation = [0, 0, 0]
   private readonly _tfVelocity: Vec3 = [0, 0, 0]
@@ -112,6 +113,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   private readonly _tfAccumulatedForce: Vec3 = [0, 0, 0]
   private readonly _tfAccumulatedTorque: Vec3 = [0, 0, 0]
   private readonly _tfActions: Record<string, number> = {}
+  private readonly _tfBlackboard: Record<string, unknown> = {}
   private readonly _tfEnvironment: EnvironmentState = {}
   private readonly _tfInput: TransformInput
   private readonly _visualPoseStates = new VisualPoseStateRegistry()
@@ -812,7 +814,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     return false
   }
 
-  executeTransformers(dt: number, wind?: Vec3): void {
+  executeTransformers(dt: number, wind?: Vec3, frameIndex?: number): void {
     if (!this.physicsWorld) return
     clearCoordinateEntries()
     this.physicsWorld.resetAllForces()
@@ -829,6 +831,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
 
     const input = this._tfInput
+    input.frameIndex = frameIndex ?? this._transformerFrameIndex++
     const env = this._tfEnvironment
     const controlledId = this.controlledEntityIdRef?.current ?? null
     if (controlledId) {
@@ -884,8 +887,14 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       if (!isControlled && item.distanceCulled) continue
 
       clearActionRecord(this._tfActions)
+      // The input object is reused across entities. Start each chain with its
+      // own empty blackboard so a stage cannot see the previous entity's data.
+      for (const key of Object.keys(this._tfBlackboard)) delete this._tfBlackboard[key]
+      ;(input as unknown as { av: Record<string, unknown> }).av = this._tfBlackboard
       input.target = undefined
       input.entityId = item.entity.id
+      input.forceTransformerUpdate = isControlled ||
+        (rawKeyboardHeld && this.chainWantsWakeOnKeyboardInput(item.transformerChain))
       input.deltaTime = stepDt
       this._tfAccumulatedForce[0] = 0
       this._tfAccumulatedForce[1] = 0

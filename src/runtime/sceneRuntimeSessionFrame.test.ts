@@ -62,6 +62,9 @@ describe('scheduleSceneRuntimeFrameLoop', () => {
     callback(135)
     expect(runSceneFrame).toHaveBeenCalledTimes(3)
     expect(vi.mocked(runSceneFrame).mock.calls.map(([input]) => input.skipRender)).toEqual([true, true, false])
+    const catchUpFrameIndices = vi.mocked(runSceneFrame).mock.calls.map(([input]) => input.transformerFrameIndex)
+    expect(new Set(catchUpFrameIndices).size).toBe(1)
+    expect(catchUpFrameIndices[0]).toBeDefined()
     expect(frameTimingRef.current).toMatchObject({
       frameMs: 0,
       rafDeltaMs: 35,
@@ -73,5 +76,6 @@ describe('scheduleSceneRuntimeFrameLoop', () => {
     })
     callback(136)
     expect(frameTimingRef.current).toMatchObject({ rafDeltaMs: 1, simulationSteps: 0, renderMs: 1 })
+    expect(vi.mocked(runSceneFrame).mock.lastCall?.[0].transformerFrameIndex).not.toBe(catchUpFrameIndices[0])
   })
 })

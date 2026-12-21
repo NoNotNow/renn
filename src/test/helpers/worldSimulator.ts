@@ -79,6 +79,7 @@ export class WorldSimulator {
   private readonly physicsWorld: PhysicsWorld
   private readonly registry: RenderItemRegistry
   private currentKeys: Partial<RawKeyboardState> = {}
+  private renderFrameIndex = 0
   private readonly entities: LoadedEntity[]
   private readonly wind: [number, number, number] | undefined
 
@@ -267,7 +268,15 @@ export class WorldSimulator {
    */
   runFrames(count: number, dt = DEFAULT_DT): void {
     for (let i = 0; i < count; i++) {
-      this.registry.executeTransformers(dt, this.wind)
+      this.runFrameSteps(1, dt)
+    }
+  }
+
+  /** Advance one render frame containing zero or more fixed physics steps. */
+  runFrameSteps(steps: number, dt = DEFAULT_DT): void {
+    const frameIndex = ++this.renderFrameIndex
+    for (let i = 0; i < steps; i++) {
+      this.registry.executeTransformers(dt, this.wind, frameIndex)
       this.physicsWorld.step(dt)
       this.registry.syncFromPhysics()
     }
@@ -289,7 +298,7 @@ export class WorldSimulator {
     const timings: FramePhaseTiming[] = []
     for (let i = 0; i < count; i++) {
       const t0 = performance.now()
-      this.registry.executeTransformers(dt, this.wind)
+      this.registry.executeTransformers(dt, this.wind, ++this.renderFrameIndex)
       const t1 = performance.now()
       this.physicsWorld.step(dt)
       const t2 = performance.now()
