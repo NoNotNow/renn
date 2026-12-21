@@ -38,8 +38,17 @@ aggregate gates. A 0.25 s trial failed wall clearance and was discarded.
 | --- | --- |
 | 2026-12-21 | Set Self Hunt Flexible as the default for /improve-car. |
 | 2026-12-21 | Reduced grid search frequency and removed unused grid-mode surveying. Verified 34 focused tests and four-seed health. |
+| 2026-12-21 | Probed target corridors, shorter goals and weighted search in memory. No runtime changes. |
 
 ## Backlog
+
+Investigate long grid searches first. In a temporary in-memory probe of seeds 1
+and 2, 30 of 31 sampled searches failed to reach the original target within
+the budget. A straight corridor alone did not reduce expansions. Weighted A*
+with a 4x heuristic reached 13 of 31 and used about 23% fewer expansions on
+that sample. Validate route quality and behavior before shipping. Shortening
+the goal to 40–120 m with a 4,000-cell cap reduced work substantially but also
+reduced endpoint progress. Prefer adaptive detours and fallback.
 
 Use [the flee handoff](./handoff-flee-improvements.md) for prior investigations.
 Record new findings here after each working session.
