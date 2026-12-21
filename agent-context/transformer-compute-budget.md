@@ -149,3 +149,15 @@ camera, then run 5–10 minute crowded and maze sessions at both targets. Use
 remote browser performance traces where available to record dropped frames,
 CPU and GPU timings, long tasks and thermal degradation. Headless results
 establish behavior and work counts; they cannot establish phone FPS.
+
+## Isolated repeat after the regression suite
+
+Two fresh 600-frame samples per version and seed, alternating old/new/new/old
+with 30 warm-up frames and profiling off, measured mean frame time 10.115 →
+9.728 ms (3.8% lower). Mean of the individual run p95 values was 29.612 →
+30.714 ms (3.7% higher). Seed 2 mean was 9.595 → 9.156 ms and seed 6 was
+10.635 → 10.300 ms. The local benchmark artifacts are
+`test-results/transformer-budget/isolated-frame-benchmark.{json,log,ts}`.
+The reduced average cost is encouraging, but the long-frame problem remains.
+The full test suite had 99 failures vs 100 in the baseline, with no new failing
+files. Build and typecheck passed.
