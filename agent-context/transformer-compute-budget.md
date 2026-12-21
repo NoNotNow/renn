@@ -86,3 +86,66 @@ Measure on representative phones with rendering enabled, including frame
 p95, physics time, thermal behavior and memory. Profile perception raycasts
 and planner field rebuilds before considering a shared budget or worker
 architecture. Preserve deterministic replay and safety-critical cadence.
+
+## Mobile-first architecture roadmap
+
+### Frame targets
+
+30 fps allows 33.3 ms per frame and 60 fps allows 16.7 ms. As an initial
+planning example, reserve 20% headroom for variance. At 30 fps, allocate
+10 ms to rendering, 5 ms to physics, 8 ms to scripts and planning, and
+3.7 ms to other work. At 60 fps, try 5 ms, 2.5 ms, 4 ms and 1.8 ms
+respectively. These are illustrative allocations, not measured phone results.
+CPU and GPU overlap, so verify their timings separately. Keep the fixed
+simulation step and bound catch-up work in `sceneFrameLoop.ts`.
+
+### Stages
+
+1. **Reduce exact work.** In `av-perception.js`, avoid repeated stale-tile
+   scans and per-cell string lookups in `occTileAt` and `occMarkFree`.
+   In `av-route-memory.js`, reuse region raster scratch space and rebuild
+   only when relevant cell classifications change. In `av-route-planner.js`,
+   reuse scratch arrays for `gridFor`, `buildClearField` and `ensureField`.
+   Invalidate caches when their actual inputs change. Gate debug selection
+   and drawing on visualization being active. Verify identical outputs and
+   all-entity pose hashes before claiming equivalence.
+2. **Share only equivalent inputs.** Physics broadphase data may be shared
+   behind the raycast interface. Cache ray results only for identical query
+   geometry, filters, exclusions and physics-step revision. Keep each car's
+   observed map, visibility, trails, TTLs and goals separate. Shared static
+   geometry must never reveal unobserved walls to a car.
+3. **Budget expensive planning across cars.** Extract resumable search state
+   from `gridPlan` and `adaptiveGridPlan` in `av-route-memory.js`, and
+   separately budget goal-field construction in `ensureField`. Preserve heap
+   ordering and pass limits. A deterministic per-step coordinator can allocate
+   expansion and field-cell tokens with deadlines and fairness. Hold and
+   revalidate the last route while work proceeds. Goal changes, invalid routes
+   and stuck recovery need explicit urgent handling. Revalidate relevant static
+   cells instead of restarting on every free-cell update. Keep perception,
+   motion, AEB and controls synchronous. Measure backlog age, bypasses and
+   maximum work per step alongside health metrics.
+4. **Consider a worker for the pure planner.** The current chains run
+   synchronously in `renderItemRegistry.ts` before physics. Arbitrary custom
+   scripts use live raycasts and mutable blackboards. A worker could instead
+   accept owned copies of per-agent occupancy tile deltas, map and goal
+   versions, start pose and parameters. Return path, cost, reachability,
+   request ID and versions. Reject stale or unsafe results on the main
+   thread, coalesce superseded requests and bound the queue. Never transfer
+   live map buffers. Use the same pure kernel synchronously for deterministic
+   headless runs and test late and out-of-order results.
+
+### Mobile verification
+
+Reload document poses for every seed. For exact changes compare outputs and
+all-entity pose hashes. For scheduling changes compare fleet catches, static
+contacts, trouble frames, speed, path length and worst-car results across
+multiple seeds, including maze, evasion and stuck cases. Run focused route
+and occupancy tests, `av:health`, `av:quick` and fleet budget tests. Record
+profiler-off frame p50/p95/p99 and maximum, with separate stage work,
+allocation and GC measurements. Repeat in isolation.
+
+On real midrange Android Chrome and iPhone Safari, reload the same world and
+camera, then run 5–10 minute crowded and maze sessions at both targets. Use
+remote browser performance traces where available to record dropped frames,
+CPU and GPU timings, long tasks and thermal degradation. Headless results
+establish behavior and work counts; they cannot establish phone FPS.
