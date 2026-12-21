@@ -40,16 +40,8 @@ function transform(input, dt, params, state, api) {
   if (av && (av.preset || av.profile)) params = state.pmP === params && state.pmB === av.preset && state.pmO === av.profile ? state.pm : ((state.pmP = params), (state.pmB = av.preset), (state.pmO = av.profile), (state.pm = Object.assign({}, av.preset, params, av.profile)))
   if (!av || !av.plan || !av.ego) return {}
   var e = av.ego
-  // manual keyboard override (av-ego av.manual): yield, the keys give throttle / brake (the AEB after this stage still brakes). Keep the speed / actuator bookkeeping current so the identification sees no jump on resume.
-  if (av.manual) {
-    state.uPrev = 0
-    state.vPrev = e.speed
-    state.lastAct = null
-    if (state.G !== undefined) av.actuator = { G: state.G, D: state.D, samples: state.samples, u: (input.actions.throttle || 0) - (input.actions.brake || 0) }
-    return {}
-  }
-  // neural drive (av-neural, av.neural.on): the net gives throttle / brake; same bookkeeping as the manual yield (the AEB after this stage still brakes)
-  if (av.neural && av.neural.on) {
+  // Manual and neural driving own the pedals. Keep the actuator estimate current for handover.
+  if (av.manual || (av.neural && av.neural.on)) {
     state.uPrev = 0
     state.vPrev = e.speed
     state.lastAct = null

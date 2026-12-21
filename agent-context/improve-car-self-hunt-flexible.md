@@ -41,6 +41,7 @@ trouble frames fell from 390 to 30, and median path length rose from 480 to
 
 | Date | Result |
 | --- | --- |
+| 2026-12-21 | Combined manual and neural handover paths in both control stages. Three seeds produced identical 108 pose hashes and motion metrics. Evasion and maze suites passed. The neural example export equality test also fails on the original code because its saved binding lacks two memory parameters. |
 | 2026-12-21 | Set Self Hunt Flexible as the default for /improve-car. |
 | 2026-12-21 | Reduced grid search frequency and removed unused grid-mode surveying. Verified 34 focused tests and four-seed health. |
 | 2026-12-21 | Probed target corridors, shorter goals and weighted search in memory. No runtime changes. |
