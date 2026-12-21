@@ -125,9 +125,13 @@ function occTileAt(g, x, z, create, now, ttl) {
     g.n[OCC_UNKNOWN] += t.a.length
     return t
   }
-  if (now - t.t > ttl) {
+  // A stale tile retains its timestamp until a cell changes. Remember the
+  // timestamp and TTL already scanned so repeated reads do not rescan it.
+  if (now - t.t > ttl && (t.scannedT !== t.t || t.scannedTtl !== ttl)) {
     var a = t.a
     for (var i = 0; i < a.length; i++) if (a[i] === OCC_DYN) { a[i] = OCC_FREE; g.n[OCC_DYN]--; g.n[OCC_FREE]++; g.ver++ }
+    t.scannedT = t.t
+    t.scannedTtl = ttl
   }
   return t
 }
@@ -148,6 +152,10 @@ function occSetAt(g, x, z, v, now, ttl, create) {
   if (nv !== cur) {
     t.a[i] = nv
     t.t = now
+    if (t.scannedT !== undefined) {
+      t.scannedT = undefined
+      t.scannedTtl = undefined
+    }
     g.n[cur]--
     g.n[nv]++
     g.ver++
@@ -328,7 +336,7 @@ function transform(input, dt, params, state, api) {
   var angles = []
   var ranges = []
   var rearClear = params.rearRange || 8
-  var draw = params.debugDraw !== false
+  var draw = params.debugDraw !== false && (!api.isLineVisualizationActive || api.isLineVisualizationActive())
   var rayInfo = []
   var rayStride = params.debugRayStride || 2
   // extra ray planes (offsets from the centre ray): the car's top edge (+ optionally just above its underside)
