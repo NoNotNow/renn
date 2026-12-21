@@ -1779,8 +1779,8 @@
         "metalness": 0,
         "opacity": 1,
         "mapRepeat": [
-          526.7346309245247,
-          526.7346309245247,
+          1000,
+          1000,
           10
         ],
         "mapWrapS": "mirroredRepeat",
