@@ -22,6 +22,25 @@ const { occStore, occTileAt, occSetAt, occRead, occEvict, OCC_FREE, OCC_OCC, OCC
 }
 
 describe('perception occupancy tile decay cache', () => {
+  it('reuses tile lookups for nearby cells and drops evicted tiles', () => {
+    const g = occStore({}, 1, 4)
+    occSetAt(g, -1, -1, OCC_OCC, 10, 2, true)
+    const get = g.tiles.get.bind(g.tiles)
+    let lookups = 0
+    g.tiles.get = (key) => { lookups++; return get(key) }
+    expect(occRead(g, -1, -1)).toBe(OCC_OCC)
+    expect(occRead(g, -2, -2)).toBe(0)
+    expect(lookups).toBe(0)
+    expect(occRead(g, 0, 0)).toBe(0)
+    expect(lookups).toBe(1)
+    occSetAt(g, 0, 0, OCC_FREE, 10, 2, true)
+    expect(occRead(g, 0, 0)).toBe(OCC_FREE)
+    occEvict(g, 100, 100, 0)
+    expect(occRead(g, 0, 0)).toBe(0)
+    occSetAt(g, 0, 0, OCC_OCC, 11, 2, true)
+    expect(occRead(g, 0, 0)).toBe(OCC_OCC)
+  })
+
   it('scans a stale tile once for a given timestamp and TTL', () => {
     const g = occStore({}, 1, 4)
     occSetAt(g, 0, 0, OCC_DYN, 10, 2, true)

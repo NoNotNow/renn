@@ -47,6 +47,7 @@ trouble frames fell from 390 to 30, and median path length rose from 480 to
 | 2026-12-21 | Probed target corridors, shorter goals and weighted search in memory. No runtime changes. |
 | 2026-12-21 | Enabled adaptive corridors with low-speed fallback. Six-seed health and focused tests passed. |
 | 2026-12-21 | Investigated compute budgeting and threading. Existing entity-hashed stage scheduling and region staggering are already available. A two-second region interval showed promising contended profiler timings, but no change was shipped without reliable timing and full-fleet health evidence. See [compute investigation](./transformer-compute-budget.md). |
+| 2026-12-21 | Set the focus car's route-memory grid search interval to 0.3 s. Six-seed health passed with catches 1 → 0 and trouble frames 30 → 0. See [compute budget](./transformer-compute-budget.md#route-memory-search-cadence) for measurements and verification. |
 
 ## Backlog
 

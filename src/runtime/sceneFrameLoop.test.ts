@@ -622,6 +622,7 @@ describe('runSceneFrame — frame timing recording', () => {
     const t = input.frameTimingRef.current
     expect(t).not.toBeNull()
     expect(t!.frameMs).toBeGreaterThanOrEqual(0)
+    expect(t!.simulationSteps).toBe(1)
     expect(t!.renderCalls).toBe(7)
     expect(t!.renderTriangles).toBe(1234)
     expect(t!.geometries).toBe(9)
@@ -640,6 +641,12 @@ describe('runSceneFrame — frame timing recording', () => {
     runSceneFrame(input)
     expect(input.frameTimingRef.current!.renderMs).toBe(0)
     expect(rend.render).not.toHaveBeenCalled()
+  })
+
+  it('does not count a render-only push as a simulation step', () => {
+    const input = makeBaseInput({ recordFrameTiming: true, skipSimulation: true })
+    runSceneFrame(input)
+    expect(input.frameTimingRef.current!.simulationSteps).toBe(0)
   })
 
   it('does not allocate a SceneFrameTiming when recording is disabled', () => {

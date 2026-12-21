@@ -253,6 +253,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
 
   const record = recordFrameTiming
   const timing = record ? emptySceneFrameTiming() : null
+  if (timing) timing.simulationSteps = simAdvance ? 1 : 0
   let prev = record ? performance.now() : 0
   const frameStart = prev
 

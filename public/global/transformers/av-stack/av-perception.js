@@ -109,17 +109,27 @@ function occStore(state, cell, tile) {
   return g
 }
 
+/** Repeated ray and planner lookups usually stay in one tile. Cache hits only,
+ * since a previously missing tile can be created on the next write. */
+function occFindTile(g, tx, tz) {
+  var t = g.lastTile
+  if (t && t.x === tx && t.z === tz) return t
+  t = g.tiles.get(tx + ',' + tz)
+  if (t) g.lastTile = t
+  return t || null
+}
+
 /** Tile record for world (x, z), created on demand. A stale tile first decays its dynamic blockers back to free. */
 function occTileAt(g, x, z, create, now, ttl) {
   var span = g.cell * g.tile
   var tx = Math.floor(x / span)
   var tz = Math.floor(z / span)
-  var key = tx + ',' + tz
-  var t = g.tiles.get(key)
+  var t = occFindTile(g, tx, tz)
   if (!t) {
     if (!create) return null
     t = { a: new Uint8Array(g.tile * g.tile), t: now, x: tx, z: tz }
-    g.tiles.set(key, t)
+    g.tiles.set(tx + ',' + tz, t)
+    g.lastTile = t
     g.cells += t.a.length
     g.bytes += t.a.length + 64
     g.n[OCC_UNKNOWN] += t.a.length
@@ -167,7 +177,7 @@ function occSetAt(g, x, z, v, now, ttl, create) {
 function occReadCell(g, cx, cz) {
   var tx = Math.floor(cx / g.tile)
   var tz = Math.floor(cz / g.tile)
-  var t = g.tiles.get(tx + ',' + tz)
+  var t = occFindTile(g, tx, tz)
   return t ? t.a[cx - tx * g.tile + (cz - tz * g.tile) * g.tile] : OCC_UNKNOWN
 }
 
@@ -245,6 +255,7 @@ function occEvict(g, px, pz, maxCells) {
     g.cells -= t.a.length
     g.bytes -= t.a.length + 64
     g.tiles.delete(keys[i][0])
+    if (g.lastTile === t) g.lastTile = null
     g.ver++
   }
 }

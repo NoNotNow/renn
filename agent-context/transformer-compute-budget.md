@@ -161,3 +161,49 @@ with 30 warm-up frames and profiling off, measured mean frame time 10.115 →
 The reduced average cost is encouraging, but the long-frame problem remains.
 The full test suite had 99 failures vs 100 in the baseline, with no new failing
 files. Build and typecheck passed.
+
+## Route-memory search cadence
+
+The focus car in Self Hunt Flexible uses `memPlanEvery: 0.3` seconds. Other
+bindings retain their existing settings and the stage default remains 0.1 s.
+In Builder, open **File → Example Worlds → Self Hunt Flexible**, select **Player
+Car copy**, open Workspace with **Shift+Escape**, and select **AV Route memory**
+in the autopilot pipeline. Open **Configure**, then the advanced **Area memory →
+Grid search interval** parameter. The effective value comes from the pipe
+binding for this car. The stage reference describes the parameter and its scope.
+
+The interval uses simulation time. A cached search is reused only while the
+car and goal remain within 5 m of their search positions, the map and search
+settings still match, and the next part of the path has no static blocker.
+A changed region analysis can also invalidate it earlier. The local planner
+keeps its existing cadence. Controls and AEB still run every simulation step.
+The separate `tickEvery` setting skips whole stage executions and holds their
+outputs. The existing perception (3), route planner (4), and motion/speed
+planner (2) intervals are unchanged.
+
+On seeds 2 and 6, 600-frame searches fell from 79 to 42 and 80 to 46. The
+six-seed 1,800-frame health gate (1, 2, 3, 6, 7, 8) passed. Catches changed
+1 → 0, trouble frames 30 → 0, median path 554.412 → 586.958 m, and minimum
+static gap 0.825 → 0.783 m. The median minimum gap changed 1.337 → 1.142 m.
+
+An isolated profiler-off desktop benchmark alternated intervals on seeds 2
+and 6, with 30 warm-up and 600 measured frames per run. Mean frame time was
+6.665 → 5.514 ms and mean run p95 was 21.280 → 12.943 ms. These measurements
+include the resulting trajectory changes and do not establish phone FPS.
+The benchmark and fleet diagnostic are opt-in Vitest tests.
+
+```sh
+caffeinate -is env AV_SCHED_DIAG=1 AV_SCHED_SEEDS=2,6 AV_SCHED_FRAMES=600 AV_SCHED_INTERVAL=0.3 npx vitest run src/test/scenarios/av-scheduling.diagnostic.test.ts
+caffeinate -is env AV_SCHED_BENCH=1 npx vitest run src/test/scenarios/av-scheduling.benchmark.test.ts
+caffeinate -is env AVHEALTH_SEEDS=1,2,3,6,7,8 AVHEALTH_FRAMES=1800 AVHEALTH_PARAMS='{"memPlanEvery":0.1}' node tools/av-health.mjs --save scheduling-baseline
+caffeinate -is env AVHEALTH_SEEDS=1,2,3,6,7,8 AVHEALTH_FRAMES=1800 AVHEALTH_PARAMS='{"memPlanEvery":0.3}' node tools/av-health.mjs --save scheduling-03 --compare scheduling-baseline
+```
+
+Frame stats now accumulate every simulation substep into the animation-frame
+breakdown, include the simulation step count, and derive FPS from the raw
+animation callback interval. The occupancy grid also caches its most recent
+successful tile lookup and invalidates that cache on eviction. The final
+production build and TypeScript check passed. The full suite recorded 3,857
+passes, 98 failures, and 81 skips with no new failing files compared with
+its baseline. The regression test for cumulative timing failed on the old
+implementation and passed after the fix was restored.

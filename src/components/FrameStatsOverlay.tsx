@@ -45,7 +45,7 @@ function formatMs(ms: number): string {
 }
 
 /**
- * Dev overlay: last-frame ms breakdown from `runSceneFrame` (Builder / optional SceneView).
+ * Dev overlay: animation-frame timing breakdown (Builder / optional SceneView).
  */
 export function FrameStatsOverlay({
   frameTimingRef,
@@ -61,7 +61,8 @@ export function FrameStatsOverlay({
   const safePos = normalizePos(pos)
 
   const [snapshot, setSnapshot] = useState<SceneFrameTiming | null>(null)
-  const fpsEmaRef = useRef(60)
+  const rafDeltaEmaRef = useRef(0)
+  const lastTimingRef = useRef<SceneFrameTiming | null>(null)
   const lastUiPushRef = useRef(0)
 
   const dragRef = useRef<{
@@ -120,8 +121,13 @@ export function FrameStatsOverlay({
       id = requestAnimationFrame(tick)
       const s = frameTimingRef.current
       if (!s) return
-      const instFps = 1000 / s.frameMs
-      fpsEmaRef.current = fpsEmaRef.current * 0.85 + instFps * 0.15
+      if (s !== lastTimingRef.current) {
+        lastTimingRef.current = s
+        if (s.rafDeltaMs > 0) {
+          const previous = rafDeltaEmaRef.current
+          rafDeltaEmaRef.current = previous ? previous * 0.85 + s.rafDeltaMs * 0.15 : s.rafDeltaMs
+        }
+      }
       const now = performance.now()
       if (now - lastUiPushRef.current >= FRAME_STATS_UI_MIN_INTERVAL_MS) {
         lastUiPushRef.current = now
@@ -134,7 +140,7 @@ export function FrameStatsOverlay({
 
   if (!snapshot) return null
 
-  const fps = fpsEmaRef.current
+  const fps = rafDeltaEmaRef.current > 0 ? (1000 / rafDeltaEmaRef.current).toFixed(0) : '—'
   const s = snapshot
   const rows: [string, number][] = [
     ['transformers', s.transformersMs],
@@ -205,7 +211,7 @@ export function FrameStatsOverlay({
           onPointerDown={onDragHandlePointerDown}
           title="Ziehen zum Verschieben"
         >
-          Frame {formatMs(s.frameMs)} ms · ~{fps.toFixed(0)} fps
+          Frame {formatMs(s.frameMs)} ms · ~{fps} fps
         </div>
         <button
           type="button"
@@ -225,6 +231,10 @@ export function FrameStatsOverlay({
           <span style={statValueStyle}>{formatMs(ms)} ms</span>
         </div>
       ))}
+      <div style={statRowStyle}>
+        <span style={{ color: '#8b98a8' }}>Simulation steps</span>
+        <span style={statValueStyle}>{s.simulationSteps}</span>
+      </div>
       <div style={{ ...statRowStyle, marginTop: 6 }}>
         <span style={{ color: '#8b98a8' }}>GPU draw calls</span>
         <span style={statValueStyle}>{s.renderCalls}</span>

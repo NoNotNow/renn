@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { resolveSimulationSettings } from '@/types/world'
+import { addSceneFrameTiming, emptySceneFrameTiming } from '@/runtime/frameTiming'
 import {
   runSceneFrame,
   advanceSemiFixedAccumulator,
@@ -115,6 +116,8 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
     const clampedElapsed = Math.min(Math.max(0, elapsedSec), maxStepsPerFrame * fixedDt)
 
     const tickStart = recordStats ? performance.now() : 0
+    const frameTiming = recordStats ? emptySceneFrameTiming() : null
+    if (frameTiming) frameTiming.rafDeltaMs = rawElapsed * 1000
 
     const pushFrame = (opts: {
       fixedDt: number
@@ -219,13 +222,15 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       clampedElapsed,
     })) {
       pushFrame(plan)
+      const stepTiming = handles.frameTimingRef.current
+      if (frameTiming && stepTiming) {
+        addSceneFrameTiming(frameTiming, stepTiming, !plan.skipRender)
+      }
     }
 
-    if (recordStats) {
-      const snap = handles.frameTimingRef.current
-      if (snap) {
-        snap.frameMs = performance.now() - tickStart
-      }
+    if (frameTiming) {
+      frameTiming.frameMs = performance.now() - tickStart
+      handles.frameTimingRef.current = frameTiming
     }
   }
 
