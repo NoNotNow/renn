@@ -30,6 +30,7 @@
   {"key": "memOpenHalf", "type": "number", "default": 3, "group": "Area memory", "unit": "m", "min": 1, "description": "Half width that separates wide areas (regions) from narrow passages: free space narrower than 2x this is an opening, not a region."},
   {"key": "memRegionEvery", "type": "number", "default": 1, "group": "Area memory", "unit": "s", "min": 0.2, "advanced": true, "description": "Period of the region analysis (cores, openings, dead ends)."},
   {"key": "memPlanEvery", "type": "number", "default": 0.1, "group": "Area memory", "unit": "s", "min": 0, "advanced": true, "description": "Minimum interval between grid searches while the car and goal stay nearby. Zero searches every frame."},
+  {"key": "memAdaptive", "type": "boolean", "default": false, "group": "Area memory", "advanced": true, "description": "Search a target-aligned corridor first, widening it when progress is poor. All passes share the expansion budget."},
   {"key": "memPlanCells", "type": "number", "default": 24000, "group": "Area memory", "min": 500, "step": 500, "advanced": true, "description": "A* expansion budget per plan (bounds the CPU cost of one routing step)."}
 ]
 */
@@ -173,6 +174,11 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
   var sz = Math.floor(fz / cell)
   var gx = Math.floor(gxw / cell)
   var gz = Math.floor(gzw / cell)
+  var weight = o.heuristicWeight != null ? o.heuristicWeight : 1
+  var corridor = o.corridorWidth > 0 ? o.corridorWidth / cell : 0
+  var vx = gx - sx, vz = gz - sz
+  var v2 = vx * vx + vz * vz
+  var corridor2 = corridor * corridor
   var key = function (cx, cz) { return (cx + 4194304) * 8388608 + (cz + 4194304) }
   var gScore = new Map()
   var from = new Map()
@@ -185,7 +191,7 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
   }
   var sk = key(sx, sz)
   gScore.set(sk, 0)
-  heapPush(open, hEst(sx, sz), [sx, sz])
+  heapPush(open, hEst(sx, sz) * weight, [sx, sz])
   var bestKey = sk
   var bestH = hEst(sx, sz)
   var bestNode = [sx, sz]
@@ -204,6 +210,11 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
     for (var di = 0; di < 8; di++) {
       var nx = cur[0] + dirs[di][0]
       var nz = cur[1] + dirs[di][1]
+      if (corridor) {
+        var u = v2 ? Math.max(0, Math.min(1, ((nx - sx) * vx + (nz - sz) * vz) / v2)) : 0
+        var ex = nx - sx - u * vx, ez = nz - sz - u * vz
+        if (ex * ex + ez * ez > corridor2) continue
+      }
       var nk = key(nx, nz)
       if (closed.has(nk)) continue
       var st = mp.cellState(nx, nz)
@@ -219,7 +230,7 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
       if (oldG !== undefined && oldG <= ng) continue
       gScore.set(nk, ng)
       from.set(nk, ck)
-      heapPush(open, ng + hEst(nx, nz), [nx, nz])
+      heapPush(open, ng + weight * hEst(nx, nz), [nx, nz])
     }
   }
   var reached = bestKey === key(gx, gz)
@@ -236,6 +247,53 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
   path.reverse()
   var lastState = mp.cellState(bestNode[0], bestNode[1])
   return { path: path, cost: gScore.get(bestKey) || 0, reached: reached, frontier: lastState === 0, expanded: expanded }
+}
+
+/**
+ * Search narrow and wide target corridors before the unrestricted search.
+ * The passes share one expansion budget. A partial route is useful when it
+ * supplies enough forward progress for the local waypoint.
+ */
+function adaptiveGridPlan(mp, fx, fz, gx, gz, options) {
+  var maxN = Math.max(0, Math.floor(options.maxCells != null ? options.maxCells : 24000))
+  if (maxN < 4) return gridPlan(mp, fx, fz, gx, gz, options)
+  var dx = gx - fx, dz = gz - fz
+  var goalDist = Math.sqrt(dx * dx + dz * dz)
+  var needed = Math.min(100, goalDist * 0.9)
+  var used = 0
+  var best = null
+  var bestDist = goalDist
+  function consider(plan) {
+    used += plan.expanded
+    var end = plan.path[plan.path.length - 1]
+    var d = end ? Math.sqrt((end[0] - gx) * (end[0] - gx) + (end[1] - gz) * (end[1] - gz)) : Infinity
+    if (!best || (plan.reached && !best.reached) || (plan.reached === best.reached && d <= bestDist)) {
+      best = plan
+      bestDist = d
+    }
+    return plan.reached || goalDist - d >= needed
+  }
+  var budgets = [Math.min(4000, Math.floor(maxN / 4)), Math.min(4000, Math.floor(maxN / 4))]
+  var widths = [20, 60]
+  for (var i = 0; i < 2; i++) {
+    var pass = gridPlan(mp, fx, fz, gx, gz, {
+      seenPenalty: options.seenPenalty, unknownCost: options.unknownCost, deadCost: options.deadCost,
+      deadCells: options.deadCells, maxCells: budgets[i], corridorWidth: widths[i], heuristicWeight: 4,
+    })
+    if (consider(pass)) {
+      pass.expanded = used
+      pass.passes = i + 1
+      return pass
+    }
+  }
+  var fallback = gridPlan(mp, fx, fz, gx, gz, {
+    seenPenalty: options.seenPenalty, unknownCost: options.unknownCost, deadCost: options.deadCost,
+    deadCells: options.deadCells, maxCells: maxN - used,
+  })
+  consider(fallback)
+  best.expanded = used
+  best.passes = 3
+  return best
 }
 
 /** Waypoint `lead` metres along a polyline, stopping before a corner sharper than ~49 degrees. */
@@ -856,11 +914,14 @@ function transform(input, dt, params, state, api) {
     var unknownCost = params.memUnknownCost != null ? params.memUnknownCost : 4
     var deadCost = params.memDeadPenalty != null ? params.memDeadPenalty : 3
     var maxCells = params.memPlanCells != null ? params.memPlanCells : 24000
+    // At low speed a partial corridor can keep a car in a pocket. Use the
+    // unrestricted search until it is moving again.
+    var adaptive = params.memAdaptive === true && Math.abs(e.speedF || 0) >= 6
     var cached = state.gridPlan
     var reuse = planEvery > 0 && cached && now >= cached.t && now - cached.t < planEvery &&
       cached.tiles === av.map.tiles && cached.cell === mp.cell && cached.regions === rg &&
       cached.seenPenalty === seenPenalty && cached.unknownCost === unknownCost &&
-      cached.deadCost === deadCost && cached.maxCells === maxCells &&
+      cached.deadCost === deadCost && cached.maxCells === maxCells && cached.adaptive === adaptive &&
       (px - cached.x) * (px - cached.x) + (pz - cached.z) * (pz - cached.z) < 25 &&
       (tgt[0] - cached.gx) * (tgt[0] - cached.gx) + (tgt[2] - cached.gz) * (tgt[2] - cached.gz) < 25
     var reuseStart = 0
@@ -884,24 +945,25 @@ function transform(input, dt, params, state, api) {
     if (reuse) {
       plan = cached.plan
     } else {
-      plan = gridPlan(mp, px, pz, tgt[0], tgt[2], {
+      var searchOptions = {
         seenPenalty: seenPenalty,
         unknownCost: unknownCost,
         deadCost: deadCost,
         maxCells: maxCells,
         deadCells: rg.deadCells,
-      })
+      }
+      plan = adaptive ? adaptiveGridPlan(mp, px, pz, tgt[0], tgt[2], searchOptions) : gridPlan(mp, px, pz, tgt[0], tgt[2], searchOptions)
       out.planOps = plan.expanded
       state.gridPlan = {
         t: now, x: px, z: pz, gx: tgt[0], gz: tgt[2], tiles: av.map.tiles, cell: mp.cell,
         regions: rg, seenPenalty: seenPenalty, unknownCost: unknownCost, deadCost: deadCost,
-        maxCells: maxCells, plan: plan,
+        maxCells: maxCells, adaptive: adaptive, plan: plan,
       }
     }
     if (!plan.path || plan.path.length < 2) {
       state.route = null
       state.carrotOn = false
-      av.mem = { on: 0, nodes: countNodes(), edges: g.edges.length, kb: Math.round(g.bytes / 1024), map: mp.cells, regions: rg.regions.length, ops: out.planOps }
+      av.mem = { on: 0, nodes: countNodes(), edges: g.edges.length, kb: Math.round(g.bytes / 1024), map: mp.cells, regions: rg.regions.length, ops: out.planOps, passes: plan.passes || 1 }
       av.memRoute = null
       return
     }
@@ -928,7 +990,7 @@ function transform(input, dt, params, state, api) {
         if (wp) {
           state.carrotOn = true
           av.carrot = [wp[0], wp[1]]
-          av.mem = { on: 1, nodes: countNodes(), edges: g.edges.length, kb: Math.round(g.bytes / 1024), map: mp.cells, regions: rg.regions.length, wp: [Math.round(wp[0] * 10) / 10, Math.round(wp[1] * 10) / 10], cost: Math.round(plan.cost), gateway: plan.frontier ? 1 : 0, ops: out.planOps }
+          av.mem = { on: 1, nodes: countNodes(), edges: g.edges.length, kb: Math.round(g.bytes / 1024), map: mp.cells, regions: rg.regions.length, wp: [Math.round(wp[0] * 10) / 10, Math.round(wp[1] * 10) / 10], cost: Math.round(plan.cost), gateway: plan.frontier ? 1 : 0, ops: out.planOps, passes: plan.passes || 1 }
           av.memRoute = path
           return
         }
