@@ -10,9 +10,10 @@ import path from 'node:path'
  */
 const src = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-perception.js'), 'utf8')
 const memSrc = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-route-memory.js'), 'utf8')
-const mem = new Function(`${memSrc}; return { readAreaMap, gridPlan, leadPoint, mapRegions }`)() as {
+const mem = new Function(`${memSrc}; return { readAreaMap, gridPlan, adaptiveGridPlan, leadPoint, mapRegions }`)() as {
   readAreaMap: (mp: any) => any
   gridPlan: (mp: any, fx: number, fz: number, gx: number, gz: number, o?: any) => { path: Array<[number, number]>; cost: number; reached: boolean; frontier: boolean; expanded: number }
+  adaptiveGridPlan: (mp: any, fx: number, fz: number, gx: number, gz: number, o: any) => { path: Array<[number, number]>; reached: boolean; expanded: number; passes: number }
   leadPoint: (p: Array<[number, number]>, lead: number) => [number, number] | null
   mapRegions: (mp: any, o?: any) => { regions: Array<{ id: number; cells: number; cx: number; cz: number }>; deadRegions: Record<number, number>; deadCells: Set<number> }
 }
@@ -186,6 +187,21 @@ function makeMap() {
 }
 
 describe('grid route search cadence', () => {
+  it('uses unrestricted routing at low speed and switches when moving', () => {
+    const av: any = { ego: { t: 1, speedF: 2, fwd: [1, 0, 0] }, map: occPublish(grid()) }
+    const input = { position: [0, 0, 0], target: { pose: { position: [50, 0, 0] } }, av }
+    const state: any = {}
+    const api = { watch: () => {} }
+    const params = { memory: true, memAdaptive: true, memDebugDraw: false }
+    transformMemory(input, 1 / 60, params, state, api)
+    expect(state.gridPlan.adaptive).toBe(false)
+    av.ego.t += 1 / 60
+    av.ego.speedF = 10
+    transformMemory(input, 1 / 60, params, state, api)
+    expect(state.gridPlan.adaptive).toBe(true)
+    expect(av.mem.ops).toBeGreaterThan(0)
+  })
+
   it('does not survey or build the unused lane graph while routing on the grid', () => {
     const av: any = { ego: { t: 1, fwd: [1, 0, 0] }, map: occPublish(grid()) }
     const input = { position: [0, 0, 0], target: { pose: { position: [20, 0, 0] } }, av }
@@ -239,6 +255,36 @@ describe('grid route search cadence', () => {
 })
 
 describe('occupancy grid: A* router', () => {
+  it('uses the first corridor when the target is reachable', () => {
+    const { map } = makeMap()
+    const plan = mem.adaptiveGridPlan(map(), 0, 0, 20, 0, { maxCells: 24000 })
+    expect(plan.reached).toBe(true)
+    expect(plan.passes).toBe(1)
+    expect(plan.expanded).toBeLessThan(4000)
+  })
+
+  it('widens around a wall and keeps all passes within the budget', () => {
+    const mp = {
+      cell: 2,
+      cellState: (x: number, z: number) => x === 4 && Math.abs(z) < 33 ? 3 : 0,
+      stateAt: (x: number, z: number) => Math.floor(x / 2) === 4 && Math.abs(Math.floor(z / 2)) < 33 ? 3 : 0,
+    }
+    const plan = mem.adaptiveGridPlan(mp, 0, 0, 20, 0, { maxCells: 24000 })
+    expect(plan.passes).toBe(3)
+    expect(plan.reached).toBe(true)
+    expect(plan.expanded).toBeLessThanOrEqual(24000)
+    for (const p of plan.path) expect(mp.stateAt(p[0], p[1])).not.toBe(3)
+  })
+
+  it('returns a bounded partial path when the target is enclosed', () => {
+    const { map, rect } = makeMap()
+    rect(8, -100, 9, 100, 3)
+    const plan = mem.adaptiveGridPlan(map(), 0, 0, 20, 0, { maxCells: 500 })
+    expect(plan.reached).toBe(false)
+    expect(plan.expanded).toBeLessThanOrEqual(500)
+    expect(plan.path.length).toBeGreaterThan(0)
+  })
+
   it('routes through a door between two rooms and leaves the walls alone', () => {
     const { map, rect } = makeMap()
     rect(0, 0, 10, 20, 2) // room A, driven
