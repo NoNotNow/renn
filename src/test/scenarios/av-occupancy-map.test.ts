@@ -17,6 +17,8 @@ const mem = new Function(`${memSrc}; return { readAreaMap, gridPlan, leadPoint, 
   mapRegions: (mp: any, o?: any) => { regions: Array<{ id: number; cells: number; cx: number; cz: number }>; deadRegions: Record<number, number>; deadCells: Set<number> }
 }
 const { readAreaMap, gridPlan, leadPoint, mapRegions } = mem
+const transformMemory = new Function(`${memSrc}; return transform`)() as
+  (input: any, dt: number, params: any, state: any, api: any) => unknown
 
 const api = new Function(
   `${src}; return { occStore, occSetAt, occRead, occMarkFree, occMarkDrive, occEvict, occPublish, OCC_FREE, OCC_DRIVEN, OCC_OCC, OCC_DYN }`,
@@ -182,6 +184,59 @@ function makeMap() {
   }
   return { map: () => occPublish(g), rect }
 }
+
+describe('grid route search cadence', () => {
+  it('does not survey or build the unused lane graph while routing on the grid', () => {
+    const av: any = { ego: { t: 1, fwd: [1, 0, 0] }, map: occPublish(grid()) }
+    const input = { position: [0, 0, 0], target: { pose: { position: [20, 0, 0] } }, av }
+    const state: any = {}
+    const api = { watch: () => {}, raycast: () => { throw new Error('unexpected survey') } }
+    for (let i = 0; i < 120; i++) {
+      av.ego.t += 1 / 60
+      input.position[0] += 0.1
+      transformMemory(input, 1 / 60, { memory: true, memDebugDraw: false }, state, api)
+    }
+    expect(state.g.nodes).toHaveLength(0)
+    expect(state.surveyT).toBeUndefined()
+  })
+
+  it('reuses searches briefly and replans for a moved goal or newly blocked path', () => {
+    const g = grid()
+    const state: any = {}
+    const api = { watch: () => {}, raycast: () => ({ hit: false, distance: 0 }), raycastSpread: () => ({ hit: false, distance: 0 }) }
+    const av: any = { ego: { t: 1, fwd: [1, 0, 0] }, map: occPublish(g) }
+    const input: any = { position: [0, 0, 0], target: { pose: { position: [20, 0, 0] } }, av }
+    const params = { memory: true, memDebugDraw: false }
+    const step = () => { transformMemory(input, 1 / 60, params, state, api); return av.mem.ops }
+    expect(step()).toBeGreaterThan(0)
+    av.ego.t += 1 / 60
+    av.map = occPublish(g)
+    expect(step()).toBe(0)
+    input.target.pose.position[0] = 40
+    av.ego.t += 1 / 60
+    expect(step()).toBeGreaterThan(0)
+    const blocked = state.gridPlan.plan.path[2]
+    occSetAt(g, blocked[0], blocked[1], OCC_OCC, 1, 2, true)
+    av.map = occPublish(g)
+    av.ego.t += 1 / 60
+    expect(step()).toBeGreaterThan(0)
+    av.ego.t += 1
+    expect(step()).toBeGreaterThan(0)
+  })
+
+  it('can search every frame when the interval is zero', () => {
+    const av: any = { ego: { t: 1, fwd: [1, 0, 0] }, map: occPublish(grid()) }
+    const input = { position: [0, 0, 0], target: { pose: { position: [10, 0, 0] } }, av }
+    const state = {}
+    const params = { memory: true, memDebugDraw: false, memPlanEvery: 0 }
+    const api = { watch: () => {}, raycast: () => ({ hit: false, distance: 0 }), raycastSpread: () => ({ hit: false, distance: 0 }) }
+    transformMemory(input, 1 / 60, params, state, api)
+    expect(av.mem.ops).toBeGreaterThan(0)
+    av.ego.t += 1 / 60
+    transformMemory(input, 1 / 60, params, state, api)
+    expect(av.mem.ops).toBeGreaterThan(0)
+  })
+})
 
 describe('occupancy grid: A* router', () => {
   it('routes through a door between two rooms and leaves the walls alone', () => {
