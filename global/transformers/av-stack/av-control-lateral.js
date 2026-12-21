@@ -30,15 +30,9 @@ function transform(input, dt, params, state, api) {
   // av-ego's preset table (params.preset) under this stage's own params (binding / scope / stage params win); cached while both are the same objects
   if (av && (av.preset || av.profile)) params = state.pmP === params && state.pmB === av.preset && state.pmO === av.profile ? state.pm : ((state.pmP = params), (state.pmB = av.preset), (state.pmO = av.profile), (state.pm = Object.assign({}, av.preset, params, av.profile)))
   if (!av || !av.plan || !av.ego) return {}
-  // manual keyboard override (av-ego av.manual): yield, the keys steer; reset the filters so the autopilot resumes from the current state
-  if (av.manual) {
-    state.steer = 0
-    state.kf = undefined
-    return {}
-  }
-  // neural drive (av-neural, av.neural.on): the net steers; same yield as the manual override, but the rate limiter resumes from the net's last steering
-  if (av.neural && av.neural.on) {
-    state.steer = input.actions.steering_angle || 0
+  // Yield steering and reset the filter. Neural handover retains the net's last command.
+  if (av.manual || (av.neural && av.neural.on)) {
+    state.steer = av.manual ? 0 : input.actions.steering_angle || 0
     state.kf = undefined
     return {}
   }
