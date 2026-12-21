@@ -2,6 +2,7 @@ import { describe, expect, test, afterEach } from 'vitest'
 import {
   clearCoordinateEntries,
   getCoordinateOverlayEntries,
+  isCoordinateOverlayActiveFor,
   publishLineValue,
   setCoordinateOverlayDisplayEntityId,
   setCoordinateOverlayFn,
@@ -38,6 +39,17 @@ describe('coordinateOverlayBridge', () => {
     expect(getCoordinateOverlayEntries()).toEqual([
       { from: [0, 0, 0], to: [5, 0, 0], color: 'green' },
     ])
+  })
+
+  test('reports whether the selected entity can publish lines', () => {
+    setCoordinateOverlayDisplayEntityId('e1')
+    expect(isCoordinateOverlayActiveFor('e1')).toBe(false)
+    setCoordinateOverlayFn(() => {})
+    expect(isCoordinateOverlayActiveFor('e1')).toBe(true)
+    expect(isCoordinateOverlayActiveFor('e2')).toBe(false)
+    expect(isCoordinateOverlayActiveFor(null)).toBe(false)
+    setCoordinateOverlayDisplayEntityId(null)
+    expect(isCoordinateOverlayActiveFor('e1')).toBe(false)
   })
 
   test('accumulates multiple entries per frame', () => {

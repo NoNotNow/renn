@@ -409,29 +409,11 @@ function mapRegions(mp, o) {
     }
     regions.push({ id: rid, cells: cnt, cx: minX + (sx2 / cnt + 0.5) * cell, cz: minZ + (sz2 / cnt + 0.5) * cell })
   }
-  // dead ends: a region whose touching regions (through narrow cells) number at most one
-  var touch = []
-  for (var r0 = 0; r0 < regions.length; r0++) touch.push({})
-  for (var z3 = 0; z3 < h; z3++) {
-    for (var x3 = 0; x3 < w; x3++) {
-      var c1 = idx(x3, z3)
-      var r1 = regionOfCell[c1]
-      if (r1 < 0) continue
-      for (var d4 = 0; d4 < 4; d4++) {
-        var nx3 = x3 + (d4 === 0 ? 1 : d4 === 1 ? -1 : 0)
-        var nz3 = z3 + (d4 === 2 ? 1 : d4 === 3 ? -1 : 0)
-        if (nx3 < 0 || nz3 < 0 || nx3 >= w || nz3 >= h) continue
-        var c2 = idx(nx3, nz3)
-        var r2 = regionOfCell[c2]
-        if (r2 >= 0 && r2 !== r1) {
-          touch[r1][r2] = 1
-          touch[r2][r1] = 1
-        }
-      }
-    }
-  }
+  // Four-neighbour core cells are already joined by the flood fill above.
+  // Therefore no adjacent core cells can have different region IDs, and the
+  // former adjacency scan always left every region with zero neighbours.
   var deadRegions = {}
-  for (var r3 = 0; r3 < regions.length; r3++) if (Object.keys(touch[r3]).length <= 1) deadRegions[r3] = 1
+  for (var r3 = 0; r3 < regions.length; r3++) deadRegions[r3] = 1
   // cells of dead-end regions, as router keys (dead-end penalty applies when the goal is not in that region)
   var deadCells = new Set()
   if (o.markDead !== false) {
@@ -530,7 +512,7 @@ function transform(input, dt, params, state, api) {
 
   // --- diagnostics + viz -----------------------------------------------------
   api.watch('av.mem', watchText())
-  if (params.memDebugDraw !== false) draw()
+  if (params.memDebugDraw !== false && (!api.isLineVisualizationActive || api.isLineVisualizationActive())) draw()
   return {}
 
   function angDelta(a, b) {

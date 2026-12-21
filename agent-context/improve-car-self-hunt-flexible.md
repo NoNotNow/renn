@@ -46,6 +46,7 @@ trouble frames fell from 390 to 30, and median path length rose from 480 to
 | 2026-12-21 | Reduced grid search frequency and removed unused grid-mode surveying. Verified 34 focused tests and four-seed health. |
 | 2026-12-21 | Probed target corridors, shorter goals and weighted search in memory. No runtime changes. |
 | 2026-12-21 | Enabled adaptive corridors with low-speed fallback. Six-seed health and focused tests passed. |
+| 2026-12-21 | Investigated compute budgeting and threading. Existing entity-hashed stage scheduling and region staggering are already available. A two-second region interval showed promising contended profiler timings, but no change was shipped without reliable timing and full-fleet health evidence. See [compute investigation](./transformer-compute-budget.md). |
 
 ## Backlog
 

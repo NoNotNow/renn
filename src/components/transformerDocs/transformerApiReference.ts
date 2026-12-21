@@ -650,6 +650,14 @@ export const API_RUNTIME_SECTION: ApiDocSection = {
       de: 'Nur im Builder: Zahl als Balken anzeigen. `index` muss 1–16 sein. Braucht Visualize-Modus und Auswahl.',
     },
     {
+      name: 'isLineVisualizationActive',
+      signature: 'api.isLineVisualizationActive()',
+      callName: 'api.isLineVisualizationActive',
+      type: 'boolean',
+      en: 'Whether line visualization is active for this entity. Use it to skip expensive drawing calculations when hidden.',
+      de: 'Gibt an, ob Linien für diese Entity sichtbar sind. Damit lassen sich aufwendige Zeichenberechnungen auslassen.',
+    },
+    {
       name: 'visualizeLine',
       signature: 'api.visualizeLine(from, to, color)',
       callName: 'api.visualizeLine',

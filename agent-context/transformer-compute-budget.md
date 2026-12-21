@@ -1,0 +1,88 @@
+# Transformer compute budget
+
+## Scheduling and architecture
+
+Transformer chains execute synchronously in entity order before physics.
+Stages share a mutable blackboard and access live Rapier raycasts. Moving the
+current-step controller, AEB or physics into a worker would change this
+contract. A worker experiment would need immutable snapshots, versioned
+results, deterministic ordering and a defined fallback for late results.
+
+The existing `tickEvery` mechanism hashes entity IDs to stagger stages and
+holds their last outputs. It can skip impulses and hold object references, so
+it is unsuitable for indiscriminate stack-wide decimation. Region rebuilding
+already has a staggered initial phase. A shared fleet budget would require
+explicit accounting of first plans, recovery and urgent bypasses. Wall-clock
+quotas would make replay hardware-dependent.
+
+The current changes preserve full-rate controllers, AEB and physics. They
+avoid work within scripts and skip invisible debug drawing. The runtime
+capability reports whether the selected entity's line overlay is wired.
+Older hosts without that capability retain the original drawing behavior.
+
+## Changes and evidence
+
+- Region analysis previously scanned all adjacent core cells for differing
+  region IDs. The preceding four-neighbour flood fill already joins every
+  such pair, so the scan always left all regions with zero neighbours.
+  Removing the scan preserves the current dead-region classification.
+- Perception caches a stale tile's last scanned timestamp and TTL. Writes
+  invalidate the cache. Repeated accesses avoid scanning all tile cells.
+- Route-memory and perception skip debug-only selection and drawing when
+  the line overlay cannot display them. The selected entity still draws.
+- A generated-map comparison matched the original region results on 150
+  randomized maps. A synthetic mostly-free 200 × 200 map measured 4.909 to
+  4.565 ms per build in one run. This isolated result is not a phone benchmark.
+- Fresh Self Hunt Flexible runs matched all-entity pose hashes every 50 frames
+  through frame 300 for seeds 2 and 6. The 1,800-frame health runs also matched
+  all recorded motion metrics on both seeds. The stage version changed as
+  expected. Raw local outputs are in `test-results/transformer-budget/`.
+
+An alternating profiler-off desktop benchmark used fresh poses, seeds 2 and 6,
+30 warm-up frames and 300 measured frames per run. It ran under concurrent
+test load. Average frame means were 11.47 ms before and 12.78 ms after for
+seed 2, and 11.06 ms before and 9.69 ms after for seed 6. The mixed result
+does not establish an overall frame-rate improvement. The deterministic
+reduction in redundant scans and hidden drawing work is the reason for the
+change. The benchmark suppressed unrelated missing-pose runtime logging in
+both variants.
+
+## Rejected cadence experiment
+
+A 2 s region interval, applied to all 11 AV bindings in a temporary world,
+changed behavior substantially. Seed 2 path fell from 591 to 331 m and minimum
+static gap from 1.418 to 0.473 m. Seed 6 path rose from 518 to 784 m.
+Catches went from 1 to 0 and trouble frames from 30 to 15 across both seeds.
+The change was rejected. No cadence setting was shipped.
+
+The initial profiler-on 300-frame measurements across 13 chains identified
+perception at 6.2–7.2 ms/frame, route memory at 4.6–4.7 and route planning at
+3.7–4.3. The full suite and other checks ran concurrently. These numbers are
+noisy, and desktop headless timings cannot establish mobile FPS.
+
+## Verification
+
+```sh
+caffeinate -is npx vitest run src/runtime/coordinateOverlayBridge.test.ts src/transformers/customCodeTransformer.test.ts src/transformers/transformerCodeDecl.test.ts src/test/scenarios/av-route-memory.test.ts src/test/scenarios/av-perception-tile-cache.test.ts src/test/scenarios/av-occupancy-map.test.ts
+caffeinate -is env AVLAB_WORLD=self_hunt_flexible AVLAB_FOCUS=entity_1779823253285_brtkx1p AVLAB_SEEDS=2,6 AVLAB_FRAMES=1800 AVLAB_MAX_SCENES=0 AVLAB_OUT=test-results/transformer-budget/optimized-health AVLAB_NAME=health AVLAB_HASH=1 npx vitest run src/test/scenarios/av-lab.diagnostic.test.ts
+caffeinate -is npx vitest run src/test/scenarios/av-route-memory.integration.test.ts src/test/scenarios/av-fleet-budget.test.ts
+caffeinate -is npx tsc --noEmit -p tsconfig.app.json
+```
+
+The focused suite passed 6 files and 115 tests. The earlier route-memory,
+fleet-budget and transformer suite passed 4 files and 80 tests. The fleet
+fixture's eco/full weighted work ratio was 0.311.
+The evasion and maze suites passed 36 tests across 2 files.
+
+The standard sync command encountered a tsx IPC permission error. The
+equivalent library export and example-world generation/upgrade scripts ran
+with `node --import tsx`. The fleet generator also introduced unrelated
+`memAdaptive` binding changes, which were removed to preserve existing
+world settings. Generated changes retained only stage code and hashes.
+
+## Remaining work
+
+Measure on representative phones with rendering enabled, including frame
+p95, physics time, thermal behavior and memory. Profile perception raycasts
+and planner field rebuilds before considering a shared budget or worker
+architecture. Preserve deterministic replay and safety-critical cadence.

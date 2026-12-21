@@ -38,7 +38,7 @@ import {
   publishCustomTransformerRuntimeError,
 } from '@/runtime/customTransformerErrorBridge'
 import { publishVariableValue, VARIABLE_OVERLAY_MAX_INDEX } from '@/runtime/variableOverlayBridge'
-import { publishLineValue } from '@/runtime/coordinateOverlayBridge'
+import { isCoordinateOverlayActiveFor, publishLineValue } from '@/runtime/coordinateOverlayBridge'
 import {
   getTransformerWatchRunId,
   publishTransformerWatchEntry,
@@ -318,6 +318,8 @@ export interface TransformerRuntimeApi {
    * No-op in Play mode, tests, or when visualize gizmo mode is inactive.
    */
   visualize(value: number, color: string, name: string, index: number): void
+  /** True when line visualization for this entity is currently displayed. */
+  isLineVisualizationActive(): boolean
   /**
    * Builder visualize mode only: draws a line between two world-space coordinates.
    * No-op in Play mode, tests, or when visualize gizmo mode is inactive.
@@ -676,6 +678,7 @@ export const TRANSFORMER_RUNTIME_API: TransformerRuntimeApi = Object.freeze({
     if (id == null) return
     publishVariableValue(id, value, color, name, index)
   },
+  isLineVisualizationActive: (): boolean => isCoordinateOverlayActiveFor(_customCodeVisualizeEntityId),
   visualizeLine: (from: Vec3, to: Vec3, color: string): void => {
     const fromV = requireVec3('TransformerRuntimeApi.visualizeLine', 'from', from)
     const toV = requireVec3('TransformerRuntimeApi.visualizeLine', 'to', to)

@@ -354,6 +354,28 @@ describe('CustomCodeTransformer runtime bridge', () => {
     expect(getCoordinateOverlayEntries()).toEqual([{ from: [0, 0, 0], to: [10, 0, 5], color: 'blue' }])
   })
 
+  test('line visualization capability follows the executing entity and overlay', () => {
+    const t = new CustomCodeTransformer({
+      type: 'custom',
+      code: `function transform(input, dt, params, state, api) {
+        if (api.isLineVisualizationActive()) api.visualizeLine([0, 0, 0], [1, 0, 0], 'blue');
+        return {};
+      }`,
+    })
+    t.runtimeEntityId = 'ent-a'
+    const input = createMockTransformInput({ entityId: 'ent-a' })
+    setCoordinateOverlayDisplayEntityId('ent-a')
+    t.transform(input, 0.1)
+    expect(getCoordinateOverlayEntries()).toHaveLength(0)
+    setCoordinateOverlayFn(() => {})
+    setCoordinateOverlayDisplayEntityId('ent-b')
+    t.transform(input, 0.1)
+    expect(getCoordinateOverlayEntries()).toHaveLength(0)
+    setCoordinateOverlayDisplayEntityId('ent-a')
+    t.transform(input, 0.1)
+    expect(getCoordinateOverlayEntries()).toHaveLength(1)
+  })
+
   test('api.visualizeLine is a no-op for mismatched selection', () => {
     setCoordinateOverlayFn(() => {})
     setCoordinateOverlayDisplayEntityId('other')

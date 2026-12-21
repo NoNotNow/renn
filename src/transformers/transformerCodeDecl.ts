@@ -281,6 +281,8 @@ interface TransformerRuntimeApi {
    * Bar fill uses the color parameter; the name label is always white. Requires finite value, string color/name, integer index 1–16; otherwise throws [TransformerRuntimeApi.visualize]. No-op in Play/tests or when overlay is unwired after validation.
    */
   visualize(value: number, color: string, name: string, index: number): void;
+  /** True when line visualization for this entity can reach the active overlay. */
+  isLineVisualizationActive(): boolean;
   /**
    * Builder visualize mode: draw a line between two world-space coordinates.
    * Useful for visualizing targets, waypoints, or direction vectors. No-op in Play/tests or when overlay is unwired.

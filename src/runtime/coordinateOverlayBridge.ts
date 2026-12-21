@@ -36,6 +36,11 @@ export function setCoordinateOverlayFn(fn: CoordinateOverlayWireFn | null): void
   }
 }
 
+/** Whether line visualization for this entity can currently reach the overlay. */
+export function isCoordinateOverlayActiveFor(entityId: string | null): boolean {
+  return _coordinateFn !== null && entityId !== null && entityId === _displayEntityId
+}
+
 export function clearCoordinateEntries(): void {
   _entries.length = 0
 }
