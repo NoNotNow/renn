@@ -8,7 +8,7 @@ const code = `function transform(input, dt, params, state) {
   input.av.plan = { run: state.runs, dt }
   return {
     force: [1, 0, 0], torque: [0, 1, 0], impulse: [0, 0, 1],
-    addRotation: [0, 0.1, 0],
+    addRotation: [0, 0.1, 0], earlyExit: true,
     setPose: { position: [1, 2, 3], rotation: [0, 0, 0] }
   }
 }`
@@ -42,6 +42,7 @@ describe('frame-scheduled custom transformer', () => {
       expect(second.output.impulse).toBeUndefined()
       expect(second.output.addRotation).toBeUndefined()
       expect(second.output.setPose).toBeUndefined()
+      expect(second.output.earlyExit).toBeUndefined()
     }
     const runs = rows.map(([first]) => first.plan!.run)
     expect(new Set(runs).size).toBeGreaterThanOrEqual(3)
@@ -67,6 +68,31 @@ describe('frame-scheduled custom transformer', () => {
     const afterGap = step(stage, 10).plan!
     expect(afterGap.run).toBe(initial.run + 1)
     expect(afterGap.dt).toBeCloseTo(0.01, 8)
+  })
+
+  it('runs once for frame cadence 1 and preserves the physics tick cadence when disabled', () => {
+    const stage = makeStage('car-a')
+    stage.setParams({ tickEveryFrame: 1 })
+    expect([step(stage, 0).plan?.run, step(stage, 0).plan?.run, step(stage, 1).plan?.run]).toEqual([1, 1, 2])
+    stage.setParams({ tickEveryFrame: 0 })
+    expect([step(stage, 1).plan?.run, step(stage, 1).plan?.run]).toEqual([3, 4])
+  })
+
+  it('honors a simulation-time deadline at the next distinct frame', () => {
+    const stage = makeStage('car-a')
+    stage.setParams({ tickEveryFrame: 100, tickMaxDt: 0.03 })
+    expect(step(stage, 0).plan?.run).toBe(1)
+    expect(step(stage, 0).plan?.run).toBe(1)
+    expect(step(stage, 0).plan?.run).toBe(1)
+    expect(step(stage, 1).plan).toMatchObject({ run: 2, dt: 0.03 })
+  })
+
+  it('aligns equal cadence members of the same entity pipe', () => {
+    const a = makeStage('car-a')
+    const b = makeStage('car-a')
+    for (let frame = 0; frame < 10; frame++) {
+      expect(step(a, frame).plan).toEqual(step(b, frame).plan)
+    }
   })
 
   it('reduces actual work and spreads it across frames after startup', () => {

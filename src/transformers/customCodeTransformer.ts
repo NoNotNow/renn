@@ -932,6 +932,7 @@ export class CustomCodeTransformer implements Transformer {
     if (frameMode) {
       delete rest.addRotation
       delete rest.setPose
+      delete rest.earlyExit
     }
     this.tickHeld = { top, av: avHeld, out: rest }
     return out

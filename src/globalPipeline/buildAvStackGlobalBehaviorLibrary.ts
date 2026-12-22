@@ -62,7 +62,14 @@ export const AV_GLOBAL_PARAM_DEFS: PipeParamDef[] = [
 
 /** Per-layer scope param: run a layer's stages every Nth frame (set on the sense / plan layers, never the controllers). */
 const AV_LAYER_PARAM_DEFS: PipeParamDef[] = [
-  { key: 'tickEvery', label: 'Run every N-th frame', type: 'integer', default: 1, min: 1, step: 1, description: 'Decimates the stages of this layer (cars never plan in the same frame). 1 = every frame.' },
+  { key: 'tickEvery', label: 'Run every N-th physics step', type: 'integer', default: 1, min: 1, step: 1, description: 'Staggers custom stages by entity across simulation steps. 1 = every physics step.' },
+]
+
+
+const AV_PLANNING_LAYER_PARAM_DEFS: PipeParamDef[] = [
+  ...AV_LAYER_PARAM_DEFS,
+  { key: 'tickEveryFrame', label: 'Run every N-th animation frame', type: 'integer', default: 0, min: 0, step: 1, description: '0 = use the physics-step cadence. 1 = once per displayed frame, even during catch-up. Higher values stagger cars across frames.' },
+  { key: 'tickMaxDt', label: 'Maximum planning interval', type: 'number', default: 0, min: 0, unit: 's', description: 'When frame scheduling is enabled, refresh on the next distinct frame after this much simulation time. 0 disables the deadline.' },
 ]
 
 function stageDefs(): Record<string, TransformerDef> {
@@ -111,8 +118,8 @@ export function buildAvStackGlobalBehaviorLibrary(): GlobalBehaviorLibrary {
 
   const raw: Record<string, { name: string; members: TransformerPipe['members']; paramDefs?: PipeParamDef[] }> = {
     [`${P}sense`]: { name: 'AV Sense (ego, perception, overlay)', members: [st(STAGES.ego.id), st(STAGES.perception.id), st(STAGES.waypointViz.id)], paramDefs: AV_LAYER_PARAM_DEFS },
-    [`${P}plan_route`]: { name: 'AV Route planner', members: [st(STAGES.routePlanner.id), st(STAGES.routeMemory.id)], paramDefs: AV_LAYER_PARAM_DEFS },
-    [`${P}plan_local`]: { name: 'AV Local planner', members: [st(STAGES.motionPlanner.id), st(STAGES.speedPlanner.id)], paramDefs: AV_LAYER_PARAM_DEFS },
+    [`${P}plan_route`]: { name: 'AV Route planner', members: [st(STAGES.routePlanner.id), st(STAGES.routeMemory.id)], paramDefs: AV_PLANNING_LAYER_PARAM_DEFS },
+    [`${P}plan_local`]: { name: 'AV Local planner', members: [st(STAGES.motionPlanner.id), st(STAGES.speedPlanner.id)], paramDefs: AV_PLANNING_LAYER_PARAM_DEFS },
     [`${P}plan`]: { name: 'AV Plan', members: [sub(`${P}plan_route`), sub(`${P}plan_local`), st(STAGES.supervisor.id)] },
     [`${P}control`]: { name: 'AV Control', members: [st(STAGES.lateral.id), st(STAGES.longitudinal.id), st(STAGES.neural.id)] },
     [`${P}safety`]: { name: 'AV Safety (AEB)', members: [st(STAGES.aeb.id)] },

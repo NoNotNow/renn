@@ -63,6 +63,10 @@ interface TransformInput {
   environment: EnvironmentState;
   /** Same value as dt parameter. */
   deltaTime: number;
+  /** Animation frame index, shared across physics catch-up steps. */
+  frameIndex?: number;
+  /** Whether an opted-in stage is being forced to run for responsive controls. */
+  forceTransformerUpdate?: boolean;
   /** Owning entity id. */
   entityId: string;
   /** Movement intent from targetPoseInput (or similar earlier in chain). Last writer wins. */

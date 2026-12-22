@@ -207,3 +207,29 @@ production build and TypeScript check passed. The full suite recorded 3,857
 passes, 98 failures, and 81 skips with no new failing files compared with
 its baseline. The regression test for cumulative timing failed on the old
 implementation and passed after the fix was restored.
+
+
+## Stagger custom pipes across animation frames
+
+A configurable `tickEveryFrame` parameter supplements the existing physics-step
+`tickEvery` parameter. Set it on a custom stage or a pipe scope in Workspace
+Configure. Equal-cadence custom members of an entity share its stable phase, so
+independent entities distribute planning across animation callbacks. Built-in
+presets remain at their original cadence. The AV Route planner and AV Local
+planner scopes expose these settings directly.
+
+- `tickEveryFrame: 0` uses the existing physics-step cadence.
+- `tickEveryFrame: 1` runs a stage once per animation frame even if physics
+  takes several catch-up steps. Higher values spread entities across frames.
+- `tickMaxDt` optionally forces an earlier refresh on a distinct animation
+  frame after an accumulated simulation-time interval. Zero disables it.
+
+The first invocation initializes the stage immediately. Controlled entities
+and chains woken by held input can bypass the schedule. Skipped calls hold
+previous blackboard contributions and continuous force, torque, and color.
+Impulses, pose overrides, rotation increments, and early-exit decisions are
+not repeated by frame scheduling. Accumulated simulation dt is passed to the
+next invocation. Keep sensing, controls and AEB at their appropriate cadence;
+configure the planning scopes individually. The deadline is cooperative and
+cannot interrupt a long synchronous script. A low display FPS also lowers
+frame-scheduled update frequency unless the deadline forces a refresh.
