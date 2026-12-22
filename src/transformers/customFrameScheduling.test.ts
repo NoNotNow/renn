@@ -87,6 +87,16 @@ describe('frame-scheduled custom transformer', () => {
     expect(step(stage, 1).plan).toMatchObject({ run: 2, dt: 0.03 })
   })
 
+  it('allows urgent input to bypass scheduling on any physics step', () => {
+    const stage = makeStage('car-a')
+    const input = createMockTransformInput({ entityId: 'car-a', frameIndex: 0, forceTransformerUpdate: true }) as TransformInput & { av: { plan?: { run: number } } }
+    input.av = {}
+    stage.transform(input, 0.01)
+    expect(input.av.plan?.run).toBe(1)
+    stage.transform(input, 0.01)
+    expect(input.av.plan?.run).toBe(2)
+  })
+
   it('aligns equal cadence members of the same entity pipe', () => {
     const a = makeStage('car-a')
     const b = makeStage('car-a')
