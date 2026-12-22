@@ -233,3 +233,26 @@ next invocation. Keep sensing, controls and AEB at their appropriate cadence;
 configure the planning scopes individually. The deadline is cooperative and
 cannot interrupt a long synchronous script. A low display FPS also lowers
 frame-scheduled update frequency unless the deadline forces a refresh.
+
+In a two-physics-step-per-frame experiment, using the existing stage interval
+as `tickEveryFrame` halved selected stage calls but reduced path progress.
+Using `ceil(tickEvery / 2)` instead preserved a closer simulation cadence.
+Across two fresh 1,800-step seeds, selected stage calls fell 36,310 → 34,662
+(4.5%) and steady peak calls per animation frame fell 45 → 43. Path lengths
+rose 550 → 677 m and 623 → 792 m, with zero catches and zero motion trouble
+in all four runs. Approximate minimum chaser hull gaps fell from 59.9 to 28.8 m
+and 5.2 to 4.5 m. This experiment did not measure static clearance, and the
+cadence remains opt-in because it depends on display rate. Existing example
+world cadence defaults remain unchanged.
+
+Reproduce the headless timing comparison with:
+
+```sh
+caffeinate -is env PIPE_FRAME_BENCH=1 PIPE_FRAME_BENCH_STEPS=2 PIPE_FRAME_BENCH_FRAMES=300 npx vitest run src/test/scenarios/pipe-frame-scheduling.benchmark.test.ts
+```
+
+The alternating 300-frame timing benchmark measured average mean frame time
+14.07 → 14.28 ms and average run p95 34.68 → 30.30 ms; results varied widely,
+including a slow first baseline run while other workspace activity was present.
+Use deterministic call counts for the scheduling reduction and verify timing on
+the target device. The setting does not impose a hard CPU-time limit.
