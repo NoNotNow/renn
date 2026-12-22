@@ -14,11 +14,11 @@ Alle Dateien: public/world/assets/ (PNG 1024x1024, undurchsichtig).
 - [x] cultures/andean-textile.png
 - [x] cultures/polynesian-pattern.png
 - [x] cultures/desert-sand-mural.png
-- [ ] cultures/plains-geometric-beadwork.png
-- [ ] cultures/arabesque-geometry.png
-- [ ] cultures/maori-kowhaiwhai.png
-- [ ] cultures/slavic-embroidery.png
-- [ ] cultures/balkan-rug-pattern.png
+- [x] cultures/plains-geometric-beadwork.png
+- [x] cultures/arabesque-geometry.png
+- [x] cultures/maori-kowhaiwhai.png
+- [x] cultures/slavic-embroidery.png
+- [x] cultures/balkan-rug-pattern.png
 - [ ] cultures/turkish-iznik.png
 - [ ] cultures/moroccan-zellige.png
 - [ ] cultures/ethiopian-cross-pattern.png
