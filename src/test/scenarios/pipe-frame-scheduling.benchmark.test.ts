@@ -12,6 +12,8 @@ it.skipIf(process.env.PIPE_FRAME_BENCH !== '1')('measures staggered planner stag
   const rows: unknown[] = []
   const frames = Number(process.env.PIPE_FRAME_BENCH_FRAMES ?? 300)
   const steps = Number(process.env.PIPE_FRAME_BENCH_STEPS ?? 2)
+  const keepPhysicsRate = process.env.PIPE_FRAME_BENCH_MODE !== 'same'
+  const mode = keepPhysicsRate ? 'approximate-physics-rate' : 'same-interval'
   const error = console.error, warn = console.warn
   try {
     console.error = () => {}; console.warn = () => {}
@@ -23,7 +25,7 @@ it.skipIf(process.env.PIPE_FRAME_BENCH !== '1')('measures staggered planner stag
         for (const [key, params] of Object.entries(binding.scopeParams)) {
           if (!(Number(params.tickEvery) > 1)) continue
           const { tickEvery, ...rest } = params
-          if (scheduled) binding.scopeParams[key] = { ...rest, tickEveryFrame: tickEvery }
+          if (scheduled) binding.scopeParams[key] = { ...rest, tickEveryFrame: keepPhysicsRate ? Math.ceil(Number(tickEvery) / steps) : tickEvery }
           scopes++
         }
       }
@@ -40,7 +42,7 @@ it.skipIf(process.env.PIPE_FRAME_BENCH !== '1')('measures staggered planner stag
         }
       } finally { sim.dispose(); det.restore() }
       const sorted = [...times].sort((a, b) => a - b)
-      rows.push({ seed, scheduled, scopes, frames, steps, meanMs: times.reduce((a, b) => a + b, 0) / times.length, p95Ms: sorted[Math.floor(.95 * sorted.length)], p99Ms: sorted[Math.floor(.99 * sorted.length)] })
+      rows.push({ seed, scheduled, scopes, frames, steps, mode, meanMs: times.reduce((a, b) => a + b, 0) / times.length, p95Ms: sorted[Math.floor(.95 * sorted.length)], p99Ms: sorted[Math.floor(.99 * sorted.length)] })
     }
   } finally { console.error = error; console.warn = warn }
   fs.mkdirSync('test-results/pipe-scheduling', { recursive: true })
