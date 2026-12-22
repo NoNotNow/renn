@@ -4,16 +4,16 @@ Status: IN LÄUFE — Fortschritt unten abhaken.
 Alle Dateien: public/world/assets/ (PNG 1024x1024, undurchsichtig).
 
 ## Kulturen & Motive (25)
-- [ ] cultures/nordic-knotwork.png
-- [ ] cultures/celtic-spirals.png
-- [ ] cultures/persian-tile-pattern.png
-- [ ] cultures/indian-block-print.png
-- [ ] cultures/japanese-seigaiha.png
-- [ ] cultures/chinese-cloud-pattern.png
-- [ ] cultures/kente-cloth.png
-- [ ] cultures/andean-textile.png
-- [ ] cultures/polynesian-pattern.png
-- [ ] cultures/desert-sand-mural.png
+- [x] cultures/nordic-knotwork.png
+- [x] cultures/celtic-spirals.png
+- [x] cultures/persian-tile-pattern.png
+- [x] cultures/indian-block-print.png
+- [x] cultures/japanese-seigaiha.png
+- [x] cultures/chinese-cloud-pattern.png
+- [x] cultures/kente-cloth.png
+- [x] cultures/andean-textile.png
+- [x] cultures/polynesian-pattern.png
+- [x] cultures/desert-sand-mural.png
 - [ ] cultures/plains-geometric-beadwork.png
 - [ ] cultures/arabesque-geometry.png
 - [ ] cultures/maori-kowhaiwhai.png
