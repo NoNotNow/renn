@@ -19,11 +19,11 @@ Alle Dateien: public/world/assets/ (PNG 1024x1024, undurchsichtig).
 - [x] cultures/maori-kowhaiwhai.png
 - [x] cultures/slavic-embroidery.png
 - [x] cultures/balkan-rug-pattern.png
-- [ ] cultures/turkish-iznik.png
-- [ ] cultures/moroccan-zellige.png
-- [ ] cultures/ethiopian-cross-pattern.png
-- [ ] cultures/korean-dancheong.png
-- [ ] cultures/thai-lai-kram.png
+- [x] cultures/turkish-iznik.png
+- [x] cultures/moroccan-zellige.png
+- [x] cultures/ethiopian-cross-pattern.png
+- [x] cultures/korean-dancheong.png
+- [x] cultures/thai-lai-kram.png
 - [ ] cultures/inca-gold-textile.png
 - [ ] cultures/mesoamerican-stone-pattern.png
 - [ ] cultures/sami-duodji.png
