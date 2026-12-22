@@ -9,6 +9,7 @@ import { rapierQuaternionToEulerInto } from '@/utils/rotationUtils'
 import { createTransformerChain } from '@/transformers/transformerRegistry'
 import { resolveEntityStageRuntime } from '@/utils/pipeStageResolve'
 import {
+  CustomCodeTransformer,
   setTransformerRuntimeEntityLookup,
   setTransformerRuntimeLivePositionLookup,
   setTransformerRuntimeRaycast,
@@ -113,7 +114,6 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   private readonly _tfAccumulatedForce: Vec3 = [0, 0, 0]
   private readonly _tfAccumulatedTorque: Vec3 = [0, 0, 0]
   private readonly _tfActions: Record<string, number> = {}
-  private readonly _tfBlackboard: Record<string, unknown> = {}
   private readonly _tfEnvironment: EnvironmentState = {}
   private readonly _tfInput: TransformInput
   private readonly _visualPoseStates = new VisualPoseStateRegistry()
@@ -887,10 +887,11 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       if (!isControlled && item.distanceCulled) continue
 
       clearActionRecord(this._tfActions)
-      // The input object is reused across entities. Start each chain with its
-      // own empty blackboard so a stage cannot see the previous entity's data.
-      for (const key of Object.keys(this._tfBlackboard)) delete this._tfBlackboard[key]
-      ;(input as unknown as { av: Record<string, unknown> }).av = this._tfBlackboard
+      // Frame-scheduled custom stages republish held blackboard values.
+      // Start opted-in chains with a fresh blackboard for this entity.
+      if (item.transformerChain.getAll().some(t => t instanceof CustomCodeTransformer && t.usesFrameScheduling)) {
+        ;(input as unknown as { av: Record<string, unknown> }).av = {}
+      }
       input.target = undefined
       input.entityId = item.entity.id
       input.forceTransformerUpdate = isControlled ||

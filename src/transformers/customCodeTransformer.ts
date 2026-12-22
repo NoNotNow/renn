@@ -849,6 +849,12 @@ export class CustomCodeTransformer implements Transformer {
     return nextCode !== this.authoringCode
   }
 
+  /** Whether this stage opts into animation-frame scheduling. */
+  get usesFrameScheduling(): boolean {
+    const every = Math.floor(Number(this.liveParams.tickEveryFrame))
+    return Number.isFinite(every) && every >= 1
+  }
+
   /** Tick decimation (param `tickEvery` N > 1): per-instance counters and the held result of the last real run. */
   private tickN = 0
   private tickDt = 0
@@ -870,7 +876,7 @@ export class CustomCodeTransformer implements Transformer {
    */
   transform(input: TransformInput, dt: number): TransformOutput {
     const frameEvery = Math.floor(Number(this.liveParams.tickEveryFrame))
-    const frameMode = Number.isFinite(frameEvery) && frameEvery > 1 && Number.isFinite(input.frameIndex)
+    const frameMode = Number.isFinite(frameEvery) && frameEvery >= 1 && Number.isFinite(input.frameIndex)
     const every = frameMode ? frameEvery : Math.floor(Number(this.liveParams.tickEvery))
     const mode = frameMode ? `frame:${every}` : `tick:${every}`
     if (mode !== this.tickMode) {
@@ -880,7 +886,7 @@ export class CustomCodeTransformer implements Transformer {
       this.tickLastFrame = undefined
       this.tickMode = mode
     }
-    if (!Number.isFinite(every) || !(every > 1)) {
+    if (!frameMode && (!Number.isFinite(every) || !(every > 1))) {
       return this.transformNow(input, dt)
     }
     if (this.tickPhase < 0) {
@@ -908,6 +914,7 @@ export class CustomCodeTransformer implements Transformer {
       Object.assign(inp, held.top)
       const av = inp.av as Record<string, unknown> | undefined
       if (av) Object.assign(av, held.av)
+      else if (frameMode && Object.keys(held.av).length) inp.av = { ...held.av }
       return held.out
     }
     const topBefore: Record<string, unknown> = { ...inp }
@@ -921,7 +928,11 @@ export class CustomCodeTransformer implements Transformer {
     const avHeld: Record<string, unknown> = {}
     const avAfter = inp.av as Record<string, unknown> | undefined
     if (avAfter) for (const k of Object.keys(avAfter)) if (avAfter[k] !== avBefore[k] || !(k in avBefore)) avHeld[k] = avAfter[k]
-    const { impulse: _imp, addRotation: _rot, setPose: _pose, ...rest } = out
+    const { impulse: _imp, ...rest } = out
+    if (frameMode) {
+      delete rest.addRotation
+      delete rest.setPose
+    }
     this.tickHeld = { top, av: avHeld, out: rest }
     return out
   }
