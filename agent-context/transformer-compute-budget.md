@@ -256,3 +256,9 @@ The alternating 300-frame timing benchmark measured average mean frame time
 including a slow first baseline run while other workspace activity was present.
 Use deterministic call counts for the scheduling reduction and verify timing on
 the target device. The setting does not impose a hard CPU-time limit.
+
+Validation completed on 2026-12-22. TypeScript and production build passed.
+The full regression suite passed 3,866 tests, with 98 existing failures and
+82 skips (no new failing files). The eight direct scheduler tests passed;
+two failed against the pre-correction scheduler in an isolated red-check,
+covering once-per-frame cadence 1 and held early-exit decisions.
