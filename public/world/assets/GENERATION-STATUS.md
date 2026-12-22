@@ -24,11 +24,11 @@ Alle Dateien: public/world/assets/ (PNG 1024x1024, undurchsichtig).
 - [x] cultures/ethiopian-cross-pattern.png
 - [x] cultures/korean-dancheong.png
 - [x] cultures/thai-lai-kram.png
-- [ ] cultures/inca-gold-textile.png
-- [ ] cultures/mesoamerican-stone-pattern.png
-- [ ] cultures/sami-duodji.png
-- [ ] cultures/ainu-pattern.png
-- [ ] cultures/amazigh-symbols.png
+- [x] cultures/inca-gold-textile.png
+- [x] cultures/mesoamerican-stone-pattern.png
+- [x] cultures/sami-duodji.png
+- [x] cultures/ainu-pattern.png
+- [x] cultures/amazigh-symbols.png
 
 ## Tiere (30)
 - [ ] animals/lion.png ... (lion, elephant, tiger, panda, eagle, wolf, whale, owl, fox, bear, giraffe, zebra, kangaroo, penguin, polar-bear, camel, bison, koala, red-panda, snow-leopard, hawk, orca, cheetah, gorilla, flamingo, seahorse, deer, lynx, jaguar, platypus)
