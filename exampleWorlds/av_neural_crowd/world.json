@@ -1803,6 +1803,7 @@
         {
           "pipeId": "global_av_autopilot",
           "params": {
+            "memAdaptive": true,
             "cruiseSpeed": 1000,
             "curveSmooth": 0.6,
             "switchMargin": 3,
@@ -1865,6 +1866,8 @@
             "manualOverride": true,
             "overrideHold": 1,
             "mazeModule": true,
+            "memory": true,
+            "memPlanEvery": 0.3,
             "neuralMode": "auto",
             "neuralOnOcc": 0.27,
             "neuralOnConf": 0.35,
@@ -2928,19 +2931,8 @@
       ],
       "origin": {
         "globalId": "global_av_sense",
-        "hash": "184rgnp"
-      },
-      "paramDefs": [
-        {
-          "key": "tickEvery",
-          "label": "Run every N-th frame",
-          "type": "integer",
-          "default": 1,
-          "min": 1,
-          "step": 1,
-          "description": "Decimates the stages of this layer (cars never plan in the same frame). 1 = every frame."
-        }
-      ]
+        "hash": "1uen7n1"
+      }
     },
     "global_av_plan_route": {
       "id": "global_av_plan_route",
@@ -2970,19 +2962,8 @@
       ],
       "origin": {
         "globalId": "global_av_plan_route",
-        "hash": "rp3pu4"
-      },
-      "paramDefs": [
-        {
-          "key": "tickEvery",
-          "label": "Run every N-th frame",
-          "type": "integer",
-          "default": 1,
-          "min": 1,
-          "step": 1,
-          "description": "Decimates the stages of this layer (cars never plan in the same frame). 1 = every frame."
-        }
-      ]
+        "hash": "orvpke"
+      }
     },
     "global_av_plan_local": {
       "id": "global_av_plan_local",
@@ -3019,19 +3000,8 @@
       ],
       "origin": {
         "globalId": "global_av_plan_local",
-        "hash": "1px4phk"
-      },
-      "paramDefs": [
-        {
-          "key": "tickEvery",
-          "label": "Run every N-th frame",
-          "type": "integer",
-          "default": 1,
-          "min": 1,
-          "step": 1,
-          "description": "Decimates the stages of this layer (cars never plan in the same frame). 1 = every frame."
-        }
-      ]
+        "hash": "hwqyvm"
+      }
     },
     "global_av_plan": {
       "id": "global_av_plan",

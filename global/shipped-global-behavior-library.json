@@ -1577,17 +1577,6 @@
             "kind": "stage",
             "stageId": "global_av_waypoint_viz"
           }
-        ],
-        "paramDefs": [
-          {
-            "key": "tickEvery",
-            "label": "Run every N-th frame",
-            "type": "integer",
-            "default": 1,
-            "min": 1,
-            "step": 1,
-            "description": "Decimates the stages of this layer (cars never plan in the same frame). 1 = every frame."
-          }
         ]
       },
       "global_av_plan_route": {
@@ -1622,17 +1611,6 @@
             "kind": "stage",
             "stageId": "global_av_route_memory"
           }
-        ],
-        "paramDefs": [
-          {
-            "key": "tickEvery",
-            "label": "Run every N-th frame",
-            "type": "integer",
-            "default": 1,
-            "min": 1,
-            "step": 1,
-            "description": "Decimates the stages of this layer (cars never plan in the same frame). 1 = every frame."
-          }
         ]
       },
       "global_av_plan_local": {
@@ -1666,17 +1644,6 @@
           {
             "kind": "stage",
             "stageId": "global_av_speed_planner"
-          }
-        ],
-        "paramDefs": [
-          {
-            "key": "tickEvery",
-            "label": "Run every N-th frame",
-            "type": "integer",
-            "default": 1,
-            "min": 1,
-            "step": 1,
-            "description": "Decimates the stages of this layer (cars never plan in the same frame). 1 = every frame."
           }
         ]
       },
