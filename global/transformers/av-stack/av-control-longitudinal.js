@@ -238,6 +238,6 @@ function transform(input, dt, params, state, api) {
   av.actuator = { G: G, D: D, samples: state.samples, u: u }
   state.lastAct = av.actuator
   av.cmd = { throttle: input.actions.throttle, brake: input.actions.brake }
-  api.watch('av.throttle', 'u ' + u.toFixed(3) + ' G ' + G.toFixed(0) + ' D ' + D.toFixed(1) + ' vd ' + vDes.toFixed(1))
+  if (!api.isWatchActive || api.isWatchActive('av.throttle')) api.watch('av.throttle', 'u ' + u.toFixed(3) + ' G ' + G.toFixed(0) + ' D ' + D.toFixed(1) + ' vd ' + vDes.toFixed(1))
   return {}
 }

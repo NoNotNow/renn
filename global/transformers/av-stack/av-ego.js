@@ -212,12 +212,12 @@ function transform(input, dt, params, state, api) {
     wt[3] += pw.astarExp
     wt[4] += pw.fieldCells
   }
-  api.watch('av.work', wt.join(' '))
+  if (!api.isWatchActive || api.isWatchActive('av.work')) api.watch('av.work', wt.join(' '))
   // visibility (Watch panel): the active budget ('saver' = eco + saver flag) and this car's smoothed chain cost in ms per frame (input.chainMs, measured by the runtime; every 20th frame)
   state.msN = (state.msN || 0) + 1
   if (state.msN % 20 === 1) {
-    api.watch('av.budget', params.saver ? 'saver' : params.budget || 'full')
-    if (typeof input.chainMs === 'number') api.watch('av.ms', input.chainMs.toFixed(2))
+    if (!api.isWatchActive || api.isWatchActive('av.budget')) api.watch('av.budget', params.saver ? 'saver' : params.budget || 'full')
+    if (typeof input.chainMs === 'number' && (!api.isWatchActive || api.isWatchActive('av.ms'))) api.watch('av.ms', input.chainMs.toFixed(2))
   }
   if (preset) av.preset = preset
   // the route planner (fieldHeuristic) leaves the obstacle-aware distance to its goal on last frame's blackboard (goal watchdog: a long detour is progress)
@@ -270,7 +270,7 @@ function transform(input, dt, params, state, api) {
     if (keyDown) state.keyT = state.t
     var holdS = params.overrideHold != null ? params.overrideHold : 1
     av.manual = keyDown || (state.keyT !== undefined && state.t - state.keyT < holdS)
-    api.watch('av.manual', av.manual ? (keyDown ? 'keys' : (holdS - (state.t - state.keyT)).toFixed(1) + ' s') : 'off')
+    if (!api.isWatchActive || api.isWatchActive('av.manual')) api.watch('av.manual', av.manual ? (keyDown ? 'keys' : (holdS - (state.t - state.keyT)).toFixed(1) + ' s') : 'off')
   } else {
     av.manual = false
     if (keyDown) {
@@ -375,10 +375,10 @@ function transform(input, dt, params, state, api) {
   state.prevProfile = av.profile
   if ((av.profile ? 1 : 0) !== state.profShown) {
     state.profShown = av.profile ? 1 : 0
-    api.watch('av.profile', av.profile ? 'on' : 'off')
+    if (!api.isWatchActive || api.isWatchActive('av.profile')) api.watch('av.profile', av.profile ? 'on' : 'off')
   }
-  api.watch('av.speed', Math.round(speed * 10) / 10)
-  if (state.flee) api.watch('av.flee', Math.round(state.flee.x) + ',' + Math.round(state.flee.z))
+  if (!api.isWatchActive || api.isWatchActive('av.speed')) api.watch('av.speed', Math.round(speed * 10) / 10)
+  if (state.flee && (!api.isWatchActive || api.isWatchActive('av.flee'))) api.watch('av.flee', Math.round(state.flee.x) + ',' + Math.round(state.flee.z))
   if (params.debugDraw !== false) {
     // cyan: velocity vector
     api.visualizeLine(input.position, api.vec.add(input.position, api.vec.scale(input.velocity, 0.6)), '#00e5ff')
@@ -426,8 +426,8 @@ function scoreKeeping(av, input, params, state, api) {
   var key = sc.goals + ',' + sc.hits
   if (key !== sc.shown) {
     sc.shown = key
-    api.watch('av.goals', sc.goals)
-    api.watch('av.hits', sc.hits)
+    if (!api.isWatchActive || api.isWatchActive('av.goals')) api.watch('av.goals', sc.goals)
+    if (!api.isWatchActive || api.isWatchActive('av.hits')) api.watch('av.hits', sc.hits)
     if (params.hud === true) {
       api.setScore(sc.goals)
       api.setDamage(sc.hits)
@@ -520,13 +520,13 @@ function escapeTouch(av, input, params, state, api) {
     var az = pos[2] + esc.dz * AV_ESCAPE_AIM_M
     input.target.pose.position = [ax, input.target.pose.position[1], az]
     av.escape = { x: ax, z: az, dx: esc.dx, dz: esc.dz, until: esc.until }
-    api.watch('av.escape', 'on ' + Math.round(ax) + ',' + Math.round(az) + ' d ' + esc.dx.toFixed(2) + ',' + esc.dz.toFixed(2) + ' ' + (esc.until - now).toFixed(2) + ' s')
+    if (!api.isWatchActive || api.isWatchActive('av.escape')) api.watch('av.escape', 'on ' + Math.round(ax) + ',' + Math.round(az) + ' d ' + esc.dx.toFixed(2) + ',' + esc.dz.toFixed(2) + ' ' + (esc.until - now).toFixed(2) + ' s')
     state.escShown = 1
   } else if (state.esc) {
     state.esc = null
     if (state.escShown) {
       state.escShown = 0
-      api.watch('av.escape', 'off')
+      if (!api.isWatchActive || api.isWatchActive('av.escape')) api.watch('av.escape', 'off')
     }
   }
 }
@@ -869,7 +869,7 @@ function mazeStep(av, input, params, state, api, thrs) {
   if (!list || !list.length) {
     mz.on = false
     mz.route = null
-    mazeWatch(mz, api, 'off')
+    if (!api.isWatchActive || api.isWatchActive('av.maze')) mazeWatch(mz, api, 'off')
     return res
   }
   var g = wallGrid(list, state)
@@ -914,7 +914,7 @@ function mazeStep(av, input, params, state, api, thrs) {
     mz.dead = null
   }
   if (!mz.on) {
-    mazeWatch(mz, api, 'free ' + Math.round(mz.share * 100) + '%')
+    if (!api.isWatchActive || api.isWatchActive('av.maze')) mazeWatch(mz, api, 'free ' + Math.round(mz.share * 100) + '%')
     return res
   }
   // the end of the route reached while still confined: that 'exit' was open-looking ground of a part not mapped yet, not an exit. It is remembered (no exit within mazeDeadR of it) and a new route is built now.
@@ -1021,7 +1021,7 @@ function mazeStep(av, input, params, state, api, thrs) {
     }
   } else mz.goal = null
   av.maze = { on: true, vMax: mz.vMax, share: mz.share, dens: mz.dens, hull: mz.hull, route: mz.route, exit: mz.route ? mz.route[mz.route.length - 1] : null, cost: mz.cost, goal: mz.goal, why: mz.why }
-  mazeWatch(mz, api, 'confined ' + Math.round(mz.share * 100) + '% ' + (mz.route ? (mz.explore ? 'explore ' : '') + 'exit ' + Math.round(mz.route[mz.route.length - 1][0]) + ',' + Math.round(mz.route[mz.route.length - 1][1]) + ' cost ' + Math.round(mz.cost / 5) * 5 : mz.why))
+  if (!api.isWatchActive || api.isWatchActive('av.maze')) mazeWatch(mz, api, 'confined ' + Math.round(mz.share * 100) + '% ' + (mz.route ? (mz.explore ? 'explore ' : '') + 'exit ' + Math.round(mz.route[mz.route.length - 1][0]) + ',' + Math.round(mz.route[mz.route.length - 1][1]) + ' cost ' + Math.round(mz.cost / 5) * 5 : mz.why))
   return res
 }
 // the straight segment (x0,z0) -> (x1,z1) meets no known wall cell (2 m cells, 1 m steps; the first 2 m are free: the car may stand next to a wall)

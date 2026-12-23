@@ -159,6 +159,6 @@ function transform(input, dt, params, state, api) {
   plan.vLimit = limit
   state.lim = limit
   state.vd = v
-  api.watch('av.vLimit', limit + ' ' + v.toFixed(1))
+  if (!api.isWatchActive || api.isWatchActive('av.vLimit')) api.watch('av.vLimit', limit + ' ' + v.toFixed(1))
   return {}
 }

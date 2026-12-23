@@ -100,7 +100,7 @@ function transform(input, dt, params, state, api) {
       // tell the longitudinal controller what was really applied (its actuator identification)
       if (act) act.u = input.actions.throttle - input.actions.brake
     }
-    api.watch('av.aeb', Math.round(hit.distance * 10) / 10 + ' m dec ' + dec.toFixed(1) + (tHit ? ' vc ' + vRel.toFixed(1) : ''))
+    if (!api.isWatchActive || api.isWatchActive('av.aeb')) api.watch('av.aeb', Math.round(hit.distance * 10) / 10 + ' m dec ' + dec.toFixed(1) + (tHit ? ' vc ' + vRel.toFixed(1) : ''))
   }
   return {}
 }
