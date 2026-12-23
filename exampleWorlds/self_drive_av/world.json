@@ -621,7 +621,7 @@
       "name": "AV Perception",
       "codeRef": {
         "globalId": "global_av_perception",
-        "checksum": "b45acbd830c1ffa5"
+        "checksum": "96713d6b0f53cc38"
       }
     },
     "av_waypoint_viz": {

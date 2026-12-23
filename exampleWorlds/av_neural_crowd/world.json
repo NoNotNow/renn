@@ -490,11 +490,11 @@
       "name": "AV Perception",
       "origin": {
         "globalId": "global_av_perception",
-        "hash": "6pdjpc"
+        "hash": "kvwb77"
       },
       "codeRef": {
         "globalId": "global_av_perception",
-        "checksum": "b45acbd830c1ffa5"
+        "checksum": "96713d6b0f53cc38"
       }
     },
     "global_av_waypoint_viz": {
