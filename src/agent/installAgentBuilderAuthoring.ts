@@ -15,6 +15,7 @@ import {
   type LogicVerificationWorldPatch,
 } from '@/agent/applyLogicVerificationWorldPatch'
 import { loadExampleWorldFromPublicBase } from '@/utils/loadExampleWorldFromPublicBase'
+import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
 import { agentDevExampleWorldImportApiPath } from '@/agent/agentDevBootstrapParams'
 import { resolveBrowserDevToken } from '@/agent/logicVerificationBrowserAttachClient'
 
@@ -113,7 +114,9 @@ export function installAgentBuilderAuthoring(deps: InstallAgentBuilderAuthoringD
       const meta = projects.find((p) => p.name === trimmed)
       if (!meta) throw new Error(`Project not found: ${trimmed}`)
       const loaded = await deps.persistence.loadProject(meta.id)
-      return loaded.world
+      // Reader tolerance: resolve stage code references against the shipped library before handing the world to agents
+      const world = await resolveShippedStageCodeReferences(loaded.world)
+      return world
     },
     async exportSavedProjectToExampleWorld(input) {
       const projectName = input.projectName.trim()

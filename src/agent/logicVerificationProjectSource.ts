@@ -9,6 +9,7 @@ import {
   loadLogicVerificationFixture,
 } from '@/agent/logicVerificationFixtures'
 import { prepareWorldForLogicVerification } from '@/agent/prepareWorldForLogicVerification'
+import { resolveStageCodeReferencesForVerification } from '@/agent/stageCodeReferenceVerification'
 
 export type VerificationProjectSource =
   | { kind: 'inline'; world: RennWorld }
@@ -25,14 +26,14 @@ export type ResolvedVerificationProject = {
 
 export function resolveInlineVerificationProject(world: RennWorld): ResolvedVerificationProject {
   return {
-    world: prepareWorldForLogicVerification(world),
+    world: resolveStageCodeReferencesForVerification(prepareWorldForLogicVerification(world)),
   }
 }
 
 export function resolveFixtureVerificationProject(fixtureId: string): ResolvedVerificationProject {
   const world = loadLogicVerificationFixture(fixtureId)
   return {
-    world: prepareWorldForLogicVerification(world),
+    world: resolveStageCodeReferencesForVerification(prepareWorldForLogicVerification(world)),
     fixtureId,
     defaultWarmupSteps: defaultWarmupStepsForFixture(fixtureId),
   }

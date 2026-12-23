@@ -8,7 +8,7 @@ import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import type { AvatarSession } from '@/runtime/avatarSession'
 import type { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import type { RennWorld } from '@/types/world'
-import { DEFAULT_LOGIC_VERIFICATION_DT } from '@/agent/logicVerificationHost'
+import { DEFAULT_LOGIC_VERIFICATION_DT } from '@/agent/logicVerificationDefaults'
 
 export type UseLogicVerificationBrowserAttachArgs = {
   enabled: boolean

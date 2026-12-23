@@ -7,6 +7,7 @@
  * Byte-identical output across the extraction: the file writes below are the same statements both CLIs ran.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeExampleWorldJson } from './exampleWorldWrite'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { RennWorld } from '../../src/types/world'
@@ -96,7 +97,7 @@ export async function exportTrainingWorlds<TSpec extends { id: string }, TContex
     const wallsWorld = Array.from({ length: chainsWorld.length }, (_, i) => (scoreStages[exp.scoreStageId(i)]?.params?.walls ?? []) as V2[][])
     const outDir = resolve(root, 'public/exampleWorlds', spec.id)
     mkdirSync(outDir, { recursive: true })
-    writeFileSync(resolve(outDir, 'world.json'), JSON.stringify(world, null, 2) + '\n')
+    writeExampleWorldJson(resolve(outDir, 'world.json'), world)
     let bestScore: number | null = null
     let copyScores: Array<number | null> = copies.map(() => null)
     if (withScore) {

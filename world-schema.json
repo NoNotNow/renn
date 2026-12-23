@@ -530,6 +530,16 @@
           "type": "string",
           "description": "Custom transformer code (JavaScript, only for type 'custom')"
         },
+        "codeRef": {
+          "type": "object",
+          "required": ["globalId", "checksum"],
+          "properties": {
+            "globalId": { "type": "string" },
+            "checksum": { "type": "string" }
+          },
+          "additionalProperties": false,
+          "description": "Reference to shipped global-library stage code stored instead of 'code' when byte-identical (see stageCodeReference.ts). Loaders accept both forms."
+        },
         "origin": {
           "type": "object",
           "required": ["globalId", "hash"],

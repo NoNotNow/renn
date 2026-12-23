@@ -1,6 +1,8 @@
 import type { RennWorld } from '@/types/world'
 import { buildMazeEpisodeWorld, EXAMPLE_MAZE_SEED, type MazeEpisodeSpec } from './episodes'
 import evolvedCarParams from './mazeEscapeDefaultCar.json'
+import { applyStageCodeReferences } from '@/globalPipeline/stageCodeReference'
+import { shippedStageCodeIndex } from '@/globalPipeline/nodeStageCodeIndex'
 
 /**
  * Default car params of the shipped maze-escape example world (flat AV param overrides, saver false).
@@ -48,5 +50,8 @@ export function buildMazeExampleWorld(source: RennWorld, ep: MazeEpisodeSpec = E
     ...world.world,
     camera: { mode: 'thirdPerson', target: carId, control: 'follow', distance: 40, height: 60, cameraTargetLag: 120, cameraPositionLag: 180 },
   }
-  return world
+  // Shipped save form: stage code byte-matching a shipped library entry is stored as a codeRef
+  // (see stageCodeReference.ts) — exactly what the exporter writes and sync:global-pipeline keeps.
+  // Builders of RUN worlds (episodes, arena) stay embedded; loaders accept both forms.
+  return applyStageCodeReferences(world, shippedStageCodeIndex())
 }

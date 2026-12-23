@@ -9,6 +9,21 @@ import { rehydrateImportedAssetBlob, synthesizeAssetRefForExport } from '@/utils
 import { validateWorldDocument } from '@/schema/validate'
 import type { GlobalBehaviorLibrary } from '@/types/globalBehaviorLibrary'
 import { EMPTY_GLOBAL_BEHAVIOR_LIBRARY } from '@/types/globalBehaviorLibrary'
+import {
+  applyStageCodeReferences,
+  stageCodeIndexFromLibrary,
+  type StageCodeIndex,
+} from '@/globalPipeline/stageCodeReference'
+import { fetchShippedGlobalBehaviorLibrary } from '@/globalPipeline/fetchShippedGlobalBehaviorLibrary'
+
+/**
+ * Stage-code index for the zip export writer; `{}` (export embeds all stage code — loaders accept that too)
+ * when the shipped library is unavailable (e.g. offline / test environment).
+ */
+async function exportedStageCodeIndex(): Promise<StageCodeIndex> {
+  const bundle = await fetchShippedGlobalBehaviorLibrary()
+  return bundle?.library ? stageCodeIndexFromLibrary(bundle.library) : {}
+}
 
 const STORE_PROJECTS = DB_CONFIG.stores.projects
 const STORE_ASSETS = DB_CONFIG.stores.assets
@@ -264,7 +279,10 @@ export function createIndexedDbPersistence(): PersistenceAPI {
           prunedWorldAssets[assetId] = await synthesizeAssetRefForExport(assetId, b)
         }
       }
-      const exportWorld: RennWorld = { ...world, assets: prunedWorldAssets }
+      const exportWorld: RennWorld = applyStageCodeReferences(
+        { ...world, assets: prunedWorldAssets },
+        await exportedStageCodeIndex(),
+      )
       const zip = new JSZip()
       zip.file('world.json', JSON.stringify(exportWorld, null, 2))
       const assetsFolder = zip.folder('assets')!

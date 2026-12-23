@@ -3,6 +3,10 @@ import type { RennWorld } from '@/types/world'
 import type { TransformerPipe } from '@/types/transformer'
 import { normalizePipeMembers } from '@/utils/transformerPipeResolve'
 import { originForPipe, originForStage } from '@/globalPipeline/globalOrigin'
+import {
+  resolveStageCodeReference,
+  stageCodeIndexFromLibrary,
+} from '@/globalPipeline/stageCodeReference'
 
 function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -32,10 +36,15 @@ export function copyGlobalPipeIntoWorld(
     else if (snapshot) nextTransformers[stageId] = deepClone(snapshot)
   }
 
+  // The library stores stage code once and references it from pipe snapshots; the in-memory project copy
+  // always embeds the resolved source (stage snapshots included), so nothing downstream sees a dangling reference.
+  const stageCodeIndex = stageCodeIndexFromLibrary(globalLibrary)
+
   const visit = (source: TransformerPipe, targetId: string, visited: Set<string>) => {
     if (visited.has(source.id)) return
     visited.add(source.id)
     const pipe: TransformerPipe = { ...deepClone(source), id: targetId, origin: originForPipe(source.id, source) }
+    pipe.stages = pipe.stages.map((cfg, i) => resolveStageCodeReference(cfg, stageCodeIndex, `${targetId}.stages[${i}]`))
     for (let i = 0; i < pipe.stageIds.length; i++) copyStage(pipe.stageIds[i]!, pipe.stages[i])
     for (const member of normalizePipeMembers(pipe)) {
       if (member.kind === 'stage') {

@@ -22,6 +22,8 @@ import { buildShippedGlobalBehaviorLibraryBundle } from '@/globalPipeline/buildS
 import { mergeShippedGlobalBehaviorLibrary } from '@/globalPipeline/mergeShippedGlobalBehaviorLibrary'
 import { updateWorldFromGlobalLibrary } from '@/globalPipeline/globalOrigin'
 import { EMPTY_GLOBAL_BEHAVIOR_LIBRARY } from '@/types/globalBehaviorLibrary'
+import { resolveStageCodeReferences } from '@/globalPipeline/stageCodeReference'
+import { shippedStageCodeIndex } from '@/globalPipeline/nodeStageCodeIndex'
 import { resolveMergedTransformerConfigsForEntitySync } from '@/utils/pipeStageResolve'
 import { getTransformerWatchEntries, setAgentObservationWatchActive } from '@/runtime/transformerWatchBridge'
 import {
@@ -71,6 +73,9 @@ export function loadLabWorld(ref: WorldRef, opts: { applyLibrary?: boolean } = {
     const file = 'exampleId' in ref ? path.join(repoRoot, 'public/exampleWorlds', ref.exampleId, 'world.json') : path.resolve(repoRoot, ref.file)
     world = JSON.parse(fs.readFileSync(file, 'utf8')) as RennWorld
   }
+  // Reader tolerance: example worlds saved with stage code references resolve against the shipped library
+  // (legacy worlds with embedded stage code load unchanged).
+  world = resolveStageCodeReferences(world, shippedStageCodeIndex())
   if (opts.applyLibrary !== false) {
     // the tool runs the current library code (Builder does the same on open via useGlobalLibraryUpgrade)
     world = updateWorldFromGlobalLibrary(world, shippedLibrary()).world

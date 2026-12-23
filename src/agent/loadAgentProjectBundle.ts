@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { RennWorld } from '@/types/world'
 import { prepareWorldForLogicVerification } from '@/agent/prepareWorldForLogicVerification'
+import { resolveStageCodeReferencesForVerification } from '@/agent/stageCodeReferenceVerification'
 import { loadWorldFolderAssets } from '@/agent/loadWorldFolderAssets'
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url))
@@ -81,7 +82,9 @@ export async function loadAgentProjectBundle(bundleId: string): Promise<LoadedAg
   }
 
   const worldJson: unknown = JSON.parse(raw)
-  const world = prepareWorldForLogicVerification(worldJson, { inPlace: true })
+  const world = resolveStageCodeReferencesForVerification(
+    prepareWorldForLogicVerification(worldJson, { inPlace: true }),
+  )
   const assets = await loadWorldFolderAssets(world, bundlePath)
 
   return { bundleId, bundlePath, world, assets }

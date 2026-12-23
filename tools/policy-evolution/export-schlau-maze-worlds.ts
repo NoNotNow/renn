@@ -20,6 +20,7 @@
  * Source of truth: src/policyEvolution/schlauMaze.ts. Re-run after every ship or new best.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { writeExampleWorldJson } from '../renn-mcp/exampleWorldWrite'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { RennWorld } from '../../src/types/world'
@@ -114,7 +115,7 @@ async function main(): Promise<void> {
     const wallsWorld = Array.from({ length: chainsWorld.length }, (_, i) => (scoreStages[schlauMazeScoreStageId(i)]?.params?.walls ?? []) as V2[][])
     const outDir = resolve(root, 'public/exampleWorlds', spec.id)
     mkdirSync(outDir, { recursive: true })
-    writeFileSync(resolve(outDir, 'world.json'), JSON.stringify(world, null, 2) + '\n')
+    writeExampleWorldJson(resolve(outDir, 'world.json'), world)
     let bestScore: number | null = null
     let copyScores: Array<number | null> = chainsWorld.map(() => null)
     if (withScore) {

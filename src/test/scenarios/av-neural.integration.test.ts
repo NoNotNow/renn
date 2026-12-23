@@ -9,6 +9,8 @@ import { GENOME_LENGTH, GENOME_LENGTH_V3, N_IN_V3, N_RAYS, padV1Genome, padV2Gen
 import { AV_NEURAL_STAGE_FILE, neuralStageFile } from '@/policyEvolution/avNeuralStage'
 import { setAgentObservationWatchActive } from '@/runtime/transformerWatchBridge'
 import { loadLabWorld, watchValues } from '@/test/avLab/lab'
+import { resolveStageCodeReferences } from '@/globalPipeline/stageCodeReference'
+import { shippedStageCodeIndex } from '@/globalPipeline/nodeStageCodeIndex'
 import { ARENA_CAR_ID, AV_CAR_SOURCE_WORLD, buildArenaWorld, type ArenaSpec } from '@/test/fixtures/avEvasionArena'
 import { AV_CROWD_CASES, buildNeuralCrowdExampleWorld, NEURAL_CROWD_TRIGGER, withNeuralMode, type CrowdCase } from '@/test/fixtures/avCrowdCases'
 import { runScenario, SCENARIO_TIMEOUT } from '@/test/fixtures/avEvasionRunner'
@@ -307,11 +309,15 @@ describe('AV neural drive (f) generated file', () => {
 })
 
 describe('av_neural_crowd example world', () => {
-  const disk = () => JSON.parse(readFileSync(join(process.cwd(), 'public/exampleWorlds/av_neural_crowd/world.json'), 'utf8'))
+  // The shipped file stores shipped stage code as references (stageCodeReference.ts); the loader resolves them.
+  const rawDisk = () => JSON.parse(readFileSync(join(process.cwd(), 'public/exampleWorlds/av_neural_crowd/world.json'), 'utf8'))
+  const disk = (): ReturnType<typeof rawDisk> => resolveStageCodeReferences(rawDisk(), shippedStageCodeIndex())
 
   it('on disk equals the exporter output (regenerate: npx tsx tools/renn-mcp/export-av-neural-example-world.ts); auto mode, third-person camera', () => {
     const built = JSON.parse(JSON.stringify(buildNeuralCrowdExampleWorld(loadLabWorld({ exampleId: AV_CAR_SOURCE_WORLD }))))
     expect(disk()).toEqual(built)
+    // shipped stage code is stored once in the library and referenced, not embedded
+    expect(rawDisk().transformers.global_av_neural.codeRef).toBeDefined()
     const car = disk().entities.find((e: { id: string }) => e.id === ARENA_CAR_ID)
     expect(car.transformerPipeStack[0].params.neuralMode).toBe('auto')
     expect(disk().world.camera.mode).toBe('thirdPerson')

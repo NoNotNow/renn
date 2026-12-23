@@ -17,6 +17,7 @@
  *   npx tsx tools/renn-mcp/export-wf-candidate-example-worlds.ts
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { writeExampleWorldJson } from './exampleWorldWrite'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chainEpisodeKey } from '../../src/policyEvolution/chains'
@@ -59,7 +60,7 @@ async function main(): Promise<void> {
     const world = buildWfCandidateWorld(spec)
     const outDir = resolve(root, 'public/exampleWorlds', spec.id)
     mkdirSync(outDir, { recursive: true })
-    writeFileSync(resolve(outDir, 'world.json'), JSON.stringify(world, null, 2) + '\n')
+    writeExampleWorldJson(resolve(outDir, 'world.json'), world)
 
     // headless per-chain score of the baked candidate (noise 0 = the world as shipped): chain progress in m
     const chains = chainsForSetup(spec.setupKey)

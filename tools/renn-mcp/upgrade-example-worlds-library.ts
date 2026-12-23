@@ -12,6 +12,11 @@ import { updateWorldFromGlobalLibrary } from '../../src/globalPipeline/globalOri
 import { avCodeDrift, avStackVersion } from '../../src/globalPipeline/avStackVersion'
 import { mergeShippedGlobalBehaviorLibrary } from '../../src/globalPipeline/mergeShippedGlobalBehaviorLibrary'
 import { buildShippedGlobalBehaviorLibraryBundle } from '../../src/globalPipeline/buildSelfDrivingGlobalBehaviorLibrary'
+import {
+  applyStageCodeReferences,
+  resolveStageCodeReferences,
+  stageCodeIndexFromLibrary,
+} from '../../src/globalPipeline/stageCodeReference'
 import { EMPTY_GLOBAL_BEHAVIOR_LIBRARY } from '../../src/types/globalBehaviorLibrary'
 import { readNeuralStageWeights, readNeuralStageWeightsV3 } from '../../src/globalPipeline/avStackStagePaths'
 
@@ -46,21 +51,30 @@ function syncNeuralWeights(world: { transformers?: Record<string, { params?: Rec
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const dir = path.join(root, 'public/exampleWorlds')
 const lib = mergeShippedGlobalBehaviorLibrary(EMPTY_GLOBAL_BEHAVIOR_LIBRARY, buildShippedGlobalBehaviorLibraryBundle())
+const stageCodeIndex = stageCodeIndexFromLibrary(lib)
 const neuralWeights = readNeuralStageWeights()
 const neuralWeightsV3 = readNeuralStageWeightsV3()
 for (const id of fs.readdirSync(dir)) {
   const file = path.join(dir, id, 'world.json')
   if (!fs.existsSync(file)) continue
   const text = fs.readFileSync(file, 'utf8')
-  const world = JSON.parse(text)
+  const raw = JSON.parse(text)
+  // Reader tolerance: resolve stage code references of a previous compact export first (legacy worlds with
+  // embedded stage code pass through unchanged), so the library upgrade below sees real stage code.
+  const world = resolveStageCodeReferences(raw, stageCodeIndex)
   const { world: next, report } = updateWorldFromGlobalLibrary(world, lib)
-  const n = report.updatedStages.length + report.updatedPipes.length
   const drift = avCodeDrift(next, lib)
   if (drift.diverged.length) console.warn(`[${id}] diverged AV stages (edited locally, not upgraded): ${drift.diverged.join(', ')}`)
   const placed = placeNeuralStage(next)
   const weights = syncNeuralWeights(next, neuralWeights, neuralWeightsV3)
-  if (n === 0 && next === world && !placed && !weights) continue
+  // Writer: stage code byte-matching a shipped library entry is stored as a reference; custom / modified
+  // stage code keeps embedding in full. Idempotent: the serialized output decides whether the file changes.
+  const compact = applyStageCodeReferences(next, stageCodeIndex)
+  // skip when nothing changed semantically (keeps files written by other serializers byte-stable)
+  if (JSON.stringify(compact) === JSON.stringify(raw) && !placed && !weights) continue
   const indent = text.startsWith('{\n  "') ? 2 : 0
-  fs.writeFileSync(file, JSON.stringify(next, null, indent || undefined) + (text.endsWith('\n') ? '\n' : ''))
+  const outText = JSON.stringify(compact, null, indent || undefined) + (text.endsWith('\n') ? '\n' : '')
+  if (outText === text) continue
+  fs.writeFileSync(file, outText)
   console.log(`[${id}] upgraded ${report.updatedStages.length} stages, ${report.updatedPipes.length} pipes -> av ${avStackVersion(next)}`)
 }

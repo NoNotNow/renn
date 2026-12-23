@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { invalidateAgentDevExampleWorldIdCache } from '../../src/agent/agentDevExampleWorlds'
 import { AV_CAR_SOURCE_ID } from '../../src/test/fixtures/avEvasionArena'
 import { buildFleetWorld } from '../../src/test/fixtures/avFleet'
+import { writeExampleWorldJson } from './exampleWorldWrite'
 
 const EXAMPLE_WORLD_ID = 'av_fleet_eco'
 const CAR_COUNT = 7
@@ -33,6 +34,6 @@ world.world = {
 }
 
 mkdirSync(outDir, { recursive: true })
-writeFileSync(outPath, JSON.stringify(world, null, 2) + '\n')
+writeExampleWorldJson(outPath, world)
 invalidateAgentDevExampleWorldIdCache()
 console.log(JSON.stringify({ ok: true, exampleWorldId: EXAMPLE_WORLD_ID, cars: CAR_COUNT, path: outPath }, null, 2))

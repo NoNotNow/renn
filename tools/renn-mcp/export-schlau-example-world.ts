@@ -10,6 +10,7 @@
  * Source of truth: src/policyEvolution/exampleWorld.ts (SCHLAU_EXAMPLE_WORLDS / buildSchlauExampleWorld).
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { writeExampleWorldJson } from './exampleWorldWrite'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { invalidateAgentDevExampleWorldIdCache } from '../../src/agent/agentDevExampleWorlds'
@@ -20,7 +21,7 @@ const builds = SCHLAU_EXAMPLE_WORLDS.map((spec) => ({ id: spec.id, world: buildS
 const written = builds.map(({ id, world }) => {
   const outDir = resolve(root, 'public/exampleWorlds', id)
   mkdirSync(outDir, { recursive: true })
-  writeFileSync(resolve(outDir, 'world.json'), JSON.stringify(world, null, 2) + '\n')
+  writeExampleWorldJson(resolve(outDir, 'world.json'), world)
   return { exampleWorldId: id, entities: world.entities.length }
 })
 invalidateAgentDevExampleWorldIdCache()

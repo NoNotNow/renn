@@ -11,6 +11,7 @@ import { invalidateAgentDevExampleWorldIdCache } from '../../src/agent/agentDevE
 import { buildMazeExampleWorld } from '../../src/avEvolution/maze/exampleWorld'
 import { AV_CAR_SOURCE_WORLD } from '../../src/test/fixtures/avEvasionArena'
 import { loadLabWorld } from '../../src/test/avLab/lab'
+import { writeExampleWorldJson } from './exampleWorldWrite'
 
 const EXAMPLE_WORLD_ID = 'av_maze_escape'
 
@@ -21,6 +22,6 @@ const outPath = resolve(outDir, 'world.json')
 const world = buildMazeExampleWorld(loadLabWorld({ exampleId: AV_CAR_SOURCE_WORLD }))
 
 mkdirSync(outDir, { recursive: true })
-writeFileSync(outPath, JSON.stringify(world, null, 2) + '\n')
+writeExampleWorldJson(outPath, world)
 invalidateAgentDevExampleWorldIdCache()
 console.log(JSON.stringify({ ok: true, exampleWorldId: EXAMPLE_WORLD_ID, entities: world.entities.length, path: outPath }, null, 2))

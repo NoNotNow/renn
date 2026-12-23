@@ -354,10 +354,28 @@ export interface TransformerConfig {
   code?: string
 
   /**
+   * Reference to shipped stage code (stored instead of `code` when the stage source byte-matches a shipped
+   * library entry — see `stageCodeReference.ts`). Loaders accept both forms; when `code` is present it wins.
+   */
+  codeRef?: StageCodeRef
+
+  /**
    * Set when this stage was copied from the global library. `hash` fingerprints the library version it was copied
    * from, so a later library fix can be applied here when the local code was not edited (see `globalOrigin.ts`).
    */
   origin?: GlobalOrigin
+}
+
+/**
+ * Compact stage-source reference for saved worlds / libraries: points at the shipped global-library transformer
+ * whose `code` is the stage source, plus a checksum so a changed library entry is detected on load
+ * (see `src/globalPipeline/stageCodeReference.ts`).
+ */
+export interface StageCodeRef {
+  /** Library transformer id whose `code` is the stage source (e.g. `global_av_ego`). */
+  globalId: string
+  /** Checksum of the referenced code at save time (`stageCodeChecksum`). */
+  checksum: string
 }
 
 /** Link from a project stage / pipe back to the global library entry it was copied from. */

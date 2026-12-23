@@ -2,6 +2,11 @@ import type { GlobalBehaviorLibrary } from '@/types/globalBehaviorLibrary'
 import type { PipeParamDef, TransformerDef, TransformerPipe } from '@/types/transformer'
 import { flattenPipeStageIds } from '@/utils/transformerPipeResolve'
 import { readAvStackStageCode, readNeuralStageWeights, readNeuralStageWeightsV3, type AvStackLogicalStage } from '@/globalPipeline/avStackStagePaths'
+import {
+  applyStageCodeReference,
+  stageCodeIndexFromLibrary,
+  stageCodeReferenceMap,
+} from '@/globalPipeline/stageCodeReference'
 import { CAR_PRESET } from '@/input/inputPresets'
 import { SHIPPED_GLOBAL_AV_PREFIX } from '@/globalPipeline/shippedGlobalBehaviorLibraryTypes'
 
@@ -132,13 +137,16 @@ export function buildAvStackGlobalBehaviorLibrary(): GlobalBehaviorLibrary {
   for (const [id, def] of Object.entries(raw)) {
     registry[id] = { id, name: def.name, stageIds: [], stages: [], members: def.members, ...(def.paramDefs ? { paramDefs: def.paramDefs } : {}) }
   }
-  // legacy flat leaf lists + stage snapshots, derived from the manifold
+  // legacy flat leaf lists + stage snapshots, derived from the manifold.
+  // Stage code is stored ONCE (library.transformers above) and referenced from the pipe snapshots
+  // (TransformerConfig.codeRef) — see stageCodeReference.ts; every loader accepts both forms.
+  const byCode = stageCodeReferenceMap(stageCodeIndexFromLibrary({ transformers }))
   for (const id of Object.keys(registry)) {
     const flat = flattenPipeStageIds(registry, id)
     registry[id] = {
       ...registry[id]!,
       stageIds: flat,
-      stages: flat.map((sid) => JSON.parse(JSON.stringify(transformers[sid]))),
+      stages: flat.map((sid) => applyStageCodeReference(JSON.parse(JSON.stringify(transformers[sid])) as TransformerDef, byCode)),
     }
   }
   return { transformers, scripts: {}, transformerPipes: registry }

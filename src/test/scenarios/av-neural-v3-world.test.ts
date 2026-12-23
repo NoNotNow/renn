@@ -9,17 +9,23 @@ import { ARENA_CAR_ID, AV_CAR_SOURCE_WORLD } from '@/test/fixtures/avEvasionAren
 import { NEURAL_CROWD_GOAL_MARKER_ID, buildNeuralV3ExampleWorld } from '@/test/fixtures/avCrowdCases'
 import { CONTACT_GAP, GOAL_REACH, SCENARIO_TIMEOUT } from '@/test/fixtures/avEvasionRunner'
 import { WorldSimulator } from '@/test/helpers/worldSimulator'
+import { resolveStageCodeReferences } from '@/globalPipeline/stageCodeReference'
+import { shippedStageCodeIndex } from '@/globalPipeline/nodeStageCodeIndex'
 
 /** Measured 19.4 s (agent-context/example-worlds.md); the budget leaves ~5 s of headroom. */
 const REACH_WITHIN_S = 25
 
 /** `av_neural_v3` example world: the AV car parked nose-first in a dead-end bay with the v3 policy (forward + reverse): it must back out and reach the goal. Regenerate: npx tsx tools/renn-mcp/export-av-neural-example-world.ts av_neural_v3 */
 describe('av_neural_v3 example world', () => {
-  const disk = () => JSON.parse(readFileSync(join(process.cwd(), 'public/exampleWorlds/av_neural_v3/world.json'), 'utf8'))
+  // The shipped file stores shipped stage code as references (stageCodeReference.ts); the loader resolves them.
+  const rawDisk = () => JSON.parse(readFileSync(join(process.cwd(), 'public/exampleWorlds/av_neural_v3/world.json'), 'utf8'))
+  const disk = (): ReturnType<typeof rawDisk> => resolveStageCodeReferences(rawDisk(), shippedStageCodeIndex())
 
   it('on disk equals the exporter output; v3 params + v3 weights on the neural stage', () => {
     const built = JSON.parse(JSON.stringify(buildNeuralV3ExampleWorld(loadLabWorld({ exampleId: AV_CAR_SOURCE_WORLD }))))
     expect(disk()).toEqual(built)
+    // shipped stage code is stored once in the library and referenced, not embedded
+    expect(rawDisk().transformers.global_av_neural.codeRef).toBeDefined()
     const car = disk().entities.find((e: { id: string }) => e.id === ARENA_CAR_ID)
     const p = car.transformerPipeStack[0].params
     expect(p.neuralPolicy).toBe('v3')

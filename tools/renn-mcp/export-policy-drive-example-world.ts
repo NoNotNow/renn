@@ -7,6 +7,7 @@
  * Source of truth: src/policyEvolution/ (courses, policy stage, shippedPolicy.json). Update the policy: tools/policy-evolution/ship.ts.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { writeExampleWorldJson } from './exampleWorldWrite'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { invalidateAgentDevExampleWorldIdCache } from '../../src/agent/agentDevExampleWorlds'
@@ -22,7 +23,7 @@ const builds = [
 const written = builds.map(({ id, world }) => {
   const outDir = resolve(root, 'public/exampleWorlds', id)
   mkdirSync(outDir, { recursive: true })
-  writeFileSync(resolve(outDir, 'world.json'), JSON.stringify(world, null, 2) + '\n')
+  writeExampleWorldJson(resolve(outDir, 'world.json'), world)
   return { exampleWorldId: id, entities: world.entities.length }
 })
 invalidateAgentDevExampleWorldIdCache()
