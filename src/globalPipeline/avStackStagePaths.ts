@@ -33,8 +33,42 @@ export function avStackChecksum(): string {
   return createHash('sha256').update(all).digest('hex').slice(0, 12)
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Shared kernel sources (grid-search machinery), architecture candidate 2.
+//
+// Kernel files under AV_STACK_TRANSFORMER_DIR (e.g. av-grid-search-kernel.js) are NOT stages and are never exported
+// as one: AV_STACK_STAGE_FILES above is the export list, and a kernel file carries no @params header of its own.
+// A consuming stage carries the marker line `// @kernel: <file>` where its private copy of the machinery used to
+// be; `readAvStackStageCode` splices the kernel body VERBATIM over that marker line at library build time. The
+// generated stage code is byte-identical to a stage that owned the copy (regression-guarded by
+// src/globalPipeline/avStackKernel.test.ts), so the shipped stages stay fully self-contained at runtime: no imports.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const KERNEL_BEGIN_SENTINEL = '// @kernel-begin\n'
+const KERNEL_END_SENTINEL = '// @kernel-end'
+/** One `// @kernel: <file>` marker line, alone on its line, inside a stage source. */
+const KERNEL_MARKER_LINE = /^\/\/ @kernel: ([A-Za-z0-9._-]+)[ \t]*$/gm
+
+/** Body of a shared kernel source: the region after the `// @kernel-begin` sentinel up to the `// @kernel-end` line. */
+export function readAvStackKernelBody(file: string): string {
+  const raw = readFileSync(resolve(AV_STACK_TRANSFORMER_DIR, file), 'utf8')
+  const begin = raw.indexOf(KERNEL_BEGIN_SENTINEL)
+  if (begin < 0) throw new Error(`av-stack kernel ${file} has no ${KERNEL_BEGIN_SENTINEL.trim()} sentinel`)
+  const end = raw.indexOf(KERNEL_END_SENTINEL, begin + KERNEL_BEGIN_SENTINEL.length)
+  if (end < 0) throw new Error(`av-stack kernel ${file} has no ${KERNEL_END_SENTINEL} sentinel`)
+  const body = raw.slice(begin + KERNEL_BEGIN_SENTINEL.length, end)
+  if (!body.endsWith('\n')) throw new Error(`av-stack kernel ${file}: body must end with a newline (the splice fills the marker line)`)
+  return body
+}
+
+/** Every kernel marker file name a stage source references (the raw file, before inlining). */
+export function avStackStageKernelRefs(code: string): string[] {
+  return [...code.matchAll(KERNEL_MARKER_LINE)].map((m) => m[1]!)
+}
+
 export function readAvStackStageCode(logical: AvStackLogicalStage): string {
-  return readFileSync(resolve(AV_STACK_TRANSFORMER_DIR, AV_STACK_STAGE_FILES[logical]), 'utf8')
+  const raw = readFileSync(resolve(AV_STACK_TRANSFORMER_DIR, AV_STACK_STAGE_FILES[logical]), 'utf8')
+  return raw.replace(KERNEL_MARKER_LINE, (_match, file: string) => readAvStackKernelBody(file))
 }
 
 /** Zero-pad a legacy 24-input (v2-shaped) genome onto the two touch inputs: identical function, 26-input layout (29 H + 2). */

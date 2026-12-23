@@ -192,7 +192,7 @@ function transform(input, dt, params, state, api) {
   if (!av || !av.ego || !input.actions) return tintOff(state)
   if (!av.plan) {
     // the stage must run after the motion planner (library priority 4.55: between the speed planner and the supervisor)
-    api.watch('av.neural', 'off (no av.plan yet: stage priority must be after the motion planner)')
+    if (!api.isWatchActive || api.isWatchActive('av.neural')) api.watch('av.neural', 'off (no av.plan yet: stage priority must be after the motion planner)')
     return tintOff(state)
   }
   var v3 = params.neuralPolicy === 'v3'
@@ -502,8 +502,8 @@ function transform(input, dt, params, state, api) {
   else if (state.cool > 0) txt = 'cooldown ' + state.cool.toFixed(1) + ' s ' + (failWhy || state.last)
   else txt = 'off occ ' + occ.toFixed(2) + ' mov ' + nMov + ' conf ' + conf.toFixed(2)
   if (failWhy) state.last = failWhy
-  api.watch('av.neural', txt)
-  api.watch('av.neural.n', 'on ' + state.onS.toFixed(1) + ' s, handovers ' + state.handovers + ', fails ' + state.nFail + (v3 ? ', dir ' + dir + ' ' + state.revM.toFixed(1) + ' m' : ''))
+  if (!api.isWatchActive || api.isWatchActive('av.neural')) api.watch('av.neural', txt)
+  if (!api.isWatchActive || api.isWatchActive('av.neural.n')) api.watch('av.neural.n', 'on ' + state.onS.toFixed(1) + ' s, handovers ' + state.handovers + ', fails ' + state.nFail + (v3 ? ', dir ' + dir + ' ' + state.revM.toFixed(1) + ' m' : ''))
   if (state.on && params.neuralDebugDraw !== false && P.aim) {
     // violet: car -> aim point
     api.visualizeLine([pos[0], pos[1] + 1, pos[2]], [P.aim[0], pos[1] + 1, P.aim[1]], '#aa44ff')

@@ -1,14 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the stage is plain JS evaluated from source */
 import { describe, expect, it } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
+import { readAvStackStageCode } from '@/globalPipeline/avStackStagePaths'
 
 /**
  * Route memory (av-route-memory.js): graph learning from a synthetic pose stream (no simulation) — support/turn nodes,
  * driven edges, thin-wall separation, seen openings (stubbed rays), teleport trail break, memory caps/eviction,
  * carrot activation gates, off = bit-identical. The driven end-to-end cases are `av-route-memory.integration.test.ts`.
  */
-const src = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-route-memory.js'), 'utf8')
+// the generated stage code (shared grid-search kernel inlined, exactly what the shipped library executes)
+const src = readAvStackStageCode('routeMemory')
 const transform = new Function(`${src}; return transform`)() as (input: any, dt: number, params: any, state: any, api: any) => any
 
 type P = [number, number]

@@ -7,6 +7,7 @@ import { buildSelfDrivingParkourWorld } from '@/test/fixtures/selfDrivingCarWorl
 import { setAgentObservationWatchActive } from '@/runtime/transformerWatchBridge'
 import { watchValues } from '@/test/avLab/lab'
 import { WorldSimulator } from '@/test/helpers/worldSimulator'
+import { readAvStackStageCode } from '@/globalPipeline/avStackStagePaths'
 import type { RennWorld } from '@/types/world'
 
 /**
@@ -17,7 +18,8 @@ import type { RennWorld } from '@/types/world'
  * Map: corridor A along x (z in (-6, 6), x in (-60, 40)), corridor B along z (x in (-4, 4), z in (6, 60)),
  * joined by a door at x in (-4, 4) in the wall z = 6.
  */
-const src = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-route-memory.js'), 'utf8')
+// the generated stage code (shared grid-search kernel inlined, exactly what the shipped library executes)
+const src = readAvStackStageCode('routeMemory')
 const percSrc = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-perception.js'), 'utf8')
 /** Perception's grid helpers: build the area memory the stage would see, from the same walls. */
 const perc = new Function(
