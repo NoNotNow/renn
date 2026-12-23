@@ -29,6 +29,16 @@ when progress is insufficient. All passes share the per-search expansion
 limit. Below 6 m/s it uses unrestricted routing directly. Other worlds retain
 the existing routing by default.
 
+The route planner's planning work is rate-capped (2026-12-23): the goal field
+rebuilds on a goal-cell change at most every `fieldGoalEvery` 0.5 s (that
+trigger was 97 % of all builds, uncapped), new static knowledge keeps the
+`fieldEvery` 0.3 s reaction rate, and no two searches run closer together
+than `planMinEvery` 0.5 s (periodic trigger; blocked-ahead / stall replans
+keep their own 0.6 s `replanCooldown` — an extra 0.5 s wait there cost 12 m of
+the 14 m blocked-ahead lookahead at 25 m/s and shaved the wide-berth test
+under 2.5 m). Per-frame route following (carrot tracking, plan advance,
+manoeuvre logic) is untouched.
+
 Two 600-frame profiles reduced route-memory mean time from 3.58–3.63 to
 1.41–1.53 ms/frame across cars. Route-memory p95 fell from about 28 to
 6.8–6.9 ms. Profiling adds overhead and other stages still produce spikes.
@@ -37,10 +47,17 @@ The six-seed, 1800-frame health comparison passed. Catches remained at 1,
 trouble frames fell from 390 to 30, and median path length rose from 480 to
 603 m. An earlier version without the low-speed fallback failed the gate.
 
+The eight-seed, 1800-frame health run after the rate cap (`routecap-01`)
+passed: catches 0, trouble frames 0, median path 640 m (up from 554),
+median min static gap 2.07 m. Lab profile (seed 1, 900 frames): route
+planner mean 0.201 → 0.144 ms (max 27.3 → 17.2), focus chain mean
+2.877 → 1.395 ms.
+
 ## Session log
 
 | Date | Result |
 | --- | --- |
+| 2026-12-23 | Rate-capped the route planner's planning work: `fieldGoalEvery` 0.5 s for goal-cell field rebuilds (was uncapped, 97 % of builds), `planMinEvery` 0.5 s between searches, `routeInterval` clamped to it. A first version that capped blocked-ahead replans too failed the wide-berth gate (min gap 1.4 m < 2.5); the reaction path keeps its 0.6 s replanCooldown. A version scheduling the whole stage at 2 Hz via framework scheduling failed 8 evasion/maze gates (stale carrot). Evasion, maze, maze-escape, route-memory, av-neural and training-world suites pass; eight-seed health: catches 0, trouble 0, median path 640 m (baseline 554). Verification: `npm run av:quick`, `AVLAB_PROFILE=1 AVLAB_SEEDS=1 AVLAB_FRAMES=900 npx vitest run src/test/scenarios/av-lab.diagnostic.test.ts`, `npm run av:health -- --save <name>`. |
 | 2026-12-21 | Combined manual and neural handover paths in both control stages. Three seeds produced identical 108 pose hashes and motion metrics. Evasion and maze suites passed. The neural example export equality test also fails on the original code because its saved binding lacks two memory parameters. |
 | 2026-12-21 | Set Self Hunt Flexible as the default for /improve-car. |
 | 2026-12-21 | Reduced grid search frequency and removed unused grid-mode surveying. Verified 34 focused tests and four-seed health. |
