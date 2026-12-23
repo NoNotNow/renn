@@ -9,7 +9,7 @@
  * (placeholderSchlauGenome). Re-run after every ship.
  * Source of truth: src/policyEvolution/exampleWorld.ts (SCHLAU_EXAMPLE_WORLDS / buildSchlauExampleWorld).
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { writeExampleWorldJson } from './exampleWorldWrite'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

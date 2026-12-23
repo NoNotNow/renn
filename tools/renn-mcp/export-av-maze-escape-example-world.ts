@@ -4,7 +4,7 @@
  * public/exampleWorlds/av_maze_escape/ (File -> Example Worlds).
  * Source of truth: src/avEvolution/maze/ (generator + episode builder) + the AV car of the `self_hunt_flexible` example world.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { invalidateAgentDevExampleWorldIdCache } from '../../src/agent/agentDevExampleWorlds'

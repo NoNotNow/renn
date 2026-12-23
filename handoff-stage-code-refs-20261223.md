@@ -104,3 +104,31 @@ stale (pre-upgrade) copies that do not byte-match the library, so the writer cor
 - `updateWorldFromGlobalLibrary` never refreshes pipe `stages` snapshots (pre-existing); those stale snapshots
   are the remaining embedded bytes in `self_hunt_flexible`.
 - Consider validating `codeRef` checksums when the merged IndexedDB library is written (currently only on load).
+
+## Addendum (post-L1 fix, 2026-12-23) — standalone exporters emit the compact form
+
+L1 full-suite found `src/avEvolution/maze/maze.test.ts` ("equal to the exporter output") failing: the sync's
+upgrade step compacted `av_maze_escape` on disk, but a standalone exporter run still wrote embedded code.
+
+Fix (exporter output == sync output == disk form, test passes as written):
+- New shared writer `tools/renn-mcp/exampleWorldWrite.ts` (`writeExampleWorldJson`): compacts
+  (`applyStageCodeReferences` + node index) and writes world.json in the repo format. Used by ALL
+  world-writing exporters: `export-av-fleet`, `export-av-maze-escape`, `export-av-neural`,
+  `export-self-drive-av`, `export-policy-drive`, `export-schlau`, `export-wf-candidate`,
+  `exportTrainingWorlds` (maze/crux/schlau training), `tools/policy-evolution/export-schlau-maze-worlds`.
+- `buildMazeExampleWorld` (src/avEvolution/maze/exampleWorld.ts) returns the shipped save form directly —
+  the exporter and `maze.test.ts` build through the same function, so its byte-equality assertion holds
+  unmodified. Episode/arena builders stay embedded (run worlds).
+- Verified: running the four AV exporters standalone reproduced all four world.json files **byte-identically**
+  to the sync output (`git status` clean on public/). The training/policy/schlau/wf worlds embed no
+  shipped-library code, so compaction is a no-op there and their exporter-vs-disk tests
+  (`policyEvolution/exampleWorld.test.ts`, `wfCandidateWorlds.test.ts`, maze/crux/schlau training suites)
+  pass unchanged.
+- Other exporter-vs-disk comparisons for AV worlds (av_neural_crowd, av_neural_v3) already resolved the disk
+  side through the reader (round-trip check) — unchanged and green.
+
+Re-verified: tsc exit 0; `maze.test.ts` 5/5 + `stageCodeReference` 13/13; combined save/load + example-world +
+training suites (16 files) 413 passed / 56 skipped, 0 failed; `npm run build` pass; eslint clean on touched files.
+
+NOTE for L1: `tools/renn-mcp/exampleWorldWrite.ts` is NEW and currently untracked while the (already
+committed) exporters import it — it must be included in the next commit. Do not commit from this session.

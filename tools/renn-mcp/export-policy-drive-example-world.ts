@@ -6,7 +6,7 @@
  * And the v3 `policy_v3_<free|bay|corridor>` worlds (forward + reverse legs; shippedPolicyV3.json, or an untrained placeholder net until one is shipped: re-run after every ship).
  * Source of truth: src/policyEvolution/ (courses, policy stage, shippedPolicy.json). Update the policy: tools/policy-evolution/ship.ts.
  */
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 import { writeExampleWorldJson } from './exampleWorldWrite'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

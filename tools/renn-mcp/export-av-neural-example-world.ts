@@ -4,7 +4,7 @@
  * public/exampleWorlds/av_neural_crowd/ (File -> Example Worlds); also `av_neural_v3` (v3 policy + reversing). Optional argv[2] = one world id. Source of truth: src/test/fixtures/avCrowdCases.ts (same builder as the headless cases).
  * Rerun after `npm run sync:global-pipeline` / library changes.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { invalidateAgentDevExampleWorldIdCache } from '../../src/agent/agentDevExampleWorlds'

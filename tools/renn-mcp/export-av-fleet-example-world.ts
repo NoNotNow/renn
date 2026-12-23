@@ -4,7 +4,7 @@
  * Source of truth: buildFleetWorld() from src/test/fixtures/avFleet.ts (open ground, a few low walls, every car on the
  * global AV autopilot pipe with its own wanderer goal stage) + public/global/transformers/av-stack/*.js
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { invalidateAgentDevExampleWorldIdCache } from '../../src/agent/agentDevExampleWorlds'

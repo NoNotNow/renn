@@ -3,7 +3,7 @@
  * Write the parkour course driven by the nested AV stack to public/exampleWorlds/ (File → Example Worlds).
  * Source of truth: buildAvShowcaseWorld(buildSelfDrivingParkourWorld()) + public/global/transformers/av-stack/*.js
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { invalidateAgentDevExampleWorldIdCache } from '../../src/agent/agentDevExampleWorlds'
