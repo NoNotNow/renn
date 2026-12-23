@@ -53,10 +53,27 @@ median min static gap 2.07 m. Lab profile (seed 1, 900 frames): route
 planner mean 0.201 → 0.144 ms (max 27.3 → 17.2), focus chain mean
 2.877 → 1.395 ms.
 
+Architecture-cleanup pass (2026-12-23, orchestrated): the route-memory
+grid router's boxed-key Map/Set A* is now a typed-scratch search (typed
+arrays, open-addressed table, flat binary heap, identical tie-break;
+scratch shared by all three adaptive passes), `mapRegions` deadCells is
+a packed Uint8 bitmap, and `api.isWatchActive(label)` lets stages skip
+dead watch-string assembly (the watch bridge exposes the same
+"any consumer active" condition the publish early-out uses). Behavior is
+bit-identical: the 8-seed health run (`cleanup-01`) matches `routecap-01`
+on every aggregate and per-seed path, and the A* was proven identical on
+4800 randomized old-vs-new comparisons. Idle-machine profile (seed 1,
+900 frames): route memory mean 0.776 → 0.340 ms (-56 %), p95 19.7 →
+6.9 ms (-65 %), focus chain mean 1.395 → 0.860 ms. The architecture
+report with the remaining candidates lives at
+`/var/folders/cg/87j3kd8s3dqctsflnp71st2w0000gn/T/architecture-review-av-stack-20261223-1347.html`
+(temp file — copy into agent-context/ if it should survive reboots).
+
 ## Session log
 
 | Date | Result |
 | --- | --- |
+| 2026-12-23 | Orchestrated architecture-cleanup pass (L1 verify, two subagents: review + implement). Implemented candidates 1, 4-slice, 6 from the review: typed-scratch A* in the route-memory grid router (-56 % mean, -65 % p95, bit-identical: 4800 randomized comparisons 0 mismatches, 8-seed health identical to routecap-01 on every per-seed path), deadCells Uint8 bitmap (333,518 equivalence checks 0 mismatches, red-checked), api.isWatchActive seam (watch strings skipped when no consumer; red-checked). Full suite 3991 passed / 2 known pre-existing flakes; focused suites 175/175. Remaining candidates (perception consolidation, stage-code dedup, dirty-tile regions, static-geometry prior) are in the review report awaiting decisions. |
 | 2026-12-23 | Rate-capped the route planner's planning work: `fieldGoalEvery` 0.5 s for goal-cell field rebuilds (was uncapped, 97 % of builds), `planMinEvery` 0.5 s between searches, `routeInterval` clamped to it. A first version that capped blocked-ahead replans too failed the wide-berth gate (min gap 1.4 m < 2.5); the reaction path keeps its 0.6 s replanCooldown. A version scheduling the whole stage at 2 Hz via framework scheduling failed 8 evasion/maze gates (stale carrot). Evasion, maze, maze-escape, route-memory, av-neural and training-world suites pass; eight-seed health: catches 0, trouble 0, median path 640 m (baseline 554). Verification: `npm run av:quick`, `AVLAB_PROFILE=1 AVLAB_SEEDS=1 AVLAB_FRAMES=900 npx vitest run src/test/scenarios/av-lab.diagnostic.test.ts`, `npm run av:health -- --save <name>`. |
 | 2026-12-21 | Combined manual and neural handover paths in both control stages. Three seeds produced identical 108 pose hashes and motion metrics. Evasion and maze suites passed. The neural example export equality test also fails on the original code because its saved binding lacks two memory parameters. |
 | 2026-12-21 | Set Self Hunt Flexible as the default for /improve-car. |
