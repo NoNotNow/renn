@@ -43,6 +43,7 @@ import { publishVariableValue, VARIABLE_OVERLAY_MAX_INDEX } from '@/runtime/vari
 import { isCoordinateOverlayActiveFor, publishLineValue } from '@/runtime/coordinateOverlayBridge'
 import {
   getTransformerWatchRunId,
+  isTransformerWatchConsumerActive,
   publishTransformerWatchEntry,
 } from '@/runtime/transformerWatchBridge'
 import { formatWatchValue } from '@/transformers/formatWatchValue'
@@ -315,6 +316,13 @@ export interface TransformerRuntimeApi {
    */
   watch(value: unknown): void
   watch(label: string, value: unknown): void
+  /**
+   * True when a watch consumer is currently active: the Builder watch panel, an observing agent, or a stage
+   * snapshot recording this stage's values. Stages may skip building their watch strings while false — values
+   * stay correct whenever `watch` is called. There is no per-label subscription signal; the label is accepted
+   * for forward compatibility and the flag is global (the same condition `watch` publishing uses).
+   */
+  isWatchActive(label: string): boolean
   /**
    * Builder visualize mode only: records a numeric sample for the variable overlay when the bridge is wired.
    * No-op in Play mode, tests, or when visualize gizmo mode is inactive.
@@ -649,18 +657,26 @@ export const TRANSFORMER_RUNTIME_API: TransformerRuntimeApi = Object.freeze({
       label = trimmed
       watchValue = value
     }
-    if (_snapshotWatchSink) _snapshotWatchSink[label] = formatWatchValue(watchValue)
+    const sink = _snapshotWatchSink
     const entityId = _customCodeWatchEntityId
     const stackIndex = _customCodeWatchStackIndex
-    if (entityId == null || stackIndex == null) return
-    publishTransformerWatchEntry({
-      entityId,
-      configStackIndex: stackIndex,
-      label,
-      value: formatWatchValue(watchValue),
-      runId: getTransformerWatchRunId(),
-    })
+    // Format only when somebody can consume the value (the snapshot sink, or a consumer on the bridge —
+    // publishTransformerWatchEntry refuses the entry otherwise). One format per call serves both consumers.
+    if (sink == null && !isTransformerWatchConsumerActive()) return
+    const formatted = formatWatchValue(watchValue)
+    if (sink != null) sink[label] = formatted
+    if (entityId != null && stackIndex != null && isTransformerWatchConsumerActive()) {
+      publishTransformerWatchEntry({
+        entityId,
+        configStackIndex: stackIndex,
+        label,
+        value: formatted,
+        runId: getTransformerWatchRunId(),
+      })
+    }
   },
+  isWatchActive: (_label: string): boolean =>
+    _snapshotWatchSink != null || isTransformerWatchConsumerActive(),
   visualize: (value: number, color: string, name: string, index: number): void => {
     requireFiniteNumber('TransformerRuntimeApi.visualize', 'value', value)
     requireStringParam('TransformerRuntimeApi.visualize', 'color', color)

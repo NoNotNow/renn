@@ -91,6 +91,16 @@ export function isAgentObservationWatchActive(): boolean {
   return agentObservationWatchActive
 }
 
+/**
+ * True when any watch consumer can read published entries: the Builder watch panel (`watchEnabled`) or an
+ * observing agent (`agentObservationWatchActive`) — the same condition `publishTransformerWatchEntry` uses to
+ * refuse entries. There is no per-label subscription (the panel subscribes globally via
+ * `subscribeTransformerWatch`), so this is the "any consumer active" signal for the `api.isWatchActive` seam.
+ */
+export function isTransformerWatchConsumerActive(): boolean {
+  return isWatchPublishingAllowed()
+}
+
 function isWatchPublishingAllowed(): boolean {
   return watchEnabled || agentObservationWatchActive
 }

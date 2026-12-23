@@ -62,7 +62,8 @@
 // Visualization (Builder visualize mode, Debug group): green driven / light-blue seen / red blocked edges, node ticks
 // at junctions and openings, cyan active memory route + cyan waypoint mast. Lean (<= ~50 lines) so the later stages
 // keep their overlay budget.
-// Diagnostics: watch row `av.mem` (on/off, nodes, edges, KiB, ops, waypoint, cost) in the existing Watch panel.
+// Diagnostics: watch row `av.mem` (on/off, nodes, edges, KiB, ops, waypoint, cost) in the existing Watch panel —
+// assembled only while a watch consumer is active (api.isWatchActive).
 // Simulated time only (av.ego.t) — no wall-clock time anywhere.
 // ---------------------------------------------------------------------------------------------------------------------
 // Area memory — grid router and free-region analysis over av.map (published by av-perception).
@@ -641,7 +642,9 @@ function transform(input, dt, params, state, api) {
   }
 
   // --- diagnostics + viz -----------------------------------------------------
-  api.watch('av.mem', watchText())
+  // watch text is assembled only when a consumer listens (api.isWatchActive seam); values stay correct whenever
+  // the panel / agent observation / a snapshot recording is active
+  if (!api.isWatchActive || api.isWatchActive('av.mem')) api.watch('av.mem', watchText())
   if (params.memDebugDraw !== false && (!api.isLineVisualizationActive || api.isLineVisualizationActive())) draw()
   return {}
 

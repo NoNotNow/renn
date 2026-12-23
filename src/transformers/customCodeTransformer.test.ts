@@ -34,6 +34,7 @@ import {
 import {
   getTransformerWatchEntriesForTarget,
   resetTransformerWatchBridgeForTests,
+  setAgentObservationWatchActive,
   setTransformerWatchEnabled,
 } from '@/runtime/transformerWatchBridge'
 
@@ -785,6 +786,21 @@ describe('CustomCodeTransformer', () => {
         value: '234',
       }),
     ])
+  })
+
+  test('api.isWatchActive mirrors the watch consumers (seam for skipping dead watch assembly)', () => {
+    resetTransformerWatchBridgeForTests()
+    // headless with no panel and no observing agent: nobody listens, stages may skip watch strings
+    expect(TRANSFORMER_RUNTIME_API.isWatchActive('av.mem')).toBe(false)
+    setTransformerWatchEnabled(true)
+    expect(TRANSFORMER_RUNTIME_API.isWatchActive('av.mem')).toBe(true)
+    setTransformerWatchEnabled(false)
+    setAgentObservationWatchActive(true)
+    expect(TRANSFORMER_RUNTIME_API.isWatchActive('av.mem')).toBe(true)
+    setAgentObservationWatchActive(false)
+    expect(TRANSFORMER_RUNTIME_API.isWatchActive('av.mem')).toBe(false)
+    // the label is accepted (reserved for per-label granularity; the signal is global today)
+    expect(() => TRANSFORMER_RUNTIME_API.isWatchActive('any.label')).not.toThrow()
   })
 
   test('api.watch with one argument uses label value', () => {
