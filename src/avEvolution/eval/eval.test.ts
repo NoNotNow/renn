@@ -19,6 +19,17 @@ const tr1 = listMazeEpisodes().legacyTrain[0]!
 type Binding = { params: Record<string, unknown> }
 const bindingOf = (w: { entities: unknown[] }): Binding => (w.entities as { id: string; transformerPipeStack: Binding[] }[]).find((e) => e.id === AV_CAR_SOURCE_ID)!.transformerPipeStack[0]!
 
+/**
+ * The shipped world as the review harness pins it (`src/test/fixtures/avEvasionArena.ts`: the example world's demo
+ * `memory` binding is dropped so scenarios keep their deterministic baseline). The production evaluator honours the
+ * binding as shipped, so the parity check feeds it this world: both drivers then run the same configuration.
+ */
+const baselineWorld = (w: typeof source): typeof source => {
+  const copy = JSON.parse(JSON.stringify(w)) as typeof source
+  for (const e of copy.entities as { transformerPipeStack?: Binding[] }[]) for (const b of e.transformerPipeStack ?? []) if (b.params) delete b.params.memory
+  return copy
+}
+
 describe('AV gene spec', () => {
   it('is a valid spec of the M1 + P1 + maze genes (no threat / flee genes)', () => {
     expect(validateSpec(AV_GENOME_SPEC)).toEqual([])
@@ -73,7 +84,10 @@ describe('maze episode evaluator', () => {
     const base = await baselineOf()
     expect(Number.isFinite(base.exitT)).toBe(true)
 
-    const full = await runMazeEpisode(source, avDefaultParams(), tr1, { stopOnReach: false })
+    // production driver on the harness's own baseline world (no demo `memory` binding): same config, so the numbers
+    // below compare the two drivers and not two configurations
+    const legacy = baselineWorld(source)
+    const full = await runMazeEpisode(legacy, avDefaultParams(), tr1, { stopOnReach: false })
     expect(full.reached).toBe(true)
     expect(full.exitT).toBe(base.exitT)
     expect(full.contactEvents).toBe(base.contacts)
@@ -81,22 +95,24 @@ describe('maze episode evaluator', () => {
     expect(full.minStaticGap).toBeCloseTo(base.minGap, 9)
 
     // evaluator API (stop-on-reach): same exit time, contacts up to the exit are a prefix of the full-run ones
-    const [early] = await createEvaluator(source)(avDefaultParams(), [tr1.key])
+    const [early] = await createEvaluator(legacy)(avDefaultParams(), [tr1.key])
     expect(early!.exitT).toBe(base.exitT)
     expect(early!.contactEvents).toBeLessThanOrEqual(base.contacts)
     // no params at all (shipped car) == default genome
-    const [bare] = await createEvaluator(source)({}, [tr1.key])
+    const [bare] = await createEvaluator(legacy)({}, [tr1.key])
     expect(bare!.exitT).toBe(early!.exitT)
     expect(bare!.contactFrames).toBe(early!.contactFrames)
 
-    // worker_threads (node pool) gives the same numbers as the serial in-thread evaluation
+    // worker_threads (node pool) loads the world from disk itself (demo bindings as shipped), so the serial reference is
+    // the shipped world evaluated in-thread with the pool's options: same numbers as in the worker
+    const [shipped] = await createEvaluator(source, { stopOnReach: false })(avDefaultParams(), [tr1.key])
     const pool = new EpisodePool({ workers: 1 })
     try {
       const w = await pool.episode(avDefaultParams(), tr1.key)
-      expect(w.exitT).toBe(early!.exitT)
-      expect(w.contactEvents).toBe(early!.contactEvents)
-      expect(w.contactFrames).toBe(early!.contactFrames)
-      expect(w.minStaticGap).toBeCloseTo(early!.minStaticGap, 9)
+      expect(w.exitT).toBe(shipped!.exitT)
+      expect(w.contactEvents).toBe(shipped!.contactEvents)
+      expect(w.contactFrames).toBe(shipped!.contactFrames)
+      expect(w.minStaticGap).toBeCloseTo(shipped!.minStaticGap, 9)
     } finally {
       await pool.close()
     }

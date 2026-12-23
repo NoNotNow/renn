@@ -6,6 +6,7 @@ import type { Entity } from '@/types/world'
 import { DEFAULT_DISTANCE_CULLING } from '@/types/world'
 import { initVisualBaseFromShape } from '@/utils/visualBaseQuaternion'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
+import { createMockTransformInput } from '@/test/helpers/transformer'
 
 describe('renderItemRegistryPorts', () => {
   it('RenderItemRegistry satisfies SimulationFramePort', () => {
@@ -102,5 +103,39 @@ describe('RenderItemRegistry.syncEntityTransformers', () => {
     ])
 
     expect(registryObject).toEqual(before) // the document's registry object is left untouched
+  })
+
+  it('propagates a scheduling change to the already built chain of a live item', async () => {
+    let readCount = 0
+    const entity: Entity = { id: 'drone', position: [0, 0, 0], transformers: ['drone_tf0'] }
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial())
+    const registryObject = {
+      drone_tf0: { type: 'input' },
+    } as unknown as Record<string, import('@/types/transformer').TransformerDef>
+    const registry = RenderItemRegistry.create(
+      [{ entity, mesh }],
+      null,
+      () => { readCount++; return null },
+      undefined,
+      registryObject,
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const chain = registry.get('drone')!.transformerChain!
+    expect(chain).not.toBeNull()
+
+    const input = createMockTransformInput({ frameIndex: 0 })
+    chain.execute(input, 0.02)
+    chain.execute(input, 0.02)
+    expect(readCount).toBe(2) // unscheduled baseline: every call runs
+
+    registry.syncEntityTransformers('drone', [
+      { type: 'input', scheduling: { tickEveryFrame: 1 } } as import('@/types/transformer').TransformerConfig,
+    ])
+
+    // Same live chain, no rebuild: only the second call lands on a new frame boundary.
+    chain.execute(input, 0.02)
+    chain.execute(input, 0.02)
+    expect(readCount).toBe(3)
+    expect(registry.get('drone')!.transformerChain).toBe(chain)
   })
 })
