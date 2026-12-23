@@ -2043,6 +2043,7 @@
         {
           "pipeId": "global_av_autopilot",
           "params": {
+            "memAdaptive": true,
             "cruiseSpeed": 1000,
             "curveSmooth": 0.6,
             "switchMargin": 3,
@@ -2103,7 +2104,8 @@
             "passSide": "right",
             "manualOverride": true,
             "overrideHold": 1,
-            "mazeModule": true
+            "mazeModule": true,
+            "memPlanEvery": 0.3
           },
           "enabled": true
         }
@@ -2248,6 +2250,7 @@
         {
           "pipeId": "global_av_autopilot",
           "params": {
+            "memAdaptive": true,
             "cruiseSpeed": 1000,
             "curveSmooth": 0.6,
             "switchMargin": 3,
@@ -2308,7 +2311,8 @@
             "passSide": "right",
             "manualOverride": true,
             "overrideHold": 1,
-            "mazeModule": true
+            "mazeModule": true,
+            "memPlanEvery": 0.3
           },
           "enabled": true
         }
@@ -2365,6 +2369,7 @@
         {
           "pipeId": "global_av_autopilot",
           "params": {
+            "memAdaptive": true,
             "cruiseSpeed": 1000,
             "curveSmooth": 0.6,
             "switchMargin": 3,
@@ -2425,7 +2430,8 @@
             "passSide": "right",
             "manualOverride": true,
             "overrideHold": 1,
-            "mazeModule": true
+            "mazeModule": true,
+            "memPlanEvery": 0.3
           },
           "enabled": true
         }
@@ -2482,6 +2488,7 @@
         {
           "pipeId": "global_av_autopilot",
           "params": {
+            "memAdaptive": true,
             "cruiseSpeed": 1000,
             "curveSmooth": 0.6,
             "switchMargin": 3,
@@ -2542,7 +2549,8 @@
             "passSide": "right",
             "manualOverride": true,
             "overrideHold": 1,
-            "mazeModule": true
+            "mazeModule": true,
+            "memPlanEvery": 0.3
           },
           "enabled": true
         }
@@ -2599,6 +2607,7 @@
         {
           "pipeId": "global_av_autopilot",
           "params": {
+            "memAdaptive": true,
             "cruiseSpeed": 1000,
             "curveSmooth": 0.6,
             "switchMargin": 3,
@@ -2659,7 +2668,8 @@
             "passSide": "right",
             "manualOverride": true,
             "overrideHold": 1,
-            "mazeModule": true
+            "mazeModule": true,
+            "memPlanEvery": 0.3
           },
           "enabled": true
         }
@@ -2716,6 +2726,7 @@
         {
           "pipeId": "global_av_autopilot",
           "params": {
+            "memAdaptive": true,
             "cruiseSpeed": 1000,
             "curveSmooth": 0.6,
             "switchMargin": 3,
@@ -2776,7 +2787,8 @@
             "passSide": "right",
             "manualOverride": true,
             "overrideHold": 1,
-            "mazeModule": true
+            "mazeModule": true,
+            "memPlanEvery": 0.3
           },
           "enabled": true
         }
@@ -2833,6 +2845,7 @@
         {
           "pipeId": "global_av_autopilot",
           "params": {
+            "memAdaptive": true,
             "cruiseSpeed": 1000,
             "curveSmooth": 0.6,
             "switchMargin": 3,
@@ -2893,7 +2906,8 @@
             "passSide": "right",
             "manualOverride": true,
             "overrideHold": 1,
-            "mazeModule": true
+            "mazeModule": true,
+            "memPlanEvery": 0.3
           },
           "enabled": true
         }
