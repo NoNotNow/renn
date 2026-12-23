@@ -261,7 +261,7 @@ function transform(input, dt, params, state, api) {
       pas.push({ s: pasV * ptm, y: pyo })
     }
   }
-  if (pasSgn !== 0) api.watch('av.pass', pas.length ? pas.length + ' y' + Math.round(pas[0].y * 10) / 10 + ' s' + Math.round(pas[0].s) : '-')
+  if (pasSgn !== 0 && (!api.isWatchActive || api.isWatchActive('av.pass'))) api.watch('av.pass', pas.length ? pas.length + ' y' + Math.round(pas[0].y * 10) / 10 + ' s' + Math.round(pas[0].s) : '-')
   var pasW = params.passWeight != null ? params.passWeight : 20
   var pasOff = params.passOffset != null ? params.passOffset : 6
   var pasMax = params.passMaxShift != null ? params.passMaxShift : 7
@@ -622,16 +622,16 @@ function transform(input, dt, params, state, api) {
           state.prevKey = -1
           av.fix = { ang: Math.atan2(gy, gx), dist: goalDist }
           av.plan = { kappa: kFix, free: fH, freeSoft: fS, clearance: 1, margin: margin, blocked: false, startGap: startGap, horizon: H, required: Lreq, cost: 0, fixed: true }
-          api.watch('av.plan.kappa', Math.round(kFix * 1000) / 1000)
-          api.watch('av.plan.free', Math.round(fH * 10) / 10 + ' fix')
-          api.watch('av.fixWhy', 'fix')
+          if (!api.isWatchActive || api.isWatchActive('av.plan.kappa')) api.watch('av.plan.kappa', Math.round(kFix * 1000) / 1000)
+          if (!api.isWatchActive || api.isWatchActive('av.plan.free')) api.watch('av.plan.free', Math.round(fH * 10) / 10 + ' fix')
+          if (!api.isWatchActive || api.isWatchActive('av.fixWhy')) api.watch('av.fixWhy', 'fix')
           if (params.debugDraw !== false) api.visualizeLine(pos, [aim[0], pos[1], aim[2]], '#00e5ff')
           return {}
         }
         why = 'blocked'
       }
     }
-    api.watch('av.fixWhy', why)
+    if (!api.isWatchActive || api.isWatchActive('av.fixWhy')) api.watch('av.fixWhy', why)
   }
   // Direct aim: turn at curvature `kappa` until the car points at the goal, then drive straight (shortest way when the
   // way is free). Returns the turn angle (rad), or 0 when the goal is on the other side / cannot be aimed at this way.
@@ -815,8 +815,8 @@ function transform(input, dt, params, state, api) {
     cost: bestCost,
     pass: pas.length > 0,
   }
-  api.watch('av.plan.kappa', Math.round(best * 1000) / 1000)
-  api.watch('av.plan.free', Math.round(bestHard * 10) / 10 + ' clr ' + clearance)
+  if (!api.isWatchActive || api.isWatchActive('av.plan.kappa')) api.watch('av.plan.kappa', Math.round(best * 1000) / 1000)
+  if (!api.isWatchActive || api.isWatchActive('av.plan.free')) api.watch('av.plan.free', Math.round(bestHard * 10) / 10 + ' clr ' + clearance)
 
   if (params.debugDraw !== false) {
     var y0 = pos[1]

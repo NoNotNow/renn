@@ -303,7 +303,7 @@ function transform(input, dt, params, state, api) {
     return !(Math.abs(lf) < pHalfL && Math.abs(ll) < pHalfW)
   })
   state.restT = Math.abs(e.speed) < 0.25 && goalDist > ((params.goalTolerance != null ? params.goalTolerance : 3.5)) ? (state.restT || 0) + dt : 0
-  api.watch('av.contacts', state.contacts.length + ' rest ' + (state.restT || 0).toFixed(1) + ' side ' + (input.environment && input.environment.isTouchingSide ? 1 : 0))
+  if (!api.isWatchActive || api.isWatchActive('av.contacts')) api.watch('av.contacts', state.contacts.length + ' rest ' + (state.restT || 0).toFixed(1) + ' side ' + (input.environment && input.environment.isTouchingSide ? 1 : 0))
   function markContact(g, stalledAlready) {
     // only a LATERAL contact (isTouchingSide: wall, other body, low bar) counts — isTouchingObject is also true on the floor — and only after the car has really been pushing
     // without moving for a while, and never build a cage (no new mark where a recent one already sits ahead).
@@ -1480,7 +1480,7 @@ function transform(input, dt, params, state, api) {
       routeExp = Math.max(routeExp, params.turnRouteExpansions != null ? params.turnRouteExpansions : 5000)
       maxExpFull = Math.max(maxExpFull, params.turnMaxExpansions != null ? params.turnMaxExpansions : 12000)
     }
-    api.watch('av.revc', (state.revCruise ? 'on ' : 'off ') + gBehind.toFixed(2) + ' fb ' + fbW + ' ff ' + ffW)
+    if (!api.isWatchActive || api.isWatchActive('av.revc')) api.watch('av.revc', (state.revCruise ? 'on ' : 'off ') + gBehind.toFixed(2) + ' fb ' + fbW + ' ff ' + ffW)
   } else state.revCruise = false
   if (state.revCruise) {
     maxRevRun = 1e4
@@ -1531,7 +1531,7 @@ function transform(input, dt, params, state, api) {
       // maze mode only while the previous plan was a long forward run (a wall to drive around is 'maze' by the field detour, a dead end / corridor turn-around is not a cruise plan)
       clearOn = params.routeClearance === true && !turnOk && !state.revCruise && (!state.maze || ((e.speedF || 0) >= (params.clearMinSpeed != null ? params.clearMinSpeed : 9) && state.route !== undefined && state.route.firstGear === 1 && state.route.reached && state.route.run >= (params.clearMazeRun != null ? params.clearMazeRun : 40)))
       state.route = summarize(plan(routeExp))
-      api.watch('av.clr', clrActive ? clearDc().toFixed(1) : '-')
+      if (!api.isWatchActive || api.isWatchActive('av.clr')) api.watch('av.clr', clrActive ? clearDc().toFixed(1) : '-')
       clearOn = false
       state.routeT = e.t
       state.revFresh = true
@@ -1616,7 +1616,7 @@ function transform(input, dt, params, state, api) {
         }
       }
       if (params.carrotTrack === true && av.carrot && rt.firstGear === 1 && e.speedF > 2 && (av.carrot[0] - pos[0]) * e.fwd[0] + (av.carrot[1] - pos[2]) * e.fwd[2] < 0) delete av.carrot
-      api.watch('av.carrotw', rt.carrot ? rt.carrot[0].toFixed(0) + ',' + rt.carrot[1].toFixed(0) + (av.carrot ? ' live ' + av.carrot[0].toFixed(0) + ',' + av.carrot[1].toFixed(0) : '') + (rt.pull ? ' pull' : '') : '-')
+      if (!api.isWatchActive || api.isWatchActive('av.carrotw')) api.watch('av.carrotw', rt.carrot ? rt.carrot[0].toFixed(0) + ',' + rt.carrot[1].toFixed(0) + (av.carrot ? ' live ' + av.carrot[0].toFixed(0) + ',' + av.carrot[1].toFixed(0) : '') + (rt.pull ? ' pull' : '') : '-')
       // a route that was driving forward (>= 2 s on a long forward run) turns reverse-first for two plans in a row (the vote that starts the manoeuvre), the car still
       // rolling: a missed turn. Brake to a stop for the manoeuvre instead of accelerating on the old forward limit (crawl floor ignored, av-speed-planner 'rstop').
       // Decided once per such flip. OPT-IN (routeLimitRevStop: true): it fixes missed entrances but turns forward U-turns of the maze cases into K-turns (dead-end, corridor turnaround).
@@ -1644,7 +1644,7 @@ function transform(input, dt, params, state, api) {
           api.visualizeLine([rt.path[di - 2][0], y0, rt.path[di - 2][1]], [rt.path[di][0], y0, rt.path[di][1]], '#ff44ff')
         }
       }
-      api.watch('av.route', (pocket ? 'POCKET ' : '') + 'gear ' + rt.firstGear + ' run ' + rt.run.toFixed(1) + (rt.reached ? ' goal' : ' partial') + ' exp ' + rt.expansions + ' h ' + rt.hRem.toFixed(0) + (fld ? ' fd ' + av.fieldGoal.d.toFixed(0) : ''))
+      if (!api.isWatchActive || api.isWatchActive('av.route')) api.watch('av.route', (pocket ? 'POCKET ' : '') + 'gear ' + rt.firstGear + ' run ' + rt.run.toFixed(1) + (rt.reached ? ' goal' : ' partial') + ' exp ' + rt.expansions + ' h ' + rt.hRem.toFixed(0) + (fld ? ' fd ' + av.fieldGoal.d.toFixed(0) : ''))
       return {}
     }
   }
@@ -2007,6 +2007,6 @@ function transform(input, dt, params, state, api) {
   }
   av.override = { kappa: kCmd, vDesired: waitingForRest ? 0 : rollingWrong ? cur.g * Math.min(vMax, 2.5) : cur.g * vMax, maze: !!state.maze }
   av.mode = 'maneuver'
-  api.watch('av.maneuver', 'seg ' + state.idx + '/' + state.segs.length + ' g' + cur.g + ' k' + cur.k.toFixed(3) + ' replans ' + state.replans + (state.maze ? ' maze' : '') + ' vm ' + vMax.toFixed(1))
+  if (!api.isWatchActive || api.isWatchActive('av.maneuver')) api.watch('av.maneuver', 'seg ' + state.idx + '/' + state.segs.length + ' g' + cur.g + ' k' + cur.k.toFixed(3) + ' replans ' + state.replans + (state.maze ? ' maze' : '') + ' vm ' + vMax.toFixed(1))
   return {}
 }

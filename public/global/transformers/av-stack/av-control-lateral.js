@@ -81,7 +81,7 @@ function transform(input, dt, params, state, api) {
   // car2 treats exactly 0 as "no steering command" (wheel re-centres on its own)
   input.actions.steering_angle = Math.abs(steer) < 1e-4 ? 0 : steer
   av.cmdSteer = steer
-  api.watch('av.latk', Math.round(state.kf * 1e4) / 1e4 + ' m' + Math.round(e.kappa * 1e4) / 1e4 + ' s' + Math.round(steer * 1e3) / 1e3)
+  if (!api.isWatchActive || api.isWatchActive('av.latk')) api.watch('av.latk', Math.round(state.kf * 1e4) / 1e4 + ' m' + Math.round(e.kappa * 1e4) / 1e4 + ' s' + Math.round(steer * 1e3) / 1e3)
   if (params.debugDraw !== false) {
     // white: commanded steering direction from the nose (4 m chord)
     var th = steer * kps * 4

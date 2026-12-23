@@ -762,7 +762,7 @@ function transform(input, dt, params, state, api) {
     }
   }
   state.calmN = (state.calmN || 0) + (calm ? 1 : 0)
-  api.watch('av.calm', calm ? 'calm ' + state.calmN + '/' + state.frame : 'no ' + state.calmN + '/' + state.frame)
+  if (!api.isWatchActive || api.isWatchActive('av.calm')) api.watch('av.calm', calm ? 'calm ' + state.calmN + '/' + state.frame : 'no ' + state.calmN + '/' + state.frame)
   av.scan = { angles: angles, ranges: ranges, range: range, dir: state.dir === undefined ? 1 : state.dir, freeFront: state.freeF, freeRear: state.freeR }
   av.points = pts
   av.rearClear = rearClear
