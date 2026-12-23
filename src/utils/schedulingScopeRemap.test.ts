@@ -3,6 +3,8 @@ import type { RennWorld } from '@/types/world'
 import {
   decoupleStackBindingToCopy,
   deletePipeMember,
+  moveMemberStage,
+  moveMemberPipe,
   reorderPipeMembers,
   reorderStackBindings,
   wrapEverythingIntoPipe,
@@ -72,6 +74,32 @@ describe('scheduling scope mutations', () => {
     expect(binding.scopeParams).toEqual({
       'stack:0/member:outer:0/member:inner:0': { gain: 9 },
     })
+  })
+
+  it('transfers overrides when a stage moves into a nested pipe', () => {
+    const moved = moveMemberStage(fixture(), 'e', 'outer', 0, 'inner', 1)
+    const binding = moved.entities[0]!.transformerPipeStack![0]!
+    expect(binding.scopeScheduling).toEqual({
+      'stack:0/member:outer:0/member:inner:1': { tickEvery: 5 },
+      'stack:0/member:outer:0/member:inner:0': { tickMaxDt: 0.2 },
+    })
+    expect(binding.scopeParams!['stack:0/member:outer:0/member:inner:1']).toEqual({ gain: 4 })
+  })
+
+  it('transfers nested overrides when a pipe moves to a different stack root', () => {
+    const moved = moveMemberPipe(fixture(), 'e', 'outer', 1, 'other', 1)
+    const stack = moved.entities[0]!.transformerPipeStack!
+    expect(stack[0]!.scopeScheduling).toEqual({ 'stack:0/member:outer:0': { tickEvery: 5 } })
+    expect(stack[1]!.scopeScheduling).toEqual({
+      'stack:1/member:other:1/member:inner:0': { tickMaxDt: 0.2 },
+    })
+    expect(stack[1]!.scopeParams!['stack:1/member:other:1/member:inner:0']).toEqual({ gain: 9 })
+  })
+
+  it('preserves overrides when moving within the same pipe', () => {
+    const moved = moveMemberStage(fixture(), 'e', 'outer', 0, 'outer', 2)
+    expect(moved.entities[0]!.transformerPipeStack![0]!.scopeScheduling!['stack:0/member:outer:1'])
+      .toEqual({ tickEvery: 5 })
   })
 
   it('rewrites nested scope addresses and retains defaults when decoupling', () => {

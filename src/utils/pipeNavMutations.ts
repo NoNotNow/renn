@@ -981,6 +981,84 @@ export function promoteMemberPipeToStack(
   return nextWorld
 }
 
+/** Find each occurrence of a member, including repeated uses of a linked pipe. */
+function memberScopePaths(world: RennWorld, entity: Entity, pipeId: string, index: number): string[] {
+  const paths: string[] = []
+  const registry = world.transformerPipes ?? {}
+  function visit(id: string, path: string, ancestors: Set<string>) {
+    if (ancestors.has(id)) return
+    const pipe = registry[id]
+    if (!pipe) return
+    const nextAncestors = new Set(ancestors).add(id)
+    normalizePipeMembers(pipe).forEach((member, i) => {
+      const childPath = `${path}/member:${id}:${i}`
+      if (id === pipeId && i === index) paths.push(childPath)
+      if (member.kind === 'pipe') visit(member.pipeId, childPath, nextAncestors)
+    })
+  }
+  getEntityPipeStack(entity).forEach((binding, i) => visit(binding.pipeId, `stack:${i}`, new Set()))
+  return paths
+}
+
+/**
+ * Moving between definitions removes the old address before inserting the member.
+ * Restore its overrides at the new occurrence, preferring the closest shared ancestor
+ * when a linked pipe appears more than once.
+ */
+function transferMovedMemberScopes(
+  before: RennWorld,
+  after: RennWorld,
+  fromPipeId: string,
+  fromIndex: number,
+  toPipeId: string,
+  toIndex: number,
+): RennWorld {
+  function sharedDepth(a: string, b: string): number {
+    const left = a.split('/').slice(0, -1), right = b.split('/').slice(0, -1)
+    let depth = 0
+    while (depth < left.length && left[depth] === right[depth]) depth++
+    return depth
+  }
+  return {
+    ...after,
+    entities: after.entities.map(entity => {
+      const oldEntity = before.entities.find(e => e.id === entity.id)
+      if (!oldEntity) return entity
+      const sources = memberScopePaths(before, oldEntity, fromPipeId, fromIndex)
+      const destinations = memberScopePaths(after, entity, toPipeId, toIndex)
+      if (!sources.length || !destinations.length) return entity
+      const oldStack = getEntityPipeStack(oldEntity)
+      const stack = [...getEntityPipeStack(entity)]
+      const used = new Set<string>()
+      for (const source of sources) {
+        const destination = destinations
+          .filter(path => !used.has(path))
+          .sort((a, b) => sharedDepth(source, b) - sharedDepth(source, a))[0]
+        if (!destination) continue
+        used.add(destination)
+        const sourceBinding = oldStack[Number(source.split('/')[0]!.slice('stack:'.length))]
+        const targetIndex = Number(destination.split('/')[0]!.slice('stack:'.length))
+        const target = stack[targetIndex]
+        if (!sourceBinding || !target) continue
+        function transfer<T>(oldValues: Record<string, T> | undefined, current: Record<string, T> | undefined) {
+          if (!oldValues) return current
+          const result = { ...current }
+          for (const [key, value] of Object.entries(oldValues)) {
+            if (key === source || key.startsWith(`${source}/`)) result[`${destination}${key.slice(source.length)}`] = value
+          }
+          return result
+        }
+        stack[targetIndex] = {
+          ...target,
+          scopeParams: transfer(sourceBinding.scopeParams, target.scopeParams),
+          scopeScheduling: transfer(sourceBinding.scopeScheduling, target.scopeScheduling),
+        }
+      }
+      return withPipeStackBindings(entity, stack)
+    }),
+  }
+}
+
 export function moveMemberStage(
   world: RennWorld,
   _entityId: string,
@@ -992,10 +1070,15 @@ export function moveMemberStage(
   if (fromParentPipeId === toParentPipeId && fromIndex === toIndex) return world
 
   const fromPipe = world.transformerPipes?.[fromParentPipeId]
-  if (!fromPipe) return world
+  if (!fromPipe || !world.transformerPipes?.[toParentPipeId]) return world
   const fromMembers = [...normalizePipeMembers(fromPipe)]
   const member = fromMembers[fromIndex]
   if (!member || member.kind !== 'stage') return world
+
+  if (fromParentPipeId === toParentPipeId) {
+    const index = Math.max(0, Math.min(toIndex > fromIndex ? toIndex - 1 : toIndex, fromMembers.length - 1))
+    return reorderPipeMembers(world, fromParentPipeId, fromIndex, index)
+  }
 
   fromMembers.splice(fromIndex, 1)
   let nextWorld = updatePipeMembers(world, fromParentPipeId, fromMembers)
@@ -1008,6 +1091,7 @@ export function moveMemberStage(
   insertIdx = Math.max(0, Math.min(insertIdx, toMembers.length))
   toMembers.splice(insertIdx, 0, member)
   nextWorld = updatePipeMembers(nextWorld, toParentPipeId, toMembers)
+  nextWorld = transferMovedMemberScopes(world, nextWorld, fromParentPipeId, fromIndex, toParentPipeId, insertIdx)
   return dropStagesLeftBehind(world, syncAllEntitiesUsingPipes(nextWorld, [fromParentPipeId, toParentPipeId]))
 }
 
@@ -1023,11 +1107,16 @@ export function moveMemberPipe(
 
   const registry = world.transformerPipes ?? {}
   const fromPipe = registry[fromParentPipeId]
-  if (!fromPipe) return world
+  if (!fromPipe || !registry[toParentPipeId]) return world
   const fromMembers = [...normalizePipeMembers(fromPipe)]
   const member = fromMembers[fromIndex]
   if (!member || member.kind !== 'pipe') return world
   if (wouldNestCreateCycle(registry, toParentPipeId, member.pipeId)) return world
+
+  if (fromParentPipeId === toParentPipeId) {
+    const index = Math.max(0, Math.min(toIndex > fromIndex ? toIndex - 1 : toIndex, fromMembers.length - 1))
+    return reorderPipeMembers(world, fromParentPipeId, fromIndex, index)
+  }
 
   fromMembers.splice(fromIndex, 1)
   let nextWorld = updatePipeMembers(world, fromParentPipeId, fromMembers)
@@ -1040,6 +1129,7 @@ export function moveMemberPipe(
   insertIdx = Math.max(0, Math.min(insertIdx, toMembers.length))
   toMembers.splice(insertIdx, 0, member)
   nextWorld = updatePipeMembers(nextWorld, toParentPipeId, toMembers)
+  nextWorld = transferMovedMemberScopes(world, nextWorld, fromParentPipeId, fromIndex, toParentPipeId, insertIdx)
   return dropStagesLeftBehind(world, syncAllEntitiesUsingPipes(nextWorld, [fromParentPipeId, toParentPipeId]))
 }
 

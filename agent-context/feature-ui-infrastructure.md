@@ -20,6 +20,14 @@ Goal: one canonical component per interaction pattern. Avoid bespoke `createPort
 | **Pipe nav tree DnD**                                                                   | [`PipeNavTree.tsx`](../src/components/workspace/pipeNav/PipeNavTree.tsx), [`pipeNavEdit.ts`](../src/editor/pipeNavEdit.ts)                                                                 | Sidebar tree reorder/nest/promote; confirmations and invalid-drop warnings go through the injected `PipeNavEditPrompts` (`windowPipeNavPrompts` wraps `window.confirm` / `window.alert`) |
 | **Editor height handle** (not a floating shell)                                         | [`TransformerCustomCodeEditor.tsx`](../src/components/TransformerCustomCodeEditor.tsx)                                                                                                     | Vertical resize for standalone Monaco blocks (`layout: fixed`)                                                                                                                           |
 
+### Scheduling controls
+
+The pipe Configure drawer and stage configuration reuse
+[`SchedulingForm`](../src/components/params/SchedulingForm.tsx) with the shared
+`ParamForm`. Scheduling has its own controls and inherits through pipe scopes.
+The existing drawer shell handles dragging and resizing. No additional panel
+or resize implementation is needed.
+
 ### Shared resize primitives
 
 | Primitive                                  | File                                                                                                                                                                               | Used by                                 |
