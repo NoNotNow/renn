@@ -69,10 +69,40 @@ report with the remaining candidates lives at
 `/var/folders/cg/87j3kd8s3dqctsflnp71st2w0000gn/T/architecture-review-av-stack-20261223-1347.html`
 (temp file — copy into agent-context/ if it should survive reboots).
 
+Remaining-candidates pass (2026-12-23, orchestrated, HEAD 89acb758):
+all review candidates except `api.staticBoxes` (user rejected — breaks
+the sensing-only rule) are implemented. (2) Route-memory's grid-search
+machinery now lives once in `av-grid-search-kernel.js` and is spliced
+byte-identically into stages at build time (`@kernel` marker,
+drift-guarded); the planner/ego search variants stay private by
+design — they are different algorithms. (4) `mapRegions` is a
+dirty-tile incremental rebuild (perception tiles carry `ver` counters;
+windowed chamfer with edge seeding, bounds-move re-anchoring, exact
+fallback): worst-case build 4.47 → 1.60 ms mean at a 589k-cell map,
+output-equivalent by construction and by sequence/fuzz tests.
+(5) Stage code is stored once: `TransformerConfig.codeRef` references
+the shipped library (FNV-1a-64 checksum), every loader accepts both
+forms — zero migration; library 3.20 → 0.75 MB, `self_hunt_flexible`
+1.48 → 0.96 MB, `self_drive_av` 505 → 17 KB. Standalone exporters emit
+the compact form; `sync:global-pipeline` gained
+`refresh-example-world-code-refs.ts` (after stage edits, refresh the
+worlds' codeRef checksums, then sync). (3) `av.points`/`av.scan` are
+published by reference from a double-buffered pool with
+`av.pointsVer`/`av.scanVer` (zero steady-state garbage, tick-boundary
+guarantees kept); the full point-memory-into-grid consolidation was
+evaluated and stopped — consumers depend on point-list semantics
+(exact hit coords, thin-wall corridors) the health gates cannot judge.
+Every wave's 8-seed health run (`kernel-01`, `regions-01`,
+`perception-01`) is bit-identical to `cleanup-01` on every field.
+Full suite 4024 passed / 2 known pre-existing failures. An idle-machine
+AVLAB_PROFILE A/B of the publish slice is still outstanding
+(machine was under load 4.6–5.5).
+
 ## Session log
 
 | Date | Result |
 | --- | --- |
+| 2026-12-23 | Remaining-candidates pass (L1 verify, four sequential subagent waves; staticBoxes skipped per user decision). Wave 1: shared grid-search kernel `av-grid-search-kernel.js` spliced verbatim at build time (`kernel-01` health identical, drift test red-checked both ways) + isWatchActive guards on all 35 remaining stage watch sites. Wave 2: dirty-tile incremental `mapRegions` (perception tile `ver` counters, windowed chamfer, bounds-move re-anchoring, exact fallback; 4.47 → 1.60 ms worst-case build at 589k cells; `regions-01` health identical; equivalence tests mutation-red-checked on write and decay dirty signals — the decay gap was found by L1 mutation and closed). Wave 3: reader-tolerant `codeRef` stage-code storage (zero migration, library -77 %, loud failure on unresolvable refs; full-suite caught a maze exporter-vs-disk two-forms failure the agent's suites missed — fixed by teaching all exporters the compact form). Wave 4: by-reference `av.points`/`av.scan` publish with version counters (`perception-01` health identical, version-bump mutation red-checked) + codeRef checksum refresh wired into `sync:global-pipeline`; full point-map consolidation deliberately stopped (point-list semantics, gates cannot judge). Full suite final: 4024 passed, 2 known pre-existing failures only. Commits 6272ae11..89acb758, all deployed. Leftovers: idle-machine profile A/B of the publish slice; incremental flood fill; `updateWorldFromGlobalLibrary` stale pipe snapshots; optional `av.pointsVer` consumer cache in the route planner. |
 | 2026-12-23 | Orchestrated architecture-cleanup pass (L1 verify, two subagents: review + implement). Implemented candidates 1, 4-slice, 6 from the review: typed-scratch A* in the route-memory grid router (-56 % mean, -65 % p95, bit-identical: 4800 randomized comparisons 0 mismatches, 8-seed health identical to routecap-01 on every per-seed path), deadCells Uint8 bitmap (333,518 equivalence checks 0 mismatches, red-checked), api.isWatchActive seam (watch strings skipped when no consumer; red-checked). Full suite 3991 passed / 2 known pre-existing flakes; focused suites 175/175. Remaining candidates (perception consolidation, stage-code dedup, dirty-tile regions, static-geometry prior) are in the review report awaiting decisions. |
 | 2026-12-23 | Rate-capped the route planner's planning work: `fieldGoalEvery` 0.5 s for goal-cell field rebuilds (was uncapped, 97 % of builds), `planMinEvery` 0.5 s between searches, `routeInterval` clamped to it. A first version that capped blocked-ahead replans too failed the wide-berth gate (min gap 1.4 m < 2.5); the reaction path keeps its 0.6 s replanCooldown. A version scheduling the whole stage at 2 Hz via framework scheduling failed 8 evasion/maze gates (stale carrot). Evasion, maze, maze-escape, route-memory, av-neural and training-world suites pass; eight-seed health: catches 0, trouble 0, median path 640 m (baseline 554). Verification: `npm run av:quick`, `AVLAB_PROFILE=1 AVLAB_SEEDS=1 AVLAB_FRAMES=900 npx vitest run src/test/scenarios/av-lab.diagnostic.test.ts`, `npm run av:health -- --save <name>`. |
 | 2026-12-21 | Combined manual and neural handover paths in both control stages. Three seeds produced identical 108 pose hashes and motion metrics. Evasion and maze suites passed. The neural example export equality test also fails on the original code because its saved binding lacks two memory parameters. |
