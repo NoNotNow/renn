@@ -167,4 +167,33 @@ describe('Transformer Registry', () => {
     const out = t.transform(createMockTransformInput(), 0.5)
     expect(out.impulse).toEqual([0.5, 0.5, 0])
   })
+
+  test('schedules a built-in transformer and republishes actions in held frames', async () => {
+    let readCount = 0
+    const config: TransformerConfig = { type: 'input', scheduling: { tickEveryFrame: 1 } }
+    const transformer = await createTransformer(config, () => {
+      readCount++
+      return { keys: { w: true }, wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 } } as RawInput
+    })
+    const first = createMockTransformInput({ frameIndex: 0 })
+    transformer.transform(first, 0.01)
+    expect(first.actions.forward).toBe(1)
+    const held = createMockTransformInput({ frameIndex: 0 })
+    transformer.transform(held, 0.01)
+    expect(held.actions.forward).toBe(1)
+    expect(readCount).toBe(1)
+    transformer.transform(createMockTransformInput({ frameIndex: 1 }), 0.01)
+    expect(readCount).toBe(2)
+  })
+
+  test('keeps new framework cadence separate from custom script parameters', async () => {
+    const transformer = await createTransformer({
+      type: 'custom', code: 'return {force:[params.tickEveryFrame ?? 0, dt, ++state.run || (state.run = 1)]}',
+      scheduling: { tickEveryFrame: 1 },
+    })
+    expect(transformer.transform(createMockTransformInput({ frameIndex: 0 }), 0.02).force).toEqual([0, 0.02, 1])
+    expect(transformer.transform(createMockTransformInput({ frameIndex: 0 }), 0.02).force).toEqual([0, 0.02, 1])
+    expect(transformer.transform(createMockTransformInput({ frameIndex: 1 }), 0.02).force).toEqual([0, 0.04, 2])
+  })
+
 })

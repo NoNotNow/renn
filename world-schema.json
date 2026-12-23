@@ -487,6 +487,15 @@
       },
       "additionalProperties": false
     },
+    "TransformerScheduling": {
+      "type": "object",
+      "properties": {
+        "tickEvery": { "type": "integer", "minimum": 1 },
+        "tickEveryFrame": { "type": "integer", "minimum": 0 },
+        "tickMaxDt": { "type": "number", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
     "TransformerConfig": {
       "type": "object",
       "required": ["type"],
@@ -507,6 +516,7 @@
           "type": "boolean",
           "description": "Enable/disable transformer, default: true"
         },
+        "scheduling": { "$ref": "#/$defs/TransformerScheduling" },
         "inputMapping": {
           "$ref": "#/$defs/InputMapping",
           "description": "Custom input mapping (only for input transformer)"
@@ -629,6 +639,12 @@
           "additionalProperties": true,
           "description": "Per-entity pipe input overrides for stack-root pipe scopes"
         },
+        "scheduling": { "$ref": "#/$defs/TransformerScheduling" },
+        "scopeScheduling": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/TransformerScheduling" },
+          "description": "Framework cadence overrides at descendant pipe and stage nodes"
+        },
         "scopeParams": {
           "type": "object",
           "additionalProperties": {
@@ -658,7 +674,8 @@
           "properties": {
             "kind": { "const": "stage" },
             "stageId": { "type": "string" },
-            "enabled": { "type": "boolean" }
+            "enabled": { "type": "boolean" },
+            "scheduling": { "$ref": "#/$defs/TransformerScheduling" }
           },
           "additionalProperties": false
         },
@@ -668,7 +685,8 @@
           "properties": {
             "kind": { "const": "pipe" },
             "pipeId": { "type": "string" },
-            "enabled": { "type": "boolean" }
+            "enabled": { "type": "boolean" },
+            "scheduling": { "$ref": "#/$defs/TransformerScheduling" }
           },
           "additionalProperties": false
         }
@@ -728,6 +746,7 @@
           "items": { "$ref": "#/$defs/TransformerPipeMember" },
           "description": "Manifold member order: stages and/or nested pipes"
         },
+        "scheduling": { "$ref": "#/$defs/TransformerScheduling" },
         "paramDefs": {
           "type": "array",
           "items": { "$ref": "#/$defs/PipeParamDef" }

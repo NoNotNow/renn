@@ -314,6 +314,16 @@ export type TransformerType = PresetTransformerType | string
 /**
  * Serialisable transformer configuration stored in world JSON.
  */
+/** Framework cadence settings. An omitted property inherits its parent's value. */
+export interface TransformerScheduling {
+  /** Run every Nth physics step (1 = every step). */
+  tickEvery?: number
+  /** Run every Nth animation frame (0 = use physics-step cadence). */
+  tickEveryFrame?: number
+  /** Optional simulation-time deadline for frame scheduling (0 = disabled). */
+  tickMaxDt?: number
+}
+
 export interface TransformerConfig {
   // NOTE: TransformerDef below extends this for the world-level registry.
   /** Preset name. */
@@ -330,6 +340,9 @@ export interface TransformerConfig {
 
   /** Input mapping override (only meaningful for type 'input'). */
   inputMapping?: InputMapping
+
+  /** Framework execution cadence, independent of script parameters. */
+  scheduling?: TransformerScheduling
 
   /** Transformer-specific parameters. */
   params?: Record<string, unknown>
@@ -375,8 +388,8 @@ export type PipeParamDef = ParamDef
  * @see TransformerPipe.members
  */
 export type TransformerPipeMember =
-  | { kind: 'stage'; stageId: string; enabled?: boolean }
-  | { kind: 'pipe'; pipeId: string; enabled?: boolean }
+  | { kind: 'stage'; stageId: string; enabled?: boolean; scheduling?: TransformerScheduling }
+  | { kind: 'pipe'; pipeId: string; enabled?: boolean; scheduling?: TransformerScheduling }
 
 /**
  * One pipe instance on an entity's **pipe stack** (ordered pipe bindings).
@@ -386,6 +399,10 @@ export interface TransformerPipeBinding {
   pipeId: string
   /** Per-entity pipe instance params. */
   params?: Record<string, unknown>
+  /** Framework cadence for this instance, inherited by its descendants. */
+  scheduling?: TransformerScheduling
+  /** Per-entity cadence overrides at descendant pipe/stage nodes. */
+  scopeScheduling?: Record<string, TransformerScheduling>
   /** Per-entity overrides for nested pipe scopes (keyed by pipe nav scope path). */
   scopeParams?: Record<string, Record<string, unknown>>
   /** When `copy`, stages are entity-local clones; `pipeId` is provenance only. */
@@ -412,6 +429,8 @@ export interface TransformerPipe {
    * When set, this is the authoring source of truth for structure resolution.
    */
   members?: TransformerPipeMember[]
+  /** Framework cadence default inherited by descendants. */
+  scheduling?: TransformerScheduling
   /** What this pipe exposes as tunable inputs (author-defined). `default` seeds binding.params on assign. */
   paramDefs?: PipeParamDef[]
   /** @deprecated Removed — use paramDefs[].default; migrated to binding.params on load. */
