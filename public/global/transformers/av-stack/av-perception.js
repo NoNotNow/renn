@@ -66,7 +66,10 @@
 // AV stack · SENSE / perception.
 // 360° range-scan ring (lidar-like, mounted at the vehicle centre, rays start on the hull)
 // + obstacle memory ("local costmap") so the planners also know what is behind / beside.
-// Publishes: av.scan {angles, ranges, range}, av.points [[x,z],...] (world), av.rearClear.
+// Publishes: av.scan {angles, ranges, range}, av.points [[x,z],...] (world), av.rearClear. av.points / av.scan are
+// BY-REFERENCE: stable buffers from a two-sided pool (the published side is never written mid-run) whose
+// av.pointsVer / av.scanVer counter bumps on every rewrite (mirrored non-enumerably as `ver` on the published
+// objects); readers treat them as read-only within a tick, consumers caching across ticks check the version.
 // debug draw (params.debugDraw, debugRayStride, debugMaxPoints): red = lidar hit rays, magenta ticks = costmap points.
 // Extra ray plane at the car's top edge (params.rayLevels false = off); params.lowRayClearance (m above the underside) adds a low plane.
 // Memory clearing: remembered cells that fresh rays pass through (within memClearRange 45 m, 0 = off) are dropped, so moving obstacles leave no ghost trail. hullClear (default on, false = old): the sweep starts at the hull edge instead of one cell beyond it (marks hugging the hull were never cleared).
@@ -351,8 +354,28 @@ function transform(input, dt, params, state, api) {
   }
   var pos = input.position
   var full = fov >= 2 * Math.PI - 1e-3
-  var angles = []
-  var ranges = []
+  // By-reference publish buffers for av.points / av.scan (architecture review candidate 3): a two-sided pool, so the
+  // side that is currently published is never written mid-run (this run fills the other side and swaps at the end) —
+  // an aborted run leaves the last complete publish intact, the same tick-boundary guarantee fresh arrays gave.
+  // av.pointsVer / av.scanVer (mirrored non-enumerably as `ver` on the published array / scan object) bump on every
+  // rewrite, so a consumer that caches a reference across ticks detects staleness by the version instead of the
+  // runtime copying the ~1000-point costmap each frame. state.pb is non-enumerable: scene dumps / state clones skip
+  // it (rebuilt on demand, like state.og); the published side alternates, so refs come from a pool of two.
+  var pb = state.pb
+  if (!pb) {
+    pb = { i: 0, ver: 0, pts: [[], []], ang: [[], []], rng: [[], []], scan: [null, null] }
+    Object.defineProperty(state, 'pb', { value: pb, writable: true, enumerable: false, configurable: true })
+    for (var ps = 0; ps < 2; ps++) {
+      // the staleness marker lives on the published objects (non-enumerable: dumps keep the old shape); a plain
+      // assignment per publish updates it (writable, stays non-enumerable)
+      Object.defineProperty(pb.pts[ps], 'ver', { value: 0, writable: true, enumerable: false, configurable: true })
+    }
+  }
+  var side = pb.i
+  var angles = pb.ang[side]
+  var ranges = pb.rng[side]
+  angles.length = 0
+  ranges.length = 0
   var rearClear = params.rearRange || 8
   var draw = params.debugDraw !== false && (!api.isLineVisualizationActive || api.isLineVisualizationActive())
   var rayInfo = []
@@ -688,7 +711,8 @@ function transform(input, dt, params, state, api) {
   }
   if (winF !== null) state.freeF = winF
   if (winR !== null) state.freeR = winR
-  var pts = []
+  var pts = pb.pts[side]
+  var pi = 0 // fill index (direct writes: parity with the old concat, without the per-run array allocation)
   // virtual walls along the edge of the drivable area (map prior): [xmin, xmax, zmin, zmax]
   var area = params.drivableArea
   if (area && area.length === 4) {
@@ -699,10 +723,10 @@ function transform(input, dt, params, state, api) {
     var zs = Math.max(area[2], pos[2] - reach)
     var ze = Math.min(area[3], pos[2] + reach)
     var j
-    if (pos[2] - area[2] < reach) for (j = xs; j <= xe; j += step) pts.push([j, area[2]])
-    if (area[3] - pos[2] < reach) for (j = xs; j <= xe; j += step) pts.push([j, area[3]])
-    if (pos[0] - area[0] < reach) for (j = zs; j <= ze; j += step) pts.push([area[0], j])
-    if (area[1] - pos[0] < reach) for (j = zs; j <= ze; j += step) pts.push([area[1], j])
+    if (pos[2] - area[2] < reach) for (j = xs; j <= xe; j += step) pts[pi++] = [j, area[2]]
+    if (area[3] - pos[2] < reach) for (j = xs; j <= xe; j += step) pts[pi++] = [j, area[3]]
+    if (pos[0] - area[0] < reach) for (j = zs; j <= ze; j += step) pts[pi++] = [area[0], j]
+    if (area[1] - pos[0] < reach) for (j = zs; j <= ze; j += step) pts[pi++] = [area[1], j]
   }
   if (useSmap && state.sm) {
     var sR = params.staticRange || 130
@@ -723,7 +747,10 @@ function transform(input, dt, params, state, api) {
       spc = { x0: bx0, x1: bx1, z0: bz0, z1: bz1, n: state.sm.list.length, a: sa }
       Object.defineProperty(state.sm, 'pc', { value: spc, writable: true, enumerable: false, configurable: true })
     }
-    pts = pts.length ? pts.concat(spc.a) : spc.a.slice()
+    // the cached window array is shared by reference (its points are immutable once written): copying ~1000 refs
+    // into a fresh array every run was the per-frame publish cost this buffer pool removes
+    var spa = spc.a
+    for (var pai = 0, sal = spa.length; pai < sal; pai++) pts[pi++] = spa[pai]
     av.smap = { list: state.sm.list, ver: state.sm.list.length }
   }
   // dynamic / kinematic obstacles only (short memory): the route planner overlays the STOPPED ones on its goal-distance field (a parked car is an obstacle for the plan, never part of the persistent map)
@@ -738,10 +765,11 @@ function transform(input, dt, params, state, api) {
     else {
       m.i = mj
       ml[mj++] = m
-      pts.push(m.id ? [m.x, m.z, 1] : m.pt || (m.pt = [m.x, m.z]))
+      pts[pi++] = m.id ? [m.x, m.z, 1] : m.pt || (m.pt = [m.x, m.z])
     }
   }
   ml.length = mj
+  pts.length = pi // truncate the reused buffer to this publish (stale entries beyond pi are invisible)
   if (dynPts) av.dyn = dynPts
   if (draw) {
     // magenta ticks: remembered obstacle points (costmap), nearest 60
@@ -770,8 +798,27 @@ function transform(input, dt, params, state, api) {
   }
   state.calmN = (state.calmN || 0) + (calm ? 1 : 0)
   if (!api.isWatchActive || api.isWatchActive('av.calm')) api.watch('av.calm', calm ? 'calm ' + state.calmN + '/' + state.frame : 'no ' + state.calmN + '/' + state.frame)
-  av.scan = { angles: angles, ranges: ranges, range: range, dir: state.dir === undefined ? 1 : state.dir, freeFront: state.freeF, freeRear: state.freeR }
+  // publish the filled side: stable references from the two-sided pool plus the version of this rewrite
+  // (av.pointsVer / av.scanVer; consumers caching a reference across ticks compare versions to detect staleness)
+  var scan = pb.scan[side]
+  if (!scan) {
+    scan = pb.scan[side] = { angles: null, ranges: null, range: 0, dir: 1, freeFront: null, freeRear: null }
+    Object.defineProperty(scan, 'ver', { value: 0, writable: true, enumerable: false, configurable: true })
+  }
+  scan.angles = angles
+  scan.ranges = ranges
+  scan.range = range
+  scan.dir = state.dir === undefined ? 1 : state.dir
+  scan.freeFront = state.freeF
+  scan.freeRear = state.freeR
+  pb.ver = (pb.ver || 0) + 1
+  pts.ver = pb.ver
+  scan.ver = pb.ver
+  av.scan = scan
+  av.scanVer = pb.ver
   av.points = pts
+  av.pointsVer = pb.ver
+  pb.i = 1 - side
   av.rearClear = rearClear
   av.dynNear = dynNear
   av.movers = movers

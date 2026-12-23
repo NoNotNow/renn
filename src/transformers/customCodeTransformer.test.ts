@@ -893,3 +893,107 @@ describe('stage tick decimation (tickEvery)', () => {
     expect(phases.size).toBeGreaterThan(1)
   })
 })
+
+describe('by-reference published av outputs (stable buffers + version counter)', () => {
+  // Producer pattern of av-perception's av.points / av.scan publish: a small pool of reused buffers, the side that
+  // is currently published is never written mid-run (the run fills the other side and swaps at the end), and a
+  // version counter (av.pointsVer, mirrored non-enumerably on the array) bumps on every rewrite. The scheduler's
+  // held-output replay must keep this working across staggered ticks exactly like the old fresh-array publish.
+  const code = `function transform(input, dt, params, state) {
+    var pb = state.pb
+    if (!pb) {
+      pb = { i: 0, ver: 0, pts: [[], []] }
+      Object.defineProperty(state, 'pb', { value: pb, writable: true, enumerable: false, configurable: true })
+    }
+    var side = pb.i
+    var pts = pb.pts[side]
+    pts.length = 0
+    state.runs = (state.runs || 0) + 1
+    for (var k = 0; k < 3; k++) pts.push([state.runs, k])
+    pb.ver = (pb.ver || 0) + 1
+    Object.defineProperty(pts, 'ver', { value: pb.ver, writable: true, enumerable: false, configurable: true })
+    input.av.points = pts
+    input.av.pointsVer = pb.ver
+    pb.i = 1 - side
+    return {}
+  }`
+
+  function frame(t: CustomCodeTransformer) {
+    const input = createMockTransformInput({ entityId: 'ent-ref' }) as TransformInput & { av?: Record<string, unknown> }
+    input.av = {} // av-ego hands every tick a fresh blackboard; held replay must restore the published keys
+    t.transform(input, 0.01)
+    return input.av as { points?: number[][]; pointsVer?: number }
+  }
+
+  test('held replay restores the published reference and version on non-due ticks', () => {
+    const t = new CustomCodeTransformer({ type: 'custom', code, params: { tickEvery: 3 } })
+    t.configStackIndex = 1
+    t.runtimeEntityId = 'ent-ref'
+    const ticks = Array.from({ length: 9 }, () => frame(t))
+    // every tick sees the blackboard keys, whether the stage ran (due) or the scheduler replayed its held output
+    for (const av of ticks) {
+      expect(Array.isArray(av.points)).toBe(true)
+      expect(typeof av.pointsVer).toBe('number')
+    }
+    // the published buffers come from the reused pool, never a fresh array per run
+    const refs = new Set(ticks.map((av) => av.points))
+    expect(refs.size).toBeLessThanOrEqual(2)
+  })
+
+  test('replayed data is always the last complete publish, never a partially-written buffer', () => {
+    const t = new CustomCodeTransformer({ type: 'custom', code, params: { tickEvery: 3 } })
+    t.configStackIndex = 1
+    t.runtimeEntityId = 'ent-ref'
+    const ticks = Array.from({ length: 9 }, () => frame(t))
+    for (let i = 1; i < ticks.length; i++) {
+      const prev = ticks[i - 1]
+      const cur = ticks[i]
+      // a due tick advanced the publish (version bumped, content rewritten)…
+      if (cur.pointsVer !== prev.pointsVer) {
+        expect(cur.pointsVer).toBeGreaterThan(prev.pointsVer!)
+        expect(cur.points![0][0]).not.toBe(prev.points![0][0])
+      } else {
+        // …a replayed tick shows exactly the last complete publish, frozen
+        expect(cur.points).toBe(prev.points)
+        expect(cur.pointsVer).toBe(prev.pointsVer)
+        expect(cur.points![0][0]).toBe(prev.points![0][0])
+      }
+    }
+  })
+
+  test('a consumer that cached (reference, version) across ticks detects staleness via the version', () => {
+    const t = new CustomCodeTransformer({ type: 'custom', code, params: { tickEvery: 3 } })
+    t.configStackIndex = 1
+    t.runtimeEntityId = 'ent-ref'
+    // snapshot what a consumer saw at each tick: the published reference, its version, and a frozen copy of the content
+    const ticks = Array.from({ length: 9 }, () => {
+      const av = frame(t)
+      return {
+        ref: av.points!,
+        ver: av.pointsVer!,
+        marker: Object.getOwnPropertyDescriptor(av.points!, 'ver')?.value as number,
+        content: JSON.stringify(av.points),
+      }
+    })
+    // at collection time every publish is self-consistent: the array carries the version the blackboard names
+    for (const tick of ticks) expect(tick.marker).toBe(tick.ver)
+    const cached = ticks[0]
+    // replayed ticks (producer did not run): same reference, same version, same content -> cache still valid
+    for (const tick of ticks.slice(1)) {
+      if (tick.ver === cached.ver) {
+        expect(tick.ref).toBe(cached.ref)
+        expect(tick.content).toBe(cached.content)
+      } else {
+        // the producer rewrote: the version advanced, so the consumer knows to re-read
+        expect(tick.ver).toBeGreaterThan(cached.ver)
+      }
+    }
+    // a cached reference may have been refilled by a later publish (the pool is reused): the consumer compares the
+    // version marker on the array it holds against the version it cached — a mismatch flags the stale reference.
+    const markerAfter = Object.getOwnPropertyDescriptor(cached.ref, 'ver')?.value as number
+    expect(markerAfter).toBeGreaterThanOrEqual(cached.ver)
+    if (markerAfter !== cached.ver) expect(JSON.stringify(cached.ref)).not.toBe(cached.content)
+    // and the frozen copy the consumer took at tick 0 is still exactly tick-0's content
+    expect(JSON.parse(cached.content).length).toBe(3)
+  })
+})
