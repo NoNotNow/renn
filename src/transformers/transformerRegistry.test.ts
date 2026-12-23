@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { createTransformer } from './transformerRegistry'
+import { configureTransformerScheduling, createTransformer } from './transformerRegistry'
 import { InputTransformer } from './presets/inputTransformer'
 import { CarTransformer2 } from './presets/car2Transformer'
 import { PersonTransformer } from './presets/personTransformer'
@@ -188,12 +188,73 @@ describe('Transformer Registry', () => {
 
   test('keeps new framework cadence separate from custom script parameters', async () => {
     const transformer = await createTransformer({
-      type: 'custom', code: 'return {force:[params.tickEveryFrame ?? 0, dt, ++state.run || (state.run = 1)]}',
+      type: 'custom', code: 'state.run = (state.run ?? 0) + 1; return {force:[params.tickEveryFrame ?? 0, dt, state.run]}',
       scheduling: { tickEveryFrame: 1 },
     })
     expect(transformer.transform(createMockTransformInput({ frameIndex: 0 }), 0.02).force).toEqual([0, 0.02, 1])
     expect(transformer.transform(createMockTransformInput({ frameIndex: 0 }), 0.02).force).toEqual([0, 0.02, 1])
     expect(transformer.transform(createMockTransformInput({ frameIndex: 1 }), 0.02).force).toEqual([0, 0.04, 2])
+  })
+
+
+  test('updates and removes built-in scheduling on the same live transformer', async () => {
+    let readCount = 0
+    const config: TransformerConfig = { type: 'input' }
+    const transformer = await createTransformer(config, () => { readCount++; return null })
+    const input = createMockTransformInput({ frameIndex: 0 })
+    transformer.transform(input, 0.02)
+    transformer.transform(input, 0.02)
+    expect(readCount).toBe(2)
+    configureTransformerScheduling(transformer, { ...config, scheduling: { tickEveryFrame: 1 } })
+    transformer.transform(input, 0.02)
+    transformer.transform(input, 0.02)
+    expect(readCount).toBe(3)
+    configureTransformerScheduling(transformer, config)
+    transformer.transform(input, 0.02)
+    transformer.transform(input, 0.02)
+    expect(readCount).toBe(5)
+  })
+
+  test('explicit custom scheduling overrides legacy values without changing what the script reads', async () => {
+    const config: TransformerConfig = {
+      type: 'custom', code: 'return {force: [params.tickEveryFrame, dt, 0]}',
+      params: { tickEveryFrame: 10 }, scheduling: { tickEveryFrame: 1 },
+    }
+    const transformer = await createTransformer(config)
+    expect(transformer.transform(createMockTransformInput({ frameIndex: 0 }), 0.02).force).toEqual([10, 0.02, 0])
+    expect(transformer.transform(createMockTransformInput({ frameIndex: 0 }), 0.02).force).toEqual([10, 0.02, 0])
+    expect(transformer.transform(createMockTransformInput({ frameIndex: 1 }), 0.02).force).toEqual([10, 0.04, 0])
+  })
+
+  test('legacy engine params alone do not change built-in execution', async () => {
+    let readCount = 0
+    const transformer = await createTransformer({ type: 'input', params: { tickEveryFrame: 1 } }, () => { readCount++; return null })
+    const input = createMockTransformInput({ frameIndex: 0 })
+    transformer.transform(input, 0.02)
+    transformer.transform(input, 0.02)
+    expect(readCount).toBe(2)
+  })
+
+
+  test('framework physics-step cadence holds continuous force only, never discrete outputs', async () => {
+    const transformer = await createTransformer({
+      type: 'custom', scheduling: { tickEvery: 100 },
+      code: 'return {force:[1,0,0], impulse:[0,1,0], addRotation:[0,0,1], setPose:{position:[1,2,3], rotation:[0,0,0]}, earlyExit:true}',
+    })
+    const outputs = Array.from({ length: 4 }, () => transformer.transform(createMockTransformInput(), 0.02))
+    expect(outputs[0]?.setPose).toBeDefined()
+    const held = outputs.slice(1).find(output => output.setPose === undefined)
+    expect(held).toEqual({ force: [1, 0, 0] })
+  })
+
+
+  test('urgent framework input executes even inside a held physics-step cadence', async () => {
+    let readCount = 0
+    const transformer = await createTransformer({ type: 'input', scheduling: { tickEvery: 100 } }, () => { readCount++; return null })
+    const input = createMockTransformInput({ forceTransformerUpdate: true })
+    transformer.transform(input, 0.02)
+    transformer.transform(input, 0.02)
+    expect(readCount).toBe(2)
   })
 
 })

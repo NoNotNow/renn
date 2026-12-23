@@ -6,10 +6,9 @@ import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { RenderItem } from './renderItem'
 import { isTransformerSnapshotArmed, setTransformerSnapshotPhysicsProbe } from './transformerSnapshotBridge'
 import { rapierQuaternionToEulerInto } from '@/utils/rotationUtils'
-import { createTransformerChain } from '@/transformers/transformerRegistry'
+import { configureTransformerScheduling, createTransformerChain, transformerUsesFrameScheduling } from '@/transformers/transformerRegistry'
 import { resolveEntityStageRuntime } from '@/utils/pipeStageResolve'
 import {
-  CustomCodeTransformer,
   setTransformerRuntimeEntityLookup,
   setTransformerRuntimeLivePositionLookup,
   setTransformerRuntimeRaycast,
@@ -392,6 +391,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
           if (c.params) {
             t.setParams(c.params)
           }
+          configureTransformerScheduling(t, c)
         }
         if (!needsRebuild) return
       }
@@ -887,9 +887,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       if (!isControlled && item.distanceCulled) continue
 
       clearActionRecord(this._tfActions)
-      // Frame-scheduled custom stages republish held blackboard values.
+      // Frame-scheduled stages republish held blackboard values.
       // Start opted-in chains with a fresh blackboard for this entity.
-      if (item.transformerChain.getAll().some(t => t instanceof CustomCodeTransformer && t.usesFrameScheduling)) {
+      if (item.transformerChain.getAll().some(t => t.enabled && transformerUsesFrameScheduling(t))) {
         ;(input as unknown as { av: Record<string, unknown> }).av = {}
       }
       input.target = undefined

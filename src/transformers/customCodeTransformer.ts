@@ -1,6 +1,8 @@
 /**
  * User-authored transformer compiled once from `TransformerConfig.code` (type `custom`).
  */
+import { TransformerExecutionScheduler, usesFrameScheduling } from './transformerExecutionScheduler'
+import type { TransformerScheduling } from '@/types/transformer'
 import type {
   TransformInput,
   TransformOutput,
@@ -821,6 +823,10 @@ export class CustomCodeTransformer implements Transformer {
   runtimeEntityId?: string
   readonly authoringCode: string
   private readonly liveParams: Record<string, unknown>
+  private scheduling: TransformerScheduling | undefined
+  private cadence: Record<string, unknown>
+  private readonly scheduler = new TransformerExecutionScheduler()
+  private readonly runTransform = (input: TransformInput, dt: number) => this.transformNow(input, dt)
   private readonly state: Record<string, unknown> = {}
   private readonly transformFn: CustomTransformFn
   private readonly wrapInfo: WrapInfo
@@ -831,6 +837,8 @@ export class CustomCodeTransformer implements Transformer {
     this.priority = priority
     this.enabled = enabled
     this.liveParams = { ...(config.params ?? {}) }
+    this.scheduling = config.scheduling
+    this.cadence = this.scheduling ? { ...this.liveParams, ...this.scheduling } : this.liveParams
     const code = typeof config.code === 'string' ? config.code : ''
     this.authoringCode = code
     const compiled = compileCustomTransform(`custom:p${priority}`, code)
@@ -840,6 +848,20 @@ export class CustomCodeTransformer implements Transformer {
 
   setParams(patch: Record<string, unknown>): void {
     Object.assign(this.liveParams, patch)
+    this.cadence = this.scheduling ? { ...this.liveParams, ...this.scheduling } : this.liveParams
+  }
+
+  /** Apply a complete resolved schedule without injecting it into user parameters. */
+  setScheduling(config: TransformerConfig): void {
+    const keys = ['tickEvery', 'tickEveryFrame', 'tickMaxDt'] as const
+    if ((this.scheduling !== undefined) !== (config.scheduling !== undefined) || keys.some(key => this.scheduling?.[key] !== config.scheduling?.[key])) {
+      this.scheduler.invalidate()
+    }
+    this.scheduling = config.scheduling
+    for (const key of keys) {
+      if (!(key in (config.params ?? {}))) delete this.liveParams[key]
+    }
+    this.cadence = this.scheduling ? { ...this.liveParams, ...this.scheduling } : this.liveParams
   }
 
   needsRebuild(config: TransformerConfig): boolean {
@@ -851,91 +873,11 @@ export class CustomCodeTransformer implements Transformer {
 
   /** Whether this stage opts into animation-frame scheduling. */
   get usesFrameScheduling(): boolean {
-    const every = Math.floor(Number(this.liveParams.tickEveryFrame))
-    return Number.isFinite(every) && every >= 1
+    return usesFrameScheduling(this.cadence)
   }
 
-  /** Tick decimation (param `tickEvery` N > 1): per-instance counters and the held result of the last real run. */
-  private tickN = 0
-  private tickDt = 0
-  private tickHeld: { top: Record<string, unknown>; av: Record<string, unknown>; out: TransformOutput } | null = null
-  private tickPhase = -1
-  private tickLastFrame: number | undefined
-  private tickMode = ''
-
-  /**
-   * Stage tick decimation (generic, param-driven): with `tickEvery` N > 1 the stage body runs on every Nth call only
-   * (phase staggered per ENTITY so cars do not all plan in the same frame; all decimated stages of one entity share the phase, so stages with the same N run in the same frame and a stage that post-processes another's output in place, e.g. speed planner on the motion plan, stays consistent; N = 2 and N = 4 nest). In between, the blackboard
-   * contributions of the last run (every key of `input.av` and of `input` the stage added or replaced) are re-published
-   * and its force / torque / color output is repeated (impulses are not). The body gets the accumulated dt of the
-   * skipped calls. With `tickEveryFrame`, the cadence uses animation frames,
-   * and catch-up physics steps in the same frame share the held result. The
-   * controlled entity runs immediately. Only continuous outputs are held.
-   * A positive `tickMaxDt` runs early on the next distinct frame when
-   * accumulated simulation time reaches that many seconds.
-   */
   transform(input: TransformInput, dt: number): TransformOutput {
-    const frameEvery = Math.floor(Number(this.liveParams.tickEveryFrame))
-    const frameMode = Number.isFinite(frameEvery) && frameEvery >= 1 && Number.isFinite(input.frameIndex)
-    const every = frameMode ? frameEvery : Math.floor(Number(this.liveParams.tickEvery))
-    const mode = frameMode ? `frame:${every}` : `tick:${every}`
-    if (mode !== this.tickMode) {
-      this.tickHeld = null
-      this.tickDt = 0
-      this.tickN = 0
-      this.tickLastFrame = undefined
-      this.tickMode = mode
-    }
-    if (!frameMode && (!Number.isFinite(every) || !(every > 1))) {
-      return this.transformNow(input, dt)
-    }
-    if (this.tickPhase < 0) {
-      let h = 2166136261
-      const key = this.runtimeEntityId ?? ''
-      for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619)
-      this.tickPhase = (h >>> 0) % 1024
-    }
-    this.tickDt += dt
-    const n = this.tickN++
-    const frame = input.frameIndex
-    const maxDt = Number(this.liveParams.tickMaxDt)
-    const maxDtDue = frameMode && Number.isFinite(maxDt) && maxDt > 0 &&
-      frame !== this.tickLastFrame && this.tickDt >= maxDt
-    // A render frame can contain no physics step. Run at the next available
-    // step after crossing the assigned frame, even when that frame was skipped.
-    const due = (frameMode && input.forceTransformerUpdate === true) || maxDtDue ? true : frameMode
-      ? frame !== undefined && this.tickLastFrame !== undefined &&
-        (frame < this.tickLastFrame ||
-          Math.floor((frame + this.tickPhase) / every) > Math.floor((this.tickLastFrame + this.tickPhase) / every))
-      : (n + this.tickPhase) % every === 0
-    const inp = input as unknown as Record<string, unknown>
-    const held = this.tickHeld
-    if (held && !due) {
-      Object.assign(inp, held.top)
-      const av = inp.av as Record<string, unknown> | undefined
-      if (av) Object.assign(av, held.av)
-      else if (frameMode && Object.keys(held.av).length) inp.av = { ...held.av }
-      return held.out
-    }
-    const topBefore: Record<string, unknown> = { ...inp }
-    const avObj = inp.av as Record<string, unknown> | undefined
-    const avBefore: Record<string, unknown> = avObj ? { ...avObj } : {}
-    const out = this.transformNow(input, this.tickDt)
-    this.tickDt = 0
-    this.tickLastFrame = frame
-    const top: Record<string, unknown> = {}
-    for (const k of Object.keys(inp)) if (k !== 'av' && inp[k] !== topBefore[k]) top[k] = inp[k]
-    const avHeld: Record<string, unknown> = {}
-    const avAfter = inp.av as Record<string, unknown> | undefined
-    if (avAfter) for (const k of Object.keys(avAfter)) if (avAfter[k] !== avBefore[k] || !(k in avBefore)) avHeld[k] = avAfter[k]
-    const { impulse: _imp, ...rest } = out
-    if (frameMode) {
-      delete rest.addRotation
-      delete rest.setPose
-      delete rest.earlyExit
-    }
-    this.tickHeld = { top, av: avHeld, out: rest }
-    return out
+    return this.scheduler.run(this.cadence, input, dt, this.runtimeEntityId ?? '', this.runTransform, this.scheduling !== undefined)
   }
 
   private transformNow(input: TransformInput, dt: number): TransformOutput {

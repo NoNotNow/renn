@@ -1577,17 +1577,6 @@
             "kind": "stage",
             "stageId": "global_av_waypoint_viz"
           }
-        ],
-        "paramDefs": [
-          {
-            "key": "tickEvery",
-            "label": "Run every N-th physics step",
-            "type": "integer",
-            "default": 1,
-            "min": 1,
-            "step": 1,
-            "description": "Staggers custom stages by entity across simulation steps. 1 = every physics step."
-          }
         ]
       },
       "global_av_plan_route": {
@@ -1622,35 +1611,6 @@
             "kind": "stage",
             "stageId": "global_av_route_memory"
           }
-        ],
-        "paramDefs": [
-          {
-            "key": "tickEvery",
-            "label": "Run every N-th physics step",
-            "type": "integer",
-            "default": 1,
-            "min": 1,
-            "step": 1,
-            "description": "Staggers custom stages by entity across simulation steps. 1 = every physics step."
-          },
-          {
-            "key": "tickEveryFrame",
-            "label": "Run every N-th animation frame",
-            "type": "integer",
-            "default": 0,
-            "min": 0,
-            "step": 1,
-            "description": "0 = use the physics-step cadence. 1 = once per displayed frame, even during catch-up. Higher values stagger cars across frames."
-          },
-          {
-            "key": "tickMaxDt",
-            "label": "Maximum planning interval",
-            "type": "number",
-            "default": 0,
-            "min": 0,
-            "unit": "s",
-            "description": "When frame scheduling is enabled, refresh on the next distinct frame after this much simulation time. 0 disables the deadline."
-          }
         ]
       },
       "global_av_plan_local": {
@@ -1684,35 +1644,6 @@
           {
             "kind": "stage",
             "stageId": "global_av_speed_planner"
-          }
-        ],
-        "paramDefs": [
-          {
-            "key": "tickEvery",
-            "label": "Run every N-th physics step",
-            "type": "integer",
-            "default": 1,
-            "min": 1,
-            "step": 1,
-            "description": "Staggers custom stages by entity across simulation steps. 1 = every physics step."
-          },
-          {
-            "key": "tickEveryFrame",
-            "label": "Run every N-th animation frame",
-            "type": "integer",
-            "default": 0,
-            "min": 0,
-            "step": 1,
-            "description": "0 = use the physics-step cadence. 1 = once per displayed frame, even during catch-up. Higher values stagger cars across frames."
-          },
-          {
-            "key": "tickMaxDt",
-            "label": "Maximum planning interval",
-            "type": "number",
-            "default": 0,
-            "min": 0,
-            "unit": "s",
-            "description": "When frame scheduling is enabled, refresh on the next distinct frame after this much simulation time. 0 disables the deadline."
           }
         ]
       },

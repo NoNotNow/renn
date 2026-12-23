@@ -1,8 +1,8 @@
 import type { GlobalBehaviorLibrary } from '@/types/globalBehaviorLibrary'
 import type { LibraryPipeSource } from '@/utils/assignLibraryPipe'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { TransformerConfig, TransformerPipe } from '@/types/transformer'
-import type { PipeTreeNode, TreeDropPosition } from '@/types/pipeNav'
+import type { TransformerConfig, TransformerPipe, TransformerScheduling } from '@/types/transformer'
+import type { PipeNavPathSegment, PipeTreeNode, TreeDropPosition } from '@/types/pipeNav'
 import type { Entity, RennWorld } from '@/types/world'
 import type { WorkspaceTarget } from '@/types/workspace'
 import { usePipeNavigator } from '@/hooks/usePipeNavigator'
@@ -30,6 +30,7 @@ import { getEntityPipeStack } from '@/utils/transformerPipeResolve'
 
 /** Enable/param/decouple callbacks, in the prop shape `PipeCard` hosts expect. */
 type PipeControlHandlers = Required<PipeCardStageHandlers> & {
+  onPipeSchedulingChange: (path: PipeNavPathSegment[], scheduling: TransformerScheduling) => void
   onDecouplePipeBinding: (stackIndex: number) => void
 }
 
@@ -222,6 +223,7 @@ export function usePipeNavController(
           key: opts.key,
           value: opts.value,
         }),
+      onPipeSchedulingChange: (scopePath, scheduling) => commit({ kind: 'editPipeScheduling', scopePath, scheduling }),
       onPipeParamsReplace: (opts) =>
         commit({
           kind: 'editPipeParams',

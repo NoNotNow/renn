@@ -4,10 +4,12 @@ import type { PipeNavPathSegment } from '@/types/pipeNav'
 import type { RennWorld } from '@/types/world'
 import { countEntitiesLinkingPipe } from '@/utils/commitTransformerConfigsToWorld'
 import PipeConfigDrawer from './PipeConfigDrawer'
+import type { SchedulingContext } from '@/components/params/SchedulingForm'
 import PipeInlineControls from './PipeInlineControls'
 
 export interface PipeTreePipeControlsProps {
   pipe: TransformerPipe
+  schedulingContext?: SchedulingContext
   world: RennWorld
   binding?: TransformerPipeBinding
   scopePath?: PipeNavPathSegment[]
@@ -26,6 +28,7 @@ export interface PipeTreePipeControlsProps {
 
 export default function PipeTreePipeControls({
   pipe,
+  schedulingContext,
   world,
   binding,
   scopePath,
@@ -62,6 +65,7 @@ export default function PipeTreePipeControls({
       {configOpen && drawerPortalTarget?.current ?
         <PipeConfigDrawer
           pipe={pipe}
+          schedulingContext={schedulingContext}
           binding={binding}
           scopePath={scopePath}
           portalTarget={drawerPortalTarget.current}

@@ -10,6 +10,8 @@ import {
   resolveEffectiveParams,
 } from '@/params/effectiveParams'
 import ParamForm from './ParamForm'
+import { mergeScriptParams, SCHEDULING_KEYS, type SchedulingContext } from './SchedulingForm'
+import { stripSchedulingParams } from '@/utils/transformerScheduling'
 import type { ParamFieldSource } from './ParamField'
 
 /**
@@ -19,6 +21,7 @@ import type { ParamFieldSource } from './ParamField'
 export interface StageParamContext {
   /** Runtime layers, lowest first (`EntityStageRuntime.paramLayersForMember`); the `stage` layer is replaced by the live stage. */
   layers: ParamLayer[]
+  scheduling?: SchedulingContext
   /** Write the complete next `params` of one pipe layer (binding / nested scope / stage member). */
   onLayerParamsChange: (layer: ParamLayer, params: Record<string, unknown>) => void
 }
@@ -45,7 +48,7 @@ export default function StageParamsForm({
   testIdSuffix = '',
   paramContext,
 }: StageParamsFormProps) {
-  const stageValues = stage.params ?? {}
+  const stageValues = stripSchedulingParams(stage.params)
   const pipeLayers = useMemo(
     () => (paramContext?.layers ?? []).filter((l) => l.kind !== 'stage'),
     [paramContext?.layers],
@@ -60,9 +63,9 @@ export default function StageParamsForm({
       : undefined,
     [paramContext, pipeLayers, stage.name, stage.params],
   )
-  const values = useMemo(() => (effective ? effectiveValues(effective) : (stage.params ?? {})), [effective, stage.params])
+  const values = useMemo(() => stripSchedulingParams(effective ? effectiveValues(effective) : stage.params), [effective, stage.params])
   const schema = useMemo(
-    () => resolveStageParamSchema(effective ? { ...stage, params: values } : stage),
+    () => resolveStageParamSchema({ ...stage, params: values }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- schema depends on type, code and the param keys only
     [stage.type, stage.code, JSON.stringify(values)],
   )
@@ -85,13 +88,17 @@ export default function StageParamsForm({
   }, [effective, stage.params])
 
   const memberLayer = pipeLayers.find((l) => l.kind === 'member')
-  const writeStage = (key: string, value: unknown) => onParamsChange?.(setParamValue(stageValues, key, value))
+  const writeStage = (key: string, value: unknown) => {
+    if (!SCHEDULING_KEYS.some(k => k === key)) onParamsChange?.(mergeScriptParams(stage.params, setParamValue(stageValues, key, value)))
+  }
   const writeLayer = (layer: ParamLayer, key: string, value: unknown) =>
-    paramContext?.onLayerParamsChange(layer, setParamValue(layer.params, key, value))
+    {
+      if (!SCHEDULING_KEYS.some(k => k === key)) paramContext?.onLayerParamsChange(layer, setParamValue(layer.params, key, value))
+    }
 
   return (
     <ParamForm
-      defs={schema.defs}
+      defs={schema.defs.filter(d => !SCHEDULING_KEYS.some(k => k === d.key))}
       values={values}
       jsonValues={stageValues}
       sources={sources}
@@ -121,7 +128,7 @@ export default function StageParamsForm({
           }
         : undefined
       }
-      onReplace={onParamsChange}
+      onReplace={onParamsChange ? (next) => onParamsChange(mergeScriptParams(stage.params, next)) : undefined}
     />
   )
 }

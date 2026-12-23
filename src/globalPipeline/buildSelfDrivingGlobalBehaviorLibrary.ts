@@ -43,8 +43,8 @@ function extractPrefixedLibrary(
   const stages = stageIds.map((sid) => deepClone(transformers[sid]))
   const members = sourcePipe.members?.map((member) =>
     member.kind === 'stage'
-      ? { kind: 'stage' as const, stageId: prefixStageId(member.stageId), enabled: member.enabled }
-      : member,
+      ? { ...deepClone(member), stageId: prefixStageId(member.stageId) }
+      : deepClone(member),
   )
 
   const pipe: TransformerPipe = {

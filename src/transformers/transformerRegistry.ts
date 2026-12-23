@@ -28,6 +28,8 @@ import {
 } from './presets/wandererTransformer'
 import { FollowTransformer, type FollowParams } from './presets/followTransformer'
 import { CustomCodeTransformer } from './customCodeTransformer'
+import { TransformerExecutionScheduler, usesFrameScheduling } from './transformerExecutionScheduler'
+import type { TransformerScheduling } from '@/types/transformer'
 import type { InputMapping } from '@/types/transformer'
 import { CHARACTER_PRESET } from '@/input/inputPresets'
 
@@ -35,7 +37,7 @@ import { CHARACTER_PRESET } from '@/input/inputPresets'
  * Create a transformer instance from configuration.
  * Returns a Promise for a stable async API (e.g. future lazy-loaded presets); the current implementation is synchronous.
  */
-export async function createTransformer(
+async function createUnscheduledTransformer(
   config: TransformerConfig,
   rawInputGetter?: () => import('@/types/transformer').RawInput | null,
   _entity?: Entity,
@@ -108,6 +110,52 @@ export async function createTransformer(
     default:
       throw new Error(`Unknown transformer type: ${config.type}`)
   }
+}
+
+const presetSchedules = new WeakMap<Transformer, {
+  cadence: TransformerScheduling
+  scheduler: TransformerExecutionScheduler
+}>()
+
+/** Update framework scheduling on a live transformer without replacing its behavior or state. */
+export function configureTransformerScheduling(transformer: Transformer, config: TransformerConfig): void {
+  if (transformer instanceof CustomCodeTransformer) {
+    transformer.setScheduling(config)
+    return
+  }
+  const cadence = config.scheduling ?? {}
+  const existing = presetSchedules.get(transformer)
+  if (existing) {
+    if (existing.cadence.tickEvery !== cadence.tickEvery || existing.cadence.tickEveryFrame !== cadence.tickEveryFrame || existing.cadence.tickMaxDt !== cadence.tickMaxDt) {
+      existing.scheduler.invalidate()
+    }
+    existing.cadence = cadence
+    return
+  }
+  if (!(Number(cadence.tickEvery) > 1) && !usesFrameScheduling(cadence)) return
+  const scheduler = new TransformerExecutionScheduler()
+  const entry = { cadence, scheduler }
+  presetSchedules.set(transformer, entry)
+  const transform = transformer.transform.bind(transformer)
+  transformer.transform = (input, dt) => scheduler.run(entry.cadence, input, dt, transformer.runtimeEntityId ?? input.entityId, transform, true)
+}
+
+export function transformerUsesFrameScheduling(transformer: Transformer): boolean {
+  if (transformer instanceof CustomCodeTransformer) return transformer.usesFrameScheduling
+  const entry = presetSchedules.get(transformer)
+  return entry !== undefined && usesFrameScheduling(entry.cadence)
+}
+
+export async function createTransformer(
+  config: TransformerConfig,
+  rawInputGetter?: () => import('@/types/transformer').RawInput | null,
+  entity?: Entity,
+  getEntityWorldPose?: EntityWorldPoseGetter,
+  controlledEntityIdRef?: { current: string | null } | null,
+): Promise<Transformer> {
+  const transformer = await createUnscheduledTransformer(config, rawInputGetter, entity, getEntityWorldPose, controlledEntityIdRef)
+  configureTransformerScheduling(transformer, config)
+  return transformer
 }
 
 /**

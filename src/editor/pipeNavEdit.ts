@@ -1,4 +1,4 @@
-import type { TransformerPipe } from '@/types/transformer'
+import type { TransformerPipe, TransformerScheduling } from '@/types/transformer'
 import type { GlobalBehaviorLibrary } from '@/types/globalBehaviorLibrary'
 import { entityLevelItems, moveEntityLevelItem, moveMemberItem } from '@/utils/stripOrder'
 import { assignLibraryPipeToEntity, type LibraryPipeSource } from '@/utils/assignLibraryPipe'
@@ -42,6 +42,7 @@ import {
   wouldNestCreateCycle,
 } from '@/utils/pipeNavResolve'
 import { isStackRootScopePath, stackIndexFromScopePath } from '@/utils/pipeStageResolve'
+import { patchScopeScheduling } from '@/utils/transformerScheduling'
 import { getEntityPipeStack, normalizePipeMembers } from '@/utils/transformerPipeResolve'
 
 /**
@@ -72,6 +73,7 @@ export type PipeNavEditIntent =
   | { kind: 'togglePipeEnabled'; stackIndex?: number; memberParentPipeId?: string; memberIndex?: number }
   /** Write pipe binding params, either merged into or replacing the existing scope params. */
   | ({ kind: 'editPipeParams'; mode: 'merge' | 'replace' } & PipeParamEdit)
+  | { kind: 'editPipeScheduling'; scopePath: PipeNavPathSegment[]; scheduling: TransformerScheduling }
   /** Split a shared stack binding into an entity-local copy. */
   | { kind: 'decouplePipeBinding'; stackIndex: number }
   /** Tree context-menu delete of a stack pipe, nested pipe, or stage. */
@@ -117,6 +119,7 @@ export const PIPE_NAV_EDIT_POLICY: Record<PipeNavEditIntent['kind'], PipeNavEdit
   renamePipe: { pushUndo: true },
   togglePipeEnabled: { pushUndo: true },
   editPipeParams: { pushUndo: true },
+  editPipeScheduling: { pushUndo: true },
   decouplePipeBinding: { pushUndo: true },
   treeDelete: { pushUndo: true },
   wrapAllInPipe: { pushUndo: true },
@@ -259,6 +262,12 @@ function resolveIntent(
         return { world: toggleMemberEnabled(world, intent.memberParentPipeId, intent.memberIndex) }
       }
       return null
+    }
+
+    case 'editPipeScheduling': {
+      const next = patchScopeScheduling(entity, intent.scopePath, intent.scheduling)
+      if (next === entity) return null
+      return { world: { ...world, entities: world.entities.map(e => e.id === entityId ? next : e) }, syncEntityIds: [entityId] }
     }
 
     case 'editPipeParams': {

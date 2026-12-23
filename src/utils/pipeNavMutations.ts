@@ -1,5 +1,6 @@
 import type { TransformerConfig, TransformerPipe, TransformerPipeBinding, TransformerPipeMember } from '@/types/transformer'
 import type { PipeNavPathSegment } from '@/types/pipeNav'
+import { remapBindingScopes, remapPipeMemberScopes } from '@/utils/schedulingScopeRemap'
 import { pipeScopeKeyFromPath } from '@/utils/pipeStageResolve'
 import type { Entity, RennWorld } from '@/types/world'
 import { allocatePipeId, nextFreeDefaultPipeName } from '@/utils/allocatePipeId'
@@ -610,6 +611,25 @@ export function decoupleStackBindingToCopy(
   const { localStageIds: _legacy, ...bindingRest } = binding
   stack[stackIndex] = { ...bindingRest, pipeId: cloned.rootPipeId, mode: 'copy' }
 
+  // Copy ids differ, but the manifold member order is retained. Rewrite path pipe ids.
+  const oldRegistry = world.transformerPipes ?? {}
+  const newRegistry = cloned.world.transformerPipes ?? {}
+  const pipeIds = new Map<string, string>()
+  const compareTrees = (oldId: string, newId: string) => {
+    pipeIds.set(oldId, newId)
+    const oldChildren = normalizePipeMembers(oldRegistry[oldId]!)
+    const newChildren = normalizePipeMembers(newRegistry[newId]!)
+    for (let i = 0; i < oldChildren.length; i++) {
+      const oldChild = oldChildren[i], newChild = newChildren[i]
+      if (oldChild?.kind === 'pipe' && newChild?.kind === 'pipe') compareTrees(oldChild.pipeId, newChild.pipeId)
+    }
+  }
+  compareTrees(binding.pipeId, cloned.rootPipeId)
+  stack[stackIndex] = remapBindingScopes(stack[stackIndex]!, key => key.split('/').map(segment => {
+    const match = /^member:(.*):(\d+)$/.exec(segment)
+    return match && pipeIds.has(match[1]!) ? `member:${pipeIds.get(match[1]!)}:${match[2]}` : segment
+  }).join('/'))
+
   let nextWorld: RennWorld = {
     ...cloned.world,
     entities: cloned.world.entities.map((e) =>
@@ -778,8 +798,9 @@ function updatePipeMembers(
   const pipe = world.transformerPipes?.[pipeId]
   if (!pipe) return world
   const stageIds = members.filter((m) => m.kind === 'stage').map((m) => m.stageId)
+  const remapped = remapPipeMemberScopes(world, pipeId, normalizePipeMembers(pipe), members)
   return {
-    ...world,
+    ...remapped,
     transformerPipes: {
       ...(world.transformerPipes ?? {}),
       [pipeId]: { ...pipe, members, stageIds },
@@ -1100,10 +1121,16 @@ export function wrapEverythingIntoPipe(
 
   // old `stack:k[/rest]` scopes become `stack:0/member:<new>:k[/rest]`; the old root params apply to that member scope
   const scopeParams: Record<string, Record<string, unknown>> = {}
+  const scopeScheduling: NonNullable<TransformerPipeBinding['scopeScheduling']> = {}
   stack.forEach((b, k) => {
     const childRoot = `stack:0/member:${pipeId}:${k}`
     const rootParams = { ...(b.params ?? {}), ...(b.scopeParams?.[`stack:${k}`] ?? {}) }
     if (Object.keys(rootParams).length > 0) scopeParams[childRoot] = rootParams
+    const rootScheduling = { ...b.scheduling, ...b.scopeScheduling?.[`stack:${k}`] }
+    if (Object.keys(rootScheduling).length > 0) scopeScheduling[childRoot] = rootScheduling
+    for (const [key, value] of Object.entries(b.scopeScheduling ?? {})) {
+      if (key.startsWith(`stack:${k}/`)) scopeScheduling[`${childRoot}${key.slice(`stack:${k}`.length)}`] = value
+    }
     for (const [key, value] of Object.entries(b.scopeParams ?? {})) {
       if (key === `stack:${k}`) continue
       if (key.startsWith(`stack:${k}/`)) scopeParams[`${childRoot}${key.slice(`stack:${k}`.length)}`] = value
@@ -1124,7 +1151,7 @@ export function wrapEverythingIntoPipe(
     entities: world.entities.map((e) =>
       e.id === entityId ?
         withPipeStackBindings(e, [
-          { pipeId, enabled: true, ...(Object.keys(scopeParams).length > 0 ? { scopeParams } : {}) },
+          { pipeId, enabled: true, ...(Object.keys(scopeParams).length > 0 ? { scopeParams } : {}), ...(Object.keys(scopeScheduling).length > 0 ? { scopeScheduling } : {}) },
         ])
       : e,
     ),

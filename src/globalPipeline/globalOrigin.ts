@@ -29,8 +29,16 @@ export function stageFingerprint(cfg: Pick<TransformerConfig, 'type' | 'code'>):
 }
 
 export function pipeFingerprint(pipe: TransformerPipe): string {
-  const members = normalizePipeMembers(pipe).map((m) => (m.kind === 'stage' ? `s:${m.stageId}` : `p:${m.pipeId}`))
-  return hashText(JSON.stringify({ members, paramDefs: pipe.paramDefs ?? [] }))
+  const normalized = normalizePipeMembers(pipe)
+  const members = normalized.map((m) => (m.kind === 'stage' ? `s:${m.stageId}` : `p:${m.pipeId}`))
+  // Keep the old fingerprint for pipes without cadence settings so existing copies remain linked.
+  const memberScheduling = normalized.map((m) => m.scheduling ?? null)
+  return hashText(JSON.stringify({
+    members,
+    paramDefs: pipe.paramDefs ?? [],
+    ...(pipe.scheduling ? { scheduling: pipe.scheduling } : {}),
+    ...(memberScheduling.some(Boolean) ? { memberScheduling } : {}),
+  }))
 }
 
 export function originForStage(globalId: string, cfg: TransformerConfig): GlobalOrigin {
@@ -114,9 +122,12 @@ export function updateWorldFromGlobalLibrary(
       name: lib.name,
       members: deepClone(lib.members ?? normalizePipeMembers(lib)),
       stageIds: [...lib.stageIds],
-      ...(lib.paramDefs ? { paramDefs: deepClone(lib.paramDefs) } : {}),
       origin: { globalId: origin.globalId, hash: libHash },
     }
+    if (lib.paramDefs) pipes[id]!.paramDefs = deepClone(lib.paramDefs)
+    else delete pipes[id]!.paramDefs
+    if (lib.scheduling) pipes[id]!.scheduling = deepClone(lib.scheduling)
+    else delete pipes[id]!.scheduling
     report.updatedPipes.push(id)
     touchedPipeIds.push(id)
   }

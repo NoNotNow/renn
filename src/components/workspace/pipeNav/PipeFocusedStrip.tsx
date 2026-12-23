@@ -1,3 +1,4 @@
+import type { TransformerScheduling } from '@/types/transformer'
 import { Fragment, useCallback, useMemo, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import type { PipeNavPathSegment, PipeTreeNode } from '@/types/pipeNav'
 import type { TransformerConfig, TransformerPipe } from '@/types/transformer'
@@ -21,6 +22,7 @@ import { isPipeNavLeafLevel } from '@/utils/pipeNavResolve'
 import { entityLevelItems } from '@/utils/stripOrder'
 import { getEntityPipeStack, normalizePipeMembers } from '@/utils/transformerPipeResolve'
 import { resolveEntityStageRuntime, stackIndexFromScopePath } from '@/utils/pipeStageResolve'
+import { resolveScopeScheduling } from '@/utils/transformerScheduling'
 import type { StageParamContext } from '@/components/params/StageParamsForm'
 import { createPipeCardStageCallbacks } from './pipeStageCallbacks'
 import { pipeStripStageEnabledFromFocus } from './pipeStripStageEnable'
@@ -64,6 +66,7 @@ export interface PipeFocusedStripProps {
     key: string
     value: unknown
   }) => void
+  onPipeSchedulingChange?: (path: PipeNavPathSegment[], scheduling: TransformerScheduling) => void
   onPipeParamsReplace?: (opts: {
     pipeId: string
     stackIndex?: number
@@ -114,6 +117,7 @@ export default function PipeFocusedStrip({
   onPipeControlToggle,
   onPipeParamChange,
   onPipeParamsReplace,
+  onPipeSchedulingChange,
   onDecouplePipeBinding,
   onMakeUnique,
   makeUniqueDisabledReason,
@@ -137,6 +141,10 @@ export default function PipeFocusedStrip({
   const stack = getEntityPipeStack(entity)
   const stageRuntime = useMemo(() => resolveEntityStageRuntime(world, entity), [world, entity])
 
+  const schedulingContext = (path: PipeNavPathSegment[]) => ({
+    ...resolveScopeScheduling(world, entity, path),
+    onChange: onPipeSchedulingChange ? (scheduling: TransformerScheduling) => onPipeSchedulingChange(path, scheduling) : undefined,
+  })
   const isLeafLevel = isPipeNavLeafLevel(view)
 
   /** Pipe layers above the stage member at `memberIndex` of the focused pipe (undefined without a pipe stack). */
@@ -149,10 +157,12 @@ export default function PipeFocusedStrip({
     const lastPipe = last?.kind === 'member' ? pipes[last.pipeId] : undefined
     const endsOnStage = lastPipe && last?.kind === 'member' && normalizePipeMembers(lastPipe)[last.memberIndex]?.kind === 'stage'
     const containerPath = endsOnStage ? focusPath.slice(0, -1) : focusPath
-    const layers = stageRuntime.paramLayersForMember([...containerPath, { kind: 'member', pipeId, memberIndex }])
+    const memberPath: PipeNavPathSegment[] = [...containerPath, { kind: 'member', pipeId, memberIndex }]
+    const layers = stageRuntime.paramLayersForMember(memberPath)
     if (!layers || !onPipeParamsReplace) return undefined
     return {
       layers,
+      scheduling: schedulingContext(memberPath),
       onLayerParamsChange: (layer, params) =>
         onPipeParamsReplace({ pipeId, stackIndex, scopePath: layer.path, params }),
     }
@@ -349,6 +359,7 @@ export default function PipeFocusedStrip({
           pipe={pipe}
           binding={binding}
           scopePath={scopePath}
+          schedulingContext={schedulingContext(scopePath)}
           world={world}
           depth={depth}
           isSelected={selectedIndex === stackIdx}
@@ -465,6 +476,7 @@ export default function PipeFocusedStrip({
           pipe={pipe}
           binding={stackBinding}
           scopePath={memberScopePath}
+          schedulingContext={schedulingContext(memberScopePath)}
           world={world}
           depth={depth}
           isSelected={selectedIndex === item.index}

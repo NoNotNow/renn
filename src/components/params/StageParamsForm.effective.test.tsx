@@ -82,12 +82,10 @@ describe('StageParamsForm effective values', () => {
     expect(onLayer).toHaveBeenCalledWith(bindingLayer, { budget: 'eco' })
   })
 
-  it('shows and edits a per-stage-member scope param (tickEvery) in the stage drawer', () => {
-    const onLayer = vi.fn()
-    render(<StageParamsForm stage={stage} onParamsChange={vi.fn()} paramContext={context(onLayer)} />)
-    expect(screen.getByTestId('param-source-tickEvery')).toHaveTextContent('from pipe: this stage')
-    commitNumber('param-field-tickEvery', '2')
-    expect(onLayer).toHaveBeenCalledWith(memberLayer, { tickEvery: 2 })
+  it('keeps legacy scheduling separate from code-defined parameters', () => {
+    render(<StageParamsForm stage={stage} onParamsChange={vi.fn()} paramContext={context()} />)
+    expect(screen.queryByTestId('param-field-tickEvery')).toBeNull()
+    expect(screen.queryByTestId('param-source-tickEvery')).toBeNull()
   })
 
   it('a key set only on the stage is edited on the stage', () => {

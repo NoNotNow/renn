@@ -84,6 +84,21 @@ describe('library fixes reach project copies', () => {
     }
   })
 
+  it('updates pipe and member cadence and removes deleted library defaults', () => {
+    const original = lib('a1')
+    original.transformerPipes!.p!.paramDefs = [{ key: 'gain', label: 'Gain', type: 'number', default: 1 }]
+    original.transformerPipes!.p!.scheduling = { tickEvery: 3 }
+    const w = consumer(original)
+    const revised = lib('a1')
+    revised.transformerPipes!.p!.members![0]!.scheduling = { tickEveryFrame: 4 }
+    const { world, report } = updateWorldFromGlobalLibrary(w, revised)
+    expect(report.updatedPipes).toEqual(['p'])
+    expect(world.transformerPipes!.p!.paramDefs).toBeUndefined()
+    expect(world.transformerPipes!.p!.scheduling).toBeUndefined()
+    expect(world.transformerPipes!.p!.members![0]!.scheduling).toEqual({ tickEveryFrame: 4 })
+    expect(updateWorldFromGlobalLibrary(world, revised).world).toBe(world)
+  })
+
   it('adopts old copies (same id and code as the library) so later fixes reach them', () => {
     const l = lib('a1')
     const old: RennWorld = {

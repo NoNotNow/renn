@@ -1,3 +1,4 @@
+import type { TransformerScheduling } from '@/types/transformer'
 import { useCallback, useEffect, useMemo, useState, type DragEvent, type ReactNode, type RefObject } from 'react'
 import type { PipeNavPathSegment, PipeTreeNode, TreeDropPosition } from '@/types/pipeNav'
 import type { Entity, RennWorld } from '@/types/world'
@@ -8,6 +9,7 @@ import type { PipeTreeContextTarget } from '@/utils/pipeNavTreeHelpers'
 import { collectNestedPipeIds } from '@/utils/pipeSummary'
 import { entityLevelItems } from '@/utils/stripOrder'
 import PipeTreePipeControls from './PipeTreePipeControls'
+import { resolveScopeScheduling } from '@/utils/transformerScheduling'
 
 export interface PipeNavTreeProps {
   world: RennWorld
@@ -37,6 +39,7 @@ export interface PipeNavTreeProps {
     key: string
     value: unknown
   }) => void
+  onPipeSchedulingChange?: (path: PipeNavPathSegment[], scheduling: TransformerScheduling) => void
   onPipeParamsReplace?: (opts: {
     pipeId: string
     stackIndex?: number
@@ -68,6 +71,7 @@ export default function PipeNavTree({
   onPipeControlToggle,
   onPipeParamChange,
   onPipeParamsReplace,
+  onPipeSchedulingChange,
   onDecouplePipeBinding,
   onConfigureStage,
   onToggleStageEnabled,
@@ -252,6 +256,7 @@ export default function PipeNavTree({
                     drawerPortalTarget={drawerPortalTarget}
                     scrollLeft={scrollLeft}
                     scopePath={nodePath}
+                    schedulingContext={{ ...resolveScopeScheduling(world, entity, nodePath), onChange: onPipeSchedulingChange ? (scheduling) => onPipeSchedulingChange(nodePath, scheduling) : undefined }}
                     onToggleEnabled={() =>
                       onPipeControlToggle?.({
                         pipeId: member.pipeId,
@@ -309,6 +314,7 @@ export default function PipeNavTree({
       onPipeControlToggle,
       onPipeParamChange,
       onPipeParamsReplace,
+      onPipeSchedulingChange,
       onDecouplePipeBinding,
       onConfigureStage,
       onToggleStageEnabled,
@@ -368,6 +374,8 @@ export default function PipeNavTree({
                       stackIndex={stackIndex}
                       drawerPortalTarget={drawerPortalTarget}
                       scrollLeft={scrollLeft}
+                      scopePath={path}
+                      schedulingContext={{ ...resolveScopeScheduling(world, entity, path), onChange: onPipeSchedulingChange ? (scheduling) => onPipeSchedulingChange(path, scheduling) : undefined }}
                       onToggleEnabled={() =>
                         onPipeControlToggle?.({ pipeId: binding.pipeId, stackIndex })
                       }

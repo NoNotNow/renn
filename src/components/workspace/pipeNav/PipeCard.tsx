@@ -6,12 +6,14 @@ import { countEntitiesLinkingPipe } from '@/utils/commitTransformerConfigsToWorl
 import type { RennWorld } from '@/types/world'
 import { normalizePipeMembers } from '@/utils/transformerPipeResolve'
 import PipeConfigDrawer from './PipeConfigDrawer'
+import type { SchedulingContext } from '@/components/params/SchedulingForm'
 import PipeInlineControls from './PipeInlineControls'
 import { pipeNavCardStyle } from './pipeNavStyles'
 import { summarizePipeTraceBrief, type TransformerTraceStep } from '@/transformers/transformerTrace'
 
 export interface PipeCardProps {
   pipe: TransformerPipe
+  schedulingContext?: SchedulingContext
   binding?: TransformerPipeBinding
   scopePath?: PipeNavPathSegment[]
   world: RennWorld
@@ -37,6 +39,7 @@ export interface PipeCardProps {
 
 export default function PipeCard({
   pipe,
+  schedulingContext,
   binding,
   scopePath,
   world,
@@ -209,6 +212,7 @@ export default function PipeCard({
       {configOpen && drawerPortalTarget?.current ?
         <PipeConfigDrawer
           pipe={pipe}
+          schedulingContext={schedulingContext}
           binding={binding}
           scopePath={scopePath}
           portalTarget={drawerPortalTarget.current}
