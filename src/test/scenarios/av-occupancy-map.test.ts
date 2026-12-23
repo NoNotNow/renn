@@ -15,7 +15,7 @@ const mem = new Function(`${memSrc}; return { readAreaMap, gridPlan, adaptiveGri
   gridPlan: (mp: any, fx: number, fz: number, gx: number, gz: number, o?: any) => { path: Array<[number, number]>; cost: number; reached: boolean; frontier: boolean; expanded: number }
   adaptiveGridPlan: (mp: any, fx: number, fz: number, gx: number, gz: number, o: any) => { path: Array<[number, number]>; reached: boolean; expanded: number; passes: number }
   leadPoint: (p: Array<[number, number]>, lead: number) => [number, number] | null
-  mapRegions: (mp: any, o?: any) => { regions: Array<{ id: number; cells: number; cx: number; cz: number }>; deadRegions: Record<number, number>; deadCells: Set<number> }
+  mapRegions: (mp: any, o?: any) => { regions: Array<{ id: number; cells: number; cx: number; cz: number }>; deadRegions: Record<number, number>; deadCells: { size: number; has: (key: number) => boolean; bits?: Uint8Array } }
 }
 const { readAreaMap, gridPlan, leadPoint, mapRegions } = mem
 const transformMemory = new Function(`${memSrc}; return transform`)() as
@@ -371,6 +371,25 @@ describe('occupancy grid: free regions and dead ends', () => {
     const plan = gridPlan(mp, 2, 10, 29, 10, { deadCells: rg.deadCells, deadCost: 3 })
     expect(plan.reached).toBe(true)
     expect(plan.path[plan.path.length - 1][0]).toBeGreaterThan(27)
+  })
+
+  it('deadCells is a typed bitmap with the same packed-key contract as the boxed Set it replaced', () => {
+    const { map, rect } = makeMap()
+    rect(0, 0, 10, 10, 2) // room
+    rect(10, 4, 16, 6, 2) // narrow corridor out (no core: too narrow)
+    rect(16, 0, 24, 10, 2) // pocket at the end
+    const mp = map()
+    const rg = mapRegions(mp, { openHalf: 3 })
+    expect(rg.deadCells.size).toBeGreaterThan(0)
+    // typed bitmap, not a boxed Set: one bit per full-resolution cell over the region window
+    expect(rg.deadCells.bits).toBeInstanceOf(Uint8Array)
+    // has() takes the same packed router key: the marked keys are the full-resolution cells containing the
+    // decimated region-cell centres (the same cells the boxed Set marked)
+    const keyOf = (x: number, z: number) => (Math.floor(x / mp.cell) + 4194304) * 8388608 + (Math.floor(z / mp.cell) + 4194304)
+    expect(rg.deadCells.has(keyOf(19.5, 4.5))).toBe(true) // pocket region cell centre
+    expect(rg.deadCells.has(keyOf(4.5, 4.5))).toBe(true) // room region cell centre
+    expect(rg.deadCells.has(keyOf(20, 5))).toBe(false) // not a decimated cell centre (unchanged contract)
+    expect(rg.deadCells.has(keyOf(200, 200))).toBe(false) // outside the region window
   })
 
   it('routing keeps the lead point ahead of the car and stops before sharp corners', () => {

@@ -252,6 +252,12 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
   var maxN = o.maxCells != null ? o.maxCells : 24000
   var deadCost = o.deadCost != null ? o.deadCost : 3
   var dead = o.deadCells || null
+  // typed bitmap from mapRegions (inline bit test in the hot loop); a plain Set of router keys also works
+  var deadBits = dead && dead.bits ? dead.bits : null
+  var deadX0 = deadBits ? dead.x0 : 0
+  var deadZ0 = deadBits ? dead.z0 : 0
+  var deadW = deadBits ? dead.w : 0
+  var deadH = deadBits ? dead.h : 0
   var sx = Math.floor(fx / cell)
   var sz = Math.floor(fz / cell)
   var gx = Math.floor(gxw / cell)
@@ -305,8 +311,19 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
       else if (st === 4) cc = 1 + seenPen
       else cc = unkCost
       if (dead) {
-        var nk = (nx + 4194304) * 8388608 + (nz + 4194304)
-        if (dead.has(nk) && !(nx === gx && nz === gz)) cc += deadCost
+        var isDead
+        if (deadBits) {
+          var bx2 = nx - deadX0
+          var bz2 = nz - deadZ0
+          if (bx2 < 0 || bz2 < 0 || bx2 >= deadW || bz2 >= deadH) isDead = false
+          else {
+            var bi2 = bz2 * deadW + bx2
+            isDead = (deadBits[bi2 >> 3] & (1 << (bi2 & 7))) !== 0
+          }
+        } else {
+          isDead = dead.has((nx + 4194304) * 8388608 + (nz + 4194304))
+        }
+        if (isDead && !(nx === gx && nz === gz)) cc += deadCost
       }
       var ng = cg + cc * dirs[di][2] * cell
       if (ne >= 0) {
@@ -411,7 +428,8 @@ function leadPoint(path, lead) {
 /**
  * Free regions of the grid: cores = free cells at least `openHalf` from anything not free (rooms, wide areas),
  * connected components of the cores are the regions. Cells of a core with at most one neighbouring region form a
- * dead end. Returns { regions: [{ id, cells, cx, cz }], regionOf: Map(cellKey -> id), deadCells: Set(cellKey) }.
+ * dead end. Returns { regions: [{ id, cells, cx, cz }], regionOf: Map(cellKey -> id), deadCells: { size, has(key) } —
+ * a typed bitmap of the router keys (same packed key, no boxed Set).
  * `decim` decimates the grid (1 m analysis on a 0.5 m grid keeps this cheap enough to run every second).
  */
 function mapRegions(mp, o) {
@@ -500,8 +518,14 @@ function mapRegions(mp, o) {
   // former adjacency scan always left every region with zero neighbours.
   var deadRegions = {}
   for (var r3 = 0; r3 < regions.length; r3++) deadRegions[r3] = 1
-  // cells of dead-end regions, as router keys (dead-end penalty applies when the goal is not in that region)
-  var deadCells = new Set()
+  // cells of dead-end regions, as a typed bitmap over the window (router keys in a Set were the boxed hot spot;
+  // `has` takes the same packed key, so callers cannot tell the difference). One bit per full-resolution cell.
+  var fw = Math.max(1, Math.ceil(w * cell / mp.cell))
+  var fh = Math.max(1, Math.ceil(h * cell / mp.cell))
+  var bwx0 = Math.floor(minX / mp.cell)
+  var bwz0 = Math.floor(minZ / mp.cell)
+  var bits = new Uint8Array((fw * fh + 7) >> 3)
+  var deadCount = 0
   if (o.markDead !== false) {
     for (var c5 = 0; c5 < w * h; c5++) {
       var rr = regionOfCell[c5]
@@ -510,8 +534,28 @@ function mapRegions(mp, o) {
       var cz5 = (c5 - cx5) / w
       var wx5 = minX + (cx5 + 0.5) * cell
       var wz5 = minZ + (cz5 + 0.5) * cell
-      deadCells.add((Math.floor(wx5 / mp.cell) + 4194304) * 8388608 + (Math.floor(wz5 / mp.cell) + 4194304))
+      var bx5 = Math.floor(wx5 / mp.cell) - bwx0
+      var bz5 = Math.floor(wz5 / mp.cell) - bwz0
+      if (bx5 < 0 || bz5 < 0 || bx5 >= fw || bz5 >= fh) continue
+      var bi5 = bz5 * fw + bx5
+      var by5 = bi5 >> 3
+      if (!(bits[by5] & (1 << (bi5 & 7)))) {
+        bits[by5] |= 1 << (bi5 & 7)
+        deadCount++
+      }
     }
+  }
+  var deadCells = {
+    size: deadCount, bits: bits, x0: bwx0, z0: bwz0, w: fw, h: fh,
+    has: function (k) {
+      var cxk = Math.floor(k / 8388608) - 4194304
+      var czk = k - (cxk + 4194304) * 8388608 - 4194304
+      var bxk = cxk - bwx0
+      var bzk = czk - bwz0
+      if (bxk < 0 || bzk < 0 || bxk >= fw || bzk >= fh) return false
+      var bik = bzk * fw + bxk
+      return (bits[bik >> 3] & (1 << (bik & 7))) !== 0
+    },
   }
   return { regions: regions, deadRegions: deadRegions, deadCells: deadCells, w: w, h: h, ox: minX, oz: minZ, cell: cell }
 }
