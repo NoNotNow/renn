@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
+import { readAvStackStageCode } from '@/globalPipeline/avStackStagePaths'
 
 /**
  * Occupancy grid helpers of `av-perception.js` (tri-state area memory): free evidence from rays, driven evidence from
@@ -9,7 +10,8 @@ import path from 'node:path'
  * Driven end-to-end behaviour is covered by the maze/evasion/fleet suites and the route-memory acceptance tests.
  */
 const src = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-perception.js'), 'utf8')
-const memSrc = fs.readFileSync(path.resolve(__dirname, '../../../public/global/transformers/av-stack/av-route-memory.js'), 'utf8')
+// the generated stage code (shared grid-search kernel inlined, exactly what the shipped library executes)
+const memSrc = readAvStackStageCode('routeMemory')
 const mem = new Function(`${memSrc}; return { readAreaMap, gridPlan, adaptiveGridPlan, leadPoint, mapRegions }`)() as {
   readAreaMap: (mp: any) => any
   gridPlan: (mp: any, fx: number, fz: number, gx: number, gz: number, o?: any) => { path: Array<[number, number]>; cost: number; reached: boolean; frontier: boolean; expanded: number }
@@ -409,5 +411,254 @@ describe('occupancy grid: free regions and dead ends', () => {
       [30, 0],
     ], 18)
     expect(straight![0]).toBeCloseTo(18, 1)
+  })
+})
+
+/** Incremental mapRegions: with `prev` (the previous analysis result) mapRegions only recomputes what changed since
+ * that build — dirty occupancy tiles feed a windowed chamfer update; the flood fill and the dead-end bitmap are
+ * reused unless a core cell flipped inside the window. Every extension here compares the incremental result against
+ * a full rebuild of the same map, so any drift between the two goes red immediately. */
+describe('mapRegions: incremental rebuild stays equivalent to the full rebuild', () => {
+  const opts = { openHalf: 3 }
+
+  /** Full and incremental rebuild of the same published map; `prev` is the previous incremental result. */
+  const buildBoth = (g: any, prev?: any) => {
+    const mp = occPublish(g)
+    const full = mapRegions(mp, { ...opts }) as any
+    const incr = mapRegions(mp, prev ? { ...opts, prev } : { ...opts }) as any
+    return { mp, full, incr }
+  }
+
+  const expectEquivalent = (full: any, incr: any) => {
+    expect(incr.regions).toEqual(full.regions)
+    expect(incr.deadRegions).toEqual(full.deadRegions)
+    expect(incr.w).toBe(full.w)
+    expect(incr.h).toBe(full.h)
+    expect(incr.ox).toBe(full.ox)
+    expect(incr.oz).toBe(full.oz)
+    expect(incr.cell).toBe(full.cell)
+    expect(incr.deadCells.size).toBe(full.deadCells.size)
+    expect(incr.deadCells.x0).toBe(full.deadCells.x0)
+    expect(incr.deadCells.z0).toBe(full.deadCells.z0)
+    expect(incr.deadCells.w).toBe(full.deadCells.w)
+    expect(incr.deadCells.h).toBe(full.deadCells.h)
+    const fb = full.deadCells.bits as Uint8Array | undefined
+    const ib = incr.deadCells.bits as Uint8Array | undefined
+    if (fb) {
+      expect(ib).toBeInstanceOf(Uint8Array)
+      expect([...(ib as Uint8Array)]).toEqual([...fb])
+    } else {
+      expect(ib).toBeUndefined() // the no-evidence early exit keeps the legacy Set shape
+    }
+    // the packed-key contract stays identical too
+    const mp = { cell: 0.5 }
+    const keyOf = (x: number, z: number) => (Math.floor(x / mp.cell) + 4194304) * 8388608 + (Math.floor(z / mp.cell) + 4194304)
+    expect(incr.deadCells.has(keyOf(4.5, 4.5))).toBe(full.deadCells.has(keyOf(4.5, 4.5)))
+    expect(incr.deadCells.has(keyOf(19.5, 4.5))).toBe(full.deadCells.has(keyOf(19.5, 4.5)))
+  }
+
+  it('follows a sequence of occupancy updates with outputs identical to the full rebuild', () => {
+    const g = grid()
+    const rect = (x0: number, z0: number, x1: number, z1: number, v: number, now = 0) => {
+      for (let x = x0; x < x1; x += 0.5) for (let z = z0; z < z1; z += 0.5) occSetAt(g, x, z, v, now, 2, true)
+    }
+    // two rooms joined by a narrow passage, plus a stub pocket behind the second room
+    rect(0, 0, 10, 10, 2)
+    rect(10, 4.5, 12, 5.5, 2)
+    rect(12, 0, 22, 10, 2)
+    rect(22, 3, 26, 7, 2)
+    rect(26, 0, 34, 10, 2)
+    let prev: any = null
+    let step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(step.incr.regions.length).toBeGreaterThan(1)
+    prev = step.incr
+    expect(prev.rmc).toBeDefined()
+    expect(prev.rmc.full).toBe(1) // the first analysis has no previous build to reuse
+
+    // nothing changed: the incremental rebuild reuses the previous regions and bitmap wholesale
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(step.incr.rmc.full).toBe(0)
+    expect(step.incr.rmc.dirty).toBe(0)
+    prev = step.incr
+
+    // new free evidence in cells that were unknown inside existing tiles (bounds unchanged: incremental path)
+    occMarkFree(g, 8.5, 0.5, 11.5, 4, 5, 2)
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(step.incr.rmc.full).toBe(0)
+    expect(step.incr.rmc.dirty).toBeGreaterThan(0)
+    prev = step.incr
+
+    // a wall appears inside the first room: cores split, the flood fill must run again
+    rect(4, 2, 4.5, 8, OCC_OCC, 6)
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(step.incr.rmc.full).toBe(0)
+    prev = step.incr
+
+    // free evidence beyond the current bounds: the window is re-anchored incrementally (row copies, not a rescan)
+    occMarkFree(g, 24, 12, 40, 20, 7, 2)
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(step.incr.rmc.full).toBe(0)
+    expect(step.incr.rmc.dirty).toBeGreaterThan(0)
+    prev = step.incr
+
+    // dynamic blockers cut the passage and the pocket entrance
+    rect(10.5, 4.5, 11.5, 5.5, OCC_DYN, 8)
+    rect(22, 3.5, 22.5, 6.5, OCC_DYN, 8)
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(step.incr.rmc.full).toBe(0)
+    prev = step.incr
+
+    // the dynamic blockers decay back to free (a write into their tiles after the ttl scans the stale cells)
+    rect(12.5, 0.5, 13, 0.8, OCC_FREE, 20)
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(occRead(g, 11, 5)).toBe(OCC_FREE) // the decay really happened
+    expect(step.incr.rmc.full).toBe(0)
+    prev = step.incr
+
+    // the hull drives through the second room: driven evidence is free like seen
+    occMarkDrive(g, 16, 5, 0, 2.15, 1.15, 22, 2)
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(step.incr.rmc.full).toBe(0)
+    prev = step.incr
+
+    // eviction drops the farthest tiles and shrinks the bounds: the cached window is re-anchored (row copies of
+    // the overlap, the margins re-sampled) instead of starting over
+    const tilesBefore = g.tiles.size
+    occEvict(g, 0, 0, Math.max(600, Math.floor(tilesBefore * 0.4)))
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(g.tiles.size).toBeLessThan(tilesBefore)
+    expect(step.incr.rmc.full).toBe(0)
+    prev = step.incr
+
+    // and incremental updates keep working on the shrunken map (a wall inside a remaining room)
+    occSetAt(g, 3, 3, OCC_OCC, 30, 2, true)
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(step.incr.rmc.full).toBe(0)
+    expect(step.incr.rmc.dirty).toBeGreaterThan(0)
+  })
+
+  it('a stale or incompatible prev falls back to the full rebuild without changing the output', () => {
+    const g = grid()
+    occMarkFree(g, 0, 0, 10, 10, 1, 2)
+    const other = grid()
+    occMarkFree(other, 0, 0, 10, 10, 1, 2)
+    const otherPrev = mapRegions(occPublish(other), { ...opts }) as any
+    expect(otherPrev.rmc).toBeDefined()
+    const { full, incr } = buildBoth(g, otherPrev) // prev built from a different occupancy grid
+    expectEquivalent(full, incr)
+    expect(incr.rmc.full).toBe(1) // tiles identity mismatch: no incremental update
+    // a prev from a map with different bounds is also rejected
+    const small = grid()
+    occMarkFree(small, 100, 100, 104, 104, 1, 2)
+    const smallPrev = mapRegions(occPublish(small), { ...opts }) as any
+    const again = buildBoth(g, smallPrev)
+    expectEquivalent(again.full, again.incr)
+    expect(again.incr.rmc.full).toBe(1)
+  })
+
+  it('a dyn wall that splits a core decays back to free, and only the decay tile-version bump tells the incremental rebuild', () => {
+    const g = grid()
+    // a 14 x 14 m driven room: the unknown tiles around it inside the bounds give the clearance contrast
+    for (let x = 0; x < 14; x += 0.5) for (let z = 0; z < 14; z += 0.5) occSetAt(g, x, z, OCC_DRIVEN, 0, 2, true)
+    let step = buildBoth(g)
+    expectEquivalent(step.full, step.incr)
+    expect(step.full.regions.length).toBe(1)
+    let prev = step.incr
+    // a dynamic wall across the room splits the core into two regions
+    for (let z = 0; z < 14; z += 0.5) for (let x = 6; x < 7; x += 0.5) occSetAt(g, x, z, OCC_DYN, 10, 2, true)
+    step = buildBoth(g, prev)
+    expectEquivalent(step.full, step.incr)
+    expect(step.incr.rmc.full).toBe(0)
+    expect(step.incr.rmc.dirty).toBeGreaterThan(0)
+    expect(step.full.regions.length).toBe(2) // the wall really splits the core
+    prev = step.incr
+    // the wall decays: no-op writes into its tiles well after the ttl scan the stale cells. The writes change
+    // nothing themselves (driven stays driven), so the decay's tile-version bump is the ONLY dirty signal a
+    // missing bump here must fail the equivalence below: the incremental rebuild would keep the split core
+    occSetAt(g, 1, 1, OCC_FREE, 30, 2, true)
+    occSetAt(g, 1, 9, OCC_FREE, 30, 2, true)
+    expect(occRead(g, 6, 5)).toBe(OCC_FREE) // the wall really decayed (both of its tiles)
+    expect(occRead(g, 6, 10)).toBe(OCC_FREE)
+    step = buildBoth(g, prev)
+    expect(step.incr.rmc.full).toBe(0)
+    expect(step.incr.rmc.dirty).toBeGreaterThan(0) // the decayed tiles must show up as dirty
+    expect(step.full.regions.length).toBe(1) // the core is whole again
+    expectEquivalent(step.full, step.incr)
+  })
+
+  it('a randomized update sequence keeps incremental and full rebuilds identical', () => {
+    const g = grid()
+    let s = 123456789
+    const rnd = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff)
+    let now = 0
+    // a starting maze-ish layout: several rooms, passages and walls
+    for (let room = 0; room < 6; room++) {
+      const x0 = (room % 3) * 16, z0 = Math.floor(room / 3) * 16
+      for (let x = x0 + 1; x < x0 + 12; x += 0.5)
+        for (let z = z0 + 1; z < z0 + 12; z += 0.5) occSetAt(g, x, z, OCC_FREE, now, 2, true)
+      for (let x = x0; x <= x0 + 12; x += 0.5) { occSetAt(g, x, z0, OCC_OCC, now, 2, true); occSetAt(g, x, z0 + 12, OCC_OCC, now, 2, true) }
+      for (let z = z0; z <= z0 + 12; z += 0.5) { occSetAt(g, x0, z, OCC_OCC, now, 2, true); occSetAt(g, x0 + 12, z, OCC_OCC, now, 2, true) }
+      if (room < 5) occMarkFree(g, x0 + 12, z0 + 6, x0 + 16, z0 + 6, now, 2) // door to the next room
+    }
+    let prev: any = null
+    let incrRuns = 0
+    let fullRuns = 0
+    let maxRegions = 0
+    let maxDead = 0
+    let lastDyn: [number, number] | null = null
+    for (let stepI = 0; stepI < 80; stepI++) {
+      now += 1 + Math.floor(rnd() * 3)
+      const kind = stepI % 9
+      const cx = Math.floor(rnd() * 44) + 0.5
+      const cz = Math.floor(rnd() * 30) + 0.5
+      if (kind === 0 || kind === 1) {
+        // new free evidence around a random point (a ray)
+        occMarkFree(g, cx, cz, cx + (rnd() - 0.5) * 20, cz + (rnd() - 0.5) * 20, now, 2)
+      } else if (kind === 2) {
+        // a small static wall cluster
+        for (let i = 0; i < 1 + Math.floor(rnd() * 4); i++)
+          occSetAt(g, cx + i * 0.5, cz, OCC_OCC, now, 2, true)
+      } else if (kind === 3) {
+        // dynamic blockers (decay later)
+        for (let i = 0; i < 1 + Math.floor(rnd() * 6); i++)
+          occSetAt(g, cx + i * 0.5, cz, OCC_DYN, now, 2, true)
+        lastDyn = [cx, cz]
+      } else if (kind === 4) {
+        // the hull drives a stretch
+        occMarkDrive(g, cx, cz, rnd() * Math.PI, 2.15, 1.15, now, 2)
+      } else if (kind === 5) {
+        // trigger the dyn decay of stale tiles well after the ttl: write free over the last dyn cluster's driven
+        // neighbour cell (a no-op change-wise, so the decay's tile-version bump is the only dirty signal)
+        if (lastDyn) occSetAt(g, lastDyn[0], lastDyn[1] + 0.5, OCC_FREE, now + 30, 2, true)
+      } else if (kind === 6 && g.tiles.size > 40) {
+        // evict the farthest tiles (sometimes shrinks the bounds: a full rebuild next)
+        occEvict(g, cx, cz, Math.floor(g.cells * (0.5 + rnd() * 0.4)))
+      }
+      // kinds 7 and 8: no change this step
+      const { full, incr } = buildBoth(g, prev)
+      expectEquivalent(full, incr)
+      if (prev) {
+        if (incr.rmc.full === 0) incrRuns++
+        else fullRuns++
+      }
+      maxRegions = Math.max(maxRegions, full.regions.length)
+      maxDead = Math.max(maxDead, full.deadCells.size)
+      prev = incr
+    }
+    // the incremental path must actually have run for the large majority of updates
+    expect(incrRuns).toBeGreaterThan(50)
+    expect(incrRuns + fullRuns).toBe(79)
+    expect(maxRegions).toBeGreaterThan(0)
+    expect(maxDead).toBeGreaterThan(0)
   })
 })

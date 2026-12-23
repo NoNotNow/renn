@@ -571,7 +571,9 @@ function transform(input, dt, params, state, api) {
       // Spread the expensive region rebuilds across cars after the first
       // analysis. A stable entity hash keeps headless runs deterministic.
       var firstRegion = !rg || now < rg.t
-      rg = state.rg = mapRegions(mp, { openHalf: params.memOpenHalf != null ? params.memOpenHalf : 3 })
+      // prev = the previous analysis: mapRegions reuses it to recompute only the dirty tiles (a full rebuild when
+      // the map, its bounds or the analysis params changed) — output-identical, a fraction of the work
+      rg = state.rg = mapRegions(mp, { openHalf: params.memOpenHalf != null ? params.memOpenHalf : 3, prev: state.rg })
       rg.t = now
       if (firstRegion) {
         var id = input.entityId || ''

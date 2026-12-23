@@ -119,7 +119,11 @@ function occFindTile(g, tx, tz) {
   return t || null
 }
 
-/** Tile record for world (x, z), created on demand. A stale tile first decays its dynamic blockers back to free. */
+/** Tile record for world (x, z), created on demand. A stale tile first decays its dynamic blockers back to free.
+ * `ver` counts the read-visible changes of the tile (cell writes, dynamic decay); consumers doing incremental
+ * work over the grid (mapRegions' dirty-tile tracking) compare it against their last-seen snapshot. Tile creation
+ * and eviction need no bump: a fresh tile reads unknown like a missing one, and a removed tile is detected by its
+ * cached key vanishing from the live tile map. */
 function occTileAt(g, x, z, create, now, ttl) {
   var span = g.cell * g.tile
   var tx = Math.floor(x / span)
@@ -127,7 +131,7 @@ function occTileAt(g, x, z, create, now, ttl) {
   var t = occFindTile(g, tx, tz)
   if (!t) {
     if (!create) return null
-    t = { a: new Uint8Array(g.tile * g.tile), t: now, x: tx, z: tz }
+    t = { a: new Uint8Array(g.tile * g.tile), t: now, x: tx, z: tz, ver: 1 }
     g.tiles.set(tx + ',' + tz, t)
     g.lastTile = t
     g.cells += t.a.length
@@ -139,7 +143,9 @@ function occTileAt(g, x, z, create, now, ttl) {
   // timestamp and TTL already scanned so repeated reads do not rescan it.
   if (now - t.t > ttl && (t.scannedT !== t.t || t.scannedTtl !== ttl)) {
     var a = t.a
-    for (var i = 0; i < a.length; i++) if (a[i] === OCC_DYN) { a[i] = OCC_FREE; g.n[OCC_DYN]--; g.n[OCC_FREE]++; g.ver++ }
+    var decayed = 0
+    for (var i = 0; i < a.length; i++) if (a[i] === OCC_DYN) { a[i] = OCC_FREE; g.n[OCC_DYN]--; g.n[OCC_FREE]++; g.ver++; decayed = 1 }
+    if (decayed) t.ver = (t.ver || 0) + 1
     t.scannedT = t.t
     t.scannedTtl = ttl
   }
@@ -162,6 +168,7 @@ function occSetAt(g, x, z, v, now, ttl, create) {
   if (nv !== cur) {
     t.a[i] = nv
     t.t = now
+    t.ver = (t.ver || 0) + 1
     if (t.scannedT !== undefined) {
       t.scannedT = undefined
       t.scannedTtl = undefined
