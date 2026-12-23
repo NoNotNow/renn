@@ -120,46 +120,128 @@ function readAreaMap(map) {
   }
 }
 
-/** Binary min-heap on [priority, value] pairs (array-backed, no closures in the hot loop). */
-function heapPush(h, p, v) {
-  h.push([p, v])
-  var i = h.length - 1
+/** Typed search scratch for the grid router (the route planner's field pattern): typed arrays instead of boxed-key
+ * Map/Set, one flat binary heap in typed arrays (no [p, v] pair allocation per push), open addressing over the
+ * cell coordinates. One scratch per stage instance, reused by every search; the three adaptive passes of a plan
+ * share it. Cleared per search (n = 0, heap empty, table fill(-1) — a memset), grown amortized on demand. */
+function rmScratchNew() {
+  var cap = 1024
+  var tcap = 4096
+  return {
+    n: 0, cap: cap, // entries = cells touched by the current search
+    cx: new Int32Array(cap), cz: new Int32Array(cap),
+    g: new Float64Array(cap), from: new Int32Array(cap), closed: new Uint8Array(cap),
+    tab: new Int32Array(tcap).fill(-1), tmask: tcap - 1, // open addressing: slot = entry index, -1 empty
+    hp: new Float64Array(2048), he: new Int32Array(2048), hn: 0, // flat binary min-heap (priority, entry)
+  }
+}
+
+function rmEntriesEnsure(sc, need) {
+  if (need <= sc.cap) return
+  var cap = sc.cap
+  while (cap < need) cap *= 2
+  var cx = new Int32Array(cap), cz = new Int32Array(cap), g = new Float64Array(cap)
+  var from = new Int32Array(cap), closed = new Uint8Array(cap)
+  cx.set(sc.cx); cz.set(sc.cz); g.set(sc.g); from.set(sc.from); closed.set(sc.closed)
+  sc.cx = cx; sc.cz = cz; sc.g = g; sc.from = from; sc.closed = closed
+  sc.cap = cap
+}
+
+/** Entry index of the cell, or -1. Linear probing; the spread mixes both coordinates (ToInt32 wrap is fine). */
+function rmFind(sc, cx, cz) {
+  var mask = sc.tmask
+  var tab = sc.tab
+  var s = ((cx * 40503) ^ (cz * 34283)) & mask
+  for (var i = 0; i <= mask; i++) {
+    var e = tab[s]
+    if (e < 0) return -1
+    if (sc.cx[e] === cx && sc.cz[e] === cz) return e
+    s = (s + 1) & mask
+  }
+  return -1
+}
+
+/** Append an entry for the cell and place it in the table (rehash at load > 0.5 keeps probes short). */
+function rmInsert(sc, cx, cz) {
+  var e = sc.n
+  rmEntriesEnsure(sc, e + 1)
+  sc.n = e + 1
+  sc.cx[e] = cx
+  sc.cz[e] = cz
+  sc.closed[e] = 0
+  sc.g[e] = 0
+  sc.from[e] = -1
+  if (sc.n * 2 > sc.tab.length) {
+    var size = sc.tab.length * 2
+    var tab = new Int32Array(size).fill(-1)
+    var mask = size - 1
+    for (var k = 0; k < sc.n; k++) {
+      var s = ((sc.cx[k] * 40503) ^ (sc.cz[k] * 34283)) & mask
+      while (tab[s] >= 0) s = (s + 1) & mask
+      tab[s] = k
+    }
+    sc.tab = tab
+    sc.tmask = mask
+  } else {
+    var mask2 = sc.tmask
+    var tab2 = sc.tab
+    var s2 = ((cx * 40503) ^ (cz * 34283)) & mask2
+    while (tab2[s2] >= 0) s2 = (s2 + 1) & mask2
+    tab2[s2] = e
+  }
+  return e
+}
+
+/** Flat binary min-heap push (same tie-break as the former pair heap: parent <= child stays). */
+function rmHeapPush(sc, p, e) {
+  var i = sc.hn
+  if (i >= sc.hp.length) {
+    var cap = sc.hp.length * 2
+    var hp = new Float64Array(cap), he = new Int32Array(cap)
+    hp.set(sc.hp); he.set(sc.he)
+    sc.hp = hp; sc.he = he
+  }
+  sc.hn = i + 1
+  sc.hp[i] = p
+  sc.he[i] = e
   while (i > 0) {
     var pi = (i - 1) >> 1
-    if (h[pi][0] <= h[i][0]) break
-    var tmp = h[pi]
-    h[pi] = h[i]
-    h[i] = tmp
+    if (sc.hp[pi] <= sc.hp[i]) break
+    var tp = sc.hp[pi]; sc.hp[pi] = sc.hp[i]; sc.hp[i] = tp
+    var te = sc.he[pi]; sc.he[pi] = sc.he[i]; sc.he[i] = te
     i = pi
   }
 }
 
-function heapPop(h) {
-  var top = h[0]
-  var last = h.pop()
-  if (h.length > 0) {
-    h[0] = last
+/** Flat binary min-heap pop: the entry with the smallest priority (ties: left child, like the former heap). */
+function rmHeapPop(sc) {
+  var e = sc.he[0]
+  var last = sc.hn - 1
+  sc.hn = last
+  if (last > 0) {
+    sc.hp[0] = sc.hp[last]
+    sc.he[0] = sc.he[last]
     var i = 0
     for (;;) {
       var l = 2 * i + 1
       var r = l + 1
       var m = i
-      if (l < h.length && h[l][0] < h[m][0]) m = l
-      if (r < h.length && h[r][0] < h[m][0]) m = r
+      if (l < sc.hn && sc.hp[l] < sc.hp[m]) m = l
+      if (r < sc.hn && sc.hp[r] < sc.hp[m]) m = r
       if (m === i) break
-      var tmp2 = h[m]
-      h[m] = h[i]
-      h[i] = tmp2
+      var tp = sc.hp[m]; sc.hp[m] = sc.hp[i]; sc.hp[i] = tp
+      var te = sc.he[m]; sc.he[m] = sc.he[i]; sc.he[i] = te
       i = m
     }
   }
-  return top
+  return e
 }
 
 /**
- * A* over the occupancy grid. Cell costs: driven 1, seen 1 + memSeenPenalty, dynamic blocker 1 + penalty, unknown
- * memUnknownCost, static blocker impassable. A goal in unknown space is approached by the closest cell the search
- * reaches (frontier push), so one rule covers "shortest known route" and "explore toward the goal".
+ * A* over the occupancy grid, on the typed scratch (`o.scratch`, created and remembered in `o` when absent — the
+ * adaptive passes share one scratch). Cell costs: driven 1, seen 1 + memSeenPenalty, dynamic blocker 1 + penalty,
+ * unknown memUnknownCost, static blocker impassable. A goal in unknown space is approached by the closest cell the
+ * search reaches (frontier push), so one rule covers "shortest known route" and "explore toward the goal".
  * Returns { path: [[x, z], ...], cost, reached, frontier } — path starts at the start cell centre.
  */
 function gridPlan(mp, fx, fz, gxw, gzw, o) {
@@ -179,44 +261,42 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
   var vx = gx - sx, vz = gz - sz
   var v2 = vx * vx + vz * vz
   var corridor2 = corridor * corridor
-  var key = function (cx, cz) { return (cx + 4194304) * 8388608 + (cz + 4194304) }
-  var gScore = new Map()
-  var from = new Map()
-  var closed = new Set()
-  var open = []
+  var sc = o.scratch || (o.scratch = rmScratchNew())
+  sc.n = 0
+  sc.hn = 0
+  sc.tab.fill(-1)
   var hEst = function (cx, cz) {
     var dx = cx - gx
     var dz = cz - gz
     return Math.sqrt(dx * dx + dz * dz) * cell
   }
-  var sk = key(sx, sz)
-  gScore.set(sk, 0)
-  heapPush(open, hEst(sx, sz) * weight, [sx, sz])
-  var bestKey = sk
+  var sk = rmInsert(sc, sx, sz)
+  sc.g[sk] = 0
+  rmHeapPush(sc, hEst(sx, sz) * weight, sk)
+  var bestEntry = sk
   var bestH = hEst(sx, sz)
-  var bestNode = [sx, sz]
   var expanded = 0
   var dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]]
-  while (open.length > 0 && expanded < maxN) {
-    var cur = heapPop(open)[1]
-    var ck = key(cur[0], cur[1])
-    if (closed.has(ck)) continue
-    closed.add(ck)
+  while (sc.hn > 0 && expanded < maxN) {
+    var ce = rmHeapPop(sc)
+    if (sc.closed[ce]) continue
+    sc.closed[ce] = 1
     expanded++
-    var ch = hEst(cur[0], cur[1])
-    if (ch < bestH) { bestH = ch; bestKey = ck; bestNode = cur }
-    if (cur[0] === gx && cur[1] === gz) break
-    var cg = gScore.get(ck)
+    var ccx = sc.cx[ce], ccz = sc.cz[ce]
+    var ch = hEst(ccx, ccz)
+    if (ch < bestH) { bestH = ch; bestEntry = ce }
+    if (ccx === gx && ccz === gz) break
+    var cg = sc.g[ce]
     for (var di = 0; di < 8; di++) {
-      var nx = cur[0] + dirs[di][0]
-      var nz = cur[1] + dirs[di][1]
+      var nx = ccx + dirs[di][0]
+      var nz = ccz + dirs[di][1]
       if (corridor) {
         var u = v2 ? Math.max(0, Math.min(1, ((nx - sx) * vx + (nz - sz) * vz) / v2)) : 0
         var ex = nx - sx - u * vx, ez = nz - sz - u * vz
         if (ex * ex + ez * ez > corridor2) continue
       }
-      var nk = key(nx, nz)
-      if (closed.has(nk)) continue
+      var ne = rmFind(sc, nx, nz)
+      if (ne >= 0 && sc.closed[ne]) continue
       var st = mp.cellState(nx, nz)
       var cc
       if (st === 3) continue
@@ -224,29 +304,34 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
       else if (st === 1) cc = 1 + seenPen
       else if (st === 4) cc = 1 + seenPen
       else cc = unkCost
-      if (dead && dead.has(nk) && !(nx === gx && nz === gz)) cc += deadCost
+      if (dead) {
+        var nk = (nx + 4194304) * 8388608 + (nz + 4194304)
+        if (dead.has(nk) && !(nx === gx && nz === gz)) cc += deadCost
+      }
       var ng = cg + cc * dirs[di][2] * cell
-      var oldG = gScore.get(nk)
-      if (oldG !== undefined && oldG <= ng) continue
-      gScore.set(nk, ng)
-      from.set(nk, ck)
-      heapPush(open, ng + weight * hEst(nx, nz), [nx, nz])
+      if (ne >= 0) {
+        if (sc.g[ne] <= ng) continue
+        sc.g[ne] = ng
+        sc.from[ne] = ce
+      } else {
+        ne = rmInsert(sc, nx, nz)
+        sc.g[ne] = ng
+        sc.from[ne] = ce
+      }
+      rmHeapPush(sc, ng + weight * hEst(nx, nz), ne)
     }
   }
-  var reached = bestKey === key(gx, gz)
+  var reached = bestEntry === rmFind(sc, gx, gz)
   var path = []
-  var kk = bestKey
+  var kk = bestEntry
   var guard = 0
-  while (kk !== undefined && guard++ < 200000) {
-    var cx2 = Math.floor(kk / 8388608) - 4194304
-    var cz2 = kk - (cx2 + 4194304) * 8388608 - 4194304
-    path.push([(cx2 + 0.5) * cell, (cz2 + 0.5) * cell])
-    if (kk === sk) break
-    kk = from.get(kk)
+  while (kk >= 0 && guard++ < 200000) {
+    path.push([(sc.cx[kk] + 0.5) * cell, (sc.cz[kk] + 0.5) * cell])
+    kk = sc.from[kk]
   }
   path.reverse()
-  var lastState = mp.cellState(bestNode[0], bestNode[1])
-  return { path: path, cost: gScore.get(bestKey) || 0, reached: reached, frontier: lastState === 0, expanded: expanded }
+  var lastState = mp.cellState(sc.cx[bestEntry], sc.cz[bestEntry])
+  return { path: path, cost: sc.g[bestEntry] || 0, reached: reached, frontier: lastState === 0, expanded: expanded }
 }
 
 /**
@@ -257,6 +342,7 @@ function gridPlan(mp, fx, fz, gxw, gzw, o) {
 function adaptiveGridPlan(mp, fx, fz, gx, gz, options) {
   var maxN = Math.max(0, Math.floor(options.maxCells != null ? options.maxCells : 24000))
   if (maxN < 4) return gridPlan(mp, fx, fz, gx, gz, options)
+  var sc = options.scratch || (options.scratch = rmScratchNew())
   var dx = gx - fx, dz = gz - fz
   var goalDist = Math.sqrt(dx * dx + dz * dz)
   var needed = Math.min(100, goalDist * 0.9)
@@ -278,7 +364,7 @@ function adaptiveGridPlan(mp, fx, fz, gx, gz, options) {
   for (var i = 0; i < 2; i++) {
     var pass = gridPlan(mp, fx, fz, gx, gz, {
       seenPenalty: options.seenPenalty, unknownCost: options.unknownCost, deadCost: options.deadCost,
-      deadCells: options.deadCells, maxCells: budgets[i], corridorWidth: widths[i], heuristicWeight: 4,
+      deadCells: options.deadCells, maxCells: budgets[i], corridorWidth: widths[i], heuristicWeight: 4, scratch: sc,
     })
     if (consider(pass)) {
       pass.expanded = used
@@ -288,7 +374,7 @@ function adaptiveGridPlan(mp, fx, fz, gx, gz, options) {
   }
   var fallback = gridPlan(mp, fx, fz, gx, gz, {
     seenPenalty: options.seenPenalty, unknownCost: options.unknownCost, deadCost: options.deadCost,
-    deadCells: options.deadCells, maxCells: maxN - used,
+    deadCells: options.deadCells, maxCells: maxN - used, scratch: sc,
   })
   consider(fallback)
   best.expanded = used
@@ -933,6 +1019,7 @@ function transform(input, dt, params, state, api) {
         deadCost: deadCost,
         maxCells: maxCells,
         deadCells: rg.deadCells,
+        scratch: state.rmScr || (state.rmScr = rmScratchNew()),
       }
       plan = adaptive ? adaptiveGridPlan(mp, px, pz, tgt[0], tgt[2], searchOptions) : gridPlan(mp, px, pz, tgt[0], tgt[2], searchOptions)
       out.planOps = plan.expanded
