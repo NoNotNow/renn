@@ -47,7 +47,8 @@
   {"key": "fieldBlockCost", "type": "number", "default": 400, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
   {"key": "fieldCell", "type": "number", "default": 2, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
   {"key": "fieldDynamic", "type": "boolean", "default": true, "group": "Manoeuvres and maze", "advanced": true},
-  {"key": "fieldEvery", "type": "number", "default": 0.5, "group": "Manoeuvres and maze", "min": 0, "advanced": true, "description": "Minimum seconds between goal-field rebuilds, any trigger (goal cell change included). The field is the dominant route-planner cost; 0.5 = at most twice a second."},
+  {"key": "fieldEvery", "type": "number", "default": 0.3, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
+  {"key": "fieldGoalEvery", "type": "number", "default": 0.5, "group": "Manoeuvres and maze", "min": 0, "advanced": true, "description": "Rate cap for goal-cell-change field rebuilds (the goal moves a 2 m cell constantly; an uncapped rebuild there was 97 % of all builds). New static knowledge keeps the faster fieldEvery rate. 0.5 = at most twice a second."},
   {"key": "fieldHeuristic", "type": "boolean", "default": false, "group": "Manoeuvres and maze", "description": "2D goal-distance field over the persistent static map, see ensureField", "advanced": true},
   {"key": "fieldInflate", "type": "number", "group": "Manoeuvres and maze", "advanced": true},
   {"key": "gearSwitchPenalty", "type": "number", "default": 4, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
@@ -652,12 +653,14 @@ function transform(input, dt, params, state, api) {
     var gcx = Math.max(0, Math.min(W - 1, Math.floor((gxw - wx0) / cs)))
     var gcz = Math.max(0, Math.min(H - 1, Math.floor((gzw - wz0) / cs)))
     var gcell = gcx * H + gcz
-    var fieldEvery = params.fieldEvery != null ? params.fieldEvery : 0.5
-    // All rebuild triggers — goal-cell change included — respect the same rate cap: the goal moves one 2 m cell
-    // constantly, and an unconditional rebuild there was 97 % of all builds. Between rebuilds the cached field
-    // serves the heuristic and the maze detour watch (stale by at most fieldEvery).
-    var dynOnly = gcell === F.gcell && !F.dirty && F.dirtyDyn
-    if ((gcell !== F.gcell || F.dirty || F.dirtyDyn) && e.t - F.t >= (dynOnly ? fieldEvery * (params.ecoFieldFactor || 3) : fieldEvery)) {
+    var fieldEvery = params.fieldEvery != null ? params.fieldEvery : 0.3
+    // Rate caps: new static knowledge rebuilds at the old fieldEvery rate (obstacle reaction), a pure goal-cell
+    // change waits fieldGoalEvery (default 0.5 s: the goal moves a 2 m cell constantly, and an uncapped rebuild
+    // there was 97 % of all builds). Between rebuilds the cached field serves the heuristic (stale <= the cap).
+    var fe = fieldEvery
+    if (gcell === F.gcell && !F.dirty && F.dirtyDyn) fe *= params.ecoFieldFactor || 3
+    else if (gcell !== F.gcell && !F.dirty && !F.dirtyDyn) fe = Math.max(fe, params.fieldGoalEvery != null ? params.fieldGoalEvery : 0.5)
+    if ((gcell !== F.gcell || F.dirty || F.dirtyDyn) && e.t - F.t >= fe) {
       F.gcell = gcell
       F.dirty = false
       F.dirtyDyn = false
@@ -1777,7 +1780,9 @@ function transform(input, dt, params, state, api) {
     }
     state.stallT = Math.abs(e.speed) < 0.15 ? (state.stallT || 0) + dt : 0
     var stallTime = params.stallTime != null ? params.stallTime : 1.2
-    if ((blockedAhead || state.stallT > stallTime) && e.t - (state.lastReplanT || -9) > (params.replanCooldown != null ? params.replanCooldown : 0.6) && e.t - (state.lastPlanT || -9) >= planMinEvery) {
+    // Blocked-ahead / stall replans are the reaction path: their own replanCooldown (0.6 s, itself <= twice a second)
+    // stays the only limiter — an extra planMinEvery wait here cost 12 m of the 14 m blocked-ahead lookahead at 25 m/s.
+    if ((blockedAhead || state.stallT > stallTime) && e.t - (state.lastReplanT || -9) > (params.replanCooldown != null ? params.replanCooldown : 0.6)) {
       // pushing against something the costmap does not show: mark the spot ahead (in the driving direction) as occupied
       if (!blockedAhead && input.environment && input.environment.isTouchingSide) markContact(cur.g, true)
       var fix = plan(maxExpFull)
