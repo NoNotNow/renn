@@ -48,6 +48,7 @@
   {"key": "fieldCell", "type": "number", "default": 2, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
   {"key": "fieldDynamic", "type": "boolean", "default": true, "group": "Manoeuvres and maze", "advanced": true},
   {"key": "fieldEvery", "type": "number", "default": 0.3, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
+  {"key": "fieldGoalEvery", "type": "number", "default": 0.5, "group": "Manoeuvres and maze", "min": 0, "advanced": true, "description": "Rate cap for goal-cell-change field rebuilds (the goal moves a 2 m cell constantly; an uncapped rebuild there was 97 % of all builds). New static knowledge keeps the faster fieldEvery rate. 0.5 = at most twice a second."},
   {"key": "fieldHeuristic", "type": "boolean", "default": false, "group": "Manoeuvres and maze", "description": "2D goal-distance field over the persistent static map, see ensureField", "advanced": true},
   {"key": "fieldInflate", "type": "number", "group": "Manoeuvres and maze", "advanced": true},
   {"key": "gearSwitchPenalty", "type": "number", "default": 4, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
@@ -99,6 +100,7 @@
   {"key": "routeExpansions", "type": "number", "default": 1500, "group": "Route planning", "min": 0, "advanced": true},
   {"key": "routeFastRefresh", "type": "boolean", "default": false, "group": "Route planning", "advanced": true},
   {"key": "routeInterval", "type": "number", "default": 0.8, "group": "Route planning", "unit": "s", "min": 0, "advanced": true},
+  {"key": "planMinEvery", "type": "number", "default": 0.5, "group": "Route planning", "unit": "s", "min": 0, "advanced": true, "description": "Hard cap on the search rate: no two route searches closer than this, whatever triggered them (periodic, blocked ahead, stall). The per-frame route following is not affected. 0.5 = at most twice a second."},
   {"key": "routeLimitChaseT", "type": "number", "default": 8, "group": "Route planning", "min": 0, "advanced": true},
   {"key": "routeLimitFull", "type": "boolean", "default": true, "group": "Route planning", "advanced": true},
   {"key": "routeLimitGearSwitch", "type": "number", "default": 3, "group": "Route planning", "min": 0, "advanced": true},
@@ -201,6 +203,10 @@ function transform(input, dt, params, state, api) {
   var maxExpFull = params.maxExpansions || 4000
   var routeExp = params.routeExpansions || 1500
   var routeInterval = params.routeInterval != null ? params.routeInterval : 0.8
+  // planning rate cap (planMinEvery): no search more often than this, whatever the trigger — the strategic search
+  // and the goal field are the expensive part of the stage, the per-frame route following below is cheap.
+  var planMinEvery = params.planMinEvery != null ? params.planMinEvery : 0.5
+  if (routeInterval < planMinEvery) routeInterval = planMinEvery
   // economy (budget 'eco'): while the motion planner is fixated on a free, visible aim point the route is refreshed ecoRouteFactor (2.5) x less often
   if (params.budget === 'eco' && av.prevFix) routeInterval *= params.ecoRouteFactor || 2.5
   var lookahead = params.lookahead != null ? params.lookahead : 14
@@ -648,7 +654,13 @@ function transform(input, dt, params, state, api) {
     var gcz = Math.max(0, Math.min(H - 1, Math.floor((gzw - wz0) / cs)))
     var gcell = gcx * H + gcz
     var fieldEvery = params.fieldEvery != null ? params.fieldEvery : 0.3
-    if (gcell !== F.gcell || (F.dirty && e.t - F.t >= fieldEvery) || (F.dirtyDyn && e.t - F.t >= fieldEvery * (params.ecoFieldFactor || 3))) {
+    // Rate caps: new static knowledge rebuilds at the old fieldEvery rate (obstacle reaction), a pure goal-cell
+    // change waits fieldGoalEvery (default 0.5 s: the goal moves a 2 m cell constantly, and an uncapped rebuild
+    // there was 97 % of all builds). Between rebuilds the cached field serves the heuristic (stale <= the cap).
+    var fe = fieldEvery
+    if (gcell === F.gcell && !F.dirty && F.dirtyDyn) fe *= params.ecoFieldFactor || 3
+    else if (gcell !== F.gcell && !F.dirty && !F.dirtyDyn) fe = Math.max(fe, params.fieldGoalEvery != null ? params.fieldGoalEvery : 0.5)
+    if ((gcell !== F.gcell || F.dirty || F.dirtyDyn) && e.t - F.t >= fe) {
       F.gcell = gcell
       F.dirty = false
       F.dirtyDyn = false
@@ -1169,6 +1181,8 @@ function transform(input, dt, params, state, api) {
     return Math.sqrt(ex * ex + ez * ez) > 0.9 || dot < 0.97
   }
   function plan(maxE) {
+    // every executed search counts against the planMinEvery cap (the periodic and blocked/stall triggers check it)
+    state.lastPlanT = e.t
     ensureField()
     // maneuverMargin (m, default off): a manoeuvre is first planned with this larger margin (squeezing past a parked car at 0.2 m is a plan the local planner would refuse after the hand-back);
     // the normal margins are the fallback when no complete route exists with it.
@@ -1510,7 +1524,7 @@ function transform(input, dt, params, state, api) {
     // eco (ecoPartialFactor 2): the last plan found no route to the goal and used its whole expansion budget (goal behind a wall, searching again 0.8 s later finds the same dead end): wait longer
     var ri = routeInterval
     if (params.budget === 'eco' && state.route !== undefined && !state.route.reached && state.route.expansions >= 0.9 * routeExp) ri *= params.ecoPartialFactor || 2
-    if (state.route === undefined || e.t - state.routeT >= (params.routeFastRefresh === true && (e.speedF || 0) > 20 ? Math.max(0.3, ri * 20 / e.speedF) : ri)) {
+    if (state.route === undefined || (e.t - (state.lastPlanT || -9) >= planMinEvery && e.t - state.routeT >= (params.routeFastRefresh === true && (e.speedF || 0) > 20 ? Math.max(planMinEvery, ri * 20 / e.speedF) : ri))) {
       // wide berth (routeClearance): forward cruise route plans only
       clrField = null
       clrActive = false
@@ -1766,6 +1780,8 @@ function transform(input, dt, params, state, api) {
     }
     state.stallT = Math.abs(e.speed) < 0.15 ? (state.stallT || 0) + dt : 0
     var stallTime = params.stallTime != null ? params.stallTime : 1.2
+    // Blocked-ahead / stall replans are the reaction path: their own replanCooldown (0.6 s, itself <= twice a second)
+    // stays the only limiter — an extra planMinEvery wait here cost 12 m of the 14 m blocked-ahead lookahead at 25 m/s.
     if ((blockedAhead || state.stallT > stallTime) && e.t - (state.lastReplanT || -9) > (params.replanCooldown != null ? params.replanCooldown : 0.6)) {
       // pushing against something the costmap does not show: mark the spot ahead (in the driving direction) as occupied
       if (!blockedAhead && input.environment && input.environment.isTouchingSide) markContact(cur.g, true)
