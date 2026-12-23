@@ -287,11 +287,11 @@ export const TRANSFORM_OUTPUT_SECTION: ApiDocSection = {
     {
       name: 'color',
       signature: 'color?',
-      type: 'Vec3',
+      type: 'Vec3 | null',
       fieldLabelEn: 'Mesh color',
       fieldLabelDe: 'Farbe',
-      en: 'Tint `[r, g, b]` with channels 0–1.',
-      de: 'Färbung `[r, g, b]`, Kanäle 0–1.',
+      en: 'Tint `[r, g, b]` with channels 0–1. `null` restores the original material color (stashed on the first override).',
+      de: 'Färbung `[r, g, b]`, Kanäle 0–1. `null` stellt die ursprüngliche Materialfarbe wieder her (beim ersten Überschreiben gemerkt).',
     },
     {
       name: 'earlyExit',
@@ -648,6 +648,14 @@ export const API_RUNTIME_SECTION: ApiDocSection = {
       params: [API_PARAMS.numericValue, API_PARAMS.color, API_PARAMS.overlayName, API_PARAMS.index],
       en: 'Builder only: numeric overlay bar. `index` must be integer 1–16. Requires Visualize mode + selection.',
       de: 'Nur im Builder: Zahl als Balken anzeigen. `index` muss 1–16 sein. Braucht Visualize-Modus und Auswahl.',
+    },
+    {
+      name: 'isLineVisualizationActive',
+      signature: 'api.isLineVisualizationActive()',
+      callName: 'api.isLineVisualizationActive',
+      type: 'boolean',
+      en: 'Whether line visualization is active for this entity. Use it to skip expensive drawing calculations when hidden.',
+      de: 'Gibt an, ob Linien für diese Entity sichtbar sind. Damit lassen sich aufwendige Zeichenberechnungen auslassen.',
     },
     {
       name: 'visualizeLine',

@@ -3,6 +3,7 @@ import type {
   TransformerPipe,
   TransformerPipeBinding,
   TransformerPipeMember,
+  TransformerScheduling,
 } from '@/types/transformer'
 import type { PipeNavPathSegment } from '@/types/pipeNav'
 import type { Entity, RennWorld } from '@/types/world'
@@ -18,6 +19,10 @@ import {
   pipeScopeKeyFromPath,
   type ParamLayer,
 } from '@/utils/paramScopes'
+
+import {
+  mergeScheduling, resolveScopeScheduling, resolveTransformerScheduling, schedulingFromParams,
+} from '@/utils/transformerScheduling'
 
 export { isStackRootScopePath, pipeScopeKeyFromPath } from '@/utils/paramScopes'
 
@@ -42,6 +47,8 @@ type StageRuntimeContext = {
   layers: ParamLayer[]
   /** False when any ancestor pipe scope or the stage member is disabled. */
   effectivelyEnabled: boolean
+  scheduling: TransformerScheduling
+  frameworkScheduling?: TransformerScheduling
 }
 
 /**
@@ -56,6 +63,7 @@ export interface EntityStageRuntime {
   isStageEnabledAt(flatIndex: number): boolean
   /** Three-scope merged runtime params for a stage index, or `undefined` when unknown. */
   mergedParamsAt(flatIndex: number): Record<string, unknown> | undefined
+  schedulingAt(flatIndex: number): TransformerScheduling | undefined
   /** The named layers behind `mergedParamsAt` (lowest first), or `undefined` when unknown. */
   paramLayersAt(flatIndex: number): ParamLayer[] | undefined
   /** Layers of the stage member at `memberPath` (`[...pipeScopePath, {member, pipeId, memberIndex}]`). */
@@ -78,6 +86,8 @@ function mergeLayers(layers: ParamLayer[]): Record<string, unknown> {
 }
 
 type WalkState = {
+  world: RennWorld
+  entity: Entity
   registry: Record<string, TransformerPipe>
   worldTransformers: Record<string, TransformerConfig>
   paramLayers: ParamLayer[]
@@ -130,10 +140,13 @@ function visitMembers(
           localScopeLayer(binding, memberPath, stageConfig?.name || member.stageId, 'member'),
         ]
         state.memberLayers?.set(pipeScopeKeyFromPath(memberPath), layers)
+        const cadence = resolveScopeScheduling(state.world, state.entity, memberPath)
         state.stageContext.set(flatIndex, {
           mergedParams: mergeLayers(layers),
           layers,
           effectivelyEnabled: true,
+          scheduling: cadence.effective,
+          frameworkScheduling: cadence.framework,
         })
         state.flatEnabledStageIds.push(member.stageId)
         state.flatIndexCounter.current += 1
@@ -170,7 +183,7 @@ function walkCopyBindingStages(
   binding: TransformerPipeBinding,
   stackPath: PipeNavPathSegment[],
   worldTransformers: Record<string, TransformerConfig>,
-  state: Pick<WalkState, 'stageContext' | 'flatEnabledStageIds' | 'flatIndexCounter'>,
+  state: Pick<WalkState, 'world' | 'entity' | 'stageContext' | 'flatEnabledStageIds' | 'flatIndexCounter'>,
   scopeEffectiveEnabled: Map<string, boolean>,
 ): void {
   const scopeKey = pipeScopeKeyFromPath(stackPath)
@@ -181,10 +194,15 @@ function walkCopyBindingStages(
     if (config?.enabled === false) continue
     const flatIndex = state.flatIndexCounter.current
     const layers = [stageLayer(config), bindingLayer]
+    const explicit = mergeScheduling(state.world.transformerPipes?.[binding.pipeId]?.scheduling,
+      binding.scheduling, binding.scopeScheduling?.[scopeKey], config?.scheduling)
+    const cadence = mergeScheduling(config?.type === 'custom' ? schedulingFromParams(mergeLayers(layers)) : undefined, explicit)
     state.stageContext.set(flatIndex, {
       mergedParams: mergeLayers(layers),
       layers,
       effectivelyEnabled: true,
+      scheduling: cadence,
+      ...(Object.keys(explicit).length ? { frameworkScheduling: cadence } : {}),
     })
     state.flatEnabledStageIds.push(stageId)
     state.flatIndexCounter.current += 1
@@ -249,6 +267,8 @@ function walkEntityStageRuntime(world: RennWorld, entity: Entity): StageRuntimeW
         mergedParams: { ...(config?.params ?? {}) },
         layers: [stageLayer(config)],
         effectivelyEnabled: config?.enabled !== false,
+        scheduling: resolveTransformerScheduling(config),
+      ...(config?.scheduling && Object.keys(config.scheduling).length ? { frameworkScheduling: resolveTransformerScheduling(config) } : {}),
       })
     }
     const enabledIds = [...(entity.transformers ?? [])].filter(
@@ -267,6 +287,7 @@ function walkEntityStageRuntime(world: RennWorld, entity: Entity): StageRuntimeW
     if (!pipe) continue
 
     const walkBase: WalkState = {
+      world, entity,
       registry,
       worldTransformers,
       paramLayers: [],
@@ -305,6 +326,8 @@ function walkEntityStageRuntime(world: RennWorld, entity: Entity): StageRuntimeW
       mergedParams: { ...(config?.params ?? {}) },
       layers: [stageLayer(config)],
       effectivelyEnabled: config?.enabled !== false,
+      scheduling: resolveTransformerScheduling(config),
+      ...(config?.scheduling && Object.keys(config.scheduling).length ? { frameworkScheduling: resolveTransformerScheduling(config) } : {}),
     })
     flatEnabledStageIds.push(stageId)
   }
@@ -369,6 +392,7 @@ export function resolveEntityStageRuntime(world: RennWorld, entity: Entity): Ent
     flatRangeForScope: (path) => walk.scopeFlatRange.get(pipeScopeKeyFromPath(path)),
     isStageEnabledAt: (flatIndex) => walk.stageContext.get(flatIndex)?.effectivelyEnabled ?? true,
     mergedParamsAt: (flatIndex) => walk.stageContext.get(flatIndex)?.mergedParams,
+    schedulingAt: (flatIndex) => walk.stageContext.get(flatIndex)?.scheduling,
     paramLayersAt: (flatIndex) => walk.stageContext.get(flatIndex)?.layers,
     paramLayersForMember: (memberPath) => walk.memberLayers.get(pipeScopeKeyFromPath(memberPath)),
     syncedStageIds: () =>
@@ -382,7 +406,13 @@ export function resolveEntityStageRuntime(world: RennWorld, entity: Entity): Ent
         if (!base) continue
         const ctx = walk.stageContext.get(flatIndex)
         if (!ctx?.effectivelyEnabled) continue
-        configs.push({ ...base, params: ctx.mergedParams, enabled: base.enabled !== false })
+        const { scheduling: _localSchedule, ...baseFields } = base
+        configs.push({
+          ...baseFields,
+          params: ctx.mergedParams,
+          ...(ctx.frameworkScheduling ? { scheduling: ctx.frameworkScheduling } : {}),
+          enabled: base.enabled !== false,
+        })
       }
       return configs.length > 0 ? configs : null
     },

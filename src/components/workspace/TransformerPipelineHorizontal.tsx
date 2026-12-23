@@ -16,6 +16,8 @@ import { clampDrawerPosition, drawerPositionRelativeToHost } from '@/components/
 import ValidatedJsonTextarea from '@/components/ValidatedJsonTextarea'
 import TransformerFieldReference from '@/components/TransformerFieldReference'
 import StageParamsForm, { type StageParamContext } from '@/components/params/StageParamsForm'
+import SchedulingForm, { mergeScriptParams, stageSchedulingContext } from '@/components/params/SchedulingForm'
+import { stripSchedulingParams } from '@/utils/transformerScheduling'
 import { EntityPanelIcons } from '@/components/EntityPanelIcons'
 import { entityPanelIconButtonStyle } from '@/components/sharedStyles'
 import { theme } from '@/config/theme'
@@ -446,7 +448,7 @@ function TransformerTraceItem({
     }
   }, [configRequestToken])
   const [fieldRefOpen, setFieldRefOpen] = useState(false)
-  const [configTab, setConfigTab] = useState<'params' | 'json'>('params')
+  const [configTab, setConfigTab] = useState<'params' | 'json' | 'scheduling'>('params')
   const [isToolsExpanded, setIsToolsExpanded] = useState(true)
   const itemRef = useRef<HTMLDivElement>(null)
   const traceFontRef = useRef('10px sans-serif')
@@ -461,7 +463,7 @@ function TransformerTraceItem({
 
   const enabled = (transformer.enabled ?? true) && ancestorEnabled
   const toggleEnabledDisabled = !ancestorEnabled
-  const showSelectedChrome = Boolean(isSelected && !isDragging && transformer.type === 'custom')
+  const showSelectedChrome = Boolean(isSelected && !isDragging)
   const inputLit = Boolean(step && !step.skipped && hasNonZeroSemanticActions(step.inputBefore, step.channelsIn))
   const outputLit = Boolean(step && !step.skipped && step.outputLedActive)
 
@@ -573,7 +575,7 @@ function TransformerTraceItem({
       }}
       onDragEnd={onDragEnd}
       onClick={(e) => {
-        if (transformer.type !== 'custom' || !onSelectCode) return
+        if (!onSelectCode) return
         const target = e.target as HTMLElement
         if (target.closest('button, input, textarea, [contenteditable="true"]')) return
         onSelectCode()
@@ -949,7 +951,7 @@ function TransformerTraceItem({
               }}
             >
               <div role="tablist" style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                {(['params', 'json'] as const).map((tab) => (
+                {(['params', 'json', 'scheduling'] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
@@ -967,7 +969,7 @@ function TransformerTraceItem({
                       border: `1px solid ${configTab === tab ? theme.pipeNav.accentMuted : 'transparent'}`,
                     }}
                   >
-                    {tab === 'params' ? 'Params' : 'JSON'}
+                    {tab === 'params' ? 'Params' : tab === 'json' ? 'JSON' : 'Scheduling'}
                   </button>
                 ))}
               </div>
@@ -981,6 +983,9 @@ function TransformerTraceItem({
                   />
                 </div>
               ) : null}
+              {configTab === 'scheduling' ? <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+                <SchedulingForm context={paramContext?.scheduling ?? stageSchedulingContext(transformer, onUpdate)} />
+              </div> : null}
               {configTab === 'json' && transformer.type === 'custom' ? (
                 <p style={{ margin: 0, fontSize: 11, color: theme.text.muted, lineHeight: 1.4, flexShrink: 0 }}>
                   Edit TypeScript in the code editor. This JSON is name, priority, params, and enabled only.
@@ -1005,9 +1010,9 @@ function TransformerTraceItem({
                   }}
                 >
                   <ValidatedJsonTextarea
-                    value={JSON.stringify(transformerConfigForConfigureDrawer(transformer), null, 2)}
+                    value={JSON.stringify(transformerConfigForConfigureDrawer({ ...transformer, scheduling: undefined, params: stripSchedulingParams(transformer.params) }), null, 2)}
                     onApply={(updated) => {
-                      onUpdate(mergeConfigureDrawerApply(transformer, updated as TransformerConfig))
+                      onUpdate(mergeConfigureDrawerApply(transformer, { ...(updated as TransformerConfig), scheduling: transformer.scheduling, params: mergeScriptParams(transformer.params, (updated as TransformerConfig).params ?? {}) }))
                       setConfigOpen(false)
                       setFieldRefOpen(false)
                     }}

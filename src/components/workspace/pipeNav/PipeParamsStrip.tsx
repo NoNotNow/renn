@@ -4,6 +4,8 @@ import type { PipeNavPathSegment } from '@/types/pipeNav'
 import { resolveInheritedScopeParams, resolveLocalScopeParams } from '@/utils/paramScopes'
 import { resolvePipeParamSchema } from '@/params/resolveParamSchema'
 import ParamForm from '@/components/params/ParamForm'
+import { mergeScriptParams, SCHEDULING_KEYS } from '@/components/params/SchedulingForm'
+import { stripSchedulingParams } from '@/utils/transformerScheduling'
 
 export interface PipeParamsStripProps {
   pipe: TransformerPipe
@@ -41,16 +43,16 @@ export default function PipeParamsStrip({
 
   return (
     <ParamForm
-      defs={defs}
-      values={values}
-      inheritedValues={inherited}
+      defs={defs.filter(d => !SCHEDULING_KEYS.some(k => k === d.key))}
+      values={stripSchedulingParams(values)}
+      inheritedValues={stripSchedulingParams(inherited)}
       layout={layout}
       allowAdd={allowAdd}
       jsonOpenByDefault={jsonOpenByDefault}
       jsonHint="Pipe params (JSON) for this entity."
       testId="pipe-params-form"
-      onChange={readOnly ? undefined : onParamChange}
-      onReplace={readOnly ? undefined : onParamsReplace}
+      onChange={readOnly || !onParamChange ? undefined : (key, value) => { if (!SCHEDULING_KEYS.some(k => k === key)) onParamChange(key, value) }}
+      onReplace={readOnly || !onParamsReplace ? undefined : (next) => onParamsReplace(mergeScriptParams(values, next))}
     />
   )
 }

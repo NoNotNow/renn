@@ -18,7 +18,7 @@ import type { RenderItem } from '@/runtime/renderItem'
  */
 export interface SimulationFramePort {
   setRawInputGetter(getter: () => RawInput | null): void
-  executeTransformers(dt: number, wind?: Vec3): void
+  executeTransformers(dt: number, wind?: Vec3, frameIndex?: number): void
   syncFromPhysics(): void
   applyInterpolatedVisualPoses(alpha: number): void
   applyDistanceCulling(camPos: THREE.Vector3, settings: DistanceCullingSettings): void
@@ -27,6 +27,8 @@ export interface SimulationFramePort {
   getPosition(id: string): Vec3 | null
   getForwardVectorInto(id: string, out: Vec3): boolean
   getCar2WheelAngle(id: string): number | null
+  /** Max edge of the entity's world-space AABB in metres (0 when unknown) — HUD rear-view placement. */
+  getWorldSize(id: string): number
 }
 
 /** World-position lookup for selection pivot / gizmo centroid. */

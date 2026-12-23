@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { RennWorld } from '@/types/world'
 import { prepareWorldForLogicVerification } from '@/agent/prepareWorldForLogicVerification'
+import { resolveStageCodeReferencesForVerification } from '@/agent/stageCodeReferenceVerification'
 import { assertAgentDevExampleWorldId } from '@/agent/agentDevExampleWorlds'
 import { loadWorldFolderAssets } from '@/agent/loadWorldFolderAssets'
 
@@ -32,7 +33,9 @@ export async function loadAgentExampleWorldFromDisk(
   const worldPath = path.join(folderPath, 'world.json')
   const raw = await fs.readFile(worldPath, 'utf8')
   const worldJson: unknown = JSON.parse(raw)
-  const world = prepareWorldForLogicVerification(worldJson, { inPlace: true })
+  const world = resolveStageCodeReferencesForVerification(
+    prepareWorldForLogicVerification(worldJson, { inPlace: true }),
+  )
   const assets = await loadWorldFolderAssets(world, folderPath)
   return { exampleWorldId, folderPath, world, assets }
 }

@@ -14,14 +14,18 @@
  */
 
 import * as THREE from 'three'
-import { initRapier, createPhysicsWorld, PhysicsWorld } from '@/physics/rapierPhysics'
+import { initRapier, createPhysicsWorld, PhysicsWorld, rapierReady } from '@/physics/rapierPhysics'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { createTransformerChain } from '@/transformers/transformerRegistry'
+import { TransformerChain } from '@/transformers/transformer'
+import { CustomCodeTransformer } from '@/transformers/customCodeTransformer'
+import { CarTransformer2 } from '@/transformers/presets/car2Transformer'
 import { resolveMergedTransformerConfigsForEntitySync } from '@/utils/pipeStageResolve'
 import { migrateEntityTransformersToRegistry, migrateCustomTransformerNames } from '@/scripts/migrateWorld'
+import { DEFAULT_GRAVITY } from '@/types/world'
 import type { RennWorld, Entity } from '@/types/world'
 import type { LoadedEntity } from '@/loader/loadWorld'
-import type { RawInput, RawKeyboardState } from '@/types/transformer'
+import type { RawInput, RawKeyboardState, Transformer, TransformerConfig } from '@/types/transformer'
 import { createMeshForShape } from './three'
 
 export const DEFAULT_DT = 1 / 60
@@ -75,6 +79,7 @@ export class WorldSimulator {
   private readonly physicsWorld: PhysicsWorld
   private readonly registry: RenderItemRegistry
   private currentKeys: Partial<RawKeyboardState> = {}
+  private renderFrameIndex = 0
   private readonly entities: LoadedEntity[]
   private readonly wind: [number, number, number] | undefined
 
@@ -91,67 +96,42 @@ export class WorldSimulator {
   }
 
   /**
-   * Build a simulator from a RennWorld definition.
-   * Rapier is initialised once globally; subsequent calls are no-ops.
-   *
-   * @param world  Parsed RennWorld (from JSON import or inline).
-   * @param warmupFrames  Frames to advance before returning so transformer chains
-   *                      finish their async init. Default 15 (~250 ms at 60 fps).
+   * Prep a raw document for simulation: migrate legacy transformer formats to the registry format (test worlds
+   * (JSON) with inline TransformerConfig objects work transparently) and build the loaded entities.
    */
-  static async create(world: RennWorld, warmupFrames = 15): Promise<WorldSimulator> {
-    await initRapier()
-
-    // Migrate legacy embedded-transformer format to the registry format.
-    // This allows test worlds (JSON) with inline TransformerConfig objects to work transparently.
+  private static prepare(world: RennWorld): LoadedEntity[] {
     migrateCustomTransformerNames(world)
     migrateEntityTransformersToRegistry(world)
+    return buildLoadedEntities(world)
+  }
 
-    const entities = buildLoadedEntities(world)
-    const physicsWorld = await createPhysicsWorld(world, entities)
+  /** Resolved transformer configs of an entity (merged pipe stages, else its raw registry entries); undefined when it declares none. */
+  private static resolvedConfigs(world: RennWorld, entity: Entity): TransformerConfig[] | undefined {
+    if (!entity.transformers || entity.transformers.length === 0) return undefined
+    return (
+      resolveMergedTransformerConfigsForEntitySync(world, entity.id) ??
+      entity.transformers
+        .map((id) => world.transformers?.[id])
+        .filter((c): c is TransformerConfig => c != null)
+    )
+  }
 
-    const currentKeys: Partial<RawKeyboardState> = {}
-    const rawInputGetter = (): RawInput => buildRawInput(currentKeys)
-
-    const registry = RenderItemRegistry.create(entities, physicsWorld, rawInputGetter, undefined, world.transformers)
-
-    // Eagerly build transformer chains for entities that declare them so tests
-    // don't need to wait for the async fire-and-forget inside RenderItemRegistry.
-    for (const { entity } of entities) {
-      if (entity.transformers && entity.transformers.length > 0) {
-        const configs =
-          resolveMergedTransformerConfigsForEntitySync(world, entity.id) ??
-          entity.transformers
-            .map((id) => world.transformers?.[id])
-            .filter((c): c is NonNullable<typeof c> => c != null)
-        const chain = await createTransformerChain(
-          configs,
-          rawInputGetter,
-          entity,
-          // other entities' poses for `follow`-style goal sources (the real runtime provides the same)
-          (id) => {
-            const cached = physicsWorld.getCachedTransform(id)
-            // static bodies are not in the physics cache and headless meshes sit at the origin: use the document pose
-            const doc = world.entities.find((e) => e.id === id)
-            const position = cached ? ([cached.position.x, cached.position.y, cached.position.z] as [number, number, number]) : doc?.position
-            if (!position) return null
-            return { position: [position[0], position[1], position[2]], rotation: doc?.rotation ?? [0, 0, 0] }
-          },
-        )
-        const item = registry.get(entity.id)
-        if (item && chain) {
-          item.transformerChain = chain
-        }
-      }
-    }
-
-    registry.setRawInputGetter(rawInputGetter)
-
+  /**
+   * Shared tail of `create`/`createSync`: the instance, the wind field and the input-getter wiring — the registry
+   * and every transformer must read the SAME mutable currentKeys the instance's setInput/clearInput replace (the
+   * getter captured at registry construction reads the original scope, so it is re-pointed at sim.currentKeys).
+   */
+  private static assemble(
+    world: RennWorld,
+    physicsWorld: PhysicsWorld,
+    registry: RenderItemRegistry,
+    entities: LoadedEntity[],
+    currentKeys: Partial<RawKeyboardState>,
+    warmupFrames: number,
+  ): WorldSimulator {
     const wind = world.world.wind as [number, number, number] | undefined
     const sim = new WorldSimulator(physicsWorld, registry, entities, wind)
-    // currentKeys lives in the outer scope; wire it through the instance so
-    // setInput updates the same reference the getter captures.
     sim.currentKeys = currentKeys
-    // Replace the getter reference so it always reads from sim.currentKeys.
     const simInputGetter = (): RawInput => buildRawInput(sim.currentKeys)
     registry.setRawInputGetter(simInputGetter)
     for (const { entity } of entities) {
@@ -165,12 +145,100 @@ export class WorldSimulator {
         })
       }
     }
-
     if (warmupFrames > 0) {
       sim.runFrames(warmupFrames)
     }
-
     return sim
+  }
+
+  /**
+   * Build a simulator from a RennWorld definition.
+   * Rapier is initialised once globally; subsequent calls are no-ops.
+   *
+   * @param world  Parsed RennWorld (from JSON import or inline).
+   * @param warmupFrames  Frames to advance before returning so transformer chains
+   *                      finish their async init. Default 15 (~250 ms at 60 fps).
+   */
+  static async create(world: RennWorld, warmupFrames = 15): Promise<WorldSimulator> {
+    await initRapier()
+    const entities = WorldSimulator.prepare(world)
+    const physicsWorld = await createPhysicsWorld(world, entities)
+
+    const currentKeys: Partial<RawKeyboardState> = {}
+    const rawInputGetter = (): RawInput => buildRawInput(currentKeys)
+
+    const registry = RenderItemRegistry.create(entities, physicsWorld, rawInputGetter, undefined, world.transformers)
+
+    // Eagerly build transformer chains for entities that declare them so tests
+    // don't need to wait for the async fire-and-forget inside RenderItemRegistry.
+    for (const { entity } of entities) {
+      const configs = WorldSimulator.resolvedConfigs(world, entity)
+      if (!configs) continue
+      const chain = await createTransformerChain(
+        configs,
+        rawInputGetter,
+        entity,
+        // other entities' poses for `follow`-style goal sources (the real runtime provides the same)
+        (id) => {
+          const cached = physicsWorld.getCachedTransform(id)
+          // static bodies are not in the physics cache and headless meshes sit at the origin: use the document pose
+          const doc = world.entities.find((e) => e.id === id)
+          const position = cached ? ([cached.position.x, cached.position.y, cached.position.z] as [number, number, number]) : doc?.position
+          if (!position) return null
+          return { position: [position[0], position[1], position[2]], rotation: doc?.rotation ?? [0, 0, 0] }
+        },
+      )
+      const item = registry.get(entity.id)
+      if (item && chain) {
+        item.transformerChain = chain
+      }
+    }
+
+    return WorldSimulator.assemble(world, physicsWorld, registry, entities, currentKeys, warmupFrames)
+  }
+
+  /**
+   * Synchronous twin of `create` for an ALREADY-INITIALIZED engine (throws while Rapier is cold - see rapierReady()).
+   * Every await of `create` is a no-op once `initRapier()` has completed: the physics world construction is plain
+   * synchronous code, and the transformer factories of the policy worlds (`custom` stage code, `car2` actuator) are
+   * synchronous too, so this builds the same simulator without awaiting. Used by the crux chain acceptance gate, which
+   * must run inside the synchronous chain enumeration. No warmup frames (the policy episodes create their worlds with
+   * warmupFrames = 0 as well).
+   */
+  static createSync(world: RennWorld): WorldSimulator {
+    if (!rapierReady()) throw new Error('WorldSimulator.createSync: Rapier is not initialized - await initRapier() first')
+    const entities = WorldSimulator.prepare(world)
+    const physicsWorld = new PhysicsWorld(world.world.gravity ?? DEFAULT_GRAVITY, world.world.sleeping)
+    for (const { entity, mesh } of entities) {
+      physicsWorld.addEntity(entity, mesh, world.scripts)
+    }
+    const currentKeys: Partial<RawKeyboardState> = {}
+    const rawInputGetter = (): RawInput => buildRawInput(currentKeys)
+    const registry = RenderItemRegistry.create(entities, physicsWorld, rawInputGetter, undefined, world.transformers)
+    for (const { entity } of entities) {
+      const configs = WorldSimulator.resolvedConfigs(world, entity)
+      if (!configs) continue
+      // the sync factories of the transformer types a policy world uses; anything else is not built sync on purpose
+      const chain = new TransformerChain()
+      for (const [i, config] of configs.entries()) {
+        const transformer: Transformer | null =
+          config.type === 'custom'
+            ? new CustomCodeTransformer(config)
+            : config.type === 'car2'
+              ? new CarTransformer2(config.priority ?? 10, config.params ?? {})
+              : null
+        if (!transformer) throw new Error(`WorldSimulator.createSync: transformer type '${config.type}' has no synchronous factory`)
+        transformer.enabled = config.enabled ?? true
+        transformer.configStackIndex = i
+        if (entity.id) transformer.runtimeEntityId = entity.id
+        chain.add(transformer)
+      }
+      const item = registry.get(entity.id)
+      if (item) {
+        item.transformerChain = chain
+      }
+    }
+    return WorldSimulator.assemble(world, physicsWorld, registry, entities, currentKeys, 0)
   }
 
   // ---------------------------------------------------------------------------
@@ -200,7 +268,15 @@ export class WorldSimulator {
    */
   runFrames(count: number, dt = DEFAULT_DT): void {
     for (let i = 0; i < count; i++) {
-      this.registry.executeTransformers(dt, this.wind)
+      this.runFrameSteps(1, dt)
+    }
+  }
+
+  /** Advance one render frame containing zero or more fixed physics steps. */
+  runFrameSteps(steps: number, dt = DEFAULT_DT): void {
+    const frameIndex = ++this.renderFrameIndex
+    for (let i = 0; i < steps; i++) {
+      this.registry.executeTransformers(dt, this.wind, frameIndex)
       this.physicsWorld.step(dt)
       this.registry.syncFromPhysics()
     }
@@ -222,7 +298,7 @@ export class WorldSimulator {
     const timings: FramePhaseTiming[] = []
     for (let i = 0; i < count; i++) {
       const t0 = performance.now()
-      this.registry.executeTransformers(dt, this.wind)
+      this.registry.executeTransformers(dt, this.wind, ++this.renderFrameIndex)
       const t1 = performance.now()
       this.physicsWorld.step(dt)
       const t2 = performance.now()
@@ -271,6 +347,11 @@ export class WorldSimulator {
       return { x: r.x, y: r.y, z: r.z, w: r.w }
     }
     return { x: 0, y: 0, z: 0, w: 1 }
+  }
+
+  /** Entity ids with a narrow-phase contact to this entity's collider (contact state from the last physics step). */
+  getTouchingEntityIds(entityId: string): string[] {
+    return this.physicsWorld.getTouchingEntityIds(entityId)
   }
 
   /**

@@ -86,7 +86,7 @@ export interface UseTextureMakerSessionResult {
   handleClose: () => void
   handleUndo: () => void
   handleRedo: () => void
-  handleTexturePaintStrokeEnd: (payload: TexturePaintStrokePayload) => Promise<void>
+  handleTexturePaintStrokeEnd: (payload: TexturePaintStrokePayload) => Promise<string>
   handleTextureMakerSelectLayer: (layerId: string) => void
   handleTextureMakerPatchLayer: (
     layerId: string,
@@ -638,7 +638,7 @@ export function useTextureMakerSession({
             )
             if (entity) void sceneViewRef.current?.updateEntityMaterial(payload.entityId, entity)
           })
-          return
+          return payload.mapAssetId
         }
       }
 
@@ -666,6 +666,7 @@ export function useTextureMakerSession({
         )
         if (entity) void sceneViewRef.current?.updateEntityMaterial(payload.entityId, entity)
       })
+      return writeAssetId
     },
     [updateAssets, updateWorld, bumpTextureStudio, worldAssetsRef, sceneViewRef],
   )

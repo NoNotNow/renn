@@ -12,6 +12,7 @@ const INTENT_KINDS: PipeNavEditIntent['kind'][] = [
   'renamePipe',
   'togglePipeEnabled',
   'editPipeParams',
+  'editPipeScheduling',
   'decouplePipeBinding',
   'treeDelete',
   'treeInsert',
@@ -588,6 +589,19 @@ describe('resolvePipeNavEdit', () => {
       const binding = result!.world.entities[0]?.transformerPipeStack?.[0]
       expect(binding?.params).toBeUndefined()
       expect(Object.values(binding?.scopeParams ?? {})).toContainEqual({ speed: 9 })
+      expect(result!.syncEntityIds).toEqual(['e1'])
+    })
+
+    it('editPipeScheduling edits the addressed runtime scope independently of params', () => {
+      const ctx = makeCtx({ world: nestedPipeWorld() })
+      const scopePath = [
+        { kind: 'stack' as const, index: 0 },
+        { kind: 'member' as const, pipeId: 'outer', memberIndex: 1 },
+      ]
+      const result = resolvePipeNavEdit({ kind: 'editPipeScheduling', scopePath, scheduling: { tickEveryFrame: 3 } }, ctx)
+      const binding = result!.world.entities[0]?.transformerPipeStack?.[0]
+      expect(binding?.params).toBeUndefined()
+      expect(Object.values(binding?.scopeScheduling ?? {})).toContainEqual({ tickEveryFrame: 3 })
       expect(result!.syncEntityIds).toEqual(['e1'])
     })
 

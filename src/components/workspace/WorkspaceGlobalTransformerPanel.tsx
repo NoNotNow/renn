@@ -1,4 +1,5 @@
 import StageParamsForm from '@/components/params/StageParamsForm'
+import SchedulingForm, { stageSchedulingContext } from '@/components/params/SchedulingForm'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PresetTransformerType, TransformerDef } from '@/types/transformer'
 import TransformerTemplateDialog from '@/components/TransformerTemplateDialog'
@@ -286,6 +287,10 @@ export default function WorkspaceGlobalTransformerPanel({
           : null}
         </div>
       )}
+
+      <details style={{ color: theme.text.secondary, marginBottom: 8 }}><summary style={{ cursor: 'pointer' }}>Scheduling</summary>
+        <SchedulingForm context={stageSchedulingContext(def, onDefChange)} />
+      </details>
 
       <div
         ref={codeColumnRef}

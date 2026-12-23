@@ -5,6 +5,8 @@ import TransformerFieldReference from './TransformerFieldReference'
 import TransformerTemplateDialog from './TransformerTemplateDialog'
 import ValidatedJsonTextarea from './ValidatedJsonTextarea'
 import StageParamsForm from './params/StageParamsForm'
+import SchedulingForm, { mergeScriptParams, stageSchedulingContext } from './params/SchedulingForm'
+import { stripSchedulingParams } from '@/utils/transformerScheduling'
 import TransformerCustomCodeEditor from './TransformerCustomCodeEditor'
 import { fieldLabelStyle, entityPanelIconButtonStyle, removeButtonStyle, removeButtonStyleDisabled } from './sharedStyles'
 import { theme } from '@/config/theme'
@@ -633,6 +635,13 @@ export default function TransformerEditor({
                       Apply code
                     </button>
                   </div>
+                  <details style={COLLAPSIBLE_TRACE_DETAILS_STYLE}>
+                    <summary style={traceSummaryRowStyle}>Scheduling</summary>
+                    <SchedulingForm context={stageSchedulingContext(transformer, disabled ? undefined : (next) => {
+                      pushUndo()
+                      onChange?.(syncPriorities(list.map((t, i) => i === index ? next : t)))
+                    })} />
+                  </details>
                   <div style={{ ...fieldLabelStyle, marginTop: 12 }}>Params</div>
                   <StageParamsForm
                     stage={transformer}
@@ -674,6 +683,13 @@ export default function TransformerEditor({
                       />
                     </details>
                   ) : null}
+                  <details style={COLLAPSIBLE_TRACE_DETAILS_STYLE}>
+                    <summary style={traceSummaryRowStyle}>Scheduling</summary>
+                    <SchedulingForm context={stageSchedulingContext(transformer, disabled ? undefined : (next) => {
+                      pushUndo()
+                      onChange?.(sortAndSyncPriorities(list.map((t, i) => i === index ? next : t)))
+                    })} />
+                  </details>
                   <details style={COLLAPSIBLE_TRACE_DETAILS_STYLE} open>
                     <summary
                       title="JSON config for this transformer. Use the field reference panel when available; Apply commits valid JSON."
@@ -686,10 +702,10 @@ export default function TransformerEditor({
                       Configuration · {transformer.type}
                     </summary>
                     <ValidatedJsonTextarea
-                      value={JSON.stringify(transformer, null, 2)}
+                      value={JSON.stringify({ ...transformer, scheduling: undefined, params: stripSchedulingParams(transformer.params) }, null, 2)}
                       onApply={(updated) => {
                         const next = list.map((t, i) =>
-                          i === index ? (updated as TransformerConfig) : t
+                          i === index ? { ...(updated as TransformerConfig), scheduling: transformer.scheduling, params: mergeScriptParams(transformer.params, (updated as TransformerConfig).params ?? {}) } : t
                         )
                         onChange?.(sortAndSyncPriorities(next))
                       }}

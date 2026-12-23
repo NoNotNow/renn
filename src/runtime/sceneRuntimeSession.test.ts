@@ -111,6 +111,7 @@ function createMinimalHandleBag(): import('./sceneRuntimeSession').SceneRuntimeH
     showGameHudRef: mk(false),
     hudPatchBridgeRef: mk(() => {}),
     lastHudDriveRef: mk(null),
+    rearViewCameraRef: mk(null),
     skyDomeRef: mk(null),
     coordinateOverlayDisplayVidRef: mk(null),
   }

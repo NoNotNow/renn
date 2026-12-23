@@ -3,12 +3,13 @@
  * Write the parkour course driven by the nested AV stack to public/exampleWorlds/ (File → Example Worlds).
  * Source of truth: buildAvShowcaseWorld(buildSelfDrivingParkourWorld()) + public/global/transformers/av-stack/*.js
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { invalidateAgentDevExampleWorldIdCache } from '../../src/agent/agentDevExampleWorlds'
 import { buildAvShowcaseWorld } from '../../src/test/fixtures/avStackWorld'
 import { buildSelfDrivingParkourWorld } from '../../src/test/fixtures/selfDrivingCarWorld'
+import { writeExampleWorldJson } from './exampleWorldWrite'
 
 const EXAMPLE_WORLD_ID = 'self_drive_av'
 
@@ -31,6 +32,6 @@ world.world = {
 }
 
 mkdirSync(outDir, { recursive: true })
-writeFileSync(outPath, JSON.stringify(world, null, 2) + '\n')
+writeExampleWorldJson(outPath, world)
 invalidateAgentDevExampleWorldIdCache()
 console.log(JSON.stringify({ ok: true, exampleWorldId: EXAMPLE_WORLD_ID, path: outPath }, null, 2))

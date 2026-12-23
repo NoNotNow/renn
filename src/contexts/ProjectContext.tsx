@@ -23,6 +23,11 @@ import { useEntityWorkHistory } from '@/hooks/useEntityWorkHistory'
 import { useModelPresets } from '@/hooks/useModelPresets'
 import { buildWorldToSave } from './getWorldToSave'
 import {
+  getShippedStageCodeIndex,
+  resolveShippedStageCodeReferences,
+} from '@/globalPipeline/browserStageCodeIndex'
+import { applyStageCodeReferences } from '@/globalPipeline/stageCodeReference'
+import {
   getLastProjectId,
   setLastProjectId,
   clearLastProjectId,
@@ -216,8 +221,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const loadProject = useCallback(async (id: string, options?: { silent?: boolean }): Promise<boolean> => {
     try {
       uiLogger.select('Builder', 'Open project', { projectId: id })
-      const { world: w, assets: loadedAssets, entityWorkHistory: loadedHistory } =
+      const { world: rawWorld, assets: loadedAssets, entityWorkHistory: loadedHistory } =
         await persistence.loadProject(id)
+      // Reader tolerance: worlds saved with stage code references resolve against the shipped library
+      // (embedded stage code — all legacy saves — loads unchanged, without a library fetch).
+      const w = await resolveShippedStageCodeReferences(rawWorld)
       // Get project meta inline instead of depending on projects array
       const allProjects = await persistence.listProjects()
       const projectMeta = allProjects.find((p) => p.id === id)
@@ -250,7 +258,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('Failed to open project:', err)
       if (!options?.silent) {
-        alert('Failed to open project')
+        alert(`Failed to open project: ${err instanceof Error ? err.message : String(err)}`)
       }
       return false
     }
@@ -328,6 +336,15 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     [cameraStateRef],
   )
 
+  /**
+   * World to persist, with stage code that byte-matches a shipped library entry stored as a reference
+   * (custom / modified stage code still embeds in full; loaders accept both forms).
+   */
+  const getWorldToSaveCompact = useCallback(async (): Promise<RennWorld> => {
+    const index = await getShippedStageCodeIndex()
+    return applyStageCodeReferences(getWorldToSave(), index)
+  }, [getWorldToSave])
+
   const saveProject = useCallback(async (): Promise<boolean> => {
     try {
       const id = currentProject.id ?? `proj_${Date.now()}`
@@ -345,7 +362,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
       uiLogger.click('Builder', 'Save project', { projectId: id, projectName: name })
       await persistence.saveProject(id, name, {
-        world: getWorldToSave(),
+        world: await getWorldToSaveCompact(),
         assets,
         entityWorkHistory: entityWorkHistoryRef.current,
       })
@@ -372,7 +389,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       alert('Failed to save project')
       return false
     }
-  }, [currentProject, assets, refreshProjects, getWorldToSave, entityWorkHistoryRef])
+  }, [currentProject, assets, refreshProjects, getWorldToSaveCompact, entityWorkHistoryRef])
 
   const saveToProject = useCallback(async (id: string): Promise<boolean> => {
     try {
@@ -381,7 +398,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       const name = meta?.name ?? `Project ${id}`
       uiLogger.click('Builder', 'Save to existing project', { projectId: id, projectName: name })
       await persistence.saveProject(id, name, {
-        world: getWorldToSave(),
+        world: await getWorldToSaveCompact(),
         assets,
         entityWorkHistory: entityWorkHistoryRef.current,
       })
@@ -394,14 +411,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       alert('Failed to save to project')
       return false
     }
-  }, [assets, refreshProjects, getWorldToSave, entityWorkHistoryRef])
+  }, [assets, refreshProjects, getWorldToSaveCompact, entityWorkHistoryRef])
 
   const saveProjectAs = useCallback(async (name: string): Promise<boolean> => {
     try {
       const id = `proj_${Date.now()}`
       uiLogger.click('Builder', 'Save as new project', { projectId: id, projectName: name })
       await persistence.saveProject(id, name, {
-        world: getWorldToSave(),
+        world: await getWorldToSaveCompact(),
         assets,
         entityWorkHistory: entityWorkHistoryRef.current,
       })
@@ -419,7 +436,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       alert('Failed to save project')
       return false
     }
-  }, [assets, refreshProjects, getWorldToSave, entityWorkHistoryRef])
+  }, [assets, refreshProjects, getWorldToSaveCompact, entityWorkHistoryRef])
 
   const deleteProject = useCallback(async (id: string) => {
     if (!confirm('Delete this project?')) return

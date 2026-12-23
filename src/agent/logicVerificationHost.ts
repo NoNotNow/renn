@@ -13,6 +13,7 @@ import type { RennWorld, Entity, Rotation, Vec3 } from '@/types/world'
 import { loadWorld, type LoadedEntity } from '@/loader/loadWorld'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { prepareWorldForLogicVerification } from '@/agent/prepareWorldForLogicVerification'
+import { DEFAULT_LOGIC_VERIFICATION_DT } from '@/agent/logicVerificationDefaults'
 import type { RawInput, RawKeyboardState } from '@/types/transformer'
 import {
   AgentObservationSession,
@@ -27,7 +28,7 @@ import {
 } from '@/agent/applyLogicVerificationWorldPatch'
 import { resolveMergedTransformerConfigsForEntitySync } from '@/utils/pipeStageResolve'
 
-export const DEFAULT_LOGIC_VERIFICATION_DT = 1 / 60
+export { DEFAULT_LOGIC_VERIFICATION_DT }
 
 const EMPTY_KEYS: RawKeyboardState = {
   w: false,

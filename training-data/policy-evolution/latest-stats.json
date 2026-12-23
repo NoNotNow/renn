@@ -1,0 +1,101 @@
+{
+ "schema": "renn.policy-evolution.latest-stats/1",
+ "source": "training-data/policy-evolution/v3cruxnose.json",
+ "policy": "v3",
+ "kinds": [
+  "crux"
+ ],
+ "speedCap": 10,
+ "gen": 6000,
+ "updatedAt": "2026-10-13T19:36:48.417Z",
+ "elapsedSec": 2038,
+ "islands": {
+  "centers": [
+   0.944,
+   0.944,
+   0.944
+  ],
+  "ages": [
+   2175,
+   25,
+   0
+  ],
+  "stagns": [
+   1,
+   0,
+   0
+  ],
+  "boosts": [
+   1,
+   1,
+   1
+  ],
+  "globalStagn": 1,
+  "globalBoost": 1,
+  "focus": {
+   "set": [
+    0
+   ],
+   "epochs": 0,
+   "sinceGen": 6000,
+   "max": 4
+  }
+ },
+ "stage": {
+  "share": 0,
+  "ema": 0
+ },
+ "epoch": {
+  "gen": 6000,
+  "scores": [
+   0.9362293295363926,
+   0.9362293409435327,
+   0.9357840624380154
+  ],
+  "bestIsland": 1,
+  "replaced": 2,
+  "by": "crossover",
+  "train": {
+   "fitness": 0.9376251381654067,
+   "finished": 58,
+   "total": 58,
+   "worst3": [
+    0.9376251381654067,
+    0.9381942346877804,
+    0.939997307387915
+   ]
+  },
+  "holdout": {
+   "fitness": 0.8514249450378513,
+   "finished": 27,
+   "total": 28
+  },
+  "perKind": [
+   {
+    "kind": "crux",
+    "chains": 28,
+    "finished": 27,
+    "finishRate": 0.9642857142857143,
+    "setups": 5,
+    "setupsAllFinished": 4,
+    "allFinishedShare": 0.8,
+    "offcourse": 0,
+    "crashes": 1,
+    "reverseShare": 0,
+    "maxReverseM": 0,
+    "reversedEpisodes": 0
+   }
+  ]
+ },
+ "best": {
+  "gen": 3575,
+  "train": 0.938194255719633,
+  "holdout": 0.8762614723388671,
+  "worst3": [
+   0.938194255719633,
+   0.9383181293370026,
+   0.939997330174071
+  ]
+ },
+ "why": "every 20 gens"
+}

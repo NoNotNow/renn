@@ -30,9 +30,9 @@ function transform(input, dt, params, state, api) {
   // av-ego's preset table (params.preset) under this stage's own params (binding / scope / stage params win); cached while both are the same objects
   if (av && (av.preset || av.profile)) params = state.pmP === params && state.pmB === av.preset && state.pmO === av.profile ? state.pm : ((state.pmP = params), (state.pmB = av.preset), (state.pmO = av.profile), (state.pm = Object.assign({}, av.preset, params, av.profile)))
   if (!av || !av.plan || !av.ego) return {}
-  // manual keyboard override (av-ego av.manual): yield, the keys steer; reset the filters so the autopilot resumes from the current state
-  if (av.manual) {
-    state.steer = 0
+  // Yield steering and reset the filter. Neural handover retains the net's last command.
+  if (av.manual || (av.neural && av.neural.on)) {
+    state.steer = av.manual ? 0 : input.actions.steering_angle || 0
     state.kf = undefined
     return {}
   }
@@ -81,7 +81,7 @@ function transform(input, dt, params, state, api) {
   // car2 treats exactly 0 as "no steering command" (wheel re-centres on its own)
   input.actions.steering_angle = Math.abs(steer) < 1e-4 ? 0 : steer
   av.cmdSteer = steer
-  api.watch('av.latk', Math.round(state.kf * 1e4) / 1e4 + ' m' + Math.round(e.kappa * 1e4) / 1e4 + ' s' + Math.round(steer * 1e3) / 1e3)
+  if (!api.isWatchActive || api.isWatchActive('av.latk')) api.watch('av.latk', Math.round(state.kf * 1e4) / 1e4 + ' m' + Math.round(e.kappa * 1e4) / 1e4 + ' s' + Math.round(steer * 1e3) / 1e3)
   if (params.debugDraw !== false) {
     // white: commanded steering direction from the nose (4 m chord)
     var th = steer * kps * 4

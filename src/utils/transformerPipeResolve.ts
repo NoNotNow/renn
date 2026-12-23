@@ -5,6 +5,7 @@ import type {
   TransformerPipeMember,
 } from '@/types/transformer'
 import type { Entity } from '@/types/world'
+import { remapBindingStackIndex } from '@/utils/schedulingScopeRemap'
 
 const LEGACY_ENTITY_PIPE_KEY = 'transformerPipe'
 
@@ -28,7 +29,7 @@ export function entityWithLegacyTransformerPipe(entity: Entity, pipeId: string):
 export function pipeStackBindingFields(
   stack: TransformerPipeBinding[],
 ): Pick<Entity, 'transformerPipeStack'> {
-  return { transformerPipeStack: stack.length > 0 ? stack : undefined }
+  return { transformerPipeStack: stack.length > 0 ? stack.map(remapBindingStackIndex) : undefined }
 }
 
 /** Entity copy with the given stack and legacy single-pipe link removed. */

@@ -4,6 +4,7 @@
 
 import type { RennWorld } from '@/types/world'
 import { rehydrateImportedAssetBlob } from '@/utils/rehydrateImportedAssetBlob'
+import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
 
 export type LoadedExampleWorldFromPublic = {
   exampleWorldId: string
@@ -64,7 +65,10 @@ export async function loadExampleWorldFromPublicBase(
   if (!worldRes.ok) {
     throw new Error(`Example world not found: ${trimmed}`)
   }
-  const world = (await worldRes.json()) as RennWorld
+  const rawWorld = (await worldRes.json()) as RennWorld
+  // Reader tolerance: example worlds saved with stage code references resolve against the shipped library
+  // (legacy worlds with embedded stage code load unchanged, without a library fetch).
+  const world = await resolveShippedStageCodeReferences(rawWorld)
   const assets = await loadExampleWorldAssetsFromPublicRoot(assetRoot, world)
   return { exampleWorldId: trimmed, world, assets }
 }

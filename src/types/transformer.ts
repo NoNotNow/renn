@@ -43,11 +43,29 @@ export interface RawWheelState {
 export interface RawInput {
   keys: RawKeyboardState
   wheel: RawWheelState
+  /** Held state from the HUD steering-wheel touch strip (drag steering / throttle). */
+  touch?: RawDriveTouchState
 }
 
-/** True if any tracked key in {@link RawKeyboardState} is down. Used to wake sleeping drive bodies before transformer pass. */
+/**
+ * Touch drive axes from the HUD steering wheel, each −1…1 (offset from the finger's
+ * touch-down point, clamped). Sign conventions follow car2:
+ * `steer` positive = left (holding key `a`), `drive` positive = forward (`w`),
+ * negative = backward (`s`). Zero when no finger is down.
+ */
+export interface RawDriveTouchState {
+  steer: number
+  drive: number
+}
+
+/**
+ * True when any tracked key is down OR the touch drive axes are active. Used to wake
+ * sleeping drive bodies before the transformer pass.
+ */
 export function hasTrackedKeyboardActivity(raw: RawInput | null | undefined): boolean {
   if (!raw) return false
+  const t = raw.touch
+  if (t && (t.steer !== 0 || t.drive !== 0)) return true
   const k = raw.keys
   return k.w || k.a || k.s || k.d || k.space || k.shift
 }
@@ -161,6 +179,12 @@ export interface TransformInput {
   /** Frame delta time in seconds. */
   deltaTime: number
 
+  /** Render frame index shared by all physics catch-up steps in that frame. */
+  frameIndex?: number
+
+  /** Run opted-in stages immediately for the currently controlled entity. */
+  forceTransformerUpdate?: boolean
+
   /** Id of the owning entity. */
   entityId: string
 
@@ -193,8 +217,8 @@ export interface TransformOutput {
   /** Torque to add (world-space). */
   torque?: Vec3
 
-  /** Optional mesh color override [r,g,b] 0–1. Applied by the render loop for display feedback. */
-  color?: Vec3
+  /** Optional mesh color override [r,g,b] 0–1. Applied by the render loop for display feedback. `null` restores the original material color (stashed on first override). */
+  color?: Vec3 | null
 
   /** If set, add this delta to current body rotation (Euler [x,y,z] rad). Default undefined so other transformers are unaffected. */
   addRotation?: Rotation | null
@@ -290,6 +314,16 @@ export type TransformerType = PresetTransformerType | string
 /**
  * Serialisable transformer configuration stored in world JSON.
  */
+/** Framework cadence settings. An omitted property inherits its parent's value. */
+export interface TransformerScheduling {
+  /** Run every Nth physics step (1 = every step). */
+  tickEvery?: number
+  /** Run every Nth animation frame (0 = use physics-step cadence). */
+  tickEveryFrame?: number
+  /** Optional simulation-time deadline for frame scheduling (0 = disabled). */
+  tickMaxDt?: number
+}
+
 export interface TransformerConfig {
   // NOTE: TransformerDef below extends this for the world-level registry.
   /** Preset name. */
@@ -307,6 +341,9 @@ export interface TransformerConfig {
   /** Input mapping override (only meaningful for type 'input'). */
   inputMapping?: InputMapping
 
+  /** Framework execution cadence, independent of script parameters. */
+  scheduling?: TransformerScheduling
+
   /** Transformer-specific parameters. */
   params?: Record<string, unknown>
 
@@ -317,10 +354,28 @@ export interface TransformerConfig {
   code?: string
 
   /**
+   * Reference to shipped stage code (stored instead of `code` when the stage source byte-matches a shipped
+   * library entry — see `stageCodeReference.ts`). Loaders accept both forms; when `code` is present it wins.
+   */
+  codeRef?: StageCodeRef
+
+  /**
    * Set when this stage was copied from the global library. `hash` fingerprints the library version it was copied
    * from, so a later library fix can be applied here when the local code was not edited (see `globalOrigin.ts`).
    */
   origin?: GlobalOrigin
+}
+
+/**
+ * Compact stage-source reference for saved worlds / libraries: points at the shipped global-library transformer
+ * whose `code` is the stage source, plus a checksum so a changed library entry is detected on load
+ * (see `src/globalPipeline/stageCodeReference.ts`).
+ */
+export interface StageCodeRef {
+  /** Library transformer id whose `code` is the stage source (e.g. `global_av_ego`). */
+  globalId: string
+  /** Checksum of the referenced code at save time (`stageCodeChecksum`). */
+  checksum: string
 }
 
 /** Link from a project stage / pipe back to the global library entry it was copied from. */
@@ -351,8 +406,8 @@ export type PipeParamDef = ParamDef
  * @see TransformerPipe.members
  */
 export type TransformerPipeMember =
-  | { kind: 'stage'; stageId: string; enabled?: boolean }
-  | { kind: 'pipe'; pipeId: string; enabled?: boolean }
+  | { kind: 'stage'; stageId: string; enabled?: boolean; scheduling?: TransformerScheduling }
+  | { kind: 'pipe'; pipeId: string; enabled?: boolean; scheduling?: TransformerScheduling }
 
 /**
  * One pipe instance on an entity's **pipe stack** (ordered pipe bindings).
@@ -362,6 +417,10 @@ export interface TransformerPipeBinding {
   pipeId: string
   /** Per-entity pipe instance params. */
   params?: Record<string, unknown>
+  /** Framework cadence for this instance, inherited by its descendants. */
+  scheduling?: TransformerScheduling
+  /** Per-entity cadence overrides at descendant pipe/stage nodes. */
+  scopeScheduling?: Record<string, TransformerScheduling>
   /** Per-entity overrides for nested pipe scopes (keyed by pipe nav scope path). */
   scopeParams?: Record<string, Record<string, unknown>>
   /** When `copy`, stages are entity-local clones; `pipeId` is provenance only. */
@@ -388,6 +447,8 @@ export interface TransformerPipe {
    * When set, this is the authoring source of truth for structure resolution.
    */
   members?: TransformerPipeMember[]
+  /** Framework cadence default inherited by descendants. */
+  scheduling?: TransformerScheduling
   /** What this pipe exposes as tunable inputs (author-defined). `default` seeds binding.params on assign. */
   paramDefs?: PipeParamDef[]
   /** @deprecated Removed — use paramDefs[].default; migrated to binding.params on load. */

@@ -1,6 +1,8 @@
 /**
  * User-authored transformer compiled once from `TransformerConfig.code` (type `custom`).
  */
+import { TransformerExecutionScheduler, usesFrameScheduling } from './transformerExecutionScheduler'
+import type { TransformerScheduling } from '@/types/transformer'
 import type {
   TransformInput,
   TransformOutput,
@@ -38,9 +40,10 @@ import {
   publishCustomTransformerRuntimeError,
 } from '@/runtime/customTransformerErrorBridge'
 import { publishVariableValue, VARIABLE_OVERLAY_MAX_INDEX } from '@/runtime/variableOverlayBridge'
-import { publishLineValue } from '@/runtime/coordinateOverlayBridge'
+import { isCoordinateOverlayActiveFor, publishLineValue } from '@/runtime/coordinateOverlayBridge'
 import {
   getTransformerWatchRunId,
+  isTransformerWatchConsumerActive,
   publishTransformerWatchEntry,
 } from '@/runtime/transformerWatchBridge'
 import { formatWatchValue } from '@/transformers/formatWatchValue'
@@ -204,11 +207,15 @@ function sanitizeTransformOutput(raw: unknown): TransformOutput {
   const force = readVec3(o.force)
   const impulse = readVec3(o.impulse)
   const torque = readVec3(o.torque)
-  const color = readVec3(o.color)
   if (force) next.force = cloneVec3Tuple(force)
   if (impulse) next.impulse = cloneVec3Tuple(impulse)
   if (torque) next.torque = cloneVec3Tuple(torque)
-  if (color) next.color = cloneVec3Tuple(color)
+  if (o.color === null) {
+    next.color = null // explicit reset: restore the material color stashed on the first override
+  } else {
+    const color = readVec3(o.color)
+    if (color) next.color = cloneVec3Tuple(color)
+  }
 
   if (typeof o.addRotation === 'undefined') {
     /* leave unset */
@@ -310,10 +317,19 @@ export interface TransformerRuntimeApi {
   watch(value: unknown): void
   watch(label: string, value: unknown): void
   /**
+   * True when a watch consumer is currently active: the Builder watch panel, an observing agent, or a stage
+   * snapshot recording this stage's values. Stages may skip building their watch strings while false — values
+   * stay correct whenever `watch` is called. There is no per-label subscription signal; the label is accepted
+   * for forward compatibility and the flag is global (the same condition `watch` publishing uses).
+   */
+  isWatchActive(label: string): boolean
+  /**
    * Builder visualize mode only: records a numeric sample for the variable overlay when the bridge is wired.
    * No-op in Play mode, tests, or when visualize gizmo mode is inactive.
    */
   visualize(value: number, color: string, name: string, index: number): void
+  /** True when line visualization for this entity is currently displayed. */
+  isLineVisualizationActive(): boolean
   /**
    * Builder visualize mode only: draws a line between two world-space coordinates.
    * No-op in Play mode, tests, or when visualize gizmo mode is inactive.
@@ -641,18 +657,26 @@ export const TRANSFORMER_RUNTIME_API: TransformerRuntimeApi = Object.freeze({
       label = trimmed
       watchValue = value
     }
-    if (_snapshotWatchSink) _snapshotWatchSink[label] = formatWatchValue(watchValue)
+    const sink = _snapshotWatchSink
     const entityId = _customCodeWatchEntityId
     const stackIndex = _customCodeWatchStackIndex
-    if (entityId == null || stackIndex == null) return
-    publishTransformerWatchEntry({
-      entityId,
-      configStackIndex: stackIndex,
-      label,
-      value: formatWatchValue(watchValue),
-      runId: getTransformerWatchRunId(),
-    })
+    // Format only when somebody can consume the value (the snapshot sink, or a consumer on the bridge —
+    // publishTransformerWatchEntry refuses the entry otherwise). One format per call serves both consumers.
+    if (sink == null && !isTransformerWatchConsumerActive()) return
+    const formatted = formatWatchValue(watchValue)
+    if (sink != null) sink[label] = formatted
+    if (entityId != null && stackIndex != null && isTransformerWatchConsumerActive()) {
+      publishTransformerWatchEntry({
+        entityId,
+        configStackIndex: stackIndex,
+        label,
+        value: formatted,
+        runId: getTransformerWatchRunId(),
+      })
+    }
   },
+  isWatchActive: (_label: string): boolean =>
+    _snapshotWatchSink != null || isTransformerWatchConsumerActive(),
   visualize: (value: number, color: string, name: string, index: number): void => {
     requireFiniteNumber('TransformerRuntimeApi.visualize', 'value', value)
     requireStringParam('TransformerRuntimeApi.visualize', 'color', color)
@@ -672,6 +696,7 @@ export const TRANSFORMER_RUNTIME_API: TransformerRuntimeApi = Object.freeze({
     if (id == null) return
     publishVariableValue(id, value, color, name, index)
   },
+  isLineVisualizationActive: (): boolean => isCoordinateOverlayActiveFor(_customCodeVisualizeEntityId),
   visualizeLine: (from: Vec3, to: Vec3, color: string): void => {
     const fromV = requireVec3('TransformerRuntimeApi.visualizeLine', 'from', from)
     const toV = requireVec3('TransformerRuntimeApi.visualizeLine', 'to', to)
@@ -814,6 +839,10 @@ export class CustomCodeTransformer implements Transformer {
   runtimeEntityId?: string
   readonly authoringCode: string
   private readonly liveParams: Record<string, unknown>
+  private scheduling: TransformerScheduling | undefined
+  private cadence: Record<string, unknown>
+  private readonly scheduler = new TransformerExecutionScheduler()
+  private readonly runTransform = (input: TransformInput, dt: number) => this.transformNow(input, dt)
   private readonly state: Record<string, unknown> = {}
   private readonly transformFn: CustomTransformFn
   private readonly wrapInfo: WrapInfo
@@ -824,6 +853,8 @@ export class CustomCodeTransformer implements Transformer {
     this.priority = priority
     this.enabled = enabled
     this.liveParams = { ...(config.params ?? {}) }
+    this.scheduling = config.scheduling
+    this.cadence = this.scheduling ? { ...this.liveParams, ...this.scheduling } : this.liveParams
     const code = typeof config.code === 'string' ? config.code : ''
     this.authoringCode = code
     const compiled = compileCustomTransform(`custom:p${priority}`, code)
@@ -833,6 +864,20 @@ export class CustomCodeTransformer implements Transformer {
 
   setParams(patch: Record<string, unknown>): void {
     Object.assign(this.liveParams, patch)
+    this.cadence = this.scheduling ? { ...this.liveParams, ...this.scheduling } : this.liveParams
+  }
+
+  /** Apply a complete resolved schedule without injecting it into user parameters. */
+  setScheduling(config: TransformerConfig): void {
+    const keys = ['tickEvery', 'tickEveryFrame', 'tickMaxDt'] as const
+    if ((this.scheduling !== undefined) !== (config.scheduling !== undefined) || keys.some(key => this.scheduling?.[key] !== config.scheduling?.[key])) {
+      this.scheduler.invalidate()
+    }
+    this.scheduling = config.scheduling
+    for (const key of keys) {
+      if (!(key in (config.params ?? {}))) delete this.liveParams[key]
+    }
+    this.cadence = this.scheduling ? { ...this.liveParams, ...this.scheduling } : this.liveParams
   }
 
   needsRebuild(config: TransformerConfig): boolean {
@@ -842,55 +887,13 @@ export class CustomCodeTransformer implements Transformer {
     return nextCode !== this.authoringCode
   }
 
-  /** Tick decimation (param `tickEvery` N > 1): per-instance counters and the held result of the last real run. */
-  private tickN = 0
-  private tickDt = 0
-  private tickHeld: { top: Record<string, unknown>; av: Record<string, unknown>; out: TransformOutput } | null = null
-  private tickPhase = -1
+  /** Whether this stage opts into animation-frame scheduling. */
+  get usesFrameScheduling(): boolean {
+    return usesFrameScheduling(this.cadence)
+  }
 
-  /**
-   * Stage tick decimation (generic, param-driven): with `tickEvery` N > 1 the stage body runs on every Nth call only
-   * (phase staggered per ENTITY so cars do not all plan in the same frame; all decimated stages of one entity share the phase, so stages with the same N run in the same frame and a stage that post-processes another's output in place, e.g. speed planner on the motion plan, stays consistent; N = 2 and N = 4 nest). In between, the blackboard
-   * contributions of the last run (every key of `input.av` and of `input` the stage added or replaced) are re-published
-   * and its force / torque / color output is repeated (impulses are not). The body gets the accumulated dt of the
-   * skipped calls. Put the param on a stage-member scope (`scopeParams`), never stack-wide.
-   */
   transform(input: TransformInput, dt: number): TransformOutput {
-    const every = Math.floor(Number(this.liveParams.tickEvery))
-    if (!(every > 1)) {
-      this.tickHeld = null
-      this.tickDt = 0
-      return this.transformNow(input, dt)
-    }
-    if (this.tickPhase < 0) {
-      let h = 2166136261
-      const key = this.runtimeEntityId ?? ''
-      for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619)
-      this.tickPhase = (h >>> 0) % 1024
-    }
-    this.tickDt += dt
-    const n = this.tickN++
-    const inp = input as unknown as Record<string, unknown>
-    const held = this.tickHeld
-    if (held && (n + this.tickPhase) % every !== 0) {
-      Object.assign(inp, held.top)
-      const av = inp.av as Record<string, unknown> | undefined
-      if (av) Object.assign(av, held.av)
-      return held.out
-    }
-    const topBefore: Record<string, unknown> = { ...inp }
-    const avObj = inp.av as Record<string, unknown> | undefined
-    const avBefore: Record<string, unknown> = avObj ? { ...avObj } : {}
-    const out = this.transformNow(input, this.tickDt)
-    this.tickDt = 0
-    const top: Record<string, unknown> = {}
-    for (const k of Object.keys(inp)) if (k !== 'av' && inp[k] !== topBefore[k]) top[k] = inp[k]
-    const avHeld: Record<string, unknown> = {}
-    const avAfter = inp.av as Record<string, unknown> | undefined
-    if (avAfter) for (const k of Object.keys(avAfter)) if (avAfter[k] !== avBefore[k] || !(k in avBefore)) avHeld[k] = avAfter[k]
-    const { impulse: _imp, ...rest } = out as TransformOutput & { impulse?: unknown }
-    this.tickHeld = { top, av: avHeld, out: rest as TransformOutput }
-    return out
+    return this.scheduler.run(this.cadence, input, dt, this.runtimeEntityId ?? '', this.runTransform, this.scheduling !== undefined)
   }
 
   private transformNow(input: TransformInput, dt: number): TransformOutput {

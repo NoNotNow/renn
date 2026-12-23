@@ -1,3 +1,4 @@
+import type { TransformerScheduling } from '@/types/transformer'
 import {
   useCallback,
   useEffect,
@@ -56,6 +57,7 @@ export interface TransformerPipeNavSidebarProps {
     key: string
     value: unknown
   }) => void
+  onPipeSchedulingChange?: (path: PipeNavPathSegment[], scheduling: TransformerScheduling) => void
   onPipeParamsReplace?: (opts: {
     pipeId: string
     stackIndex?: number
@@ -92,6 +94,7 @@ export default function TransformerPipeNavSidebar({
   onPipeControlToggle,
   onPipeParamChange,
   onPipeParamsReplace,
+  onPipeSchedulingChange,
   onDecouplePipeBinding,
   onConfigureStage,
   onToggleStageEnabled,
@@ -234,6 +237,7 @@ export default function TransformerPipeNavSidebar({
         onPipeControlToggle={onPipeControlToggle}
         onPipeParamChange={onPipeParamChange}
         onPipeParamsReplace={onPipeParamsReplace}
+        onPipeSchedulingChange={onPipeSchedulingChange}
         onDecouplePipeBinding={onDecouplePipeBinding}
         onConfigureStage={onConfigureStage}
         onToggleStageEnabled={onToggleStageEnabled}

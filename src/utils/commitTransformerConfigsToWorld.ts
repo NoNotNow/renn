@@ -86,6 +86,7 @@ export function clonePipeTreeForEntityCopy(
           kind: 'stage',
           stageId: newId,
           ...(member.enabled === false ? { enabled: false } : {}),
+          ...(member.scheduling ? { scheduling: { ...member.scheduling } } : {}),
         })
         newStageIds.push(newId)
         newStages.push(worldTransformers[newId]!)
@@ -97,6 +98,7 @@ export function clonePipeTreeForEntityCopy(
           kind: 'pipe',
           pipeId: newChildId,
           ...(member.enabled === false ? { enabled: false } : {}),
+          ...(member.scheduling ? { scheduling: { ...member.scheduling } } : {}),
         })
       }
     }

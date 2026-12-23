@@ -22,6 +22,8 @@ export type PrepareWorldForLogicVerificationOptions = {
 
 /**
  * Applies repo import migrations and schema validation for verification loads.
+ * Node-only callers additionally resolve stage code references against the shipped library
+ * (see `stageCodeReferenceVerification.ts`); browser attach paths load already-hydrated worlds.
  * Returns a `RennWorld` document ready for `createLogicVerificationHost`.
  */
 export function prepareWorldForLogicVerification(

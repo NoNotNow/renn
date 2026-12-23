@@ -9,6 +9,7 @@ import type { RennWorld } from '@/types/world'
 import { defaultPersistence } from '@/persistence/indexedDb'
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock'
 import { usePlayModeKeyboardShortcuts } from '@/hooks/usePlayModeKeyboardShortcuts'
+import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
 
 function normalizeLoadedWorld(data: unknown): RennWorld {
   migrateWorldScripts(data)
@@ -64,7 +65,10 @@ export default function Play() {
           if (cancelled) return
           if (raw) {
             try {
-              setSessionWorld(normalizeLoadedWorld(raw))
+              // Reader tolerance: resolve stage code references against the shipped library, if any
+              const resolved = await resolveShippedStageCodeReferences(raw)
+              if (cancelled) return
+              setSessionWorld(normalizeLoadedWorld(resolved))
             } catch (err) {
               console.warn('[Play] Invalid play session world; falling back to sampleWorld:', err)
               setSessionWorld(sampleWorld)

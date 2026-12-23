@@ -38,6 +38,8 @@
   {"key": "fleeSim", "type": "boolean", "default": false, "group": "Evasion", "description": "bool, default off", "advanced": true},
   {"key": "fleeStoppedSpeed", "type": "number", "default": 0, "group": "Evasion", "unit": "m/s", "min": 0, "advanced": true},
   {"key": "fleeTurnPenalty", "type": "number", "default": 1.5, "group": "Evasion", "min": 0, "description": "1.5: score penalty of a candidate needing a turn of 180 deg, growing from 70 deg", "advanced": true},
+  {"key": "gapBlockHold", "type": "number", "default": 0.5, "group": "Evasion", "unit": "s", "min": 0, "description": "s a committed gap goal must stay walled-in on the persistent static map before it is replaced (0 = the old immediate switch): the map grows while driving, so a single blocked re-score must not flip the goal.", "advanced": true},
+  {"key": "gapClampBack", "type": "number", "default": 3.5, "group": "Evasion", "unit": "m", "min": 0, "description": "m a gap goal clamped to the free run is set back behind the run's end (vehicle hull inflation 2.5 + 1), so it does not land inside the inflated wall.", "advanced": true},
   {"key": "gapCommit", "type": "boolean", "default": true, "group": "Evasion", "description": "bool, default ON; false disables", "advanced": true},
   {"key": "gapReach", "type": "number", "default": 10, "group": "Evasion", "min": 0, "advanced": true},
   {"key": "gapTrackRange", "type": "number", "default": 160, "group": "Evasion", "unit": "m", "min": 0, "description": "m, 160: far list av.threatsFar for the sim only", "advanced": true},
@@ -45,6 +47,7 @@
   {"key": "gapWallClear", "type": "number", "default": 3.5, "group": "Evasion", "min": 0, "advanced": true},
   {"key": "gapWallFilter", "type": "boolean", "default": true, "group": "Evasion", "advanced": true},
   {"key": "gapWallMin", "type": "number", "default": 60, "group": "Evasion", "min": 0, "advanced": true},
+  {"key": "gapWallAlign", "type": "number", "default": 0, "group": "Evasion", "min": 0, "max": 1, "description": "0..1 scale of the escape-heading alignment term while the straight line car -> real goal crosses a known wall on the persistent map (needs gapWalls): a heading that merely points at the walled goal is not progress toward it, so 0 (default) keeps the commit on the open-space heading instead of turning back toward the wall.", "advanced": true},
   {"key": "gapWallNeed", "type": "number", "default": 60, "group": "Evasion", "min": 0, "advanced": true},
   {"key": "gapWallPen", "type": "number", "default": 0, "group": "Evasion", "min": 0, "advanced": true},
   {"key": "gapWallTrade", "type": "number", "default": 8, "group": "Evasion", "min": 0, "advanced": true},
@@ -56,6 +59,8 @@
   {"key": "fleeReleaseRun", "type": "number", "default": 80, "group": "Evasion", "unit": "m", "min": 0, "advanced": true},
   {"key": "fleeBadAlign", "type": "number", "default": 1, "group": "Evasion", "min": 0, "max": 1, "description": "Weight of the alignment with the real goal in escape-heading scoring while the goal is flagged unreachable (1 = unchanged).", "advanced": true},
   {"key": "fleeReleaseT", "type": "number", "default": 1, "group": "Evasion", "unit": "s", "min": 0, "advanced": true},
+  {"key": "fleeReleaseNear", "type": "number", "default": 0, "group": "Evasion", "unit": "m", "min": 0, "description": "m, 0 = off: engagement radius of the pursuit sim — a NEW escape only starts while a moving tracked threat is within this distance of the car, and a committed escape goal is released once none is (the release keeps its fleeReleaseT timer as hysteresis; without this, long-range intercept predictions with chasers 60-100 m away start and keep flees that read as 'escape goal with no chaser nearby').", "advanced": true},
+  {"key": "escapeGoalDash", "type": "boolean", "default": false, "group": "Evasion", "description": "bool, default OFF; opt-in, needs gapCommit: a NEW escape does not start while the real goal is directly reachable (free straight run on the persistent map) and the car reaches it before the earliest predicted intercept (goal distance < own speed x the trigger horizon) — the car dashes to the goal instead of fleeing from a pursuit that arrives after it is done. A committed escape is untouched (release / fleeReleaseNear own it).", "advanced": true},
   {"key": "gapWalls", "type": "boolean", "default": false, "group": "Evasion", "description": "bool, default OFF; opt-in, needs gapCommit", "advanced": true},
   {"key": "gapWarmup", "type": "number", "default": 0, "group": "Evasion", "unit": "s", "min": 0, "description": "s, 0.1: no commit before the pursuers' velocities are filtered", "advanced": true},
   {"key": "goalOpen", "type": "boolean", "default": true, "group": "Evasion", "description": "bool, default ON; false disables; flee / escape goals only, never mission goals", "advanced": true},
@@ -126,7 +131,7 @@
 // (escapeAccel 15 m/s^2, escapeSpeed 36 m/s top, kappa <= maxCurvature, lateral accel <= maxLatAccel) for escapeHorizon (5 s) against the pursuit-predicted pursuers (pure pursuit with their observed turn
 // rate, as the motion planner); score = smallest centre distance reached (capped at escapeSafe) + goal alignment / turn penalties. The heading is kept (hysteresis) and the goal is 90 m ahead on it. It also
 // triggers when the heading to the real goal is predicted to come within escapeTrigger (m, 16) of a pursuer, which can be far outside the 90 m geometric danger range. escapeRange (m, 160): pursuers considered.
-// gapWalls (bool, default OFF; opt-in, needs gapCommit): the escape headings also need a free run over the persistent static map (av.prevSmap = last frame's av.smap, 2 m cells, car half-width + gapWallClear 3.5 m): headings shorter than gapWallMin (60 m) are not candidates unless that costs more than gapWallTrade (8) score points against the best short one (race first); none long enough = the longest run; the goal is put at the last free point of the run (min 8 m, gapWallClamp:false = off), a held goal whose heading hits a known wall is re-picked, a goal clamped that way is re-picked once the car is within gapReach (10 m). Cuts the lab seed-6 maze-pocket shuttle (path 955 -> 1500-1750 m) but flips other lab seeds (chaotic), hence off.
+// gapWalls (bool, default OFF; opt-in, needs gapCommit): while the straight line to the real goal crosses a known wall, the alignment term of the escape-heading score is scaled by gapWallAlign (default 0): straight-line alignment through a wall is not progress toward the goal (measured regression of the Oct 10-12 flee tuning: the commit turned back mid-wall-run toward the walled goal and the wall-runaround never happened). The escape headings also need a free run over the persistent static map (av.prevSmap = last frame's av.smap, 2 m cells, car half-width + gapWallClear 3.5 m): headings shorter than gapWallMin (60 m) are not candidates unless that costs more than gapWallTrade (8) score points against the best short one (race first); none long enough = the longest run; the goal is put at the last free point of the run (min 8 m, gapWallClamp:false = off), a held goal whose heading hits a known wall is re-picked, a goal clamped that way is re-picked once the car is within gapReach (10 m). Cuts the lab seed-6 maze-pocket shuttle (path 955 -> 1500-1750 m) but flips other lab seeds (chaotic), hence off.
 // gapCommit (bool, default ON; false disables): fleeSim's escape-heading search, but only against >= 2 pursuers, and the chosen goal (escapeGoalDist 150 m) is an ABSOLUTE point kept until reached / clearly worse (escapeSwitch 6, eval every 0.3 s) so the motion planner gets a fixed target. Also with gapCommit: gapWarmup (s, 0.1: no commit before the pursuers' velocities are filtered), gapTrackRange (m, 160: far list av.threatsFar for the sim only), escapeAccel default 9, av.fleeSim (motion planner `fleeAimDirect`, default on, aims at the committed goal instead of the route carrot).
 // goalOpen (bool, default ON; false disables; flee / escape goals only, never mission goals): candidate goals are scored by openness on the persistent static map (av.prevSmap, 2 m cells): the geometric ring subtracts goalOpenW (1.5) x (wall cells within goalOpenRadius 15 m of the candidate / 100; goalOpenLine:true also the share of the straight way past the first wall, off: it flips corner-trap), the gapCommit escape headings subtract goalOpenGap (6) x (1 - free run / goalOpenRun 60 m); a held escape goal is re-scored every evaluation so new walls around it make it lose.
 // mazeModule (bool, default off; on in self_hunt_flexible): in a confined space (labyrinth) the flee goal is a waypoint on the least-resistance route to the nearest reachable exit instead of a ring / heading goal; watch `av.maze`, overlay = violet route (see mazeStep below and agent-context/feature-av-stack.md 'Maze module').
@@ -207,12 +212,12 @@ function transform(input, dt, params, state, api) {
     wt[3] += pw.astarExp
     wt[4] += pw.fieldCells
   }
-  api.watch('av.work', wt.join(' '))
+  if (!api.isWatchActive || api.isWatchActive('av.work')) api.watch('av.work', wt.join(' '))
   // visibility (Watch panel): the active budget ('saver' = eco + saver flag) and this car's smoothed chain cost in ms per frame (input.chainMs, measured by the runtime; every 20th frame)
   state.msN = (state.msN || 0) + 1
   if (state.msN % 20 === 1) {
-    api.watch('av.budget', params.saver ? 'saver' : params.budget || 'full')
-    if (typeof input.chainMs === 'number') api.watch('av.ms', input.chainMs.toFixed(2))
+    if (!api.isWatchActive || api.isWatchActive('av.budget')) api.watch('av.budget', params.saver ? 'saver' : params.budget || 'full')
+    if (typeof input.chainMs === 'number' && (!api.isWatchActive || api.isWatchActive('av.ms'))) api.watch('av.ms', input.chainMs.toFixed(2))
   }
   if (preset) av.preset = preset
   // the route planner (fieldHeuristic) leaves the obstacle-aware distance to its goal on last frame's blackboard (goal watchdog: a long detour is progress)
@@ -224,6 +229,7 @@ function transform(input, dt, params, state, api) {
     av.prevRoute = prevAv.route
     av.prevCarrot = prevAv.carrot
     av.prevRoutePath = prevAv.routePath
+    av.prevAeb = !!prevAv.aeb // av-neural watchdog: the AEB (priority 7) runs after it
     av.prevBlocked = !!(prevAv.plan && (prevAv.plan.blocked || prevAv.plan.override || !(prevAv.plan.free >= 0.9 * prevAv.plan.horizon)))
   }
   // last frame's persistent static map (gapWalls: free run of the escape headings)
@@ -264,7 +270,7 @@ function transform(input, dt, params, state, api) {
     if (keyDown) state.keyT = state.t
     var holdS = params.overrideHold != null ? params.overrideHold : 1
     av.manual = keyDown || (state.keyT !== undefined && state.t - state.keyT < holdS)
-    api.watch('av.manual', av.manual ? (keyDown ? 'keys' : (holdS - (state.t - state.keyT)).toFixed(1) + ' s') : 'off')
+    if (!api.isWatchActive || api.isWatchActive('av.manual')) api.watch('av.manual', av.manual ? (keyDown ? 'keys' : (holdS - (state.t - state.keyT)).toFixed(1) + ' s') : 'off')
   } else {
     av.manual = false
     if (keyDown) {
@@ -357,6 +363,8 @@ function transform(input, dt, params, state, api) {
   }
   scoreKeeping(av, input, params, state, api)
   if (params.fleeArea && input.target && input.target.pose && ((tids && tids.length) || params.goalWatchdog > 0)) fleeGoal(av, av.threats || [], input, params, state, api)
+  // touch escape (see escapeTouch below): runs AFTER the flee layer and replaces the goal again, so it wins over the mission goal AND the flee layer
+  if (input.target && input.target.pose) escapeTouch(av, input, params, state, api)
   // maze profile switch (opt-in, default off): params.mazeProfile (object of param overrides, applied LAST so it beats the binding) is published as av.profile while the car is confined (av.maze) and for
   // params.mazeProfileHold s (default 1.5) after it left. Hold-based, not sticky to the route exit. Chasers (no fleeArea => no av.maze) never get it. Stages take effect on their next real run.
   var mProf = params.mazeProfile
@@ -367,10 +375,10 @@ function transform(input, dt, params, state, api) {
   state.prevProfile = av.profile
   if ((av.profile ? 1 : 0) !== state.profShown) {
     state.profShown = av.profile ? 1 : 0
-    api.watch('av.profile', av.profile ? 'on' : 'off')
+    if (!api.isWatchActive || api.isWatchActive('av.profile')) api.watch('av.profile', av.profile ? 'on' : 'off')
   }
-  api.watch('av.speed', Math.round(speed * 10) / 10)
-  if (state.flee) api.watch('av.flee', Math.round(state.flee.x) + ',' + Math.round(state.flee.z))
+  if (!api.isWatchActive || api.isWatchActive('av.speed')) api.watch('av.speed', Math.round(speed * 10) / 10)
+  if (state.flee && (!api.isWatchActive || api.isWatchActive('av.flee'))) api.watch('av.flee', Math.round(state.flee.x) + ',' + Math.round(state.flee.z))
   if (params.debugDraw !== false) {
     // cyan: velocity vector
     api.visualizeLine(input.position, api.vec.add(input.position, api.vec.scale(input.velocity, 0.6)), '#00e5ff')
@@ -418,11 +426,107 @@ function scoreKeeping(av, input, params, state, api) {
   var key = sc.goals + ',' + sc.hits
   if (key !== sc.shown) {
     sc.shown = key
-    api.watch('av.goals', sc.goals)
-    api.watch('av.hits', sc.hits)
+    if (!api.isWatchActive || api.isWatchActive('av.goals')) api.watch('av.goals', sc.goals)
+    if (!api.isWatchActive || api.isWatchActive('av.hits')) api.watch('av.hits', sc.hits)
     if (params.hud === true) {
       api.setScore(sc.goals)
       api.setDamage(sc.hits)
+    }
+  }
+}
+
+// Touch escape: a lateral contact (input.environment.isTouchingSide: wall, other body, low bar — not the floor) overrides the
+// goal for AV_ESCAPE_HOLD_S. The aim is AV_ESCAPE_AIM_M from the car in the direction OPPOSITE the touch point: the nearest hit
+// of a short ray sweep around the hull (AV_ESCAPE_RAYS horizontal directions, cast from just outside the hull edge so the car never
+// hits itself; only a body within AV_ESCAPE_RAY_M of the hull wins, i.e. an actual touch). A body this car TRACKS (a pursuer,
+// params.threatIds) never counts — pursuit contact is the flee layer's business, the escape must not fire on every chaser ram.
+// No hit (a contact below the ray plane, a rounded body, a body whose collider the ray starts inside during a ram): the markContact
+// estimate — half a vehicle length ahead in the driving direction (see av-route-planner.js), skipped when a tracked pursuer could
+// itself be the touch (within own hull circumradius + its bounding radius).
+// The aim is re-derived from the CURRENT position every frame and the hold extended while the touch persists; after the last touch
+// it expires after exactly AV_ESCAPE_HOLD_S and the normal goal logic (mission goal, flee layer) resumes. While it is active the route
+// planner drops its stored route / carrot / manoeuvre once (av.escape, see av-route-planner.js) and then plans to the goal it sees — the
+// escape aim — so the car is really driven off the obstacle (a stopped car only moves via the route planner's manoeuvre / reverse cruise).
+// Watch 'av.escape': 'on <aimX>,<aimZ> d <dirX>,<dirZ> <remaining> s' every active frame, 'off' once at the end.
+var AV_ESCAPE_HOLD_S = 0.3 // s the escape aim owns the goal after the last lateral touch
+var AV_ESCAPE_AIM_M = 30   // m the escape aim lies from the car along the escape direction
+var AV_ESCAPE_RAYS = 12    // horizontal raycast directions of the touch-point sweep
+var AV_ESCAPE_RAY_M = 1.5  // m ray length from the hull edge: only a body actually touching the hull wins
+function escapeTouch(av, input, params, state, api) {
+  var pos = input.position
+  var e = av.ego
+  var now = state.t
+  var touching = !!(input.environment && input.environment.isTouchingSide)
+  if (touching) {
+    var hl = ((av.vehicle && av.vehicle.length) || params.vehicleLength || 4) / 2
+    var hw = ((av.vehicle && av.vehicle.width) || params.vehicleWidth || 2) / 2
+    var tids = params.threatIds
+    var px = 0
+    var pz = 0
+    var best = Infinity
+    for (var ri = 0; ri < AV_ESCAPE_RAYS; ri++) {
+      var dx = Math.cos((ri * 2 * Math.PI) / AV_ESCAPE_RAYS)
+      var dz = Math.sin((ri * 2 * Math.PI) / AV_ESCAPE_RAYS)
+      // distance from the centre to the hull edge along the ray (box frame: fwd = length axis, left = width axis)
+      var df = Math.abs(dx * e.fwd[0] + dz * e.fwd[2])
+      var dl = Math.abs(dx * e.left[0] + dz * e.left[2])
+      var edge = Math.min(df > 1e-6 ? hl / df : 1e9, dl > 1e-6 ? hw / dl : 1e9) + 0.05
+      var rr = api.raycast([pos[0] + dx * edge, pos[1], pos[2] + dz * edge], [dx, 0, dz], AV_ESCAPE_RAY_M, { visualize: false })
+      // a touch of a body this car TRACKS (a pursuer, params.threatIds) is pursuit contact, not an obstacle touch:
+      // the flee layer owns pursuers; the escape must not fire on every chaser ram
+      if (!rr.hit || rr.entityId === input.entityId || (tids && tids.indexOf(rr.entityId) >= 0)) continue
+      if (edge + rr.distance < best) {
+        best = edge + rr.distance
+        px = pos[0] + dx * (edge + rr.distance)
+        pz = pos[2] + dz * (edge + rr.distance)
+      }
+    }
+    if (best !== Infinity) {
+      var ex = pos[0] - px
+      var ez = pos[2] - pz
+      var el = Math.sqrt(ex * ex + ez * ez)
+      if (el > 1e-3) state.esc = { dx: ex / el, dz: ez / el, until: now + AV_ESCAPE_HOLD_S }
+    } else {
+      // no hit (a contact below the ray plane, a rounded body, a body whose collider the ray starts inside during a ram):
+      // the markContact estimate — half a vehicle length ahead in the driving direction. A tracked pursuer that could itself
+      // be the touch (no id to tell it by: within own hull circumradius + its bounding radius) skips the estimate — pursuit
+      // contact is the flee layer's business (as for the raycast hits above).
+      var tids2 = params.threatIds || []
+      var tNear = false
+      var ownR = Math.sqrt(hl * hl + hw * hw)
+      for (var ti = 0; ti < tids2.length && !tNear; ti++) {
+        var trec = state.trk && state.trk[tids2[ti]]
+        if (!trec) continue
+        var tdx = trec.x - pos[0]
+        var tdz = trec.z - pos[2]
+        var ent = api.getEntity(tids2[ti])
+        var s = ent && ent.shape
+        var tr = s && s.type === 'box' ? Math.sqrt(((s.width || 2) / 2) * ((s.width || 2) / 2) + ((s.depth || 4) / 2) * ((s.depth || 4) / 2)) : s && (s.type === 'sphere' || s.type === 'cylinder' || s.type === 'cone') ? s.radius || 1 : 4
+        var tR = ownR + tr + 0.3
+        if (tdx * tdx + tdz * tdz < tR * tR) tNear = true
+      }
+      if (!tNear) {
+        var g = e.speed < -0.5 ? -1 : 1
+        var fx = pos[0] + e.fwd[0] * g * (hl + 0.3)
+        var fz = pos[2] + e.fwd[2] * g * (hl + 0.3)
+        var fl = Math.sqrt((pos[0] - fx) * (pos[0] - fx) + (pos[2] - fz) * (pos[2] - fz))
+        if (fl > 1e-3) state.esc = { dx: (pos[0] - fx) / fl, dz: (pos[2] - fz) / fl, until: now + AV_ESCAPE_HOLD_S }
+      }
+    }
+  }
+  var esc = state.esc
+  if (esc && now < esc.until) {
+    var ax = pos[0] + esc.dx * AV_ESCAPE_AIM_M
+    var az = pos[2] + esc.dz * AV_ESCAPE_AIM_M
+    input.target.pose.position = [ax, input.target.pose.position[1], az]
+    av.escape = { x: ax, z: az, dx: esc.dx, dz: esc.dz, until: esc.until }
+    if (!api.isWatchActive || api.isWatchActive('av.escape')) api.watch('av.escape', 'on ' + Math.round(ax) + ',' + Math.round(az) + ' d ' + esc.dx.toFixed(2) + ',' + esc.dz.toFixed(2) + ' ' + (esc.until - now).toFixed(2) + ' s')
+    state.escShown = 1
+  } else if (state.esc) {
+    state.esc = null
+    if (state.escShown) {
+      state.escShown = 0
+      if (!api.isWatchActive || api.isWatchActive('av.escape')) api.watch('av.escape', 'off')
     }
   }
 }
@@ -538,9 +642,48 @@ function fleeGoal(av, thrs, input, params, state, api) {
     if (sim && simThrs.length) simGoalD = escapeSim(simThrs, pos, simYaw, Math.max(0, av.ego.speedF), Math.atan2(g0[2] - pos[2], g0[0] - pos[0]), 0, qTrig)
   }
   var simDanger = sim && simThrs.length > 0 && simGoalD < (params.escapeTrigger != null ? params.escapeTrigger : 16)
+  // fleeReleaseNear as an engagement radius (m, 0 = off, default: always engaged): a moving tracked threat within this distance of the car.
+  // Without it: a NEW escape is not started by the sim's long-range intercept prediction (a chaser 60-100 m away whose predicted path touches the goal
+  // heading), a committed escape goal is released (the fleeRelease timers stay as hysteresis), and on open ground a watchdog-flagged unreachable goal
+  // no longer holds the flee layer on its own — the car retries the real goal (the route planner detours) instead of fleeing from nothing; inside a
+  // confined maze the escape route stays (it is the recovery for an unreachable goal); a threat entering the radius re-arms everything at once.
+  var engaged = true
+  if (params.fleeReleaseNear > 0) {
+    engaged = false
+    var enD2 = params.fleeReleaseNear * params.fleeReleaseNear
+    for (var eni = 0; eni < simThrs.length; eni++) {
+      var envx = simThrs[eni].vx
+      var envz = simThrs[eni].vz
+      if (params.fleeStoppedSpeed > 0 && envx * envx + envz * envz < params.fleeStoppedSpeed * params.fleeStoppedSpeed) continue
+      var endx = simThrs[eni].x - pos[0]
+      var endz = simThrs[eni].z - pos[2]
+      if (endx * endx + endz * endz < enD2) {
+        engaged = true
+        break
+      }
+    }
+  }
+  if (!fl && simDanger && !engaged) simDanger = false
+  // escapeGoalDash (opt-in): while the real goal is directly reachable (free straight run over the persistent map) and the car reaches it within
+  // the trigger horizon at its own speed, a NEW escape does not start: no predicted intercept can land before the car is at the goal, so fleeing
+  // from it only spends the time the dash needs (measured: the flee commit turned the car away 30-50 m before the goal and the run timed out).
+  var dashActive = false
+  if (params.escapeGoalDash === true && !bad) {
+    var dashD = Math.sqrt((g0[0] - pos[0]) * (g0[0] - pos[0]) + (g0[2] - pos[2]) * (g0[2] - pos[2]))
+    var dashH = qTrig ? qTrig.H : params.escapeHorizon != null ? params.escapeHorizon : 5
+    if (dashD < Math.max(1, Math.abs(av.ego.speedF)) * dashH) {
+      var dashOK = true
+      if (av.prevSmap && av.prevSmap.list && av.prevSmap.list.length) {
+        var rr2 = Math.min(dashD, params.fleeReleaseRun != null ? params.fleeReleaseRun : 80)
+        dashOK = freeRun(wallGrid(av.prevSmap.list, state), pos[0], pos[2], Math.atan2(g0[2] - pos[2], g0[0] - pos[0]), rr2, 3.5) >= rr2 - 2
+      }
+      dashActive = dashOK
+    }
+  }
+  if (!fl && simDanger && dashActive) simDanger = false
   // fleeRelease (default on, false = off): a committed gap goal is an absolute point ~150 m away that is held until the car is within 25 m of it, i.e. the car flees for many seconds although the pursuers
   // are 50-150 m away and the real goal is safe again (measured: 59 % of the flee frames have the nearest chaser > 40 m away). Release it once the simulated run to the REAL goal keeps
-  // >= fleeReleaseD (30 m, trigger is 16) from every pursuer for fleeReleaseT (1 s) with a clear straight way (the persistent static map shows a free straight run to the goal (fleeReleaseRun 80 m); not while the watchdog says the goal is unreachable): the car drives to its goal again.
+  // >= fleeReleaseD (30 m, trigger is 16) from every pursuer for fleeReleaseT (1 s) with a clear straight way (the persistent static map shows a free straight run to the goal (fleeReleaseRun 80 m); not while the watchdog says the goal is unreachable — except when not engaged, see fleeReleaseNear): the car drives to its goal again.
   // Maze module (mazeModule, default off): in a confined space the open-ground flee logic below is replaced by a waypoint on the least-resistance route to the nearest reachable exit (see mazeStep).
   if (params.mazeModule === true) {
     var mzGoalD = undefined
@@ -591,7 +734,7 @@ function fleeGoal(av, thrs, input, params, state, api) {
     }
     if (fl && fl.maze) fl = state.flee = null
   }
-  if (params.fleeRelease !== false && sim && fl && fl.gap && !bad) {
+  if (params.fleeRelease !== false && sim && fl && fl.gap && (!bad || !engaged)) {
     // direct way: the obstacle-aware field belongs to the FLEE goal while fleeing (the route planner targets it), so the real goal's directness is read from the persistent static map: a free straight run
     // (car half-width + 3.5 m) over min(goal distance, fleeReleaseRun 80 m); an empty map reads as free
     var gdR = Math.hypot(g0[0] - pos[0], g0[2] - pos[2])
@@ -600,7 +743,10 @@ function fleeGoal(av, thrs, input, params, state, api) {
       var rr = Math.min(gdR, params.fleeReleaseRun != null ? params.fleeReleaseRun : 80)
       directGoal = freeRun(wallGrid(av.prevSmap.list, state), pos[0], pos[2], Math.atan2(g0[2] - pos[2], g0[0] - pos[0]), rr, 3.5) >= rr - 2
     }
-    if (directGoal && simGoalD > (params.fleeReleaseD != null ? params.fleeReleaseD : 30) && !danger(g0[0], g0[2]) && now - fl.t0 > (params.escapeHold != null ? params.escapeHold : 1.5)) {
+    // not engaged (no moving tracked threat within fleeReleaseNear): release without the sim's blessing — the pursuit sim keeps a far chaser's
+    // predicted intercept (simGoalD < fleeReleaseD) committed for the goal's whole run although nothing is near; this also ends a goal held only by the
+    // watchdog's unreachable flag (bad). The timers stay as hysteresis; a threat entering the radius re-arms the escape at once.
+    if ((!engaged || (directGoal && simGoalD > (params.fleeReleaseD != null ? params.fleeReleaseD : 30) && !danger(g0[0], g0[2])) || dashActive) && now - fl.t0 > (params.escapeHold != null ? params.escapeHold : 1.5)) {
       if (fl.rel === undefined) fl.rel = now
       if (now - fl.rel >= (params.fleeReleaseT != null ? params.fleeReleaseT : 1)) {
         state.flee = null
@@ -616,7 +762,9 @@ function fleeGoal(av, thrs, input, params, state, api) {
   }
   if (sim && fl && now - fl.t0 < (params.escapeHold != null ? params.escapeHold : 1.5)) simDanger = true
   if (!sim && fl && fl.gap) fl = state.flee = null
-  if (!bad && !simDanger && !danger(g0[0], g0[2])) {
+  // dashActive: a hot goal line (danger) does not start a new escape either while the dash can win the race — the motion planner's
+  // threat prediction and the AEB still dodge the pursuer locally; only the goal is held (the flee layer stays off).
+  if ((!bad || !engaged) && !simDanger && (!danger(g0[0], g0[2]) || dashActive)) {
     state.flee = null
     av.fleeing = false
     return
@@ -721,7 +869,7 @@ function mazeStep(av, input, params, state, api, thrs) {
   if (!list || !list.length) {
     mz.on = false
     mz.route = null
-    mazeWatch(mz, api, 'off')
+    if (!api.isWatchActive || api.isWatchActive('av.maze')) mazeWatch(mz, api, 'off')
     return res
   }
   var g = wallGrid(list, state)
@@ -766,7 +914,7 @@ function mazeStep(av, input, params, state, api, thrs) {
     mz.dead = null
   }
   if (!mz.on) {
-    mazeWatch(mz, api, 'free ' + Math.round(mz.share * 100) + '%')
+    if (!api.isWatchActive || api.isWatchActive('av.maze')) mazeWatch(mz, api, 'free ' + Math.round(mz.share * 100) + '%')
     return res
   }
   // the end of the route reached while still confined: that 'exit' was open-looking ground of a part not mapped yet, not an exit. It is remembered (no exit within mazeDeadR of it) and a new route is built now.
@@ -873,7 +1021,7 @@ function mazeStep(av, input, params, state, api, thrs) {
     }
   } else mz.goal = null
   av.maze = { on: true, vMax: mz.vMax, share: mz.share, dens: mz.dens, hull: mz.hull, route: mz.route, exit: mz.route ? mz.route[mz.route.length - 1] : null, cost: mz.cost, goal: mz.goal, why: mz.why }
-  mazeWatch(mz, api, 'confined ' + Math.round(mz.share * 100) + '% ' + (mz.route ? (mz.explore ? 'explore ' : '') + 'exit ' + Math.round(mz.route[mz.route.length - 1][0]) + ',' + Math.round(mz.route[mz.route.length - 1][1]) + ' cost ' + Math.round(mz.cost / 5) * 5 : mz.why))
+  if (!api.isWatchActive || api.isWatchActive('av.maze')) mazeWatch(mz, api, 'confined ' + Math.round(mz.share * 100) + '% ' + (mz.route ? (mz.explore ? 'explore ' : '') + 'exit ' + Math.round(mz.route[mz.route.length - 1][0]) + ',' + Math.round(mz.route[mz.route.length - 1][1]) + ' cost ' + Math.round(mz.cost / 5) * 5 : mz.why))
   return res
 }
 // the straight segment (x0,z0) -> (x1,z1) meets no known wall cell (2 m cells, 1 m steps; the first 2 m are free: the car may stand next to a wall)
@@ -1447,6 +1595,13 @@ function fleeSim(av, input, params, state, g0, area, fl, now, thrs, q, yaw0) {
   var wFilter = params.gapWallFilter !== false
   var wMin = params.gapWallMin != null ? params.gapWallMin : 60
   var wHalf = params.gapWallClear != null ? params.gapWallClear : 3.5
+  // gapWallAlign: the straight line car -> real goal stops at a known wall cell (the map the wall grid is built from): straight-line alignment
+  // then reads as zero progress (see the header). The alignment returns by itself once the car rounds a wall end (the goal line runs clear again).
+  var goalWalled = false
+  if (walls) {
+    var gdR2 = Math.sqrt((g0[0] - pos[0]) * (g0[0] - pos[0]) + (g0[2] - pos[2]) * (g0[2] - pos[2]))
+    goalWalled = gdR2 > 12 && freeRun(walls, pos[0], pos[2], goalAng, gdR2, wHalf) < gdR2 - 2
+  }
   function scoreOf(ang, dGoal) {
     var d0 = escapeSim(thrs, pos, yaw0, v0, ang, 0, q)
     var d1 = escapeSim(thrs, pos, yaw0, v0, ang, 1, q)
@@ -1454,7 +1609,7 @@ function fleeSim(av, input, params, state, g0, area, fl, now, thrs, q, yaw0) {
     var turn = Math.abs(ang - yaw0)
     while (turn > Math.PI) turn = Math.abs(turn - 2 * Math.PI)
     // fleeBadAlign (0..1, default 1 = unchanged): weight of the alignment with the real goal while the watchdog says that goal is unreachable (the car then picks its own goals; steering them at the unreachable goal ends at its wall)
-    var al = Math.cos(ang - goalAng) * (av.goalBad && params.fleeBadAlign != null ? params.fleeBadAlign : 1)
+    var al = Math.cos(ang - goalAng) * (av.goalBad && params.fleeBadAlign != null ? params.fleeBadAlign : 1) * (goalWalled ? (params.gapWallAlign != null ? params.gapWallAlign : 0) : 1)
     var run = D
     var wp = 0
     var blocked = false
@@ -1473,7 +1628,13 @@ function fleeSim(av, input, params, state, g0, area, fl, now, thrs, q, yaw0) {
   if (gap && fl && fl.ang != null && fl.gx != null) fl.ang = Math.atan2(fl.gz - pos[2], fl.gx - pos[0])
   var cur = fl && fl.ang != null ? scoreOf(fl.ang, fl.gx != null ? Math.sqrt((fl.gx - pos[0]) * (fl.gx - pos[0]) + (fl.gz - pos[2]) * (fl.gz - pos[2])) : null) : null
   // gapWalls: a committed goal that was clamped to the free run is reached when the car gets within gapReach (m, 10): re-pick from here instead of sitting on it
-  var curBlocked = !!(cur && cur.blocked && wFilter)
+  // the block must persist gapBlockHold s before the committed goal is replaced: the persistent static map grows while driving,
+  // so a transient blocked re-score (newly mapped wall cells on the goal line) must not flip the goal (was: immediate switch)
+  var curBlocked = false
+  if (cur && cur.blocked && wFilter) {
+    if (fl.blk == null) fl.blk = now
+    curBlocked = now - fl.blk >= (params.gapBlockHold != null ? params.gapBlockHold : 0.5)
+  } else if (fl) fl.blk = null
   var reached = !!(cur && !curBlocked && walls && fl.gx != null && (fl.gx - pos[0]) * (fl.gx - pos[0]) + (fl.gz - pos[2]) * (fl.gz - pos[2]) < Math.pow(params.gapReach != null ? params.gapReach : 10, 2))
   if (reached) cur = null
   var evalDue = !fl || fl.ang == null || now - (fl.te || 0) > (params.escapeEvalEvery != null ? params.escapeEvalEvery : gap ? 0.3 : 0.15)
@@ -1519,7 +1680,8 @@ function fleeSim(av, input, params, state, g0, area, fl, now, thrs, q, yaw0) {
       bestS = any.score
     }
     if (best) {
-      var Dg = walls && wFilter && !uns && params.gapWallClamp !== false && best.run < D ? Math.max(8, best.run - 3) : D
+      // set the clamped goal back behind the run's end by the hull inflation + 1 m (the old run - 3 landed inside the inflated wall)
+      var Dg = walls && wFilter && !uns && params.gapWallClamp !== false && best.run < D ? Math.max(8, best.run - (params.gapClampBack != null ? params.gapClampBack : 3.5)) : D
       if (!cur || curBlocked || bestS > cur.score + (params.escapeSwitch != null ? params.escapeSwitch : gap ? 6 : 3)) fl = { ang: best.ang, t: now, t0: fl && fl.t0 != null && cur ? fl.t0 : now, te: now, gap: gap, gx: gap ? pos[0] + Math.cos(best.ang) * Dg : null, gz: gap ? pos[2] + Math.sin(best.ang) * Dg : null }
       else {
         fl.te = now

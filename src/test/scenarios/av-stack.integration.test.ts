@@ -82,6 +82,7 @@ describe('AV stack: nested pipe structure and configuration', () => {
       'av_perception',
       'av_waypoint_viz',
       'av_route_planner',
+      'av_route_memory',
       'av_motion_planner',
       'av_speed_planner',
       'av_supervisor',

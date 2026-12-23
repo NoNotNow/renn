@@ -1,0 +1,64 @@
+{
+  "id": "schlau_3",
+  "seed": 3003,
+  "name": "Schlau box 3",
+  "kind": "goal_box",
+  "candidate": {
+    "policy": "schlau",
+    "label": "schlau shipped (gen 45600)",
+    "gen": 45600,
+    "source": "shippedPolicySchlau.json"
+  },
+  "bestScore": 76.9,
+  "chain": {
+    "points": 9,
+    "lengthM": 65.2
+  },
+  "tileSvg": {
+    "w": 220,
+    "h": 220,
+    "routes": [
+      {
+        "pts": [
+          [
+            99.5,
+            73.7
+          ],
+          [
+            99.5,
+            86.6
+          ],
+          [
+            99.5,
+            99.5
+          ],
+          [
+            99.5,
+            112.4
+          ],
+          [
+            109.8,
+            120.8
+          ],
+          [
+            120.2,
+            129.2
+          ],
+          [
+            130.5,
+            137.6
+          ],
+          [
+            140.8,
+            146
+          ],
+          [
+            151.1,
+            154.4
+          ]
+        ],
+        "score": 76.9
+      }
+    ]
+  }
+}

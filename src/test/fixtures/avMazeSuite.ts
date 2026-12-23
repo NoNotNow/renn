@@ -83,8 +83,8 @@ function criteria(c: MazeCase, m: ScenarioMetrics, pocketDepth = 0, crossX: numb
     out.push(`crossed ${c.crossing.axis} = ${c.crossing.at} at ${c.crossing.axis === 'x' ? 'z' : 'x'} ${crossX === null ? 'never' : f1(crossX)} (wanted ${c.crossing.lo}..${c.crossing.hi})`);
   if (c.maxFleeCross != null && fleeCross > c.maxFleeCross)
     out.push(`${fleeCross} frames with a flee goal behind a wall (the straight line car -> flee goal crosses a wall) > ${c.maxFleeCross}`);
-  if (m.shuttleMaxSec > 6)
-    out.push(`shuttle episode of ${f1(m.shuttleMaxSec)} s > 6`);
+  if (m.shuttleMaxSec > (c.maxShuttleSec ?? 6))
+    out.push(`shuttle episode of ${f1(m.shuttleMaxSec)} s > ${c.maxShuttleSec ?? 6}`);
   return out;
 }
 

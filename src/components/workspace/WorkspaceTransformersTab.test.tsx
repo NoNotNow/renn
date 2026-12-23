@@ -1323,7 +1323,7 @@ describe('WorkspaceTransformersTab', () => {
 
       await waitFor(() => {
         expect(screen.getByTestId('pipe-config-drawer')).toBeInTheDocument()
-        expect(screen.getByText('Pipe params: SpeedPipe')).toBeInTheDocument()
+        expect(screen.getByText('Pipe settings: SpeedPipe')).toBeInTheDocument()
       })
     })
 
@@ -1364,6 +1364,28 @@ describe('WorkspaceTransformersTab', () => {
       await waitFor(() => expect(onWorldChange).toHaveBeenCalled())
       const next = onWorldChange.mock.calls.at(-1)?.[0] as RennWorld
       expect(next.entities[0]?.transformerPipeStack?.[0]?.params?.speed).toBe(7)
+    })
+
+    it('edits framework cadence in its own tab without touching script params', async () => {
+      const onWorldChange = vi.fn()
+      renderTab({
+        world: configPipeWorld(),
+        entry: { entityId: 'car', tab: 'transformers', pipeNavPath: [], pipeNavSelectedIndex: 0 },
+        onWorldChange,
+      })
+      fireEvent.click(screen.getByTestId('pipe-controls-config'))
+      await waitFor(() => expect(screen.getByTestId('pipe-config-drawer')).toBeInTheDocument())
+      expect(screen.queryByTestId('param-field-tickEveryFrame')).toBeNull()
+      fireEvent.click(screen.getByTestId('pipe-config-tab-scheduling'))
+      const cadence = screen.getByTestId('param-field-tickEveryFrame')
+      const input = cadence.querySelector('input') ?? cadence
+      fireEvent.focus(input)
+      fireEvent.change(input, { target: { value: '3' } })
+      fireEvent.blur(input)
+      await waitFor(() => expect(onWorldChange).toHaveBeenCalled())
+      const next = onWorldChange.mock.calls.at(-1)?.[0] as RennWorld
+      expect(next.entities[0]?.transformerPipeStack?.[0]?.scheduling).toEqual({ tickEveryFrame: 3 })
+      expect(next.entities[0]?.transformerPipeStack?.[0]?.params).toEqual({ speed: 3 })
     })
 
     it('shows JSON config editor when pipe has no paramDefs', async () => {

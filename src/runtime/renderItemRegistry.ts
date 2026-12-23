@@ -6,7 +6,7 @@ import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { RenderItem } from './renderItem'
 import { isTransformerSnapshotArmed, setTransformerSnapshotPhysicsProbe } from './transformerSnapshotBridge'
 import { rapierQuaternionToEulerInto } from '@/utils/rotationUtils'
-import { createTransformerChain } from '@/transformers/transformerRegistry'
+import { configureTransformerScheduling, createTransformerChain, transformerUsesFrameScheduling } from '@/transformers/transformerRegistry'
 import { resolveEntityStageRuntime } from '@/utils/pipeStageResolve'
 import {
   setTransformerRuntimeEntityLookup,
@@ -53,6 +53,7 @@ import {
   disposeMeshHierarchy,
   getMeshColor,
   patchEntityAppearanceSync,
+  resetMeshColor,
   setMeshColor,
   syncAllShapeWireframeOverlaysForItems,
   updateEntityMaterialSync,
@@ -104,6 +105,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   /** Reused `TransformInput` for executeTransformers (one entity per iteration; cleared each time). */
   /** Accumulated dt of sleeping chain entities between their low-rate ticks (see executeTransformers). */
   private readonly _sleepTickDt = new Map<string, number>()
+  private _transformerFrameIndex = 0
   private readonly _tfPosition: Vec3 = [0, 0, 0]
   private readonly _tfRotation: Rotation = [0, 0, 0]
   private readonly _tfVelocity: Vec3 = [0, 0, 0]
@@ -389,6 +391,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
           if (c.params) {
             t.setParams(c.params)
           }
+          configureTransformerScheduling(t, c)
         }
         if (!needsRebuild) return
       }
@@ -481,6 +484,12 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   setPositionXYZ(id: string, x: number, y: number, z: number): void {
     this.items.get(id)?.setPositionXYZ(x, y, z)
     this.physicsWorld?.syncBodyToCache(id)
+  }
+
+  /** Max edge of the entity's world AABB in metres (0 when unknown); see {@link RenderItem.worldSize}. */
+  getWorldSize(id: string): number {
+    const size = this.items.get(id)?.worldSize ?? 0
+    return Number.isFinite(size) && size > 0 ? size : 0
   }
 
   getRotation(id: string): Rotation | null {
@@ -636,6 +645,13 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     const item = this.items.get(id)
     if (!item) return
     setMeshColor(item.mesh, r, g, b)
+  }
+
+  /** Restore the material colors stashed by the first setColor (transformer output `color: null`). */
+  resetColor(id: string): void {
+    const item = this.items.get(id)
+    if (!item) return
+    resetMeshColor(item.mesh)
   }
 
   /** Get mesh color (RGB 0–1). Returns first material color found, or null if none. */
@@ -798,7 +814,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     return false
   }
 
-  executeTransformers(dt: number, wind?: Vec3): void {
+  executeTransformers(dt: number, wind?: Vec3, frameIndex?: number): void {
     if (!this.physicsWorld) return
     clearCoordinateEntries()
     this.physicsWorld.resetAllForces()
@@ -815,6 +831,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
 
     const input = this._tfInput
+    input.frameIndex = frameIndex ?? this._transformerFrameIndex++
     const env = this._tfEnvironment
     const controlledId = this.controlledEntityIdRef?.current ?? null
     if (controlledId) {
@@ -870,8 +887,15 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       if (!isControlled && item.distanceCulled) continue
 
       clearActionRecord(this._tfActions)
+      // Frame-scheduled stages republish held blackboard values.
+      // Start opted-in chains with a fresh blackboard for this entity.
+      if (item.transformerChain.getAll().some(t => t.enabled && transformerUsesFrameScheduling(t))) {
+        ;(input as unknown as { av: Record<string, unknown> }).av = {}
+      }
       input.target = undefined
       input.entityId = item.entity.id
+      input.forceTransformerUpdate = isControlled ||
+        (rawKeyboardHeld && this.chainWantsWakeOnKeyboardInput(item.transformerChain))
       input.deltaTime = stepDt
       this._tfAccumulatedForce[0] = 0
       this._tfAccumulatedForce[1] = 0
@@ -994,6 +1018,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       }
       if (output.color) {
         this.setColor(item.entity.id, output.color[0], output.color[1], output.color[2])
+      } else if (output.color === null) {
+        this.resetColor(item.entity.id)
       }
     }
   }

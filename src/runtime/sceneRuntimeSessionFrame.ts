@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { resolveSimulationSettings } from '@/types/world'
+import { addSceneFrameTiming, emptySceneFrameTiming } from '@/runtime/frameTiming'
 import {
   runSceneFrame,
   advanceSemiFixedAccumulator,
@@ -92,9 +93,11 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
   const { handles, host, loadedScene } = ctx
   let lastRafTime: number | null = null
   let simAccumulator = 0
+  let transformerFrameIndex = 0
 
   const animate = (rafTime: number): void => {
     if (ctx.isCancelled()) return
+    transformerFrameIndex += 1
     handles.frameRef.current = ctx.requestAnimationFrame(animate)
 
     const sim = resolveSimulationSettings(handles.worldRef.current.world.simulation)
@@ -115,6 +118,8 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
     const clampedElapsed = Math.min(Math.max(0, elapsedSec), maxStepsPerFrame * fixedDt)
 
     const tickStart = recordStats ? performance.now() : 0
+    const frameTiming = recordStats ? emptySceneFrameTiming() : null
+    if (frameTiming) frameTiming.rafDeltaMs = rawElapsed * 1000
 
     const pushFrame = (opts: {
       fixedDt: number
@@ -124,6 +129,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       renderInterpolationAlpha: number
     }): void => {
       runSceneFrame({
+        transformerFrameIndex,
         isCancelled: ctx.isCancelled,
         fixedDt: opts.fixedDt,
         skipSimulation: opts.skipSimulation,
@@ -140,6 +146,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
         activeDebugForcesRef: handles.activeDebugForcesRef,
         registryRef: handles.registryRef,
         rawKeyboardRef: handles.rawKeyboardRef,
+        touchDriveRef: handles.touchDriveRef,
         worldRef: handles.worldRef,
         scriptRunnerRef: handles.scriptRunnerRef,
         runScripts: handles.runScriptsRef.current,
@@ -151,6 +158,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
         cam: ctx.cam,
         lastEditorPoseWriteTimeRef: handles.lastEditorPoseWriteTimeRef,
         showGameHud: handles.showGameHudRef.current,
+        rearViewCameraRef: handles.rearViewCameraRef,
         lastHudDriveRef: handles.lastHudDriveRef,
         setHudDrive: host.setHudDrive,
         skyDomeRef: handles.skyDomeRef,
@@ -217,13 +225,15 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       clampedElapsed,
     })) {
       pushFrame(plan)
+      const stepTiming = handles.frameTimingRef.current
+      if (frameTiming && stepTiming) {
+        addSceneFrameTiming(frameTiming, stepTiming, !plan.skipRender)
+      }
     }
 
-    if (recordStats) {
-      const snap = handles.frameTimingRef.current
-      if (snap) {
-        snap.frameMs = performance.now() - tickStart
-      }
+    if (frameTiming) {
+      frameTiming.frameMs = performance.now() - tickStart
+      handles.frameTimingRef.current = frameTiming
     }
   }
 

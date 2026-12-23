@@ -55,7 +55,8 @@ import {
   isKeyboardEventInEditableContext,
 } from '@/input/rawInput'
 import { useRawMouseDrag } from '@/input/rawMouseDrag'
-import type { TransformerConfig, TransformerDef, TransformerPipe } from '@/types/transformer'
+import { useTouchCameraGestures } from '@/input/touchCameraGestures'
+import type { RawDriveTouchState, TransformerConfig, TransformerDef, TransformerPipe } from '@/types/transformer'
 import {
   BUILDER_SCENE_CANVAS_HOST_ATTR,
   SUPPRESS_ESCAPE_SCENE_FOCUS_ATTR,
@@ -135,7 +136,7 @@ export interface SceneViewProps {
   /** Optional: e.g. Builder `setCameraTarget` when the play avatar changes (+/− or script). */
   onCurrentAvatarChange?: (entityId: string | null) => void
   /** Builder: persist painted texture after pointer-up (single-entity brush stroke). */
-  onTexturePaintStrokeEnd?: (payload: TexturePaintStrokePayload) => void | Promise<void>
+  onTexturePaintStrokeEnd?: (payload: TexturePaintStrokePayload) => string | void | Promise<string | void>
   /** Builder: snapshot before a brush stroke (undo). */
   pushUndoBeforePaintStroke?: () => void
   /** Builder: brush stroke RGB (0–1). */
@@ -276,6 +277,8 @@ function SceneViewInner({
   const freeFlyKeysRef = useKeyboardInput()
   const rawKeyboardRef = useRawKeyboardInput()
   const rawWheelRef = useRawWheelInput(containerRef)
+  /** HUD steering-wheel touch axes; written by GameHud's touch strip, read per frame. */
+  const touchDriveRef = useRef<RawDriveTouchState>({ steer: 0, drive: 0 })
   const rawMouseDragRef = useRawMouseDrag(containerRef)
   const orbitWheelRef = useRef({ deltaX: 0, deltaY: 0, zoomLog: 0 })
   const lastEditorPoseWriteTimeRef = useRef(0)
@@ -347,7 +350,16 @@ function SceneViewInner({
   const [hudDamage, setHudDamage] = useState(0)
   const [hudDrive, setHudDrive] = useState({ speedMs: 0, wheelAngle: 0 })
   const lastHudDriveRef = useRef<{ speedMs: number; wheelAngle: number } | null>(null)
+  /** HUD rear-view mirror camera; lazily created by the frame loop on the first HUD frame. */
+  const rearViewCameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const gizmoDraggingRef = useRef(false)
+  // Touch camera gestures (1-finger orbit, 2-finger pinch zoom) feed the same refs the
+  // middle-mouse drag / trackpad pinch use; gizmo drags keep precedence.
+  useTouchCameraGestures(containerRef, {
+    orbitDragRef: rawMouseDragRef,
+    wheelRef: rawWheelRef,
+    isBlocked: () => gizmoDraggingRef.current,
+  })
   const disposePickGizmoRef = useRef<(() => void) | null>(null)
   const syncGizmoAttachRef = useRef<(() => void) | null>(null)
   const selectedEntityIdsRef = useRef<string[]>([])
@@ -442,7 +454,10 @@ function SceneViewInner({
   const coordinateOverlayFromWorld =
     typeof debugTargetLineEntityId === 'string' && debugTargetLineEntityId.length > 0
   useEffect(() => {
-    if (playMode || (gizmoMode !== 'visualize' && !coordinateOverlayFromWorld)) {
+    // Play worlds that set `world.debugTargetLineEntityId` keep their visualizeLine entries
+    // (maze training showcase); worlds without the flag behave as before (no overlay in play,
+    // where gizmoMode stays at its 'translate' default).
+    if (gizmoMode !== 'visualize' && !coordinateOverlayFromWorld) {
       setCoordinateOverlayFn(null)
       return
     }
@@ -450,7 +465,7 @@ function SceneViewInner({
     return () => {
       setCoordinateOverlayFn(null)
     }
-  }, [playMode, gizmoMode, sceneKey, version, coordinateOverlayFromWorld])
+  }, [gizmoMode, sceneKey, version, coordinateOverlayFromWorld])
 
   useEffect(() => {
     const entities =
@@ -677,6 +692,7 @@ function SceneViewInner({
       runScriptsRef,
       rawKeyboardRef,
       rawWheelRef,
+      touchDriveRef,
       timeRef,
       recordFrameStatsOverlayRef,
       activeDebugForcesRef,
@@ -700,6 +716,7 @@ function SceneViewInner({
       showGameHudRef,
       hudPatchBridgeRef,
       lastHudDriveRef,
+      rearViewCameraRef,
       skyDomeRef,
       coordinateOverlayDisplayVidRef,
     }),
@@ -730,6 +747,7 @@ function SceneViewInner({
       runScriptsRef,
       rawKeyboardRef,
       rawWheelRef,
+      touchDriveRef,
       timeRef,
       recordFrameStatsOverlayRef,
       activeDebugForcesRef,
@@ -753,6 +771,7 @@ function SceneViewInner({
       showGameHudRef,
       hudPatchBridgeRef,
       lastHudDriveRef,
+      rearViewCameraRef,
       skyDomeRef,
       coordinateOverlayDisplayVidRef,
     ],
@@ -954,7 +973,7 @@ function SceneViewInner({
       ) : null}
       {scriptSnackbarMessage !== null ? <ScriptSnackbar message={scriptSnackbarMessage} /> : null}
       {showGameHud ? (
-        <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} />
+        <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} touchDriveRef={touchDriveRef} />
       ) : null}
       {showFrameStatsOverlay ? (
         <FrameStatsOverlay frameTimingRef={frameTimingRef} onClose={handleFrameStatsClose} />

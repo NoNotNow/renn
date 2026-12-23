@@ -48,6 +48,7 @@
   {"key": "fieldCell", "type": "number", "default": 2, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
   {"key": "fieldDynamic", "type": "boolean", "default": true, "group": "Manoeuvres and maze", "advanced": true},
   {"key": "fieldEvery", "type": "number", "default": 0.3, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
+  {"key": "fieldGoalEvery", "type": "number", "default": 0.5, "group": "Manoeuvres and maze", "min": 0, "advanced": true, "description": "Rate cap for goal-cell-change field rebuilds (the goal moves a 2 m cell constantly; an uncapped rebuild there was 97 % of all builds). New static knowledge keeps the faster fieldEvery rate. 0.5 = at most twice a second."},
   {"key": "fieldHeuristic", "type": "boolean", "default": false, "group": "Manoeuvres and maze", "description": "2D goal-distance field over the persistent static map, see ensureField", "advanced": true},
   {"key": "fieldInflate", "type": "number", "group": "Manoeuvres and maze", "advanced": true},
   {"key": "gearSwitchPenalty", "type": "number", "default": 4, "group": "Manoeuvres and maze", "min": 0, "advanced": true},
@@ -99,6 +100,7 @@
   {"key": "routeExpansions", "type": "number", "default": 1500, "group": "Route planning", "min": 0, "advanced": true},
   {"key": "routeFastRefresh", "type": "boolean", "default": false, "group": "Route planning", "advanced": true},
   {"key": "routeInterval", "type": "number", "default": 0.8, "group": "Route planning", "unit": "s", "min": 0, "advanced": true},
+  {"key": "planMinEvery", "type": "number", "default": 0.5, "group": "Route planning", "unit": "s", "min": 0, "advanced": true, "description": "Hard cap on the search rate: no two route searches closer than this, whatever triggered them (periodic, blocked ahead, stall). The per-frame route following is not affected. 0.5 = at most twice a second."},
   {"key": "routeLimitChaseT", "type": "number", "default": 8, "group": "Route planning", "min": 0, "advanced": true},
   {"key": "routeLimitFull", "type": "boolean", "default": true, "group": "Route planning", "advanced": true},
   {"key": "routeLimitGearSwitch", "type": "number", "default": 3, "group": "Route planning", "min": 0, "advanced": true},
@@ -162,6 +164,18 @@ function transform(input, dt, params, state, api) {
   var e = av.ego
   var tgt = input.target && input.target.pose && input.target.pose.position
   if (!tgt) return {}
+  // touch escape (av-ego, watch 'av.escape'): the escape aim is a new goal — a stored route / carrot / running manoeuvre belong to the
+  // pre-escape goal and would steer against the escape. Drop them once at escape start (also while fleeing: the flee-goal jump exclusion
+  // of goalJumpReplan must not keep a plan that ignores the escape). From then on this stage plans normally to the goal it sees — the
+  // escape aim — which is what actually drives a stopped car off the obstacle (reverse manoeuvre / reverse cruise live here).
+  if (av.escape && !state.escWas) {
+    state.route = undefined
+    if (state.active) {
+      state.active = false
+      state.stuckT = 0
+    }
+  }
+  state.escWas = !!av.escape
   var gxw = tgt[0]
   var gzw = tgt[2]
   // goalJumpReplan (m, default 8, 0 / false = off): the goal source / flee layer replaced the goal (a jump between frames, not a drifting follow goal). The stored route, its carrot and a running
@@ -189,6 +203,10 @@ function transform(input, dt, params, state, api) {
   var maxExpFull = params.maxExpansions || 4000
   var routeExp = params.routeExpansions || 1500
   var routeInterval = params.routeInterval != null ? params.routeInterval : 0.8
+  // planning rate cap (planMinEvery): no search more often than this, whatever the trigger — the strategic search
+  // and the goal field are the expensive part of the stage, the per-frame route following below is cheap.
+  var planMinEvery = params.planMinEvery != null ? params.planMinEvery : 0.5
+  if (routeInterval < planMinEvery) routeInterval = planMinEvery
   // economy (budget 'eco'): while the motion planner is fixated on a free, visible aim point the route is refreshed ecoRouteFactor (2.5) x less often
   if (params.budget === 'eco' && av.prevFix) routeInterval *= params.ecoRouteFactor || 2.5
   var lookahead = params.lookahead != null ? params.lookahead : 14
@@ -285,7 +303,7 @@ function transform(input, dt, params, state, api) {
     return !(Math.abs(lf) < pHalfL && Math.abs(ll) < pHalfW)
   })
   state.restT = Math.abs(e.speed) < 0.25 && goalDist > ((params.goalTolerance != null ? params.goalTolerance : 3.5)) ? (state.restT || 0) + dt : 0
-  api.watch('av.contacts', state.contacts.length + ' rest ' + (state.restT || 0).toFixed(1) + ' side ' + (input.environment && input.environment.isTouchingSide ? 1 : 0))
+  if (!api.isWatchActive || api.isWatchActive('av.contacts')) api.watch('av.contacts', state.contacts.length + ' rest ' + (state.restT || 0).toFixed(1) + ' side ' + (input.environment && input.environment.isTouchingSide ? 1 : 0))
   function markContact(g, stalledAlready) {
     // only a LATERAL contact (isTouchingSide: wall, other body, low bar) counts — isTouchingObject is also true on the floor — and only after the car has really been pushing
     // without moving for a while, and never build a cage (no new mark where a recent one already sits ahead).
@@ -636,7 +654,13 @@ function transform(input, dt, params, state, api) {
     var gcz = Math.max(0, Math.min(H - 1, Math.floor((gzw - wz0) / cs)))
     var gcell = gcx * H + gcz
     var fieldEvery = params.fieldEvery != null ? params.fieldEvery : 0.3
-    if (gcell !== F.gcell || (F.dirty && e.t - F.t >= fieldEvery) || (F.dirtyDyn && e.t - F.t >= fieldEvery * (params.ecoFieldFactor || 3))) {
+    // Rate caps: new static knowledge rebuilds at the old fieldEvery rate (obstacle reaction), a pure goal-cell
+    // change waits fieldGoalEvery (default 0.5 s: the goal moves a 2 m cell constantly, and an uncapped rebuild
+    // there was 97 % of all builds). Between rebuilds the cached field serves the heuristic (stale <= the cap).
+    var fe = fieldEvery
+    if (gcell === F.gcell && !F.dirty && F.dirtyDyn) fe *= params.ecoFieldFactor || 3
+    else if (gcell !== F.gcell && !F.dirty && !F.dirtyDyn) fe = Math.max(fe, params.fieldGoalEvery != null ? params.fieldGoalEvery : 0.5)
+    if ((gcell !== F.gcell || F.dirty || F.dirtyDyn) && e.t - F.t >= fe) {
       F.gcell = gcell
       F.dirty = false
       F.dirtyDyn = false
@@ -1157,6 +1181,8 @@ function transform(input, dt, params, state, api) {
     return Math.sqrt(ex * ex + ez * ez) > 0.9 || dot < 0.97
   }
   function plan(maxE) {
+    // every executed search counts against the planMinEvery cap (the periodic and blocked/stall triggers check it)
+    state.lastPlanT = e.t
     ensureField()
     // maneuverMargin (m, default off): a manoeuvre is first planned with this larger margin (squeezing past a parked car at 0.2 m is a plan the local planner would refuse after the hand-back);
     // the normal margins are the fallback when no complete route exists with it.
@@ -1454,7 +1480,7 @@ function transform(input, dt, params, state, api) {
       routeExp = Math.max(routeExp, params.turnRouteExpansions != null ? params.turnRouteExpansions : 5000)
       maxExpFull = Math.max(maxExpFull, params.turnMaxExpansions != null ? params.turnMaxExpansions : 12000)
     }
-    api.watch('av.revc', (state.revCruise ? 'on ' : 'off ') + gBehind.toFixed(2) + ' fb ' + fbW + ' ff ' + ffW)
+    if (!api.isWatchActive || api.isWatchActive('av.revc')) api.watch('av.revc', (state.revCruise ? 'on ' : 'off ') + gBehind.toFixed(2) + ' fb ' + fbW + ' ff ' + ffW)
   } else state.revCruise = false
   if (state.revCruise) {
     maxRevRun = 1e4
@@ -1498,14 +1524,14 @@ function transform(input, dt, params, state, api) {
     // eco (ecoPartialFactor 2): the last plan found no route to the goal and used its whole expansion budget (goal behind a wall, searching again 0.8 s later finds the same dead end): wait longer
     var ri = routeInterval
     if (params.budget === 'eco' && state.route !== undefined && !state.route.reached && state.route.expansions >= 0.9 * routeExp) ri *= params.ecoPartialFactor || 2
-    if (state.route === undefined || e.t - state.routeT >= (params.routeFastRefresh === true && (e.speedF || 0) > 20 ? Math.max(0.3, ri * 20 / e.speedF) : ri)) {
+    if (state.route === undefined || (e.t - (state.lastPlanT || -9) >= planMinEvery && e.t - state.routeT >= (params.routeFastRefresh === true && (e.speedF || 0) > 20 ? Math.max(planMinEvery, ri * 20 / e.speedF) : ri))) {
       // wide berth (routeClearance): forward cruise route plans only
       clrField = null
       clrActive = false
       // maze mode only while the previous plan was a long forward run (a wall to drive around is 'maze' by the field detour, a dead end / corridor turn-around is not a cruise plan)
       clearOn = params.routeClearance === true && !turnOk && !state.revCruise && (!state.maze || ((e.speedF || 0) >= (params.clearMinSpeed != null ? params.clearMinSpeed : 9) && state.route !== undefined && state.route.firstGear === 1 && state.route.reached && state.route.run >= (params.clearMazeRun != null ? params.clearMazeRun : 40)))
       state.route = summarize(plan(routeExp))
-      api.watch('av.clr', clrActive ? clearDc().toFixed(1) : '-')
+      if (!api.isWatchActive || api.isWatchActive('av.clr')) api.watch('av.clr', clrActive ? clearDc().toFixed(1) : '-')
       clearOn = false
       state.routeT = e.t
       state.revFresh = true
@@ -1590,7 +1616,7 @@ function transform(input, dt, params, state, api) {
         }
       }
       if (params.carrotTrack === true && av.carrot && rt.firstGear === 1 && e.speedF > 2 && (av.carrot[0] - pos[0]) * e.fwd[0] + (av.carrot[1] - pos[2]) * e.fwd[2] < 0) delete av.carrot
-      api.watch('av.carrotw', rt.carrot ? rt.carrot[0].toFixed(0) + ',' + rt.carrot[1].toFixed(0) + (av.carrot ? ' live ' + av.carrot[0].toFixed(0) + ',' + av.carrot[1].toFixed(0) : '') + (rt.pull ? ' pull' : '') : '-')
+      if (!api.isWatchActive || api.isWatchActive('av.carrotw')) api.watch('av.carrotw', rt.carrot ? rt.carrot[0].toFixed(0) + ',' + rt.carrot[1].toFixed(0) + (av.carrot ? ' live ' + av.carrot[0].toFixed(0) + ',' + av.carrot[1].toFixed(0) : '') + (rt.pull ? ' pull' : '') : '-')
       // a route that was driving forward (>= 2 s on a long forward run) turns reverse-first for two plans in a row (the vote that starts the manoeuvre), the car still
       // rolling: a missed turn. Brake to a stop for the manoeuvre instead of accelerating on the old forward limit (crawl floor ignored, av-speed-planner 'rstop').
       // Decided once per such flip. OPT-IN (routeLimitRevStop: true): it fixes missed entrances but turns forward U-turns of the maze cases into K-turns (dead-end, corridor turnaround).
@@ -1618,7 +1644,7 @@ function transform(input, dt, params, state, api) {
           api.visualizeLine([rt.path[di - 2][0], y0, rt.path[di - 2][1]], [rt.path[di][0], y0, rt.path[di][1]], '#ff44ff')
         }
       }
-      api.watch('av.route', (pocket ? 'POCKET ' : '') + 'gear ' + rt.firstGear + ' run ' + rt.run.toFixed(1) + (rt.reached ? ' goal' : ' partial') + ' exp ' + rt.expansions + ' h ' + rt.hRem.toFixed(0) + (fld ? ' fd ' + av.fieldGoal.d.toFixed(0) : ''))
+      if (!api.isWatchActive || api.isWatchActive('av.route')) api.watch('av.route', (pocket ? 'POCKET ' : '') + 'gear ' + rt.firstGear + ' run ' + rt.run.toFixed(1) + (rt.reached ? ' goal' : ' partial') + ' exp ' + rt.expansions + ' h ' + rt.hRem.toFixed(0) + (fld ? ' fd ' + av.fieldGoal.d.toFixed(0) : ''))
       return {}
     }
   }
@@ -1754,6 +1780,8 @@ function transform(input, dt, params, state, api) {
     }
     state.stallT = Math.abs(e.speed) < 0.15 ? (state.stallT || 0) + dt : 0
     var stallTime = params.stallTime != null ? params.stallTime : 1.2
+    // Blocked-ahead / stall replans are the reaction path: their own replanCooldown (0.6 s, itself <= twice a second)
+    // stays the only limiter — an extra planMinEvery wait here cost 12 m of the 14 m blocked-ahead lookahead at 25 m/s.
     if ((blockedAhead || state.stallT > stallTime) && e.t - (state.lastReplanT || -9) > (params.replanCooldown != null ? params.replanCooldown : 0.6)) {
       // pushing against something the costmap does not show: mark the spot ahead (in the driving direction) as occupied
       if (!blockedAhead && input.environment && input.environment.isTouchingSide) markContact(cur.g, true)
@@ -1979,6 +2007,6 @@ function transform(input, dt, params, state, api) {
   }
   av.override = { kappa: kCmd, vDesired: waitingForRest ? 0 : rollingWrong ? cur.g * Math.min(vMax, 2.5) : cur.g * vMax, maze: !!state.maze }
   av.mode = 'maneuver'
-  api.watch('av.maneuver', 'seg ' + state.idx + '/' + state.segs.length + ' g' + cur.g + ' k' + cur.k.toFixed(3) + ' replans ' + state.replans + (state.maze ? ' maze' : '') + ' vm ' + vMax.toFixed(1))
+  if (!api.isWatchActive || api.isWatchActive('av.maneuver')) api.watch('av.maneuver', 'seg ' + state.idx + '/' + state.segs.length + ' g' + cur.g + ' k' + cur.k.toFixed(3) + ' replans ' + state.replans + (state.maze ? ' maze' : '') + ' vm ' + vMax.toFixed(1))
   return {}
 }

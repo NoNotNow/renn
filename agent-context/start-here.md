@@ -20,6 +20,7 @@
 | Scripts, game API, events, intellisense | `feature-scripting.md` |
 | Property panel, inspector, live poses, picking (incl. 3D model meshes), no-update-loop | `feature-inspector.md` |
 | AV evolution (param tuning of the AV car: CLI `npm run av:evolve`, Builder Tools → AV evolution panel, `window.__rennAvEvolution`, MCP `av_evolution_*`) | `feature-av-evolution.md` |
+| Policy evolution (neural driving policy evolved from scratch, `npm run policy:evolve` / `policy:islands`, `src/policyEvolution/`) | `feature-policy-evolution.md`; **handoff / current state: `handoff-policy-evolution.md`**; next direction (net in the AV car, command-following): `plan-policy-in-av-car.md`; planned next: roadmap-guided maze car ("Beacon") — `plan-beacon-roadmap.md`; planned next training: dead-end turn tasks + deeper net — `handoff-schlau-turn-training-2026-10-23.md` |
 | Explorer groups (folders, tree, Group/Ungroup/Add/Remove buttons, Cmd+G) | `feature-groups.md` |
 | Future rigging concept (Rapier joints, story mapping, UI sketch) | `feature-rigging-roadmap.md` |
 | Global model/material/shape presets (IndexedDB, Presets tab) | `architecture.md` (Persistence, ModelPresetPanel) |
@@ -39,6 +40,8 @@
 | Agent project setup (bundles, MCP dev, in-game attach) | `feature-agent-authoring-setup.md` |
 | Self-driving **Player Car copy** in hunt_repair2 (status + `/improve-car`) | `improve-car-player-copy.md` |
 | AV car stuck / jittering in a real world: deterministic runs, triggers, scene replay, pipe timing | `feature-av-lab.md` |
+| Learned per-car route memory (Wegegedächtnis: graph of driven lanes + seen openings, waypoint via `av.carrot`) | `feature-av-route-memory.md` |
+| Planned: area memory (tri-state occupancy grid + free regions, frontier push through unknown, waypoint via `av.carrot`) | `plan-av-occupancy-memory.md` |
 
 ## Tech stack (quick ref)
 

@@ -7,13 +7,14 @@ import type * as THREE from 'three'
 import type { RefObject, MutableRefObject } from 'react'
 import type { RennWorld, Vec3, EditorFreePose } from '@/types/world'
 import { resolveDistanceCullingSettings } from '@/types/world'
-import type { RawInput, RawKeyboardState, RawWheelState } from '@/types/transformer'
+import type { RawDriveTouchState, RawInput, RawKeyboardState, RawWheelState } from '@/types/transformer'
 import { wheelZoomLog } from '@/input/wheelZoom'
 import type { FreeFlyKeys } from '@/types/camera'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import type { SimulationFramePort } from '@/runtime/renderItemRegistryPorts'
 import type { ScriptRunner } from '@/scripts/scriptRunner'
 import type { CameraController } from '@/camera/cameraController'
+import { applyCameraFov } from '@/camera/fov'
 import { getRawInputSnapshot } from '@/input/rawInput'
 import type { RawMouseDragState } from '@/input/rawMouseDrag'
 import { averageUnlockedSelectionWorldPosition } from '@/editor/transformGizmoController'
@@ -22,6 +23,14 @@ import { syncDirectionalLightShadowFocusToCamera } from '@/utils/shadowBounds'
 import { isLogicVerificationExclusiveStepping } from '@/agent/logicVerificationExclusiveStepping'
 import { emptySceneFrameTiming, type SceneFrameTiming } from '@/runtime/frameTiming'
 import { processActiveDebugForcesInPlace, type ActiveDebugForce } from '@/runtime/debugForces'
+import {
+  aimRearViewCamera,
+  ensureRearViewCamera,
+  renderRearViewMirror,
+  resolveRearViewEyeInto,
+  resolveRearViewPaneRect,
+} from '@/runtime/rearViewMirror'
+import { tdLoop } from '@/input/touchDiagnostics'
 
 export type { ActiveDebugForce }
 
@@ -87,6 +96,56 @@ export function planSemiFixedPushFrames(input: {
 
 const hudVelScratch: Vec3 = [0, 0, 0]
 const hudFwdScratch: Vec3 = [0, 0, 0]
+const rearViewEyeScratch: Vec3 = [0, 0, 0]
+const rearViewFwdScratch: Vec3 = [0, 0, 0]
+
+/** What the HUD rear-view mirror looks at: a world position plus the heading it belongs to. */
+interface RearViewPose {
+  eye: Vec3
+  forward: Vec3
+}
+
+/**
+ * Mirror target: the followed body (the HUD camera `target`, i.e. the player car) — the camera goes
+ * *behind* it (see `resolveRearViewEyeInto`) so the pane shows the road instead of the inside of the car.
+ * Without a target the drive camera itself is mirrored, so a free/orbit play camera still gets a view of
+ * what is behind it.
+ */
+function resolveRearViewPose(input: {
+  cameraCtrlRef: MutableRefObject<CameraController | null>
+  registryRef: MutableRefObject<SimulationFramePort | null>
+  camera: THREE.PerspectiveCamera
+}): RearViewPose | null {
+  const targetId = (input.cameraCtrlRef.current?.getConfig().target ?? '').trim()
+  const registry = input.registryRef.current
+  if (targetId && registry) {
+    const bodyCentre = registry.getPosition(targetId)
+    if (
+      bodyCentre &&
+      registry.getForwardVectorInto(targetId, rearViewFwdScratch) &&
+      resolveRearViewEyeInto(
+        { bodyCentre, forward: rearViewFwdScratch, bodySize: registry.getWorldSize(targetId) },
+        rearViewEyeScratch,
+      )
+    ) {
+      return { eye: rearViewEyeScratch, forward: rearViewFwdScratch }
+    }
+  }
+  // Camera looks down its local −Z; the third column of the world matrix is that axis.
+  const m = input.camera.matrixWorld.elements
+  const fx = -m[8]
+  const fy = -m[9]
+  const fz = -m[10]
+  if (!(fx !== 0 || fy !== 0 || fz !== 0)) return null
+  rearViewFwdScratch[0] = fx
+  rearViewFwdScratch[1] = fy
+  rearViewFwdScratch[2] = fz
+  const p = input.camera.position
+  rearViewEyeScratch[0] = p.x
+  rearViewEyeScratch[1] = p.y
+  rearViewEyeScratch[2] = p.z
+  return { eye: rearViewEyeScratch, forward: rearViewFwdScratch }
+}
 
 export interface SceneFrameLoopInputs {
   isCancelled: () => boolean
@@ -101,6 +160,8 @@ export interface SceneFrameLoopInputs {
   activeDebugForcesRef: MutableRefObject<ActiveDebugForce[]>
   registryRef: MutableRefObject<SimulationFramePort | null>
   rawKeyboardRef: RefObject<RawKeyboardState>
+  /** Optional: held HUD steering-wheel touch axes; null/absent = no touch drive. */
+  touchDriveRef?: RefObject<RawDriveTouchState | null>
   worldRef: MutableRefObject<RennWorld>
   scriptRunnerRef: MutableRefObject<ScriptRunner | null>
   runScripts: boolean
@@ -112,6 +173,8 @@ export interface SceneFrameLoopInputs {
   cam: THREE.PerspectiveCamera | null
   lastEditorPoseWriteTimeRef: MutableRefObject<number>
   showGameHud: boolean
+  /** Optional: HUD rear-view mirror camera slot (created on first HUD frame); absent = no mirror pass. */
+  rearViewCameraRef?: MutableRefObject<THREE.PerspectiveCamera | null>
   lastHudDriveRef: MutableRefObject<{ speedMs: number; wheelAngle: number } | null>
   setHudDrive: (v: { speedMs: number; wheelAngle: number }) => void
   skyDomeRef: MutableRefObject<THREE.Mesh | null>
@@ -122,6 +185,8 @@ export interface SceneFrameLoopInputs {
    */
   recordFrameTiming: boolean
   frameTimingRef: MutableRefObject<SceneFrameTiming | null>
+  /** Shared by all simulation steps in one animation frame. */
+  transformerFrameIndex?: number
   /** Optional: run at the very start of each frame (before physics / transformers). */
   onFrameStart?: () => void
   /** Optional: run after simulation advances, immediately before the WebGL `render` call. */
@@ -158,6 +223,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     activeDebugForcesRef,
     registryRef,
     rawKeyboardRef,
+    touchDriveRef,
     worldRef,
     scriptRunnerRef,
     runScripts,
@@ -189,6 +255,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
 
   const record = recordFrameTiming
   const timing = record ? emptySceneFrameTiming() : null
+  if (timing) timing.simulationSteps = simAdvance ? 1 : 0
   let prev = record ? performance.now() : 0
   const frameStart = prev
 
@@ -241,10 +308,10 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
 
       if (!editNav) {
         if (registryRef.current) {
-          const rawInput: RawInput = getRawInputSnapshot(rawKeyboardRef, rawWheelRef)
+          const rawInput: RawInput = getRawInputSnapshot(rawKeyboardRef, rawWheelRef, touchDriveRef?.current ?? null)
           registryRef.current.setRawInputGetter(() => rawInput)
           const wind = worldRef.current.world.wind
-          registryRef.current.executeTransformers(dt, wind)
+          registryRef.current.executeTransformers(dt, wind, input.transformerFrameIndex)
         }
         if (timing) {
           const n = performance.now()
@@ -298,10 +365,23 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
       drag.deltaX = 0
       drag.deltaY = 0
     }
+    const orbitZoomApplied = orbitWheel.zoomLog
     if (orbitWheel.zoomLog !== 0) {
       ctrl.zoomByLog(orbitWheel.zoomLog)
       orbitWheel.zoomLog = 0
     }
+    // [touch] diagnostics — what the loop consumed this frame (see touchDiagnostics.ts);
+    // compares applied values against the pixels the recognizer wrote since the last log.
+    tdLoop({
+      editNav: editNavigationModeRef.current,
+      control: String(orbitCfg?.control ?? '?'),
+      mode: String(orbitCfg?.mode ?? '?'),
+      followWheelOrbit: followCameraWheelOrbit,
+      gizmoDrag,
+      appliedOrbitDx: orbitDx,
+      appliedOrbitDy: orbitDy,
+      appliedZoomLog: orbitZoomApplied,
+    })
     if (editNavigationModeRef.current) {
       const selPivot = averageUnlockedSelectionWorldPosition(
         registryRef.current,
@@ -314,6 +394,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     } else {
       ctrl.setEditNavigationOrbitPivot(null)
     }
+    if (cam) applyCameraFov(cam, worldRef.current.world.fovDegrees)
     ctrl.update(logicDt)
 
     const poseSink = editorFreePoseRef
@@ -426,6 +507,30 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     input.beforeWebGlRender?.()
     syncDirectionalLightShadowFocusToCamera(loadedScene, cam)
     rend.render(loadedScene, cam)
+
+    // HUD rear-view mirror: second pass into the pane rect, after the main pass filled the canvas.
+    // `resolveRearViewPose` reads the camera world matrix, which the render above just refreshed.
+    if (showGameHud) {
+      const rearCam = ensureRearViewCamera(input.rearViewCameraRef, cam)
+      const pane = resolveRearViewPaneRect(
+        rend.domElement?.clientWidth ?? 0,
+        rend.domElement?.clientHeight ?? 0,
+      )
+      const pose = rearCam && pane.width > 0 ? resolveRearViewPose({ cameraCtrlRef, registryRef, camera: cam }) : null
+      if (
+        rearCam &&
+        pose &&
+        aimRearViewCamera({
+          camera: rearCam,
+          eye: pose.eye,
+          forward: pose.forward,
+          aspect: pane.width / pane.height,
+        })
+      ) {
+        renderRearViewMirror({ renderer: rend, scene: loadedScene, camera: rearCam, pane })
+      }
+    }
+
     input.css2dRenderer?.render(loadedScene, cam)
     if (timing) {
       timing.renderCalls = rend.info.render.calls

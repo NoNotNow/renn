@@ -9,6 +9,11 @@ import { selfDrivingStageChecksums } from '@/globalPipeline/selfDrivingCarStageP
 import { avStackChecksum } from '@/globalPipeline/avStackStagePaths'
 import { buildAvStackGlobalBehaviorLibrary } from '@/globalPipeline/buildAvStackGlobalBehaviorLibrary'
 import {
+  applyStageCodeReference,
+  stageCodeIndexFromLibrary,
+  stageCodeReferenceMap,
+} from '@/globalPipeline/stageCodeReference'
+import {
   SHIPPED_GLOBAL_PIPE_PREFIX,
   SHIPPED_GLOBAL_TF_PREFIX,
   type ShippedGlobalBehaviorLibraryBundle,
@@ -40,11 +45,14 @@ function extractPrefixedLibrary(
     transformers[prefixStageId(oldId)] = deepClone(def)
   }
 
-  const stages = stageIds.map((sid) => deepClone(transformers[sid]))
+  // Stage code is stored ONCE (transformers above) and referenced from the pipe snapshot
+  // (TransformerConfig.codeRef) — see stageCodeReference.ts; every loader accepts both forms.
+  const byCode = stageCodeReferenceMap(stageCodeIndexFromLibrary({ transformers }))
+  const stages = stageIds.map((sid) => applyStageCodeReference(deepClone(transformers[sid]!), byCode))
   const members = sourcePipe.members?.map((member) =>
     member.kind === 'stage'
-      ? { kind: 'stage' as const, stageId: prefixStageId(member.stageId), enabled: member.enabled }
-      : member,
+      ? { ...deepClone(member), stageId: prefixStageId(member.stageId) }
+      : deepClone(member),
   )
 
   const pipe: TransformerPipe = {

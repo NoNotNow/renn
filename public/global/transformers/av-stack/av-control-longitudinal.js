@@ -40,8 +40,8 @@ function transform(input, dt, params, state, api) {
   if (av && (av.preset || av.profile)) params = state.pmP === params && state.pmB === av.preset && state.pmO === av.profile ? state.pm : ((state.pmP = params), (state.pmB = av.preset), (state.pmO = av.profile), (state.pm = Object.assign({}, av.preset, params, av.profile)))
   if (!av || !av.plan || !av.ego) return {}
   var e = av.ego
-  // manual keyboard override (av-ego av.manual): yield, the keys give throttle / brake (the AEB after this stage still brakes). Keep the speed / actuator bookkeeping current so the identification sees no jump on resume.
-  if (av.manual) {
+  // Manual and neural driving own the pedals. Keep the actuator estimate current for handover.
+  if (av.manual || (av.neural && av.neural.on)) {
     state.uPrev = 0
     state.vPrev = e.speed
     state.lastAct = null
@@ -238,6 +238,6 @@ function transform(input, dt, params, state, api) {
   av.actuator = { G: G, D: D, samples: state.samples, u: u }
   state.lastAct = av.actuator
   av.cmd = { throttle: input.actions.throttle, brake: input.actions.brake }
-  api.watch('av.throttle', 'u ' + u.toFixed(3) + ' G ' + G.toFixed(0) + ' D ' + D.toFixed(1) + ' vd ' + vDes.toFixed(1))
+  if (!api.isWatchActive || api.isWatchActive('av.throttle')) api.watch('av.throttle', 'u ' + u.toFixed(3) + ' G ' + G.toFixed(0) + ' D ' + D.toFixed(1) + ' vd ' + vDes.toFixed(1))
   return {}
 }

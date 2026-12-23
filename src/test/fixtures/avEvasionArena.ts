@@ -108,7 +108,13 @@ let sourceCache: RennWorld | null = null
 function sourceWorld(): RennWorld {
   // loaded once; `loadLabWorld` also upgrades the stage code to the current global library
   if (!sourceCache) {
-    sourceCache = loadLabWorld({ exampleId: AV_CAR_SOURCE_WORLD })
+    const world = loadLabWorld({ exampleId: AV_CAR_SOURCE_WORLD })
+    // The example world's demo bindings (route memory on) must not leak into the scenarios: every case pins its own
+    // defined start, memory off.
+    for (const e of world.entities) {
+      for (const b of e.transformerPipeStack ?? []) if (b.params) delete b.params.memory
+    }
+    sourceCache = world
   }
   return sourceCache
 }

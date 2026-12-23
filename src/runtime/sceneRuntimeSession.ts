@@ -1,5 +1,5 @@
 import type { MutableRefObject, RefObject } from 'react'
-import type { RawKeyboardState, RawWheelState } from '@/types/transformer'
+import type { RawDriveTouchState, RawKeyboardState, RawWheelState } from '@/types/transformer'
 import type { FreeFlyKeys } from '@/types/camera'
 import type { RawMouseDragState } from '@/input/rawMouseDrag'
 import * as THREE from 'three'
@@ -122,6 +122,8 @@ export interface SceneRuntimeHandleBag {
   runScriptsRef: MutableRefObject<boolean>
   rawKeyboardRef: RefObject<RawKeyboardState>
   rawWheelRef: RefObject<RawWheelState>
+  /** Optional: HUD steering-wheel touch axes (null/ref-with-null when the HUD is hidden). */
+  touchDriveRef?: MutableRefObject<RawDriveTouchState | null>
   timeRef: MutableRefObject<number>
   recordFrameStatsOverlayRef: MutableRefObject<boolean>
   activeDebugForcesRef: MutableRefObject<ActiveDebugForce[]>
@@ -138,7 +140,7 @@ export interface SceneRuntimeHandleBag {
   >
   onCurrentAvatarChangeRef: MutableRefObject<((entityId: string | null) => void) | undefined>
   onTexturePaintStrokeEndRef: MutableRefObject<
-    ((payload: import('@/editor/transformGizmoController').TexturePaintStrokePayload) => void | Promise<void>) | undefined
+    ((payload: import('@/editor/transformGizmoController').TexturePaintStrokePayload) => string | void | Promise<string | void>) | undefined
   >
   pushUndoBeforePaintStrokeRef: MutableRefObject<(() => void) | undefined>
   textureBrushRgbRef: MutableRefObject<Vec3>
@@ -151,6 +153,8 @@ export interface SceneRuntimeHandleBag {
   showGameHudRef: MutableRefObject<boolean>
   hudPatchBridgeRef: MutableRefObject<(patch: HudPatch) => void>
   lastHudDriveRef: MutableRefObject<{ speedMs: number; wheelAngle: number } | null>
+  /** HUD rear-view mirror camera (created on the first HUD frame, reused afterwards). */
+  rearViewCameraRef: MutableRefObject<THREE.PerspectiveCamera | null>
   skyDomeRef: MutableRefObject<THREE.Mesh | null>
   coordinateOverlayDisplayVidRef: MutableRefObject<string | null>
 }

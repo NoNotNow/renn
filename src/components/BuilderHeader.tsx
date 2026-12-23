@@ -22,6 +22,8 @@ import { agentDevExampleWorldsListApiPath } from '@/agent/agentDevBootstrapParam
 import { discoverExampleWorldIdsFromBuild } from '@/utils/discoverExampleWorldIds'
 import { loadExampleWorldFromPublicBase } from '@/utils/loadExampleWorldFromPublicBase'
 import { setExampleWorldUrlParam } from '@/utils/exampleWorldUrlParam'
+import { TRAINING_SET_EXAMPLE_WORLD_IDS } from './trainingSets'
+import { isWfCandidateWorldId } from '@/policyEvolution/wfCandidates'
 
 const BUILDER_BASE_URL = import.meta.env.BASE_URL || '/'
 
@@ -65,6 +67,8 @@ export interface BuilderHeaderProps {
   onOpenWorkspace?: () => void
   selectedEntityCount?: number
   onOpenExampleWorld?: (worldJson: RennWorld, name: string, assets?: Map<string, Blob>) => void
+  /** Opens the training section of the right sidebar (File menu → "Training…"; its tab bar switches the training set: Mazes / Crux / Widen-freeze). */
+  onOpenTraining?: () => void
 }
 
 export default function BuilderHeader({
@@ -102,6 +106,7 @@ export default function BuilderHeader({
   onOpenWorkspace,
   selectedEntityCount: _selectedEntityCount = 0,
   onOpenExampleWorld,
+  onOpenTraining,
 }: BuilderHeaderProps) {
   const {
     projects,
@@ -184,7 +189,17 @@ export default function BuilderHeader({
     [onOpenExampleWorld],
   )
 
-  const exampleWorldsMenuItems: MenuItemConfig[] = exampleWorldIds.map((id) => ({
+  // Pure training worlds (policy_* exports) and every TRAINING-SET world — the maze / crux / wf / schlau and the
+  // schlau MAZE worlds (schlau_maze_*) — stay out of the generic Example Worlds submenu: they live in the Training
+  // dialog only. The exclusion set is derived from the training sets themselves (TRAINING_SET_EXAMPLE_WORLD_IDS,
+  // single source — it cannot drift when a set gains worlds), and because both menu sources (the build glob and
+  // the dev agent list) merge into `exampleWorldIds` BEFORE this filter, it covers BOTH.
+  // (The schlau EXAMPLE worlds — schlau_open / schlau_box, drivable outside the dialog — are NOT training worlds
+  // and stay in the menu.)
+  const visibleExampleWorldIds = exampleWorldIds.filter(
+    (id) => !id.startsWith('policy_') && !isWfCandidateWorldId(id) && !TRAINING_SET_EXAMPLE_WORLD_IDS.has(id),
+  )
+  const exampleWorldsMenuItems: MenuItemConfig[] = visibleExampleWorldIds.map((id) => ({
     type: 'item' as const,
     label: id,
     onClick: () => void handleOpenExampleWorldClick(id),
@@ -210,8 +225,14 @@ export default function BuilderHeader({
     {
       type: 'submenu',
       label: 'Example Worlds',
-      disabled: exampleWorldIds.length === 0,
+      disabled: visibleExampleWorldIds.length === 0,
       items: exampleWorldsMenuItems,
+    },
+    {
+      type: 'item',
+      label: 'Training…',
+      onClick: onOpenTraining,
+      disabled: !onOpenTraining,
     },
     {
       type: 'item',

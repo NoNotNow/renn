@@ -12,8 +12,18 @@ import SceneView, { type SceneViewHandle } from '@/components/SceneView'
 import BuilderHeader from '@/components/BuilderHeader'
 import PerformanceBoosterDialog from '@/components/PerformanceBoosterDialog'
 import SaveDialog from '@/components/SaveDialog'
+import MazeTrainingDialog, { type TrainingLiveRun } from '@/components/MazeTrainingDialog'
+import {
+  TRAINING_SETS,
+  trainingSetByKey,
+  trainingSetOfWorldId,
+  trainingSetsOfCar,
+  type TrainingCar,
+  type TrainingSet,
+} from '@/components/trainingSets'
+import { applyTrainingCandidate, type MazeCandidate } from '@/policyEvolution/mazeCandidates'
 import EntitySidebar from '@/components/EntitySidebar'
-import PropertySidebar from '@/components/PropertySidebar'
+import PropertySidebar, { type RightTab, VALID_RIGHT_TABS } from '@/components/PropertySidebar'
 import Workspace from '@/components/Workspace'
 import { LivePosesPoll, type LivePosesMap } from '@/components/LivePosesPoll'
 import { CopyProvider } from '@/contexts/CopyContext'
@@ -78,6 +88,16 @@ import { useGlobalLibraryUpgrade } from '@/hooks/useGlobalLibraryUpgrade'
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock'
 
 const EDITOR_HISTORY_MAX_DEPTH = 80
+
+/**
+ * The training section's live-run record with EVERY set's slot cleared (the overlay follows the world's own set —
+ * derived from `TRAINING_SETS` so a new set's slot cannot be forgotten).
+ */
+const emptyTrainingLive = (): Record<TrainingSet['key'], TrainingLiveRun | null> =>
+  Object.fromEntries(TRAINING_SETS.map((set) => [set.key, null])) as Record<
+    TrainingSet['key'],
+    TrainingLiveRun | null
+  >
 
 export default function Builder() {
   // The Builder viewport simulates live, so keep the display awake while it is visible.
@@ -158,6 +178,27 @@ export default function Builder() {
   const [editNavigationMode, setEditNavigationMode] = useLocalStorageState('builderEditNavigationMode', false)
   const [gameFrozen, setGameFrozen] = useState(false)
   const [performanceBoosterOpen, setPerformanceBoosterOpen] = useState(false)
+  /**
+   * Active set of the training section per car (File → "Training…"): the renn car's Mazes / Crux / Widen-freeze
+   * tab, the schlau car's Schlau / Schlau Mazes tab. Persisted per car (one record), so a car switch restores its
+   * own tab; a stale stored key of another car falls back to the car's first set.
+   */
+  const [trainingSetKeyByCar, setTrainingSetKeyByCar] = useLocalStorageState<Record<TrainingCar, TrainingSet['key']>>(
+    'builderTrainingSetKey',
+    { renn: 'maze', schlau: 'schlau' },
+  )
+  /**
+   * The car of the training section's car switch: `renn` (the v3/WF sets) or `schlau` (the Schlau / Schlau Mazes
+   * sets). Persisted; each car keeps its own active set key above.
+   */
+  const [trainingCar, setTrainingCar] = useLocalStorageState<TrainingCar>('builderTrainingCar', 'renn')
+  /**
+   * Per training set: the world+route currently loaded and driving in the builder (live active-vector overlay of
+   * that set's tab). ONE record replaces the three parallel live states; the overlay follows the world's own set.
+   */
+  const [trainingLive, setTrainingLive] = useState<Record<TrainingSet['key'], TrainingLiveRun | null>>(
+    emptyTrainingLive,
+  )
   const [avEvolutionOpen, setAvEvolutionOpen] = useState(false)
   useEffect(() => installAvEvolutionAgentApi(getAvEvolutionStore()), [])
   const [transformerDocsOpen, setTransformerDocsOpen] = useState(false)
@@ -374,6 +415,16 @@ export default function Builder() {
 
   const [showGameHud, setShowGameHud] = useLocalStorageState('builderShowGameHud', false)
   const [rightPanelDocked, setRightPanelDocked] = useLocalStorageState('rightSidebarDocked', false)
+  /** Active icon tab of the right sidebar (Properties / Code / Assets / Presets / Training); persisted. */
+  const [rightTabStored, setRightTabStored] = useLocalStorageState<RightTab>('builderRightSidebarTab', 'properties')
+  useEffect(() => {
+    if (!VALID_RIGHT_TABS.has(rightTabStored)) {
+      setRightTabStored('properties')
+    }
+  }, [rightTabStored, setRightTabStored])
+  const rightTab: RightTab = VALID_RIGHT_TABS.has(rightTabStored) ? rightTabStored : 'properties'
+  /** The training section is mounted (and its live watch fed) while its tab is the active one in the open drawer. */
+  const trainingTabActive = rightTab === 'training' && rightDrawerOpen
 
   const sceneCameraConfig = useMemo(
     () => ({
@@ -404,7 +455,7 @@ export default function Builder() {
     saveSnackbarMessage,
     saveDialogDefaultName,
     handleNew,
-    handleOpenExampleWorld,
+    handleOpenExampleWorld: handleOpenExampleWorldBase,
     handleOpen,
     handleReload,
     handleSave,
@@ -426,6 +477,49 @@ export default function Builder() {
     reloadWorld,
     loadExampleWorld,
   })
+
+  // Every example-world load path resets the live training highlight; the training play path below re-points
+  // it right after the load call, in the same synchronous flow (so its set wins).
+  const handleOpenExampleWorld = useCallback(
+    (worldJson: Parameters<typeof handleOpenExampleWorldBase>[0], name: string, assets?: Map<string, Blob>) => {
+      setTrainingLive(emptyTrainingLive())
+      handleOpenExampleWorldBase(worldJson, name, assets)
+    },
+    [handleOpenExampleWorldBase],
+  )
+
+  // Training section (right sidebar "Training" tab: Mazes / Crux / Widen-freeze) → load the exported
+  // example world into the builder (no play mode): the world sets world.debugTargetLineEntityId, so the
+  // guidance chain overlay renders in builder mode. The tile clicked in the section focuses the run on that
+  // way (target vector): camera, visualizeLine display entity and HUD score move to the selected copy's car
+  // (trainingSetOfWorldId picks the set and with it the focus fn). The section stays mounted; the game HUD is
+  // force-enabled so the score watch is visible.
+  // A selected candidate model (chips row) swaps the drive-stage weights of the LOADED world
+  // (applyTrainingCandidate — the split drive stages are identical across the renn sets, so the swap is
+  // world-agnostic; the schlau set carries its own candidates file + swap, applySchlauCandidate) —
+  // the export on disk keeps the deployed best (on-disk gate untouched).
+  const handlePlayExampleWorld = useCallback(
+    async (worldId: string, routeIndex: number, candidate: MazeCandidate | null) => {
+      try {
+        const { world, assets } = await loadExampleWorldFromPublicBase(import.meta.env.BASE_URL || '/', worldId)
+        const set = trainingSetOfWorldId(worldId)
+        let next = set.focus(world, routeIndex)
+        if (candidate) next = (set.candidates?.apply ?? applyTrainingCandidate)(next, candidate)
+        handleOpenExampleWorld(next, worldId, assets)
+        setTrainingLive((prev) => ({ ...prev, [set.key]: { worldId, routeIndex } }))
+        setShowGameHud(true)
+        uiLogger.select('Builder', set.loadLogLabel, {
+          worldName: worldId,
+          routeIndex,
+          candidate: candidate?.id ?? 'deployed',
+        })
+      } catch (err) {
+        console.error('Failed to load example world:', err)
+        alert('Failed to load example world')
+      }
+    },
+    [handleOpenExampleWorld, setShowGameHud],
+  )
 
   const handleEntityPoseCommit = useCallback(
     (commits: BuilderPoseCommitEntry[]) => {
@@ -649,7 +743,18 @@ export default function Builder() {
   const canRedoHistory = canRedoTextureMaker || editorCanRedo
 
   const traceActive = selectedEntityIds.length === 1 && workspaceOpen
-  const watchActive = selectedEntityIds.length === 1 && workspaceOpen
+  const watchActive = (selectedEntityIds.length === 1 && workspaceOpen) || trainingTabActive
+  /**
+   * The active set of the training section: the ACTIVE car's own tab (each car keeps its own set key; a stored key
+   * that does not belong to the car falls back to the car's first set).
+   */
+  const trainingSetsOfActiveCar = trainingSetsOfCar(trainingCar)
+  const storedSetKey = trainingSetKeyByCar[trainingCar]
+  const activeTrainingSetKey = trainingSetsOfActiveCar.some((set) => set.key === storedSetKey)
+    ? storedSetKey
+    : trainingSetsOfActiveCar[0]!.key
+  /** Live run of the ACTIVE set (the dialog's live overlay only matches worlds of the open set). */
+  const activeTrainingLive = trainingLive[activeTrainingSetKey]
   useEffect(() => {
     if (traceActive) {
       setTransformerTraceTargetEntityId(selectedEntityIds[0]!)
@@ -695,6 +800,44 @@ export default function Builder() {
           void activateTextureStudioForEntity(id)
         }
       : undefined
+
+  // The training section of the right sidebar ("Training" tab): ONE panel whose header carries the car
+  // switch (Renn / Schlau). EVERY car with more than one set shows its own set tab bar (renn: Mazes / Crux /
+  // Widen-freeze; schlau: Schlau / Schlau Mazes) switching the TrainingSet; a single-set car shows its set
+  // without tabs. The key remounts the panel per car+set so per-set state (fetched metas, candidate chips,
+  // world selection) is fresh. PropertySidebar renders this node while the training tab is active. The live
+  // overlay follows the world's own set.
+  const trainingPanelNode = (
+    <MazeTrainingDialog
+      key={`${trainingCar}:${activeTrainingSetKey}`}
+      trainingSet={trainingSetByKey(activeTrainingSetKey)}
+      tabs={
+        trainingSetsOfActiveCar.length > 1
+          ? {
+              sets: trainingSetsOfActiveCar,
+              activeKey: activeTrainingSetKey,
+              onSelect: (key) => {
+                setTrainingSetKeyByCar((prev) => ({ ...prev, [trainingCar]: key }))
+                uiLogger.click('Builder', 'Switch training section tab', { tab: key })
+              },
+            }
+          : undefined
+      }
+      carSwitch={{
+        activeCar: trainingCar,
+        onSelectCar: (car) => {
+          setTrainingCar(car)
+          uiLogger.click('Builder', 'Switch training car', { car })
+        },
+      }}
+      onPlayExampleWorld={handlePlayExampleWorld}
+      liveRun={
+        activeTrainingLive && currentProject.id === null && currentProject.name === activeTrainingLive.worldId
+          ? activeTrainingLive
+          : null
+      }
+    />
+  )
 
   return (
     <EditorUndoProvider value={editorUndoApi}>
@@ -764,6 +907,11 @@ export default function Builder() {
         onOpenWorkspace={handleOpenWorkspace}
         selectedEntityCount={selectedEntityIds.length}
         onOpenExampleWorld={handleOpenExampleWorld}
+        onOpenTraining={() => {
+          setRightDrawerOpen(true)
+          setRightTabStored('training')
+          uiLogger.click('Builder', 'Open Training section (right sidebar)', {})
+        }}
       />
         </div>
 
@@ -971,6 +1119,9 @@ export default function Builder() {
                     onResetPoseToSavedWorld={handleResetPoseToSavedWorld}
                     livePoses={livePoses}
                     isOpen={rightDrawerOpen}
+                    activeTab={rightTab}
+                    onTabChange={setRightTabStored}
+                    trainingPanel={trainingPanelNode}
                     onToggle={() => setRightDrawerOpen(!rightDrawerOpen)}
                     dockLayout={false}
                     onDockLayoutChange={setRightPanelDocked}
@@ -1046,6 +1197,9 @@ export default function Builder() {
                     onResetPoseToSavedWorld={handleResetPoseToSavedWorld}
                     livePoses={livePoses}
                     isOpen={rightDrawerOpen}
+                    activeTab={rightTab}
+                    onTabChange={setRightTabStored}
+                    trainingPanel={trainingPanelNode}
                     onToggle={() => setRightDrawerOpen(!rightDrawerOpen)}
                     dockLayout
                     onDockLayoutChange={setRightPanelDocked}
