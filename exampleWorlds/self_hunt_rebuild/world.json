@@ -1,0 +1,89 @@
+{
+  "version": "1.0",
+  "world": {
+    "distanceCulling": false,
+    "gravity": [
+      0,
+      -100,
+      0
+    ],
+    "ambientLight": [
+      0.3,
+      0.3,
+      0.35
+    ],
+    "directionalLight": {
+      "direction": [
+        1,
+        2,
+        1
+      ],
+      "color": [
+        1,
+        0.98,
+        0.9
+      ],
+      "intensity": 1.2
+    },
+    "skyColor": [
+      0.01,
+      0,
+      0.66
+    ],
+    "fog": {
+      "color": [
+        0.1568627450980392,
+        0.25882352941176473,
+        0.4627450980392157
+      ],
+      "near": 384.4056426204169,
+      "far": 1068.3169427030316
+    },
+    "camera": {
+      "control": "free",
+      "mode": "thirdPerson",
+      "distance": 12,
+      "height": 4
+    }
+  },
+  "assets": {},
+  "entities": [
+    {
+      "id": "ground",
+      "name": "Ground",
+      "bodyType": "static",
+      "shape": {
+        "type": "plane"
+      },
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        100,
+        100,
+        10
+      ],
+      "friction": 1,
+      "material": {
+        "color": [
+          0.8823529411764706,
+          0.8588235294117647,
+          0.8588235294117647
+        ],
+        "roughness": 1,
+        "metalness": 0,
+        "opacity": 1
+      },
+      "locked": false,
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "transformers": []
+    }
+  ],
+  "scripts": {}
+}
