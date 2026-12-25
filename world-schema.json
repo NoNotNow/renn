@@ -160,6 +160,7 @@
           ]
         },
         "camera": { "$ref": "#/$defs/CameraConfig" },
+        "fovDegrees": { "type": "number", "minimum": 20, "maximum": 360, "description": "Horizontal camera field of view in degrees" },
         "simulation": { "$ref": "#/$defs/SimulationSettings" },
         "showFrameStats": {
           "type": "boolean",

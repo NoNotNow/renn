@@ -23,6 +23,15 @@ function worldWithOneEntityPerShape(): RennWorld {
 }
 
 describe('validateWorldDocument', () => {
+  it('retains the configured horizontal field of view during tolerant validation', () => {
+    const world = structuredClone(sampleWorld)
+    world.world.fovDegrees = 142
+    const warnings: string[] = []
+    validateWorldDocument(world, { tolerateAdditionalProperties: true, warningsOut: warnings, logAdditionalProperties: false })
+    expect(world.world.fovDegrees).toBe(142)
+    expect(warnings).toEqual([])
+  })
+
   it('does not throw for sampleWorld', () => {
     expect(() => validateWorldDocument(sampleWorld)).not.toThrow()
   })
