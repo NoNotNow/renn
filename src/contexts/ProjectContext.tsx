@@ -34,6 +34,8 @@ import {
 } from '@/persistence/lastProjectId'
 import { usePersistedAssets } from '@/hooks/usePersistedAssets'
 import { parseAgentDevBootstrapTarget } from '@/agent/agentDevBootstrapParams'
+import { syncExampleWorldToDisk } from '@/agent/syncExampleWorldToDisk'
+import { loadExampleWorldFromPublicBase } from '@/utils/loadExampleWorldFromPublicBase'
 import {
   installAgentBuilderAuthoring,
   uninstallAgentBuilderAuthoring,
@@ -51,6 +53,7 @@ interface CurrentProject {
   id: string | null
   name: string
   isDirty: boolean
+  repositoryWorldId?: string
 }
 
 interface ProjectContextState {
@@ -112,7 +115,7 @@ interface ProjectContextActions {
   fileInputRef: RefObject<HTMLInputElement>
   
   // Example Worlds
-  loadExampleWorld: (world: RennWorld, name: string, assets?: Map<string, Blob>) => void
+  loadExampleWorld: (world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => void
   
   // Play mode
   handlePlay: () => void
@@ -158,7 +161,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const captureWorldReloadBaseline = useCallback((w: RennWorld) => {
     worldReloadBaselineRef.current = cloneWorldDocument(w)
   }, [])
+  const worldRevisionRef = useRef(0)
+  const repositorySavePendingRef = useRef(false)
   const markProjectDirty = useCallback(() => {
+    worldRevisionRef.current += 1
     setCurrentProject((prev) => ({ ...prev, isDirty: true }))
   }, [])
   const { assets, setAssets, updateAssets } = usePersistedAssets(persistence, markProjectDirty)
@@ -201,6 +207,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   
   const newProject = useCallback(() => {
     uiLogger.click('Builder', 'New project')
+    worldRevisionRef.current += 1
     worldRef.current = sampleWorld
     setWorld(sampleWorld)
     // Assets remain global - don't clear them when creating new project
@@ -230,6 +237,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       const allProjects = await persistence.listProjects()
       const projectMeta = allProjects.find((p) => p.id === id)
       
+      worldRevisionRef.current += 1
       worldRef.current = w
       setWorld(w)
       // Merge loaded project assets into global asset map so models/textures are available
@@ -264,10 +272,42 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     }
   }, [resetCameraFromWorld, replaceEntityWorkHistoryFromLoaded, setAssets, captureWorldReloadBaseline])
 
+  const loadExampleWorld = useCallback((world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => {
+    uiLogger.select('Builder', 'Open example world', { worldName: name })
+    worldRevisionRef.current += 1
+    worldRef.current = world
+    setWorld(world)
+    resetCameraFromWorld(world)
+    editorFreePoseRef.current = world.world.camera?.editorFreePose ?? null
+    setAssets(assets ? new Map(assets) : new Map())
+    resetEntityWorkHistory()
+    setCurrentProject({
+      id: null,
+      name,
+      isDirty: false,
+      ...(import.meta.env.DEV && options?.syncToRepository ? { repositoryWorldId: name } : {}),
+    })
+    clearLastProjectId()
+    captureWorldReloadBaseline(world)
+    setVersion((v) => v + 1)
+    setDocumentEpoch((e) => e + 1)
+  }, [resetCameraFromWorld, resetEntityWorkHistory, setAssets, captureWorldReloadBaseline])
+
   const reloadWorld = useCallback(async (): Promise<boolean> => {
     uiLogger.click('Builder', 'Reload world')
     if (currentProject.isDirty && !confirm('Discard unsaved changes and reload the world?')) {
       return false
+    }
+    if (currentProject.repositoryWorldId) {
+      try {
+        const { world, assets } = await loadExampleWorldFromPublicBase(BASE_URL, currentProject.repositoryWorldId)
+        loadExampleWorld(world, currentProject.repositoryWorldId, assets, { syncToRepository: true })
+        return true
+      } catch (err) {
+        console.error('Failed to reload repository world:', err)
+        alert(`Failed to reload repository world: ${err instanceof Error ? err.message : String(err)}`)
+        return false
+      }
     }
     if (currentProject.id) {
       return loadProject(currentProject.id)
@@ -287,7 +327,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [
     currentProject.id,
     currentProject.isDirty,
+    currentProject.repositoryWorldId,
     loadProject,
+    loadExampleWorld,
     resetCameraFromWorld,
     resetEntityWorkHistory,
   ])
@@ -346,6 +388,27 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [getWorldToSave])
 
   const saveProject = useCallback(async (): Promise<boolean> => {
+    const repositoryWorldId = currentProject.repositoryWorldId
+    if (import.meta.env.DEV && repositoryWorldId) {
+      if (repositorySavePendingRef.current) return false
+      repositorySavePendingRef.current = true
+      const revision = worldRevisionRef.current
+      const worldToSave = getWorldToSave()
+      try {
+        const compact = applyStageCodeReferences(worldToSave, await getShippedStageCodeIndex())
+        await syncExampleWorldToDisk(repositoryWorldId, compact, assets)
+        if (worldRevisionRef.current === revision) {
+          setCurrentProject((prev) => prev.repositoryWorldId === repositoryWorldId ? { ...prev, isDirty: false } : prev)
+        }
+        return true
+      } catch (err) {
+        console.error('Failed to save repository world:', err)
+        alert(`Failed to save repository world: ${err instanceof Error ? err.message : String(err)}`)
+        return false
+      } finally {
+        repositorySavePendingRef.current = false
+      }
+    }
     try {
       const id = currentProject.id ?? `proj_${Date.now()}`
       // Generate name dynamically to avoid dependency on projects.length
@@ -389,7 +452,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       alert('Failed to save project')
       return false
     }
-  }, [currentProject, assets, refreshProjects, getWorldToSaveCompact, entityWorkHistoryRef])
+  }, [currentProject, assets, refreshProjects, getWorldToSaveCompact, getWorldToSave, entityWorkHistoryRef])
 
   const saveToProject = useCallback(async (id: string): Promise<boolean> => {
     try {
@@ -464,11 +527,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setWorld(snapshot.world)
     setAssets(new Map(snapshot.assets))
     editorFreePoseRef.current = snapshot.world.world.camera?.editorFreePose ?? null
-    setCurrentProject((prev) => ({ ...prev, isDirty: true }))
+    markProjectDirty()
     if (options?.reloadScene !== false) {
       setVersion((v) => v + 1)
     }
-  }, [setAssets])
+  }, [setAssets, markProjectDirty])
 
   const updateWorld = useCallback((updater: (prev: RennWorld) => RennWorld) => {
     const next = updater(worldRef.current)
@@ -476,8 +539,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setWorld(next)
     const validIds = new Set(next.entities.map((e) => e.id))
     pruneEntityWorkHistoryToValidEntities(validIds)
-    setCurrentProject((prev) => ({ ...prev, isDirty: true }))
-  }, [pruneEntityWorkHistoryToValidEntities])
+    markProjectDirty()
+  }, [pruneEntityWorkHistoryToValidEntities, markProjectDirty])
 
   const {
     modelPresets,
@@ -583,6 +646,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       reader.onload = () => {
         try {
           const w = JSON.parse(reader.result as string) as RennWorld
+          worldRevisionRef.current += 1
           worldRef.current = w
           setWorld(w)
           resetCameraFromWorld(w)
@@ -606,25 +670,6 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     }
     e.target.value = ''
   }, [refreshProjects, loadProject, resetCameraFromWorld, resetEntityWorkHistory, setAssets, captureWorldReloadBaseline])
-  
-  const loadExampleWorld = useCallback((world: RennWorld, name: string, assets?: Map<string, Blob>) => {
-    uiLogger.select('Builder', 'Open example world', { worldName: name })
-    worldRef.current = world
-    setWorld(world)
-    resetCameraFromWorld(world)
-    editorFreePoseRef.current = world.world.camera?.editorFreePose ?? null
-    setAssets(assets ? new Map(assets) : new Map())
-    resetEntityWorkHistory()
-    setCurrentProject({
-      id: null,
-      name,
-      isDirty: false,
-    })
-    clearLastProjectId()
-    captureWorldReloadBaseline(world)
-    setVersion((v) => v + 1)
-    setDocumentEpoch((e) => e + 1)
-  }, [resetCameraFromWorld, resetEntityWorkHistory, setAssets, captureWorldReloadBaseline])
   
   const handlePlay = useCallback(() => {
     uiLogger.click('Builder', 'Play - navigate to play mode')

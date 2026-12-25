@@ -40,4 +40,15 @@ describe('exampleWorldUrlState', () => {
     expect(withExampleWorldUrlParam(full, 'other')).toBe('https://x.io/renn/?a=1&example=other')
     expect(withExampleWorldUrlState(full, { example: null, entity: 'e', tool: 'paint' })).toBe('https://x.io/renn/?a=1')
   })
+
+  it('keeps sync mode while editing the world link and clears it when changing projects', () => {
+    const synced = withExampleWorldUrlParam('https://x.io/renn/?a=1', 'w', true)
+    expect(synced).toBe('https://x.io/renn/?a=1&example=w&sync=1')
+    const state = readExampleWorldUrlState(new URL(synced).search)
+    expect(state).toEqual({ example: 'w', entity: null, tool: null, sync: true })
+    expect(withExampleWorldUrlState(synced, { ...state, entity: 'e1', tool: 'translate' })).toContain('sync=1')
+    expect(withExampleWorldUrlParam(synced, 'other')).toBe('https://x.io/renn/?a=1&example=other')
+    expect(withExampleWorldUrlParam(synced, null)).toBe('https://x.io/renn/?a=1')
+    expect(readExampleWorldUrlState('?sync=1')).toEqual({ example: null, entity: null, tool: null })
+  })
 })

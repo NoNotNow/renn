@@ -111,6 +111,42 @@ describe('BuilderHeader example worlds menu', () => {
     expect(screen.queryByText('schlau_9')).not.toBeInTheDocument()
   })
 
+  it('opens a repository world in synced mode and changes the URL only if opening succeeds', async () => {
+    const user = userEvent.setup()
+    const world = { version: '1.0', world: { gravity: [0, -9.81, 0] }, entities: [] }
+    const onOpenExampleWorld = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true)
+    vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes('/__renn-agent/dev/example-worlds')) return { ok: true, json: async () => ({ ids: ['repo_world'] }) }
+      if (url.includes('/repo_world/world.json')) return { ok: true, json: async () => world }
+      throw new Error(`unexpected fetch: ${url}`)
+    }))
+    render(<BuilderHeader {...baseProps} gizmoMode="translate" onGizmoModeChange={noop} onOpenExampleWorld={onOpenExampleWorld} />)
+
+    const initialUrl = window.location.href
+    async function openRepoWorld() {
+      await openFileMenu(user)
+      const submenuItem = await screen.findByRole('menuitem', { name: /Open Synced World/ })
+      await waitFor(() => expect(submenuItem).not.toHaveAttribute('aria-disabled', 'true'))
+      fireEvent.click(submenuItem)
+      await user.click(await screen.findByRole('menuitem', { name: 'repo_world' }))
+    }
+
+    try {
+      await openRepoWorld()
+      await waitFor(() => expect(onOpenExampleWorld).toHaveBeenCalledTimes(1))
+      expect(window.location.href).toBe(initialUrl)
+
+      await openRepoWorld()
+      await waitFor(() => expect(onOpenExampleWorld).toHaveBeenCalledTimes(2))
+      expect(onOpenExampleWorld).toHaveBeenLastCalledWith(world, 'repo_world', new Map(), { syncToRepository: true })
+      expect(new URLSearchParams(window.location.search).get('sync')).toBe('1')
+      expect(new URLSearchParams(window.location.search).get('example')).toBe('repo_world')
+    } finally {
+      window.history.replaceState(window.history.state, '', initialUrl)
+    }
+  })
+
   it('offers ONE merged "Training…" entry which calls onOpenTraining (no per-set entries)', async () => {
     const user = userEvent.setup()
     const onOpenTraining = vi.fn()

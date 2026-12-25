@@ -66,7 +66,7 @@ export interface BuilderHeaderProps {
   onOpenTextureStudio?: () => void
   onOpenWorkspace?: () => void
   selectedEntityCount?: number
-  onOpenExampleWorld?: (worldJson: RennWorld, name: string, assets?: Map<string, Blob>) => void
+  onOpenExampleWorld?: (worldJson: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => boolean
   /** Opens the training section of the right sidebar (File menu → "Training…"; its tab bar switches the training set: Mazes / Crux / Widen-freeze). */
   onOpenTraining?: () => void
 }
@@ -174,12 +174,12 @@ export default function BuilderHeader({
   }, [])
 
   const handleOpenExampleWorldClick = useCallback(
-    async (worldId: string) => {
+    async (worldId: string, syncToRepository = false) => {
       if (!onOpenExampleWorld) return
       try {
         const { world, assets } = await loadExampleWorldFromPublicBase(BUILDER_BASE_URL, worldId)
-        onOpenExampleWorld(world, worldId, assets)
-        setExampleWorldUrlParam(worldId)
+        if (!onOpenExampleWorld(world, worldId, assets, { syncToRepository })) return
+        setExampleWorldUrlParam(worldId, syncToRepository)
         uiLogger.select('BuilderHeader', 'Open example world from menu', { worldName: worldId })
       } catch (err) {
         console.error('Failed to load example world:', err)
@@ -199,10 +199,10 @@ export default function BuilderHeader({
   const visibleExampleWorldIds = exampleWorldIds.filter(
     (id) => !id.startsWith('policy_') && !isWfCandidateWorldId(id) && !TRAINING_SET_EXAMPLE_WORLD_IDS.has(id),
   )
-  const exampleWorldsMenuItems: MenuItemConfig[] = visibleExampleWorldIds.map((id) => ({
+  const exampleWorldsMenuItems = (syncToRepository = false): MenuItemConfig[] => visibleExampleWorldIds.map((id) => ({
     type: 'item' as const,
     label: id,
-    onClick: () => void handleOpenExampleWorldClick(id),
+    onClick: () => void handleOpenExampleWorldClick(id, syncToRepository),
   }))
 
   const fileMenuItems: MenuItemConfig[] = [
@@ -226,8 +226,14 @@ export default function BuilderHeader({
       type: 'submenu',
       label: 'Example Worlds',
       disabled: visibleExampleWorldIds.length === 0,
-      items: exampleWorldsMenuItems,
+      items: exampleWorldsMenuItems(),
     },
+    ...(import.meta.env.DEV ? [{
+      type: 'submenu' as const,
+      label: 'Open Synced World',
+      disabled: visibleExampleWorldIds.length === 0,
+      items: exampleWorldsMenuItems(true),
+    }] : []),
     {
       type: 'item',
       label: 'Training…',
@@ -244,7 +250,7 @@ export default function BuilderHeader({
     },
     {
       type: 'item',
-      label: 'Save',
+      label: currentProject.repositoryWorldId ? 'Save to Repository' : 'Save',
       onClick: onSave,
       shortcut: formatMenuShortcut('Ctrl+S'),
     },
@@ -453,6 +459,7 @@ export default function BuilderHeader({
             }}
           >
             {currentProject.name}
+            {currentProject.repositoryWorldId && ' · Synced'}
             {currentProject.isDirty && ' *'}
           </div>
           <MenuBar>

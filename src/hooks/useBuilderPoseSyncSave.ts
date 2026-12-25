@@ -21,7 +21,7 @@ export interface BuilderFileShortcutHandlersRef {
 export interface UseBuilderPoseSyncSaveParams {
   sceneViewRef: RefObject<SceneViewHandle | null>
   fileShortcutHandlersRef: MutableRefObject<BuilderFileShortcutHandlersRef>
-  currentProject: { id: string | null; name: string; isDirty: boolean }
+  currentProject: { id: string | null; name: string; isDirty: boolean; repositoryWorldId?: string }
   projects: ProjectMeta[]
   saveProject: () => Promise<boolean>
   saveProjectAs: (name: string) => Promise<boolean>
@@ -31,7 +31,7 @@ export interface UseBuilderPoseSyncSaveParams {
   newProject: () => void
   loadProject: (id: string) => void
   reloadWorld: () => Promise<boolean>
-  loadExampleWorld: (world: RennWorld, name: string, assets?: Map<string, Blob>) => void
+  loadExampleWorld: (world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => void
 }
 
 export interface UseBuilderPoseSyncSaveResult {
@@ -40,7 +40,7 @@ export interface UseBuilderPoseSyncSaveResult {
   saveSnackbarMessage: string | null
   saveDialogDefaultName: string
   handleNew: () => void
-  handleOpenExampleWorld: (worldJson: RennWorld, name: string, assets?: Map<string, Blob>) => void
+  handleOpenExampleWorld: (worldJson: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => boolean
   handleOpen: (id: string) => void
   handleReload: () => void
   handleSave: () => Promise<void>
@@ -102,9 +102,10 @@ export function useBuilderPoseSyncSave({
   }, [currentProject.isDirty, newProject])
 
   const handleOpenExampleWorld = useCallback(
-    (worldJson: RennWorld, name: string, assets?: Map<string, Blob>) => {
-      if (currentProject.isDirty && !confirm('Discard unsaved changes?')) return
-      loadExampleWorld(worldJson, name, assets)
+    (worldJson: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => {
+      if (currentProject.isDirty && !confirm('Discard unsaved changes?')) return false
+      loadExampleWorld(worldJson, name, assets, options)
+      return true
     },
     [currentProject.isDirty, loadExampleWorld],
   )
@@ -122,6 +123,13 @@ export function useBuilderPoseSyncSave({
   }, [reloadWorld])
 
   const handleSave = useCallback(async () => {
+    if (currentProject.repositoryWorldId) {
+      // Flush live poses before taking the repository snapshot; never reapply them after network IO.
+      const poses = sceneViewRef.current?.getAllPoses()
+      if (poses) syncPosesFromScene(poses)
+      if (await saveProject()) showSaveSnackbar('Saved to repository')
+      return
+    }
     if (!currentProject.id) {
       setShowSaveDialog(true)
       return
@@ -131,7 +139,7 @@ export function useBuilderPoseSyncSave({
       saved = await saveProject()
     })
     if (saved) showSaveSnackbar('Project saved')
-  }, [currentProject.id, syncPosesThen, saveProject, showSaveSnackbar])
+  }, [currentProject.id, currentProject.repositoryWorldId, sceneViewRef, syncPosesFromScene, syncPosesThen, saveProject, showSaveSnackbar])
 
   const handleSaveAs = useCallback(() => {
     setShowSaveDialog(true)

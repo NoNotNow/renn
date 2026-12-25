@@ -45,14 +45,15 @@ export function resolveAssetFilename(assetId: string, blob: Blob, ref?: AssetRef
 
 /**
  * Add all assets into a JSZip folder (in-place). De-duplicates filenames with `_2`, `_3`, etc.
- * Returns the set of filenames written (useful for callers that need to know what ended up in the folder).
+ * Returns the actual filenames by asset ID, so a world document can reference the exported files.
  */
 export async function addAssetsToZipFolder(
   folder: import('jszip'),
   assets: Map<string, Blob>,
   worldAssets: Record<string, AssetRef> = {},
-): Promise<void> {
+): Promise<Map<string, string>> {
   const usedNames = new Set<string>()
+  const filenames = new Map<string, string>()
   for (const [id, blob] of assets) {
     const preferred = resolveAssetFilename(id, blob, worldAssets[id])
     const filename = deduplicateFilename(preferred, usedNames)
@@ -61,7 +62,9 @@ export async function addAssetsToZipFolder(
       ? (typeof blob.arrayBuffer === 'function' ? await blob.arrayBuffer() : blob)
       : (blob as unknown as ArrayBuffer)
     folder.file(filename, data)
+    filenames.set(id, filename)
   }
+  return filenames
 }
 
 /**

@@ -162,7 +162,7 @@ export default function Builder() {
     loadExampleWorldFromPublicBase(import.meta.env.BASE_URL || '/', id)
       .then(({ world, assets }) => {
         exampleUrlRestoreRef.current = state
-        loadExampleWorld(world, id, assets)
+        loadExampleWorld(world, id, assets, { syncToRepository: import.meta.env.DEV && !!state.sync })
       })
       .catch((err) => {
         console.error('Failed to load example world from URL:', err)
@@ -481,9 +481,10 @@ export default function Builder() {
   // Every example-world load path resets the live training highlight; the training play path below re-points
   // it right after the load call, in the same synchronous flow (so its set wins).
   const handleOpenExampleWorld = useCallback(
-    (worldJson: Parameters<typeof handleOpenExampleWorldBase>[0], name: string, assets?: Map<string, Blob>) => {
+    (...args: Parameters<typeof handleOpenExampleWorldBase>) => {
+      if (!handleOpenExampleWorldBase(...args)) return false
       setTrainingLive(emptyTrainingLive())
-      handleOpenExampleWorldBase(worldJson, name, assets)
+      return true
     },
     [handleOpenExampleWorldBase],
   )
@@ -505,7 +506,7 @@ export default function Builder() {
         const set = trainingSetOfWorldId(worldId)
         let next = set.focus(world, routeIndex)
         if (candidate) next = (set.candidates?.apply ?? applyTrainingCandidate)(next, candidate)
-        handleOpenExampleWorld(next, worldId, assets)
+        if (!handleOpenExampleWorld(next, worldId, assets)) return
         setTrainingLive((prev) => ({ ...prev, [set.key]: { worldId, routeIndex } }))
         setShowGameHud(true)
         uiLogger.select('Builder', set.loadLogLabel, {
@@ -728,8 +729,8 @@ export default function Builder() {
       return
     }
     const entity = selectedEntityIds.find((id) => world.entities.some((e) => e.id === id)) ?? null
-    setExampleWorldUrlState({ example, entity, tool: gizmoMode })
-  }, [exampleUrlPending, currentProject.id, currentProject.name, selectedEntityIds, world, gizmoMode])
+    setExampleWorldUrlState({ example, entity, tool: gizmoMode, sync: currentProject.repositoryWorldId === example })
+  }, [exampleUrlPending, currentProject.id, currentProject.name, currentProject.repositoryWorldId, selectedEntityIds, world, gizmoMode])
 
   useEffect(() => {
     if (gizmoMode === 'paint' && textureBrushDisabled) {

@@ -43,4 +43,23 @@ describe('writeAgentExampleWorldFromExportZip', () => {
     const asset = await fs.readFile(path.join(result.folderPath, 'assets/test-asset.glb'), 'utf8')
     expect(asset).toBe('fake-glb-bytes')
   })
+
+  it('rejects malformed JSON before touching asset files', async () => {
+    const zip = new JSZip()
+    zip.file('world.json', '{ invalid')
+    zip.file('assets/untouched.png', 'fake-png-bytes')
+    const bytes = await zip.generateAsync({ type: 'nodebuffer' })
+    await expect(writeAgentExampleWorldFromExportZip(testId, bytes)).rejects.toThrow()
+    await expect(fs.access(path.join(resolveAgentExampleWorldDirectory(testId), 'assets/untouched.png'))).rejects.toThrow()
+  })
+
+  it('rejects overlapping saves to the same folder and allows later saves', async () => {
+    const zip = new JSZip()
+    zip.file('world.json', JSON.stringify({ version: '1.0', world: {}, entities: [] }))
+    const bytes = await zip.generateAsync({ type: 'nodebuffer' })
+    const save = writeAgentExampleWorldFromExportZip(testId, bytes)
+    await expect(writeAgentExampleWorldFromExportZip(testId, bytes)).rejects.toThrow('already being saved')
+    await save
+    await expect(writeAgentExampleWorldFromExportZip(testId, bytes)).resolves.toMatchObject({ exampleWorldId: testId })
+  })
 })

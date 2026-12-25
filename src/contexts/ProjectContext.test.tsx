@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { type MutableRefObject } from 'react'
 import { ProjectProvider } from './ProjectContext'
 import { useProjectContext } from '@/hooks/useProjectContext'
-import type { Vec3, Rotation } from '@/types/world'
+import type { RennWorld, Vec3, Rotation } from '@/types/world'
 
 // ------------------------------------------------------------------
 // Mock persistence
@@ -46,6 +46,9 @@ vi.mock('@/persistence/indexedDb', () => ({
     deleteModelPreset: vi.fn().mockResolvedValue(undefined),
   }),
 }))
+
+const mockSyncExampleWorld = vi.hoisted(() => vi.fn<(exampleWorldId: string, world: RennWorld, assets: Map<string, Blob>) => Promise<void>>().mockResolvedValue(undefined))
+vi.mock('@/agent/syncExampleWorldToDisk', () => ({ syncExampleWorldToDisk: mockSyncExampleWorld }))
 
 // ------------------------------------------------------------------
 // Helpers
@@ -210,6 +213,59 @@ describe('ProjectContext – save includes synced poses', () => {
     const savedWorld = mockSaveProject.mock.calls[0][2].world
     const savedCar = savedWorld.entities.find((e: { id: string }) => e.id === CAR_ID)
     expect(savedCar?.position).toEqual(UPDATED_POSITION)
+  })
+})
+
+describe('ProjectContext – repository sync', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockListProjects.mockResolvedValue([])
+    mockSyncExampleWorld.mockResolvedValue(undefined)
+    vi.stubEnv('DEV', true)
+    createLocalStorageMock()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it('saves the live world and asset map to the repository without creating a browser project', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    const assets = new Map([['texture', new Blob(['image'])]])
+    act(() => captured.current!.loadExampleWorld(captured.current!.world, 'repo_world', assets, { syncToRepository: true }))
+    const poses = new Map([[CAR_ID, { position: UPDATED_POSITION, rotation: UNCHANGED_ROTATION }]])
+    act(() => captured.current!.syncPosesFromScene(poses))
+    act(() => captured.current!.updateWorld((world) => ({ ...world })))
+    await act(async () => { expect(await captured.current!.saveProject()).toBe(true) })
+    expect(mockSyncExampleWorld).toHaveBeenCalledOnce()
+    expect(mockSyncExampleWorld.mock.calls[0][0]).toBe('repo_world')
+    expect(mockSyncExampleWorld.mock.calls[0][1].entities.find((entity) => entity.id === CAR_ID)?.position).toEqual(UPDATED_POSITION)
+    expect(mockSyncExampleWorld.mock.calls[0][2]).toEqual(assets)
+    expect(mockSaveProject).not.toHaveBeenCalled()
+    expect(captured.current!.currentProject).toMatchObject({ id: null, repositoryWorldId: 'repo_world', isDirty: false })
+  })
+
+  it('remains dirty if edits are made during the repository save', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    let complete!: () => void
+    mockSyncExampleWorld.mockImplementationOnce(() => new Promise<void>((resolve) => { complete = resolve }))
+    act(() => captured.current!.loadExampleWorld(captured.current!.world, 'repo_world', undefined, { syncToRepository: true }))
+    let pending!: Promise<boolean>
+    await act(async () => { pending = captured.current!.saveProject() })
+    act(() => captured.current!.updateWorld((world) => ({ ...world })))
+    await act(async () => { complete(); await pending })
+    expect(captured.current!.currentProject.isDirty).toBe(true)
+  })
+
+  it('leaves repository mode when opening an ordinary project', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    act(() => captured.current!.loadExampleWorld(captured.current!.world, 'repo_world', undefined, { syncToRepository: true }))
+    act(() => captured.current!.newProject())
+    expect(captured.current!.currentProject.repositoryWorldId).toBeUndefined()
   })
 })
 

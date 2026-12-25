@@ -21,6 +21,10 @@ Example worlds are stored in [`public/exampleWorlds/`](../public/exampleWorlds/)
 
 **Discovery:** In dev, the Builder menu loads ids from `GET /__renn-agent/dev/example-worlds` (folders under `public/exampleWorlds/` with `world.json`). Production builds use the same folder set at compile time. Agent/MCP code uses `listAgentDevExampleWorldIds()` — never a hardcoded id list in `src/` or `tools/`.
 
+### Editing a repository world in synced mode
+
+With `npm run dev`, use **File → Open Synced World** to open an existing example-world folder for editing. A direct local URL is `http://localhost:5173/renn/?example=<id>&sync=1`. The project title displays **Synced** and **File → Save to Repository** (Ctrl/Cmd+S) writes the live document and its project assets back to the same folder using the authenticated dev import endpoint. Reload reads the folder again. **Save As** creates a browser project and exits synced mode. Review the resulting files with `git diff` before committing. The synced mode is available on the local dev server.
+
 ### Adding a world from Export
 
 1. In Builder: **Export** (zip with `world.json` + `assets/`).

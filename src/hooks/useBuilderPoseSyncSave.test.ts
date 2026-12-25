@@ -121,6 +121,33 @@ describe('useBuilderPoseSyncSave', () => {
     expect(params.saveProject).not.toHaveBeenCalled()
   })
 
+  it('saves a synced repository project with no IndexedDB id and flushes poses before IO', async () => {
+    const params = makeParams({
+      currentProject: { id: null, name: 'repo_world', repositoryWorldId: 'repo_world', isDirty: true },
+    })
+    const order: string[] = []
+    vi.mocked(params.syncPosesFromScene).mockImplementation(() => { order.push('scene') })
+    vi.mocked(params.saveProject).mockImplementation(async () => { order.push('io'); return true })
+    const { result } = renderHook(() => useBuilderPoseSyncSave(params))
+
+    await act(async () => { await result.current.handleSave() })
+
+    expect(order).toEqual(['scene', 'io'])
+    expect(params.syncPosesToRefOnly).not.toHaveBeenCalled()
+    expect(result.current.showSaveDialog).toBe(false)
+    expect(result.current.saveSnackbarMessage).toBe('Saved to repository')
+  })
+
+  it('does not open a synced world when the user cancels the dirty confirmation', () => {
+    vi.stubGlobal('confirm', vi.fn(() => false))
+    const params = makeParams({ currentProject: { id: null, name: 'Untitled', isDirty: true } })
+    const { result } = renderHook(() => useBuilderPoseSyncSave(params))
+    const world = { version: '1.0', world: { gravity: [0, -9.81, 0] as [number, number, number] }, entities: [] }
+
+    expect(result.current.handleOpenExampleWorld(world, 'repo_world', undefined, { syncToRepository: true })).toBe(false)
+    expect(params.loadExampleWorld).not.toHaveBeenCalled()
+  })
+
   it('forwards file shortcut handlers on each render', async () => {
     const params = makeParams()
     renderHook(() => useBuilderPoseSyncSave(params))
