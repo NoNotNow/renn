@@ -211,3 +211,7 @@ npm run test:e2e -- e2e/performance-booster-giraffe.spec.ts
 If `giraffe-world.zip` is missing, the giraffe suite is skipped. See [`e2e/fixtures/README.md`](../e2e/fixtures/README.md).
 
 - 2026-10-05: `npm run sync:global-pipeline` re-run for param forms: AV pipes carry richer `paramDefs` (groups, units, per-layer `tickEvery`) and the self-driving-car stages carry `@params` blocks; world params/poses unchanged.
+
+## Themed villages
+
+[`self_hunt_rebuild`](../public/exampleWorlds/self_hunt_rebuild/) contains four villages connected by boulevards and a central beacon plaza. Koi Harbor uses Japanese wave and koi imagery, Saffron Court uses mosaic tiles and domed architecture, Wolfwood uses timber and Nordic patterns, and Prism Reach uses alien crystal imagery and spires. Open it through **File → Example Worlds → self_hunt_rebuild**.
