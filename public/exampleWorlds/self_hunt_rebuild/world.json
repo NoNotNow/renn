@@ -44,7 +44,8 @@
       "mode": "thirdPerson",
       "distance": 12,
       "height": 4
-    }
+    },
+    "skybox": "alien_sky_dome"
   },
   "assets": {
     "1181911-uhd_4096_2160_24fps": {
@@ -574,6 +575,10 @@
     "woven-rug-texture": {
       "type": "texture",
       "path": "assets/woven-rug-texture.jpg"
+    },
+    "alien_sky_dome": {
+      "type": "texture",
+      "path": "assets/aliens/alien-sky-dome.png"
     }
   },
   "entities": [
