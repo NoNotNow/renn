@@ -610,6 +610,10 @@
     "alien-skydome": {
       "path": "assets/skies/alien-skydome.png",
       "type": "texture"
+    },
+    "plaza-coupe": {
+      "type": "model",
+      "path": "assets/plaza-coupe.glb"
     }
   },
   "entities": [
@@ -19361,8 +19365,95 @@
         ],
         "roughness": 0.75
       }
+    },
+    {
+      "id": "plaza-coupe",
+      "name": "Plaza Coupe",
+      "bodyType": "dynamic",
+      "shape": {
+        "type": "box",
+        "width": 1.9,
+        "height": 0.8,
+        "depth": 3.9
+      },
+      "position": [
+        24,
+        0.57,
+        -1.45
+      ],
+      "rotation": [
+        0,
+        -1.5707963267948966,
+        0
+      ],
+      "mass": 12,
+      "friction": 0.02,
+      "restitution": 0.05,
+      "angularDamping": 0.5,
+      "model": "plaza-coupe",
+      "modelScale": [
+        4.1,
+        4.1,
+        4.1
+      ],
+      "modelPosition": [
+        0,
+        0.38,
+        0
+      ],
+      "transformers": [
+        "coupe-input",
+        "coupe-drive"
+      ],
+      "avatar": {
+        "enabled": true,
+        "preferredCamera": {
+          "control": "follow",
+          "mode": "thirdPerson",
+          "distance": 9,
+          "height": 4
+        }
+      },
+      "modelRotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
     }
   ],
   "scripts": {},
-  "transformers": {}
+  "transformers": {
+    "coupe-input": {
+      "type": "input",
+      "priority": 0,
+      "enabled": true,
+      "name": "Coupe controls",
+      "inputMapping": {
+        "keyboard": {
+          "w": "throttle",
+          "s": "brake",
+          "a": "steer_left",
+          "d": "steer_right",
+          "space": "jump"
+        },
+        "sensitivity": {
+          "keyboard": 1,
+          "wheel": 1
+        }
+      }
+    },
+    "coupe-drive": {
+      "type": "car2",
+      "priority": 10,
+      "enabled": true,
+      "name": "Coupe drive",
+      "params": {
+        "power": 1000,
+        "steeringIntensity": 0.16,
+        "steeringSpeed": 0.05,
+        "lateralGrip": 18,
+        "jumpImpulse": 0
+      }
+    }
+  }
 }
