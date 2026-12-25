@@ -40,12 +40,34 @@
       "far": 1068.3169427030316
     },
     "camera": {
-      "control": "free",
-      "mode": "thirdPerson",
+      "control": "follow",
+      "mode": "tracking",
       "distance": 12,
-      "height": 4
+      "height": 4,
+      "target": "entity_1798236535335_9uconsy",
+      "targetVerticalAngle": 0,
+      "fluidOrbitSpeed": 12,
+      "fluidOrbitDirection": 1,
+      "fluidOrbitHeight": 4,
+      "fluidOrbitDistance": 12,
+      "cameraTargetLag": 99,
+      "cameraPositionLag": 0,
+      "editorFreePose": {
+        "position": [
+          0,
+          5,
+          10
+        ],
+        "quaternion": [
+          -0.22975292054736118,
+          0,
+          0,
+          0.9732489894677301
+        ]
+      }
     },
-    "skybox": "alien_sky_dome"
+    "skybox": "alien_sky_dome",
+    "fovDegrees": 142
   },
   "assets": {
     "1181911-uhd_4096_2160_24fps": {
@@ -617,7 +639,41 @@
         0
       ],
       "transformers": []
+    },
+    {
+      "id": "entity_1798236535335_9uconsy",
+      "name": "box pink 1",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1,
+        "height": 1,
+        "depth": 1
+      },
+      "position": [
+        0,
+        4.329179606750063,
+        8.658359213500127
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.1204789849422356,
+        1.1204789849422356,
+        1.1204789849422356
+      ],
+      "material": {
+        "color": [
+          0.9,
+          0.35,
+          0.62
+        ]
+      }
     }
   ],
-  "scripts": {}
+  "scripts": {},
+  "transformers": {}
 }
