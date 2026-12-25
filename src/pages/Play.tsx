@@ -61,12 +61,13 @@ export default function Play() {
         setAssets(map)
 
         if (sessionFlag) {
-          const raw = await defaultPersistence.loadPlaySessionWorld()
+          const session = await defaultPersistence.loadPlaySession()
           if (cancelled) return
-          if (raw) {
+          if (session) {
             try {
+              setAssets(new Map([...map, ...session.assets]))
               // Reader tolerance: resolve stage code references against the shipped library, if any
-              const resolved = await resolveShippedStageCodeReferences(raw)
+              const resolved = await resolveShippedStageCodeReferences(session.world)
               if (cancelled) return
               setSessionWorld(normalizeLoadedWorld(resolved))
             } catch (err) {

@@ -46,7 +46,7 @@ function isIndexedDbMissingObjectStoreError(err: unknown): boolean {
 /** Single row in `playSession` store (Builder → Play handoff). */
 const PLAY_SESSION_RECORD_ID = 'play-session' as const
 
-type PlaySessionRow = { id: typeof PLAY_SESSION_RECORD_ID; world: RennWorld }
+type PlaySessionRow = { id: typeof PLAY_SESSION_RECORD_ID; world: RennWorld; assets?: Map<string, Blob> }
 
 /**
  * Returns the ArrayBuffer for a Blob. Uses blob.arrayBuffer() when available (e.g. browser/Node 18+),
@@ -344,9 +344,9 @@ export function createIndexedDbPersistence(): PersistenceAPI {
       return { id }
     },
 
-    async savePlaySessionWorld(world: RennWorld): Promise<void> {
+    async savePlaySessionWorld(world: RennWorld, assets?: Map<string, Blob>): Promise<void> {
       const db = await getDB()
-      const row: PlaySessionRow = { id: PLAY_SESSION_RECORD_ID, world }
+      const row: PlaySessionRow = { id: PLAY_SESSION_RECORD_ID, world, assets }
       await db.put(STORE_PLAY_SESSION, row)
       db.close()
     },
@@ -356,6 +356,13 @@ export function createIndexedDbPersistence(): PersistenceAPI {
       const row = (await db.get(STORE_PLAY_SESSION, PLAY_SESSION_RECORD_ID)) as PlaySessionRow | undefined
       db.close()
       return row?.world ?? null
+    },
+
+    async loadPlaySession(): Promise<LoadedProject | null> {
+      const db = await getDB()
+      const row = (await db.get(STORE_PLAY_SESSION, PLAY_SESSION_RECORD_ID)) as PlaySessionRow | undefined
+      db.close()
+      return row ? { world: row.world, assets: row.assets ?? new Map() } : null
     },
 
     // Global asset management methods

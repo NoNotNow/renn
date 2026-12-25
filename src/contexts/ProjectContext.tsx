@@ -17,6 +17,7 @@ import { sampleWorld } from '@/data/sampleWorld'
 import SplashScreen from '@/components/SplashScreen'
 import { uiLogger } from '@/utils/uiLogger'
 import { sanitizeZipExportBasename } from '@/utils/assetExport'
+import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import type { EditorSnapshot } from '@/editor/editorHistory'
 import { useCameraState } from '@/hooks/useCameraState'
 import { useEntityWorkHistory } from '@/hooks/useEntityWorkHistory'
@@ -674,8 +675,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const handlePlay = useCallback(() => {
     uiLogger.click('Builder', 'Play - navigate to play mode')
     const worldToPlay = getWorldToSave()
+    const referenced = collectReferencedAssetIds({ ...worldToPlay, assets: {} })
+    const playAssets = new Map([...assets].filter(([id]) => referenced.has(id)))
     persistence
-      .savePlaySessionWorld(worldToPlay)
+      .savePlaySessionWorld(worldToPlay, playAssets)
       .then(() => {
         window.location.href = `${BASE_URL}play?session=1`
       })
@@ -683,7 +686,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         console.error('Failed to start play mode:', err)
         alert('Could not start play mode. Please try again.')
       })
-  }, [getWorldToSave])
+  }, [getWorldToSave, assets])
   
   // Memoize context value to prevent unnecessary re-renders
   const value: ProjectContextValue = useMemo(() => ({

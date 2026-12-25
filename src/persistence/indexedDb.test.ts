@@ -294,6 +294,17 @@ describe('IndexedDB Persistence', () => {
     expect(loaded!.entities[0].id).toBe('ground')
   })
 
+  it('keeps the session assets with the world for Play mode', async () => {
+    const world = createTestWorld()
+    const assets = new Map([['vehicle', new Blob(['model'], { type: 'model/gltf-binary' })]])
+    await persistence.savePlaySessionWorld(world, assets)
+    const session = await persistence.loadPlaySession()
+    expect(session?.world.entities[0].id).toBe('ground')
+    expect(session?.assets.has('vehicle')).toBe(true)
+    await persistence.savePlaySessionWorld(world)
+    expect((await persistence.loadPlaySession())?.assets.size).toBe(0)
+  })
+
   it('saveGlobalBehaviorLibrary round-trips with loadGlobalBehaviorLibrary', async () => {
     const initial = await persistence.loadGlobalBehaviorLibrary()
     expect(initial.scripts).toEqual({})
