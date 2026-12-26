@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Entity } from '@/types/world'
-import { fitMapScale, mapBounds, mapFeaturesAtLivePositions, placeMapLabels, worldMapFeatures, worldMapLabels } from './worldMap'
+import { fitMapScale, mapBounds, mapWorldBounds, mapFeaturesAtLivePositions, placeMapLabels, worldMapFeatures, worldMapLabels } from './worldMap'
 
 describe('world map', () => {
   it('maps visible roads, water and model houses in world X/Z coordinates', () => {
@@ -34,11 +34,34 @@ describe('world map', () => {
     expect(mapFeaturesAtLivePositions(features, () => null)[0]).toBe(features[0])
   })
 
+  it('includes playable terrain and live position while excluding oversized planes and skyboxes', () => {
+    const entities: Entity[] = [
+      { id: 'ground', name: 'Ground', position: [0, 0, 0], scale: [100, 100, 1], shape: { type: 'plane' } },
+      { id: 'ridge', name: 'Wooded ridge', position: [100, 0, 0], scale: [1, 1, 1],
+        shape: { type: 'box', width: 20, height: 5, depth: 20 } },
+      { id: 'skybox', name: 'Skybox terrain', position: [900, 0, 0],
+        shape: { type: 'box', width: 400, height: 5, depth: 400 } },
+    ]
+    const bounds = mapWorldBounds([], entities, [150, 0, 0])
+    expect(bounds.minX).toBeGreaterThan(0)
+    expect(bounds.maxX).toBe(150)
+    expect(bounds.maxZ).toBeLessThan(30)
+  })
+
   it('fits the overview and includes a player outside the mapped features', () => {
     const bounds = mapBounds([], [100, 4, -80])
     expect(bounds).toEqual({ minX: 100, maxX: 100, minZ: -80, maxZ: -80 })
     expect(fitMapScale(bounds, 800, 480)).toBeGreaterThan(0)
     expect(mapBounds([])).toEqual({ minX: -50, maxX: 50, minZ: -50, maxZ: 50 })
+  })
+
+  it('includes large named terrain and uses generic ground when it is the only extent', () => {
+    const terrain: Entity = { id: 'terrain', name: 'Mountain terrain', position: [0, 0, 0],
+      shape: { type: 'box', width: 4000, height: 20, depth: 2000 } }
+    const ground: Entity = { id: 'ground', name: 'Ground', position: [0, 0, 0],
+      shape: { type: 'plane' }, scale: [100, 100, 1] }
+    expect(mapWorldBounds([], [terrain, ground]).maxX).toBeGreaterThan(2000)
+    expect(mapWorldBounds([], [ground]).maxX).toBeGreaterThan(10000)
   })
 
   it('labels settlement centers without labeling their decorations', () => {

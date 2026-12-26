@@ -1,4 +1,5 @@
 import type { Entity, Vec3 } from '@/types/world'
+import { PLANE_GEOMETRY_MAX_EDGE } from '@/loader/planeGeometryConstants'
 
 export type MapFeatureKind = 'road' | 'water' | 'building' | 'landmark'
 export interface MapFeature {
@@ -30,6 +31,7 @@ export function worldMapFeatures(entities: Entity[]): MapFeature[] {
   for (const entity of entities) {
     if (entity.visible === false || !entity.position) continue
     const text = `${entity.name ?? ''} ${entity.id}`.toLowerCase()
+    if (/skybox|sky dome|background/.test(text)) continue
     let kind: MapFeatureKind | undefined
     if (/\b(road|street|avenue|crossway|bridge|path|roundabout|approach paving|straße|strasse|weg|brücke)\b/.test(text)) kind = 'road'
     else if (/\b(river|lake|water|pond|fluss|see|wasser|teich)\b/.test(text)) kind = 'water'
@@ -54,7 +56,7 @@ export function worldMapFeatures(entities: Entity[]): MapFeature[] {
       depth = shape.baseSize * Math.abs(scale[2])
     } else continue
     if (!Number.isFinite(width + depth + entity.position[0] + entity.position[2]) ||
-      width < .5 || depth < .5 || width > 1500 || depth > 1500) continue
+      width < .5 || depth < .5) continue
     result.push({ id: entity.id, kind, x: entity.position[0], z: entity.position[2],
       width, depth, round, angle: -(entity.rotation?.[1] ?? 0) * 180 / Math.PI,
       ...(entity.bodyType === 'dynamic' || entity.bodyType === 'kinematic' ? { moving: true } : {}) })
@@ -126,6 +128,38 @@ export function mapBounds(features: MapFeature[], position?: Vec3): MapBounds {
   }
   if (!Number.isFinite(minX)) return { minX: -50, maxX: 50, minZ: -50, maxZ: 50 }
   return { minX, maxX, minZ, maxZ }
+}
+
+/** Bounds for playable terrain, ignoring skyboxes and oversized background planes. */
+export function mapWorldBounds(features: MapFeature[], entities: Entity[], position?: Vec3): MapBounds {
+  const terrain: MapFeature[] = []
+  const backgroundGround: MapFeature[] = []
+  for (const entity of entities) {
+    const name = `${entity.name ?? ''} ${entity.id}`.toLowerCase()
+    if (entity.visible === false || !entity.position || /sky|dome|background|decor/.test(name) ||
+      !/\b(ground|terrain|landscape|mountain|mountains|hill|hills|ridge|foothill|boden|gebirge|berg|berge)\b/.test(name)) continue
+    const shape = entity.shape, scale = entity.scale ?? [1, 1, 1]
+    let width: number, depth: number
+    if (shape?.type === 'plane') {
+      // Primitive planes lie in their local XY plane before rotation and scaling.
+      width = PLANE_GEOMETRY_MAX_EDGE * Math.abs(scale[0])
+      depth = PLANE_GEOMETRY_MAX_EDGE * Math.abs(scale[1])
+    } else if (shape?.type === 'box') {
+      width = shape.width * Math.abs(scale[0]); depth = shape.depth * Math.abs(scale[2])
+    } else if (shape?.type === 'sphere' || shape?.type === 'cylinder') {
+      width = 2 * shape.radius * Math.abs(scale[0]); depth = 2 * shape.radius * Math.abs(scale[2])
+    } else continue
+    if (!Number.isFinite(width + depth + entity.position[0] + entity.position[2]) ||
+      width < .5 || depth < .5) continue
+    const feature: MapFeature = { id: entity.id, kind: 'landmark', x: entity.position[0], z: entity.position[2],
+      width, depth, angle: -(entity.rotation?.[1] ?? 0) * 180 / Math.PI, round: false }
+    // A very large generic ground plane often extends far beyond the playable area.
+    // Keep it as a fallback for worlds without other mapped terrain or features.
+    if (/\bground\b/.test(name) && shape?.type === 'plane' && (width > 1000 || depth > 1000)) {
+      backgroundGround.push(feature)
+    } else terrain.push(feature)
+  }
+  return mapBounds([...features, ...terrain, ...(!features.length && !terrain.length ? backgroundGround : [])], position)
 }
 
 export function fitMapScale(bounds: MapBounds, width: number, height: number): number {

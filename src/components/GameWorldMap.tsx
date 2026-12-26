@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Modal from '@/components/Modal'
 import { usePointerDrag } from '@/hooks/usePointerDrag'
 import { useLocalStorageState } from '@/hooks/useLocalStorageState'
@@ -6,7 +6,7 @@ import { resolveRearViewPaneRect } from '@/runtime/rearViewMirror'
 import { clampDrawerPosition } from '@/components/workspace/floatingDrawerLayout'
 import type { Entity, Vec3 } from '@/types/world'
 import {
-  fitMapScale, mapBounds, mapFeaturesAtLivePositions, placeMapLabels, worldMapFeatures,
+  fitMapScale, mapBounds, mapWorldBounds, mapFeaturesAtLivePositions, placeMapLabels, worldMapFeatures,
   worldMapLabels, type MapFeature, type MapLabel, type MapPose
 } from '@/utils/worldMap'
 import './GameWorldMap.css'
@@ -20,9 +20,9 @@ const COLORS = {
   landmark: { fill: '#986eb6', stroke: '#c5a1df' },
 }
 type MapSize = keyof typeof WIDTHS
-interface MapOptions { range: number; headingUp: boolean; labels: boolean; size: MapSize }
+interface MapOptions { range: number; headingUp: boolean; labels: boolean; size: MapSize; world: boolean }
 interface Point { x: number; y: number }
-const DEFAULT_OPTIONS: MapOptions = { range: 90, headingUp: false, labels: true, size: 'medium' }
+const DEFAULT_OPTIONS: MapOptions = { range: 90, headingUp: false, labels: true, size: 'medium', world: false }
 const POSITION_KEY = 'gameHubMapPosition'
 const OPTIONS_KEY = 'gameHubMapOptions'
 
@@ -30,6 +30,7 @@ function safeOptions(value: MapOptions): MapOptions {
   return {
     range: Number.isFinite(value?.range) ? Math.max(25, Math.min(300, value.range)) : 90,
     headingUp: value?.headingUp === true,
+    world: value?.world === true,
     labels: value?.labels !== false,
     size: value?.size in WIDTHS ? value.size : 'medium',
   }
@@ -38,6 +39,31 @@ function safeOptions(value: MapOptions): MapOptions {
 function headingDegrees(pose: MapPose | null): number {
   return pose ? Math.atan2(pose.forward[0], -pose.forward[2]) * 180 / Math.PI : 0
 }
+
+// In world view the map geometry stays fixed as the player marker moves.
+const MapFeatureLayer = memo(function MapFeatureLayer({ features, cx, cz, scale, width, height, mapAngle }: {
+  features: MapFeature[]; cx: number; cz: number; scale: number; width: number; height: number; mapAngle: number
+}) {
+  const rad = -mapAngle * Math.PI / 180
+  const cos = Math.cos(rad), sin = Math.sin(rad)
+  const featureOrder = ['water', 'road', 'building', 'landmark'] as const
+  return <>{featureOrder.map(kind => <g key={kind}>
+    {features.filter(f => f.kind === kind).map(f => {
+      const dx = f.x - cx, dz = f.z - cz
+      const x = width / 2 + (dx * cos - dz * sin) * scale
+      const y = height / 2 + (dx * sin + dz * cos) * scale
+      const w = f.width * scale, h = f.depth * scale
+      const radius = Math.hypot(w, h) / 2
+      if (x + radius < 0 || x - radius > width || y + radius < 0 || y - radius > height) return null
+      const color = COLORS[f.kind]
+      return <g key={f.id} transform={`translate(${x} ${y}) rotate(${f.angle - mapAngle})`}
+        fill={color.fill} stroke={color.stroke} strokeWidth={f.kind === 'road' ? .45 : .8} opacity={f.kind === 'road' ? .91 : 1}>
+        {f.round ? <ellipse rx={w / 2} ry={h / 2} /> :
+          <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={Math.min(2, w / 4, h / 4)} />}
+      </g>
+    })}
+  </g>)}</>
+})
 
 function MapDrawing({ features, labels, pose, center, scale, width, height, headingUp = false,
   showLabels = true, compact = false }: {
@@ -60,7 +86,6 @@ function MapDrawing({ features, labels, pose, center, scale, width, height, head
     const [x, y] = project(label.x, label.z)
     return { ...label, x: cx + (x - width / 2) / scale, z: cz + (y - height / 2) / scale }
   }) : []
-  const featureOrder = ['water', 'road', 'building', 'landmark'] as const
   const marker = pose ? project(pose.position[0], pose.position[2]) : null
   return <svg viewBox={`0 0 ${width} ${height}`} role="img"
     aria-label={compact ? 'Live mini-map' : 'Top-down world map'} className="game-hub-map-drawing">
@@ -78,19 +103,7 @@ function MapDrawing({ features, labels, pose, center, scale, width, height, head
     <g clipPath={`url(#${id}-clip)`}>
       <rect width={width} height={height} fill={`url(#${id}-bg)`} />
       <rect width={width} height={height} fill={`url(#${id}-grid)`} />
-      {featureOrder.map(kind => <g key={kind}>
-        {features.filter(f => f.kind === kind).map(f => {
-          const [x, y] = project(f.x, f.z), w = f.width * scale, h = f.depth * scale
-          const radius = Math.hypot(w, h) / 2
-          if (x + radius < 0 || x - radius > width || y + radius < 0 || y - radius > height) return null
-          const color = COLORS[f.kind]
-          return <g key={f.id} transform={`translate(${x} ${y}) rotate(${f.angle - mapAngle})`}
-            fill={color.fill} stroke={color.stroke} strokeWidth={f.kind === 'road' ? .45 : .8} opacity={f.kind === 'road' ? .91 : 1}>
-            {f.round ? <ellipse rx={w / 2} ry={h / 2} /> :
-              <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={Math.min(2, w / 4, h / 4)} />}
-          </g>
-        })}
-      </g>)}
+      <MapFeatureLayer features={features} cx={cx} cz={cz} scale={scale} width={width} height={height} mapAngle={mapAngle} />
       {placeMapLabels(projectedLabels, cx, cz, scale, width, height).map(label => <g key={label.id}>
         {!compact && Math.abs(label.y - label.anchorY) > 20 &&
           <line x1={label.anchorX} y1={label.anchorY} x2={label.x} y2={label.y - 5} stroke="#91aaa9" />}
@@ -202,7 +215,14 @@ export function GameWorldMap({ entities, readPose, readEntityPosition }: GameWor
       setDragPosition(null)
     },
   })
-  const bounds = useMemo(() => mapBounds(liveFeatures, pose?.position), [liveFeatures, pose])
+  const documentBounds = useMemo(() => mapWorldBounds(baseFeatures, entities), [baseFeatures, entities])
+  const bounds = useMemo(() => {
+    const liveBounds = mapBounds(liveFeatures, pose?.position)
+    return {
+      minX: Math.min(documentBounds.minX, liveBounds.minX), maxX: Math.max(documentBounds.maxX, liveBounds.maxX),
+      minZ: Math.min(documentBounds.minZ, liveBounds.minZ), maxZ: Math.max(documentBounds.maxZ, liveBounds.maxZ),
+    }
+  }, [documentBounds, liveFeatures, pose])
   const overviewCenter: [number, number] = [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2]
   const playerCenter: [number, number] = pose ? [pose.position[0], pose.position[2]] : overviewCenter
   const currentFullCenter = follow ? playerCenter : fullCenter
@@ -244,14 +264,22 @@ export function GameWorldMap({ entities, readPose, readEntityPosition }: GameWor
           onClick={() => setOptionsOpen(v => !v)}>⚙</button>
         <button type="button" title="Expand world map" aria-label="Expand world map" onClick={openFullMap}>⛶</button>
       </div>
-      <MapDrawing features={liveFeatures} labels={labels} pose={pose} center={playerCenter}
-        scale={256 / options.range} width={256} height={164} compact headingUp={options.headingUp} showLabels={options.labels} />
+      <MapDrawing features={liveFeatures} labels={labels} pose={pose} center={options.world ? overviewCenter : playerCenter}
+        scale={options.world ? fitMapScale(bounds, 256, 164) : 256 / options.range} width={256} height={164} compact headingUp={!options.world && options.headingUp} showLabels={options.labels} />
       <div className="game-hub-map-footer">
         <span className="game-hub-map-live"><i />{pose?.source === 'player' ? 'Live' : pose ? 'Camera' : 'Overview'}</span>
         <div className="game-hub-map-zoom">
-          <button type="button" aria-label="Zoom out mini-map" onClick={() => changeOptions({ range: Math.min(300, options.range * 1.25) })}>−</button>
-          <span>{Math.round(options.range)} m</span>
-          <button type="button" aria-label="Zoom in mini-map" onClick={() => changeOptions({ range: Math.max(25, options.range / 1.25) })}>+</button>
+          <button type="button" aria-label="Zoom out mini-map" disabled={options.world} onClick={() => {
+            const range = options.range * 1.25
+            changeOptions(range > 300 ? { world: true } : { range })
+          }}>−</button>
+          <span>{options.world ? 'World' : `${Math.round(options.range)} m`}</span>
+          <button type="button" aria-label="Zoom in mini-map" onClick={() => {
+            if (options.world) {
+              const worldRange = 256 / fitMapScale(bounds, 256, 164)
+              changeOptions({ world: false, range: Math.max(25, Math.min(300, worldRange / 1.25)) })
+            } else changeOptions({ range: Math.max(25, options.range / 1.25) })
+          }}>+</button>
         </div>
       </div>
       {optionsOpen && <div className="game-hub-map-options">
@@ -260,6 +288,8 @@ export function GameWorldMap({ entities, readPose, readEntityPosition }: GameWor
         <label>Size <select value={options.size} onChange={e => changeOptions({ size: e.target.value as MapSize })}>
           <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
         </select></label>
+        <button type="button" onClick={() => changeOptions(options.world
+          ? { world: false, range: 90 } : { world: true })}>{options.world ? 'Local view' : 'World overview'}</button>
         <button type="button" onClick={() => setStoredPosition(null)}>Reset position</button>
       </div>}
     </div>

@@ -49,6 +49,22 @@ describe('GameWorldMap', () => {
     })
   })
 
+  it('switches to the fitted world view from zoom or options and returns to local view', () => {
+    localStorage.setItem('gameHubMapOptions', JSON.stringify({ range: 300, size: 'medium', labels: true }))
+    render(<GameWorldMap entities={[]} readPose={() => ({
+      position: [12, 0, 10], forward: [0, 0, -1], source: 'player',
+    })} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out mini-map' }))
+    expect(JSON.parse(localStorage.getItem('gameHubMapOptions')!)).toMatchObject({ world: true })
+    expect(screen.getByText('World')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in mini-map' }))
+    expect(JSON.parse(localStorage.getItem('gameHubMapOptions')!)).toMatchObject({ world: false })
+    fireEvent.click(screen.getByRole('button', { name: 'Map options' }))
+    fireEvent.click(screen.getByRole('button', { name: 'World overview' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Local view' }))
+    expect(JSON.parse(localStorage.getItem('gameHubMapOptions')!)).toMatchObject({ world: false, range: 90 })
+  })
+
   it('refreshes the live pose on a timer', () => {
     vi.useFakeTimers()
     let x = 0
