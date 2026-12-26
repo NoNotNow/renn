@@ -42,6 +42,27 @@ describe('convertZUpToYUpIfNeeded', () => {
 })
 
 describe('normalizeSceneToUnitCube', () => {
+  it('updates cached bounds after baking positions so off-center panels remain visible', () => {
+    const scene = new THREE.Group()
+    const panelGeometry = new THREE.BoxGeometry(2, 2, 0.1)
+    panelGeometry.translate(-3, 0, 4)
+    // GLTFLoader supplies bounds in the original model coordinates.
+    panelGeometry.computeBoundingBox()
+    panelGeometry.computeBoundingSphere()
+    const panel = new THREE.Mesh(panelGeometry, new THREE.MeshBasicMaterial())
+    const body = new THREE.Mesh(new THREE.BoxGeometry(10, 5, 7), new THREE.MeshBasicMaterial())
+    scene.add(body, panel)
+
+    normalizeSceneToUnitCube(scene)
+    scene.updateMatrixWorld(true)
+    const actual = new THREE.Box3().setFromBufferAttribute(panel.geometry.getAttribute('position') as THREE.BufferAttribute)
+    expect(panel.geometry.boundingBox!.min.distanceTo(actual.min)).toBeLessThan(EPS)
+    expect(panel.geometry.boundingSphere!.center.distanceTo(actual.getCenter(new THREE.Vector3()))).toBeLessThan(EPS)
+    const center = actual.getCenter(new THREE.Vector3())
+    const ray = new THREE.Raycaster(new THREE.Vector3(center.x, center.y, 2), new THREE.Vector3(0, 0, -1))
+    expect(ray.intersectObject(panel).length).toBeGreaterThan(0)
+  })
+
   it('scales and centers a large box to fit in 1×1×1', () => {
     const geometry = new THREE.BoxGeometry(10, 10, 10)
     const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial())

@@ -1,0 +1,176 @@
+/** Original low-poly industrial robots. Y up, +Z forward. */
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import { writeFile, mkdir } from 'node:fs/promises'
+
+globalThis.FileReader ??= class {
+  readAsArrayBuffer(blob) { blob.arrayBuffer().then(r=>{this.result=r;this.onloadend?.()}) }
+}
+const V=(x,y,z)=>new T.Vector3(x,y,z), Q=()=>new T.Quaternion()
+const Y=V(0,1,0), Z=V(0,0,1), X=V(1,0,0)
+const rot=(x,y,z)=>Q().setFromEuler(new T.Euler(x,y,z))
+const material=(color,metalness=.5,roughness=.38,emissive=0,intensity=0)=>
+  new T.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:intensity})
+const output='public/exampleWorlds/self_hunt_rebuild/assets'
+await mkdir(output,{recursive:true})
+let palette, parts
+function start(colors) {
+  palette={
+    hull:material(colors[0]), plate:material(colors[1]), trim:material(colors[2],.7,.28),
+    dark:material(0x202830,.55,.49), rubber:material(0x303940,.2,.72),
+    steel:material(0x9ca9a8,.76,.26), glass:material(0x152c38,.68,.17),
+    light:material(colors[3],.24,.2,colors[3],1.5),
+  }
+  parts=Object.fromEntries(Object.keys(palette).map(k=>[k,[]]))
+}
+function add(k,g,p=V(0,0,0),q=Q(),scale=V(1,1,1)) {
+  g.applyMatrix4(new T.Matrix4().compose(p,q,scale))
+  if(g.index) g=g.toNonIndexed()
+  for(const a of Object.keys(g.attributes)) if(!['position','normal'].includes(a)) g.deleteAttribute(a)
+  parts[k].push(g)
+}
+function box(k,p,d,r=.05,q=Q()) {
+  add(k,new RoundedBoxGeometry(...d,1,Math.min(r,...d.map(v=>v*.48))),p,q)
+}
+function ball(k,p,d,q=Q()) { add(k,new T.SphereGeometry(1,16,10),p,q,V(...d)) }
+function tube(k,a,b,r0,r1=r0,n=12) {
+  const d=b.clone().sub(a)
+  add(k,new T.CylinderGeometry(r1,r0,d.length(),n),a.clone().lerp(b,.5),Q().setFromUnitVectors(Y,d.normalize()))
+}
+function ring(k,p,axis,r,t) {
+  add(k,new T.TorusGeometry(r,t,6,20),p,Q().setFromUnitVectors(Z,axis.clone().normalize()))
+}
+function wire(k,pts,r) { add(k,new T.TubeGeometry(new T.CatmullRomCurve3(pts),14,r,6,false)) }
+function bolt(p,axis=Z,r=.055) {
+  tube('steel',p.clone().addScaledVector(axis,-.02),p.clone().addScaledVector(axis,.025),r,r,6)
+  tube('dark',p.clone().addScaledVector(axis,.026),p.clone().addScaledVector(axis,.031),r*.36,r*.36,6)
+}
+function bearing(p,axis,r,len) {
+  const a=p.clone().addScaledVector(axis,-len/2), b=p.clone().addScaledVector(axis,len/2)
+  tube('rubber',a,b,r*.9)
+  for(const t of [0,.5,1]) ring(t===.5?'dark':'trim',a.clone().lerp(b,t),axis,r*.9,r*.11)
+  tube('steel',b,b.clone().addScaledVector(axis,.05),r*.52)
+}
+async function save(name) {
+  const scene=new T.Scene()
+  for(const [k,gs] of Object.entries(parts)) if(gs.length) {
+    const mesh=new T.Mesh(mergeVertices(mergeGeometries(gs,false),1e-4),palette[k])
+    mesh.name=k; scene.add(mesh)
+  }
+  const b=new T.Box3().setFromObject(scene), c=b.getCenter(V(0,0,0))
+  for(const m of scene.children) m.geometry.translate(-c.x,-b.min.y,-c.z)
+  const bounds=new T.Box3().setFromObject(scene)
+  const data=await new GLTFExporter().parseAsync(scene,{binary:true})
+  await writeFile(output+'/'+name+'.glb',Buffer.from(data))
+  const tris=scene.children.reduce((n,m)=>n+m.geometry.index.count/3,0)
+  console.log(name, 'bounds',bounds.min.toArray(),bounds.max.toArray(),'triangles',tris,'bytes',data.byteLength)
+}
+
+// Four-legged surveyor: a broad dorsal shell, articulated legs and forward sensor cluster.
+start([0x285e63,0x679997,0xd7b16a,0x56f0dc])
+ball('dark',V(0,1.52,0),[.76,.42,1.12])
+ball('hull',V(0,1.74,-.08),[.73,.42,1.05])
+ball('plate',V(0,1.98,-.10),[.57,.23,.90])
+box('trim',V(0,2.14,-.27),[.35,.09,.92],.045)
+for(let i=0;i<5;i++) box('dark',V(0,2.195,-.60+i*.15),[.25,.025,.048],.012)
+for(const s of [-1,1]) {
+  for(const z of [-.68,.65]) {
+    const hip=V(s*.59,1.47,z), knee=V(s*1.04,.91,z+(z>0?.30:-.30)), foot=V(s*1.12,.18,z+(z>0?.48:-.48))
+    bearing(hip,V(s,0,0),.21,.26)
+    tube('dark',hip,knee,.14,.12)
+    box('plate',hip.clone().lerp(knee,.52),[.27,.53,.27],.08,Q().setFromUnitVectors(Y,knee.clone().sub(hip).normalize()))
+    bearing(knee,V(s,0,0),.19,.25)
+    tube('steel',knee,foot,.09,.08)
+    tube('hull',knee.clone().lerp(foot,.12),knee.clone().lerp(foot,.65),.15,.12)
+    ball('rubber',foot,[.23,.15,.29])
+    box('trim',foot.clone().add(V(0,.06,.02)),[.31,.10,.39],.04)
+  }
+  for(const z of [-.7,-.35,0,.35]) {
+    box('dark',V(s*.64,1.77,z),[.12,.13,.21],.045)
+    bolt(V(s*.70,1.87,z),V(s,0,0),.048)
+  }
+}
+tube('dark',V(0,1.60,.79),V(0,1.60,1.12),.30)
+ball('hull',V(0,1.64,1.07),[.46,.36,.33])
+tube('dark',V(0,1.65,1.27),V(0,1.65,1.42),.23)
+ring('trim',V(0,1.65,1.43),Z,.20,.035)
+ball('glass',V(0,1.65,1.44),[.17,.17,.075])
+ball('light',V(-.047,1.71,1.50),[.045,.045,.022])
+for(const s of [-1,1]) {
+  tube('steel',V(s*.37,1.73,1.16),V(s*.37,1.73,1.34),.085)
+  ball('light',V(s*.37,1.73,1.35),[.06,.06,.035])
+}
+await save('robot-surveyor')
+
+// Hovering utility unit: ring rotor housings, underside camera and articulated feelers.
+start([0x403b71,0x8074ae,0xc3a3de,0x54ddff])
+ball('hull',V(0,1.12,0),[.65,.39,.87])
+ball('plate',V(0,1.36,-.10),[.49,.22,.69])
+box('trim',V(0,1.54,-.22),[.16,.08,.54],.035)
+ring('trim',V(0,.94,0),Y,.50,.045)
+for(const s of [-1,1]) for(const z of [-.54,.52]) {
+  const hub=V(s*1.02,1.04,z)
+  tube('dark',V(s*.42,1.10,z*.75),hub,.10,.075)
+  ring('hull',hub,Y,.31,.095)
+  ring('trim',hub.clone().add(V(0,.06,0)),Y,.31,.026)
+  tube('dark',hub.clone().add(V(0,-.09,0)),hub.clone().add(V(0,.09,0)),.095)
+  for(let i=0;i<3;i++) {
+    const a=i*Math.PI*2/3
+    box('steel',hub.clone().add(V(Math.cos(a)*.16,0,Math.sin(a)*.16)),[.25,.035,.075],.015,rot(0,-a,0))
+  }
+}
+ball('glass',V(0,.82,.22),[.30,.26,.30])
+tube('dark',V(0,.78,.28),V(0,.70,.47),.17)
+ring('trim',V(0,.70,.48),Z,.145,.028)
+ball('light',V(0,.70,.49),[.095,.095,.065])
+for(const s of [-1,1]) {
+  wire('dark',[V(s*.32,.94,-.44),V(s*.42,.63,-.52),V(s*.40,.40,-.66)],.045)
+  ball('trim',V(s*.40,.40,-.66),[.10,.10,.10])
+  tube('steel',V(s*.40,.40,-.66),V(s*.34,.26,-.59),.047,.027)
+  tube('dark',V(s*.34,1.42,-.50),V(s*.43,1.76,-.60),.04,.028)
+  ball('light',V(s*.43,1.76,-.60),[.065,.08,.065])
+}
+for(let i=0;i<4;i++) box('light',V(-.27+i*.18,1.11,.79),[.10,.055,.05],.02)
+await save('robot-hover-drone')
+
+// Tracked foundry hauler: continuous treads, a rotating turret and asymmetric lifting arm.
+start([0x7d3c25,0xc76c34,0xd6ac60,0x70e2ff])
+for(const s of [-1,1]) {
+  const x=s*.86
+  box('rubber',V(x,.46,0),[.52,.83,2.13],.30)
+  for(const z of [-.73,-.37,0,.37,.73]) {
+    tube('dark',V(x-s*.27,.46,z),V(x+s*.29,.46,z),.25)
+    ring('trim',V(x+s*.30,.46,z),V(s,0,0),.17,.035)
+    bolt(V(x+s*.33,.46,z),V(s,0,0),.075)
+  }
+  for(let j=0;j<9;j++) for(const y of [.08,.85])
+    box('dark',V(x,y,-.83+j*.207),[.55,.105,.15],.025)
+}
+box('hull',V(0,.90,0),[1.66,.47,1.87],.17)
+tube('dark',V(0,1.03,0),V(0,1.24,0),.55)
+ring('trim',V(0,1.23,0),Y,.46,.046)
+box('plate',V(0,1.46,-.08),[1.15,.55,1.21],.20)
+for(const s of [-1,1]) {
+  box('hull',V(s*.60,1.47,-.15),[.15,.40,.91],.06)
+  for(let j=0;j<4;j++) box('dark',V(s*.69,1.48,-.45+j*.19),[.035,.21,.08],.015)
+}
+tube('dark',V(-.27,1.54,.34),V(-.27,1.54,.68),.22)
+ring('trim',V(-.27,1.54,.69),Z,.18,.035)
+ball('light',V(-.27,1.54,.70),[.13,.13,.055])
+const a=V(.35,1.56,-.27),b=V(.64,2.32,.08),c=V(.72,2.48,.90),d=V(.72,2.11,1.17)
+bearing(a,X,.19,.28)
+tube('hull',a,b,.14,.12)
+tube('steel',a.clone().add(V(-.12,0,.06)),b.clone().add(V(-.12,0,.06)),.045)
+bearing(b,X,.17,.23)
+tube('plate',b,c,.13,.10)
+tube('steel',b.clone().add(V(-.10,-.12,0)),c.clone().add(V(-.10,-.05,-.10)),.045)
+bearing(c,X,.14,.20)
+tube('dark',c,d,.09)
+for(const s of [-1,1]) {
+  const e=d.clone().add(V(s*.20,-.13,.10)),f=e.clone().add(V(-s*.04,-.20,.04))
+  tube('trim',d,e,.065);tube('steel',e,f,.055,.035)
+}
+wire('rubber',[a.clone().add(V(.13,0,0)),b.clone().add(V(.13,.04,0)),c.clone().add(V(.1,.04,0))],.037)
+await save('robot-tracked-hauler')

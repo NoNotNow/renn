@@ -50,6 +50,9 @@ export function normalizeSceneToUnitCube(scene: THREE.Object3D): void {
       return
     }
     const mesh = child
+    // A cloned GLTF scene can still share geometry with its source or other
+    // meshes. Baking transforms must not alter those other instances.
+    mesh.geometry = mesh.geometry.clone()
     const positionAttr = mesh.geometry.getAttribute('position')
     if (!positionAttr) {
       return
@@ -74,5 +77,9 @@ export function normalizeSceneToUnitCube(scene: THREE.Object3D): void {
     mesh.scale.set(1, 1, 1)
 
     mesh.geometry.computeVertexNormals()
+    // GLTFLoader caches bounds in the original coordinates. Refresh them after
+    // baking or frustum culling and raycasts can discard visible mesh parts.
+    mesh.geometry.computeBoundingBox()
+    mesh.geometry.computeBoundingSphere()
   })
 }
