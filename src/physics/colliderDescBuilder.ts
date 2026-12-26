@@ -21,9 +21,7 @@ export function computeColliderVolume(
     case 'box':
       return shape.width * sx * shape.height * sy * shape.depth * sz
     case 'sphere': {
-      const avgS = (sx + sy + sz) / 3
-      const r = shape.radius * avgS
-      return (4 / 3) * Math.PI * r * r * r
+      return (4 / 3) * Math.PI * shape.radius ** 3 * Math.abs(sx * sy * sz)
     }
     case 'cylinder': {
       const r = shape.radius * Math.max(sx, sz)
@@ -73,9 +71,23 @@ export function createColliderDesc(
       )
 
     case 'sphere': {
-      // Use average scale for sphere
-      const avgScale = (scale[0] + scale[1] + scale[2]) / 3
-      return RAPIER.ColliderDesc.ball(shape.radius * avgScale)
+      const [x, y, z] = scale.map(s => Math.abs(s) * shape.radius)
+      if (Math.max(x, y, z) - Math.min(x, y, z) < 1e-6) return RAPIER.ColliderDesc.ball(x)
+      // Three scales the sphere independently on each axis. A ball using an
+      // average radius creates invisible walls around flattened hills.
+      const points: number[] = [0, y, 0, 0, -y, 0]
+      const segments = 24
+      const rings = 12
+      for (let ring = 1; ring < rings; ring++) {
+        const latitude = Math.PI * ring / rings
+        for (let segment = 0; segment < segments; segment++) {
+          const longitude = 2 * Math.PI * segment / segments
+          points.push(x * Math.sin(latitude) * Math.cos(longitude), y * Math.cos(latitude),
+            z * Math.sin(latitude) * Math.sin(longitude))
+        }
+      }
+      return RAPIER.ColliderDesc.convexHull(new Float32Array(points))
+        ?? RAPIER.ColliderDesc.ball(Math.min(x, y, z))
     }
 
     case 'cylinder':

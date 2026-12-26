@@ -3,6 +3,7 @@ import json
 import math
 import random
 from pathlib import Path
+from shape_kitsune_hills import shape_hill
 
 WORLD = Path("public/exampleWorlds/self_hunt_rebuild/world.json")
 PREFIX = "kitsune_terrain_"
@@ -165,6 +166,9 @@ for x in range(-100, 101, 22):
     h = rng.uniform(9, 17)
     pyramid("distant foothill", (x, h / 2 - 0.6, -222 - rng.uniform(0, 7)),
             rng.uniform(25, 34), h, rng.choice(cedar), rng.random() * 1.5)
+
+for entity in entities:
+    shape_hill(entity)
 
 
 def update(text):

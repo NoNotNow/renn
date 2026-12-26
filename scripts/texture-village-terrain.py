@@ -12,7 +12,7 @@ def terrain_texture(entity):
     if name in ('Country • rolling hill', 'Kitsune terrain • mossy forest floor'):
         return GRASS, (5, 5, 1)
     if name in ('Kitsune terrain • wooded ridge', 'Kitsune terrain • distant foothill'):
-        return STONE, (3, 3, 1)
+        return GRASS, (3, 3, 1)
     if name in ('Basalt outcrop', 'Kitsune terrain • bank stone'):
         return STONE, (1, 1, 1)
     if name.endswith(' • embankment') or name == 'Nocturne road embankment':
