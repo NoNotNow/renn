@@ -101,6 +101,10 @@ These are three.js changes, not Renn edits; they cannot be reverted without fork
 
 ## Still outstanding for the WebGPU stage
 
+The backend abstraction and the meshlet attach landed afterwards: see
+[`plan-webgpu-meshlet.md`](./plan-webgpu-meshlet.md) for the current state, the fallback matrix and the
+benchmark plan. The list below is kept as the r188-stage checklist; items resolved there are noted inline.
+
 - **Logarithmic depth conflicts with the meshlet pipeline.** Renn defaults
   `logarithmicDepthBuffer: true` (`resolvedLogarithmicDepthBuffer`). The meshlet path needs
   `WebGPURenderer({ reversedDepthBuffer: true })` instead, so the world/camera setting, the far-plane

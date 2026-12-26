@@ -30,6 +30,7 @@
 | Doc ownership / anti-duplication rules | `README.md` § Doc rules |
 | Example worlds and JSON configs | `example-worlds.md` |
 | Rotation/direction coordinates (Euler, radians, caveats) | `direction-rotation-coordinates.md` |
+| WebGPU backend, meshlet pipeline, fallback matrix, benchmark plan | `plan-webgpu-meshlet.md` |
 | Physics force accumulation quirk | `feature-transformers.md` (resetAllForces) |
 | Video textures on materials (transcode, picker, VideoTexture) | `feature-video-texture.md` |
 | **Workspace** — unified behavior authoring (scripts + transformers + organize, migration plan) | `feature-workspace.md` |
