@@ -30,6 +30,10 @@ export async function generateModelPreview(
   scene.background = backgroundColor
 
   const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1000)
+  // Deliberately still `WebGLRenderer`, not the scene runtime's `SceneRenderer` abstraction:
+  // thumbnails are generated for every model in the preset/library UI, must produce a PNG blob
+  // after one `render()` (`canvas.toBlob`), and must not depend on WebGPU being available,
+  // initialized or warm. One renderer class keeps previews identical on every machine.
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
     logarithmicDepthBuffer: resolvedLogarithmicDepthBuffer(undefined),

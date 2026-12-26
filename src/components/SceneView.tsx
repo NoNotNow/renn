@@ -35,6 +35,7 @@ import {
   type SceneCameraPose,
 } from '@/utils/sceneCameraPose'
 import type { SceneFrameTiming } from '@/runtime/frameTiming'
+import type { RendererDiagnostics, SceneRenderer } from '@/runtime/sceneRenderer'
 import { useKeyboardInput } from '@/hooks/useKeyboardInput'
 import { useSkyDome } from '@/hooks/useSkyDome'
 import { useWorldAudio, type SoundPlaybackCommand } from '@/hooks/useWorldAudio'
@@ -279,7 +280,9 @@ function SceneViewInner({
   const containerRef = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<THREE.Scene | null>(null)
   const [camera, setCamera] = useState<THREE.PerspectiveCamera | null>(null)
-  const [renderer, setRenderer] = useState<THREE.WebGLRenderer | null>(null)
+  const [renderer, setRenderer] = useState<SceneRenderer | null>(null)
+  /** Which backend was built and why; `null` until the runtime reports it. */
+  const [rendererDiagnostics, setRendererDiagnostics] = useState<RendererDiagnostics | null>(null)
   const cameraCtrlRef = useRef<CameraController | null>(null)
   const avatarSessionRef = useRef<AvatarSession | null>(null)
   const scriptRunnerRef = useRef<ScriptRunner | null>(null)
@@ -792,8 +795,18 @@ function SceneViewInner({
         logarithmicDepthBuffer: world.world.logarithmicDepthBuffer,
         videoTextureMaxAnisotropy: world.world.videoTextureMaxAnisotropy,
         playMode,
+        renderBackend: world.world.renderBackend,
+        meshletPipeline: world.world.meshletPipeline,
       }),
-    [sceneKey, version, world.world.logarithmicDepthBuffer, world.world.videoTextureMaxAnisotropy, playMode],
+    [
+      sceneKey,
+      version,
+      world.world.logarithmicDepthBuffer,
+      world.world.videoTextureMaxAnisotropy,
+      playMode,
+      world.world.renderBackend,
+      world.world.meshletPipeline,
+    ],
   )
 
   const sceneRuntimeHandles = useMemo(
@@ -927,10 +940,11 @@ function SceneViewInner({
       // Render diagnostics read draw calls per pass (`RenderStats.drawCalls` / `rearViewDrawCalls`), so
       // the renderer stops resetting `info.render` on its own; `runSceneFrame` resets it before each
       // pass and reads it right after. Set once here, at renderer creation.
-      setRenderer: (next: THREE.WebGLRenderer | null) => {
+      setRenderer: (next: SceneRenderer | null) => {
         if (next) next.info.autoReset = false
         setRenderer(next)
       },
+      setRendererDiagnostics,
       setWorldLoadError,
       setSchemaLoadWarnings,
       setRegistryEpoch,
@@ -990,6 +1004,8 @@ function SceneViewInner({
     editorFreePoseRef,
     world.world.logarithmicDepthBuffer,
     world.world.videoTextureMaxAnisotropy,
+    world.world.renderBackend,
+    world.world.meshletPipeline,
     playMode,
   ])
 
@@ -1106,7 +1122,11 @@ function SceneViewInner({
         </>
       ) : null}
       {showFrameStatsOverlay ? (
-        <FrameStatsOverlay frameTimingRef={frameTimingRef} onClose={handleFrameStatsClose} />
+        <FrameStatsOverlay
+          frameTimingRef={frameTimingRef}
+          rendererDiagnostics={rendererDiagnostics}
+          onClose={handleFrameStatsClose}
+        />
       ) : null}
       <WarningSnackbar messages={schemaLoadWarnings} onDismiss={dismissSchemaLoadWarnings} />
       {fullscreen.supported ? (

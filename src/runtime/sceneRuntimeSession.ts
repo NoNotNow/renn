@@ -45,6 +45,7 @@ import {
 } from '@/runtime/sceneRuntimeSessionLoad'
 import { disposeSceneRuntimeSession } from '@/runtime/sceneRuntimeSessionTeardown'
 import type { AvatarSession } from '@/runtime/avatarSession'
+import type { RendererDiagnostics, SceneRenderer } from '@/runtime/sceneRenderer'
 
 
 /**
@@ -61,6 +62,10 @@ export interface SceneRuntimeRestartInputs {
   logarithmicDepthBuffer: boolean | undefined
   videoTextureMaxAnisotropy: number | undefined
   playMode: boolean
+  /** Backend choice: changing it rebuilds the runtime with the other renderer. */
+  renderBackend?: string
+  /** Meshlet pipeline flag: only meaningful on WebGPU, but part of the key for symmetry. */
+  meshletPipeline?: boolean
 }
 
 /** Stable string compared across React effect runs to decide full runtime restart. */
@@ -71,6 +76,8 @@ export function buildSceneRuntimeRestartKey(inputs: SceneRuntimeRestartInputs): 
     logarithmicDepthBuffer: inputs.logarithmicDepthBuffer ?? null,
     videoTextureMaxAnisotropy: inputs.videoTextureMaxAnisotropy ?? null,
     playMode: inputs.playMode,
+    renderBackend: inputs.renderBackend ?? null,
+    meshletPipeline: inputs.meshletPipeline ?? null,
   })
 }
 
@@ -79,7 +86,12 @@ export interface SceneRuntimeHostCallbacks {
   setSceneBootstrapPending: (pending: boolean) => void
   setScene: (scene: THREE.Scene | null) => void
   setCamera: (camera: THREE.PerspectiveCamera | null) => void
-  setRenderer: (renderer: THREE.WebGLRenderer | null) => void
+  setRenderer: (renderer: SceneRenderer | null) => void
+  /**
+   * Which backend was actually built and why a WebGPU request degraded to WebGL. Optional so
+   * existing hosts (and tests) keep working; the runtime simply skips diagnostics without it.
+   */
+  setRendererDiagnostics?: (diagnostics: RendererDiagnostics | null) => void
   setWorldLoadError: (message: string | null) => void
   setSchemaLoadWarnings: (warnings: string[]) => void
   setRegistryEpoch: (updater: (prev: number) => number) => void
@@ -231,7 +243,7 @@ export function createSceneRuntimeSession(
   let cancelled = false
   const scriptSnackbarTimer = { id: undefined as number | undefined }
   let cam: THREE.PerspectiveCamera | null = null
-  let rend: THREE.WebGLRenderer | null = null
+  let rend: SceneRenderer | null = null
   let cameraCtrl: CameraController | null = null
   let ro: ResizeObserver | null = null
   let removeAvatarKeydown: (() => void) | undefined
@@ -290,8 +302,8 @@ export function createSceneRuntimeSession(
       host.setHudDamage(0)
 
       // Load world asynchronously with assets (getter keeps blob URLs valid for VideoTextures after load)
-      deps.loadWorld(config.world, () => handles.assetsRef.current).then((loadResult) => {
-        const loadPath = executeSceneRuntimeLoadPath({
+      deps.loadWorld(config.world, () => handles.assetsRef.current).then(async (loadResult) => {
+        const loadPath = await executeSceneRuntimeLoadPath({
           config,
           host,
           handles,

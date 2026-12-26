@@ -27,13 +27,13 @@ export interface SceneFrameTiming {
   cameraMs: number
   /** Game HUD drive state (speed / wheel) when HUD is shown */
   hudMs: number
-  /** Shadow focus sync + `WebGLRenderer.render` */
+  /** Shadow focus sync + `renderer.render` (WebGL or WebGPU) */
   renderMs: number
-  /** From `WebGLRenderer.info.render` after the last `render()` (draw calls). */
+  /** From `rendererDrawCalls()` after the last `render()` (draw calls, per backend). */
   renderCalls: number
-  /** From `WebGLRenderer.info.render` after the last `render()` (triangle count). */
+  /** From `rendererTriangles()` after the last `render()` (triangle count, per backend). */
   renderTriangles: number
-  /** From `WebGLRenderer.info.memory.geometries` — unique geometry count for instancing analysis. */
+  /** From `rendererGeometryCount()` — unique geometry count for instancing analysis. */
   geometries: number
   /** Render path counters copied from the last rendered step (see `RenderStats`). */
   renderStats: RenderStats

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import type { CSSProperties, MutableRefObject, PointerEvent as ReactPointerEvent } from 'react'
 import type { SceneFrameTiming } from '@/runtime/frameTiming'
 import type { RenderStats } from '@/runtime/renderStats'
+import type { RendererDiagnostics } from '@/runtime/sceneRenderer'
 import { useLocalStorageState } from '@/hooks/useLocalStorageState'
 
 /** Limit React setState rate when overlay is on (Tier 3 — `performance-work.md` §11). */
@@ -55,6 +56,13 @@ function msText(value: unknown): string {
 }
 
 type StatLine = { label: string; value: string }
+
+/** `WebGPU · meshlets` / `WebGPU` / `WebGL`; a dash until the runtime has reported a backend. */
+function rendererLabel(diagnostics: RendererDiagnostics | null): string {
+  if (!diagnostics) return '—'
+  const name = diagnostics.backend === 'webgpu' ? 'WebGPU' : 'WebGL'
+  return diagnostics.meshlets ? `${name} · meshlets` : name
+}
 type StatGroup = { title: string; lines: StatLine[] }
 
 const LABEL_STYLE: CSSProperties = {
@@ -79,9 +87,12 @@ const SECTION_HEADER_STYLE: CSSProperties = {
  */
 export function FrameStatsOverlay({
   frameTimingRef,
+  rendererDiagnostics = null,
   onClose,
 }: {
   frameTimingRef: MutableRefObject<SceneFrameTiming | null>
+  /** Active backend / meshlet state from the renderer factory; `null` before the runtime reports. */
+  rendererDiagnostics?: RendererDiagnostics | null
   onClose: () => void
 }) {
   const [pos, setPos] = useLocalStorageState<{ left: number; top: number }>(
@@ -283,6 +294,20 @@ export function FrameStatsOverlay({
     textAlign: 'right',
     minWidth: '13ch',
   }
+  // Same row shape, but the reason wraps inside the fixed panel width instead of widening it.
+  const fallbackRowStyle: CSSProperties = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: 12,
+  }
+  const fallbackValueStyle: CSSProperties = {
+    flex: '1 1 auto',
+    minWidth: 0,
+    textAlign: 'right',
+    wordBreak: 'break-word',
+    color: '#d8b48b',
+  }
 
   return (
     <div style={panelStyle} role="region" aria-label="Frame timing statistics">
@@ -328,6 +353,16 @@ export function FrameStatsOverlay({
         </div>
       ))}
       <div style={SECTION_HEADER_STYLE}>Renderer info</div>
+      <div style={statRowStyle}>
+        <span style={LABEL_STYLE}>Renderer</span>
+        <span style={statValueStyle}>{rendererLabel(rendererDiagnostics)}</span>
+      </div>
+      {rendererDiagnostics?.fallbackReason ? (
+        <div style={fallbackRowStyle}>
+          <span style={LABEL_STYLE}>fallback</span>
+          <span style={fallbackValueStyle}>{rendererDiagnostics.fallbackReason}</span>
+        </div>
+      ) : null}
       <div style={statRowStyle}>
         <span style={LABEL_STYLE}>GPU draw calls</span>
         <span style={statValueStyle}>{s.renderCalls}</span>

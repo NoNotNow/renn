@@ -382,6 +382,19 @@ export function resolveSimulationSettings(raw?: SimulationSettings): Required<Si
   }
 }
 
+/**
+ * GPU backend choice for a world. `'auto'` means "WebGPU when the browser exposes a GPU adapter,
+ * otherwise WebGL". The bare backend names (`'webgl' | 'webgpu'`) are the resolved form
+ * (`RenderBackend` in `@/runtime/sceneRenderer`).
+ */
+export type RenderBackendSetting = 'webgl' | 'webgpu' | 'auto'
+
+/** WebGL is the default until the WebGPU paths are benchmarked (`plan-webgpu-meshlet.md`). */
+export const DEFAULT_RENDER_BACKEND: RenderBackendSetting = 'webgl'
+
+/** Meshlet pipeline is on by default, but only ever used when the backend resolves to WebGPU. */
+export const DEFAULT_MESHLET_PIPELINE = true
+
 export interface WorldSettings {
   gravity?: Vec3
   wind?: Vec3
@@ -410,10 +423,26 @@ export interface WorldSettings {
   /** Builder sim: always draw `api.visualizeLine` for this entity (without Visualize gizmo). */
   debugTargetLineEntityId?: string
   /**
-   * When not `false`, `WebGLRenderer` uses a logarithmic depth buffer (less z-fighting where meshes intersect, especially from far away).
+   * When not `false`, the renderer uses a logarithmic depth buffer (less z-fighting where meshes
+   * intersect, especially from far away). Honoured by `WebGLRenderer` and by the standard
+   * `WebGPURenderer` path; **ignored** on the meshlet path, which needs `reversedDepthBuffer` instead
+   * (see `agent-context/plan-webgpu-meshlet.md`).
    * Omitted or `true`: enabled. `false`: disabled (linear depth only).
    */
   logarithmicDepthBuffer?: boolean
+  /**
+   * Which GPU backend to build for.
+   * - `'webgl'` / omitted → `WebGLRenderer` (default; unchanged behaviour)
+   * - `'webgpu'` → `WebGPURenderer`, silently falls back to WebGL when the browser has no adapter
+   * - `'auto'` → WebGPU when an adapter is available, otherwise WebGL
+   */
+  renderBackend?: RenderBackendSetting
+  /**
+   * Attach the official `MeshletDrawingPipeline` (cluster LOD + GPU culling) when the backend
+   * resolves to WebGPU. Omitted or `true`: enabled. Only meaningful on the WebGPU backend — the
+   * WebGL path and the standard WebGPU path ignore it.
+   */
+  meshletPipeline?: boolean
   /**
    * Passed to `THREE.VideoTexture.anisotropy` for material video maps (1–16; GPU may clamp). Higher values improve grazing-angle filtering.
    * Omitted: {@link DEFAULT_VIDEO_TEXTURE_MAX_ANISOTROPY}.
@@ -464,6 +493,25 @@ export function resolvedLogarithmicDepthBuffer(
 /** `false` disables shadow maps; omitted or `true` enables (default). */
 export function resolvedShadowsEnabled(settings?: Pick<WorldSettings, 'shadowsEnabled'>): boolean {
   return settings?.shadowsEnabled !== false
+}
+
+/** Omitted defaults to `'webgl'` — WebGL stays the default backend until WebGPU is benchmarked. */
+export function resolvedRenderBackend(
+  settings?: Pick<WorldSettings, 'renderBackend'>,
+): RenderBackendSetting {
+  const raw = settings?.renderBackend
+  return raw === 'webgpu' || raw === 'auto' ? raw : DEFAULT_RENDER_BACKEND
+}
+
+/**
+ * `false` disables the meshlet pipeline; omitted or `true` enables it (default).
+ *
+ * The flag only matters when the backend resolves to WebGPU; it is ignored on WebGL.
+ */
+export function resolvedMeshletPipeline(
+  settings?: Pick<WorldSettings, 'meshletPipeline'>,
+): boolean {
+  return settings?.meshletPipeline !== false
 }
 
 /** Clamp to 1–16 for Three.js `VideoTexture.anisotropy`. */

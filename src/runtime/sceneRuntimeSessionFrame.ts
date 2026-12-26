@@ -25,12 +25,13 @@ import type {
   SceneRuntimeHostCallbacks,
   SceneRuntimeRuntimeDeps,
 } from './sceneRuntimeSession'
+import type { SceneRenderer } from '@/runtime/sceneRenderer'
 
 export interface SceneRuntimeBuilderPickGizmoContext {
   isActiveGeneration: () => boolean
   loadedScene: THREE.Scene
   cam: THREE.PerspectiveCamera | null
-  rend: THREE.WebGLRenderer | null
+  rend: SceneRenderer | null
   handles: SceneRuntimeHandleBag
 }
 
@@ -84,7 +85,7 @@ export interface SceneRuntimeFrameLoopContext {
   host: SceneRuntimeHostCallbacks
   requestAnimationFrame: SceneRuntimeRuntimeDeps['requestAnimationFrame']
   cam: THREE.PerspectiveCamera | null
-  rend: THREE.WebGLRenderer | null
+  rend: SceneRenderer | null
   loadedScene: THREE.Scene
 }
 
@@ -245,7 +246,7 @@ export interface SceneRuntimeResizeContext {
   container: HTMLElement
   handles: SceneRuntimeHandleBag
   getCam: () => THREE.PerspectiveCamera | null
-  getRend: () => THREE.WebGLRenderer | null
+  getRend: () => SceneRenderer | null
 }
 
 /** Window resize listener + ResizeObserver; stores handler on `resizeHandlerRef`. */

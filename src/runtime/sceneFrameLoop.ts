@@ -36,6 +36,13 @@ import {
   resolveRearViewEyeInto,
   resolveRearViewPaneRect,
 } from '@/runtime/rearViewMirror'
+import {
+  rendererDrawCalls,
+  rendererGeometryCount,
+  rendererTriangles,
+  resetRendererInfo,
+  type SceneRenderer,
+} from '@/runtime/sceneRenderer'
 import { tdLoop } from '@/input/touchDiagnostics'
 import type { CullingCamera } from '@/utils/screenSpaceCulling'
 import type { CullingViewContext } from '@/runtime/renderItemRegistryDistanceCulling'
@@ -190,7 +197,7 @@ const _viewportSizeScratch = new THREE.Vector2()
  * keeps in CSS units). The drawing buffer would double-count the device pixel ratio and cull objects
  * that are still large on screen, so `getDrawingBufferSize` is deliberately never used.
  */
-function resolveViewportHeightPx(rend: THREE.WebGLRenderer): number {
+function resolveViewportHeightPx(rend: SceneRenderer): number {
   const cssHeight = rend.domElement?.clientHeight ?? 0
   if (cssHeight > 0) return cssHeight
   if (typeof rend.getSize === 'function') {
@@ -199,12 +206,6 @@ function resolveViewportHeightPx(rend: THREE.WebGLRenderer): number {
     if (bufferHeight > 0) return bufferHeight
   }
   return 0
-}
-
-/** Clear `renderer.info.render` before a pass; `autoReset` is off so counters describe one pass. */
-function resetRendererInfo(rend: THREE.WebGLRenderer): void {
-  const info = rend.info
-  if (info && typeof info.reset === 'function') info.reset()
 }
 
 /** What the HUD rear-view mirror looks at: a world position plus the heading it belongs to. */
@@ -287,7 +288,7 @@ export interface SceneFrameLoopInputs {
   lastHudDriveRef: MutableRefObject<{ speedMs: number; wheelAngle: number } | null>
   setHudDrive: (v: { speedMs: number; wheelAngle: number }) => void
   skyDomeRef: MutableRefObject<THREE.Mesh | null>
-  rend: THREE.WebGLRenderer | null
+  rend: SceneRenderer | null
   loadedScene: THREE.Scene | null
   /**
    * When true, fills `frameTimingRef` with last-section ms (adds `performance.now()` sampling).
@@ -706,20 +707,29 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     input.beforeWebGlRender?.()
     syncDirectionalLightShadowFocusToCamera(loadedScene, cam)
     // `info.autoReset` is off (see `SceneView`), so each pass is read as a delta: reset, render, read.
+    // `resetRendererInfo` and the two counter reads go through `sceneRenderer.ts`, which knows the
+    // WebGL/WebGPU `info` field differences. No allocation and no extra per-frame work here.
     resetRendererInfo(rend)
     // Wall clock of the main pass *including* the shadow map, which three.js draws inside `render()`.
     const mainStart = record ? performance.now() : 0
+    // `MeshletDrawingPipeline` eligibility, as this call is the only place the main pass is issued:
+    // - no renderer clipping planes and no `localClippingEnabled` (Renn sets neither anywhere),
+    // - no custom render-object function (`setRenderObjectFunction` is never called),
+    // - `cam` is the scene's `PerspectiveCamera` (meshlet drawing needs a perspective camera),
+    // - no cube/3D render targets and no `ArrayCamera` (the frame path renders to the canvas only).
+    // The rear-view mirror below is a second perspective pass into a scissored canvas region, which
+    // is eligible but not free — see the benchmark plan in `agent-context/plan-webgpu-meshlet.md`.
     rend.render(loadedScene, cam)
     if (timing) {
       // Read straight after the main pass, before the mirror pass resets `info.render`, so
       // `renderCalls` / `renderTriangles` keep meaning "main pass" for existing consumers.
-      timing.renderCalls = rend.info?.render?.calls ?? 0
-      timing.renderTriangles = rend.info?.render?.triangles ?? 0
+      timing.renderCalls = rendererDrawCalls(rend)
+      timing.renderTriangles = rendererTriangles(rend)
     }
     if (renderStats) {
       renderStats.mainRenderMs = record ? performance.now() - mainStart : 0
-      renderStats.drawCalls = rend.info?.render?.calls ?? 0
-      renderStats.triangles = rend.info?.render?.triangles ?? 0
+      renderStats.drawCalls = rendererDrawCalls(rend)
+      renderStats.triangles = rendererTriangles(rend)
     }
 
     // HUD rear-view mirror: second pass into the pane rect, after the main pass filled the canvas.
@@ -745,7 +755,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
         const rearStart = record ? performance.now() : 0
         const drew = renderRearViewMirror({ renderer: rend, scene: loadedScene, camera: rearCam, pane })
         if (renderStats) {
-          renderStats.rearViewDrawCalls = drew ? (rend.info?.render?.calls ?? 0) : 0
+          renderStats.rearViewDrawCalls = drew ? rendererDrawCalls(rend) : 0
           renderStats.rearViewRenderMs = drew && record ? performance.now() - rearStart : 0
         }
       }
@@ -753,7 +763,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
 
     input.css2dRenderer?.render(loadedScene, cam)
     if (timing) {
-      timing.geometries = rend.info?.memory?.geometries ?? 0
+      timing.geometries = rendererGeometryCount(rend)
     }
   }
   if (timing) {

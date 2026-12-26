@@ -5,14 +5,17 @@ import type { LoadedEntity } from '@/loader/loadWorld'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import {
   DEFAULT_ROTATION,
-  resolvedLogarithmicDepthBuffer,
-  resolvedPixelRatio,
   type CameraConfig,
   type RennWorld,
   type Vec3,
 } from '@/types/world'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
 import { releaseAll } from '@/loader/sharedAssets'
+import {
+  createSceneRenderer,
+  disposeSceneRenderer,
+  type SceneRenderer,
+} from '@/runtime/sceneRenderer'
 import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
 import { CameraController } from '@/camera/cameraController'
 import { createGameAPI, type HudPatch } from '@/scripts/gameApi'
@@ -73,7 +76,7 @@ export interface SceneRuntimeLoadWorldResult {
 
 export interface SceneRuntimeLoadPathResult {
   cam: THREE.PerspectiveCamera
-  rend: THREE.WebGLRenderer
+  rend: SceneRenderer
   cameraCtrl: CameraController
   loadedScene: THREE.Scene
   loadedWorld: RennWorld
@@ -96,10 +99,14 @@ export interface SceneRuntimeLoadPathContext {
 /**
  * Camera, renderer, CSS2D, script runner, and overlay controllers after `loadWorld` resolves.
  * Returns null when generation guard aborts (resolver disposed).
+ *
+ * Async because the renderer factory is (`WebGPURenderer.init()` / `compileAsync()`); the WebGL
+ * path resolves immediately. The generation guard is re-checked after the await so a cancelled
+ * load does not leave a renderer canvas in a container that belongs to the next generation.
  */
-export function executeSceneRuntimeLoadPath(
+export async function executeSceneRuntimeLoadPath(
   ctx: SceneRuntimeLoadPathContext,
-): SceneRuntimeLoadPathResult | null {
+): Promise<SceneRuntimeLoadPathResult | null> {
   const { config, host, handles, loadResult } = ctx
   const { scene: loadedScene, entities, world: loadedWorld, assetResolver, warnings } = loadResult
 
@@ -241,26 +248,38 @@ export function executeSceneRuntimeLoadPath(
     scriptRunner.runOnSpawn(entity.id)
   }
 
-  const rend = new THREE.WebGLRenderer({
-    antialias: true,
-    logarithmicDepthBuffer: resolvedLogarithmicDepthBuffer(config.world.world),
+  // Backend choice lives in `sceneRenderer.ts`: WebGL by default, WebGPU when the world (or
+  // `?renderer=`) asks for it and the browser has an adapter, WebGL again (with a recorded reason)
+  // on any WebGPU failure. Sizing, shadow flags and canvas styles are identical for both.
+  const created = await createSceneRenderer({
+    container: config.container,
+    settings: config.world.world,
+    shadowsEnabled: config.shadowsEnabled,
+    // Documented WebGPU warm-up: compiles the node materials and prepares the meshlet geometry.
+    // Ignored on WebGL, which has no equivalent.
+    warmUp: { scene: loadedScene, camera: cam },
   })
+  const rend = created.renderer
   const w = Math.max(config.container.clientWidth || 800, 1)
   const h = Math.max(config.container.clientHeight || 600, 1)
-  rend.setSize(w, h)
-  rend.setPixelRatio(resolvedPixelRatio(config.world.world))
-  rend.shadowMap.enabled = config.shadowsEnabled
-  // r182+ deprecated PCFSoftShadowMap for WebGLRenderer and r188 removed it: it now warns and
-  // resolves to PCFShadowMap, which uses the soft PCF path itself. Setting PCFShadowMap keeps the
-  // resolved behaviour and avoids the warning.
-  rend.shadowMap.type = THREE.PCFShadowMap
-  // Touch-action is not inherited: the canvas itself must disable browser take-over, or iOS
-  // fires pointercancel on the first move and the camera gesture recognizer never sees it.
-  rend.domElement.style.touchAction = 'none'
-  rend.domElement.style.overscrollBehavior = 'none'
-  rend.domElement.style.userSelect = 'none'
-  config.container.appendChild(rend.domElement)
+  if (isStaleSceneRuntimeLoadGeneration(ctx.cancelled, handles.effectIdRef, ctx.currentEffectId)) {
+    disposeSceneRenderer(rend)
+    if (rend.domElement.parentNode === config.container) {
+      config.container.removeChild(rend.domElement)
+    }
+    if (handles.assetResolverRef.current === assetResolver) {
+      disposeAssetResolverIfStaleLoadWorld(assetResolver)
+      handles.assetResolverRef.current = null
+    }
+    disposeStaleLoadWorldEntities(entities)
+    return null
+  }
   host.setRenderer(rend)
+  host.setRendererDiagnostics?.({
+    backend: created.backend,
+    meshlets: created.meshlets,
+    fallbackReason: created.fallbackReason,
+  })
 
   const css2d = new CSS2DRenderer()
   css2d.setSize(w, h)
@@ -305,7 +324,7 @@ export interface SceneRuntimeGpuWarmUpInput {
   host: SceneRuntimeHostCallbacks
   handles: SceneRuntimeHandleBag
   deps: SceneRuntimeRuntimeDeps
-  rend: THREE.WebGLRenderer
+  rend: SceneRenderer
   loadedScene: THREE.Scene
   loadedWorld: RennWorld
   assetResolver: DisposableAssetResolver | null

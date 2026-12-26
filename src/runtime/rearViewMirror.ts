@@ -15,6 +15,12 @@
 import * as THREE from 'three'
 import type { MutableRefObject } from 'react'
 import type { Vec3 } from '@/types/world'
+import {
+  readShadowAutoUpdate,
+  rendererViewportY,
+  writeShadowAutoUpdate,
+  type SceneRenderer,
+} from '@/runtime/sceneRenderer'
 
 /** Pane width as a fraction of the scene width. */
 export const REAR_VIEW_WIDTH_FRAC = 0.32
@@ -150,7 +156,7 @@ export function aimRearViewCamera(input: RearViewAimInput): boolean {
 }
 
 export interface RearViewRenderInput {
-  renderer: THREE.WebGLRenderer
+  renderer: SceneRenderer
   scene: THREE.Scene
   camera: THREE.PerspectiveCamera
   pane: RearViewPaneRect
@@ -167,22 +173,24 @@ export function renderRearViewMirror(input: RearViewRenderInput): boolean {
   if (!canvas || pane.width <= 0 || pane.height <= 0) return false
   const sceneWidth = canvas.clientWidth
   const sceneHeight = canvas.clientHeight
-  // GL viewport origin is bottom-left; the pane rect uses the top-left DOM convention.
-  const glY = Math.max(0, sceneHeight - pane.y - pane.height)
-  // Shadow maps are already up to date from the main pass; a second update would double that cost.
-  const shadowMap = renderer.shadowMap
-  const shadowAutoUpdate = shadowMap.autoUpdate
-  shadowMap.autoUpdate = false
+  // The pane rect uses the top-left DOM convention; WebGL measures the viewport/scissor from the
+  // bottom of the drawing buffer, the WebGPU backend from the top (`rendererViewportY`).
+  const viewportY = rendererViewportY(renderer, pane.y, pane.height, sceneHeight)
+  // WebGL only: shadow maps are already up to date from the main pass, so a second update would
+  // double that cost. The WebGPU backend has no `shadowMap.autoUpdate`; its shadow pass runs once
+  // per `render()`, so this pane costs a second shadow pass there (see the meshlet benchmark plan).
+  const shadowAutoUpdate = readShadowAutoUpdate(renderer)
+  if (shadowAutoUpdate !== null) writeShadowAutoUpdate(renderer, false)
   try {
     renderer.setScissorTest(true)
-    renderer.setViewport(pane.x, glY, pane.width, pane.height)
-    renderer.setScissor(pane.x, glY, pane.width, pane.height)
+    renderer.setViewport(pane.x, viewportY, pane.width, pane.height)
+    renderer.setScissor(pane.x, viewportY, pane.width, pane.height)
     renderer.render(scene, camera)
   } finally {
     renderer.setScissorTest(false)
     renderer.setViewport(0, 0, sceneWidth, sceneHeight)
     renderer.setScissor(0, 0, sceneWidth, sceneHeight)
-    shadowMap.autoUpdate = shadowAutoUpdate
+    if (shadowAutoUpdate !== null) writeShadowAutoUpdate(renderer, shadowAutoUpdate)
   }
   return true
 }

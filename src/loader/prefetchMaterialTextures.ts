@@ -1,4 +1,5 @@
 import { decodeMaterialImageBitmap } from './decodeMaterialImageBitmap'
+import type { SceneRenderer } from '@/runtime/sceneRenderer'
 import * as THREE from 'three'
 import type { RennWorld } from '@/types/world'
 import type { DisposableAssetResolver } from './assetResolverImpl'
@@ -103,7 +104,7 @@ export function scheduleMaterialTextureDecodePrefetch(
  * Call once after `loadWorld()` resolves and before `requestAnimationFrame(animate)`.
  * VideoTextures are skipped (live streaming; not pre-uploadable).
  */
-export function warmUpRendererTextures(renderer: THREE.WebGLRenderer, scene: THREE.Object3D): void {
+export function warmUpRendererTextures(renderer: SceneRenderer, scene: THREE.Object3D): void {
   scene.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
@@ -113,7 +114,7 @@ export function warmUpRendererTextures(renderer: THREE.WebGLRenderer, scene: THR
         const val = (mat as unknown as Record<string, unknown>)[key]
         if (val instanceof THREE.Texture && !(val instanceof THREE.VideoTexture)) {
           try {
-            renderer.initTexture(val)
+            renderer.initTexture?.(val)
           } catch {
             // Non-critical; skip textures that aren't ready for initTexture.
           }

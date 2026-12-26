@@ -50,6 +50,19 @@ describe('validateWorldDocument', () => {
     expect(() => validateWorldDocument(world)).not.toThrow()
   })
 
+  it('accepts the optional GPU backend settings in a world document', () => {
+    const world = structuredClone(sampleWorld) as RennWorld
+    world.world.renderBackend = 'webgpu'
+    world.world.meshletPipeline = false
+    expect(() => validateWorldDocument(world)).not.toThrow()
+  })
+
+  it('rejects an unknown renderBackend value', () => {
+    const world = structuredClone(sampleWorld) as unknown as { world: Record<string, unknown> }
+    world.world.renderBackend = 'vulkan'
+    expect(() => validateWorldDocument(world as unknown as RennWorld)).toThrow()
+  })
+
   it('does not throw for world with one entity per addable shape type', () => {
     const world = worldWithOneEntityPerShape()
     expect(() => validateWorldDocument(world)).not.toThrow()

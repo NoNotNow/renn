@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { CameraController } from '@/camera/cameraController'
 import { setTransformerHudFn, setTransformerSnackbarFn } from '@/transformers/customCodeTransformer'
 import { releaseAll } from '@/loader/sharedAssets'
+import { disposeSceneRenderer, type SceneRenderer } from '@/runtime/sceneRenderer'
 import { setVariableOverlayFn } from '@/runtime/variableOverlayBridge'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
 import type { PrefetchDisposer } from '@/loader/prefetchMaterialTextures'
@@ -15,7 +16,7 @@ import type {
 /** Live GPU objects held in session closure after a successful load. */
 export interface SceneRuntimeTeardownGpu {
   cam: THREE.PerspectiveCamera | null
-  rend: THREE.WebGLRenderer | null
+  rend: SceneRenderer | null
   cameraCtrl: CameraController | null
 }
 
@@ -139,17 +140,19 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
   setCoordinateOverlayFn(null)
 
   if (rend) {
+    // `disposeSceneRenderer` handles the WebGPU backend's async `dispose()` too.
+    disposeSceneRenderer(rend)
     try {
-      rend.dispose()
       if (config.container && rend.domElement.parentNode === config.container) {
         config.container.removeChild(rend.domElement)
       }
     } catch (e) {
-      console.warn('Error disposing renderer:', e)
+      console.warn('Error removing renderer canvas:', e)
     }
   }
 
   host.setScene(null)
   host.setCamera(null)
   host.setRenderer(null)
+  host.setRendererDiagnostics?.(null)
 }

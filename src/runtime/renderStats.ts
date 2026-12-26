@@ -49,11 +49,12 @@ export interface RenderStats {
   /** Shadow pass: visible entities whose mesh casts a shadow (counted by the culling pass). */
   shadowCasters: number
   /**
-   * Main pass: draw calls reported by `WebGLRenderer.info.render` between the reset before the main
-   * `render()` and the read right after it (the renderer runs with `info.autoReset = false`).
+   * Main pass: draw calls between the reset before the main `render()` and the read right after it
+   * (the renderer runs with `info.autoReset = false`). Read through `rendererDrawCalls()`, which
+   * maps this to `info.render.calls` on WebGL and to the per-frame `info.render.drawCalls` on WebGPU.
    */
   drawCalls: number
-  /** Main pass: triangles reported by `WebGLRenderer.info.render`. */
+  /** Main pass: triangles, read through `rendererTriangles()` on either backend. */
   triangles: number
   /**
    * Shadow pass: draw calls for the shadow map render.

@@ -3,7 +3,9 @@ import {
   clampVideoTextureMaxAnisotropy,
   DEFAULT_VIDEO_TEXTURE_MAX_ANISOTROPY,
   resolvedLogarithmicDepthBuffer,
+  resolvedMeshletPipeline,
   resolvedPixelRatio,
+  resolvedRenderBackend,
   resolvedShadowsEnabled,
 } from './world'
 
@@ -63,5 +65,34 @@ describe('clampVideoTextureMaxAnisotropy', () => {
     expect(clampVideoTextureMaxAnisotropy(8)).toBe(8)
     expect(clampVideoTextureMaxAnisotropy(16)).toBe(16)
     expect(clampVideoTextureMaxAnisotropy(99)).toBe(16)
+  })
+})
+
+describe('resolvedRenderBackend', () => {
+  it('defaults to webgl so WebGL stays the shipped backend', () => {
+    expect(resolvedRenderBackend(undefined)).toBe('webgl')
+    expect(resolvedRenderBackend({})).toBe('webgl')
+  })
+
+  it('honours an explicit webgl, webgpu or auto', () => {
+    expect(resolvedRenderBackend({ renderBackend: 'webgl' })).toBe('webgl')
+    expect(resolvedRenderBackend({ renderBackend: 'webgpu' })).toBe('webgpu')
+    expect(resolvedRenderBackend({ renderBackend: 'auto' })).toBe('auto')
+  })
+
+  it('treats an unknown value as the default (old documents / hand-edited JSON)', () => {
+    expect(resolvedRenderBackend({ renderBackend: 'vulkan' as never })).toBe('webgl')
+  })
+})
+
+describe('resolvedMeshletPipeline', () => {
+  it('defaults to enabled', () => {
+    expect(resolvedMeshletPipeline(undefined)).toBe(true)
+    expect(resolvedMeshletPipeline({})).toBe(true)
+    expect(resolvedMeshletPipeline({ meshletPipeline: true })).toBe(true)
+  })
+
+  it('is disabled only when false', () => {
+    expect(resolvedMeshletPipeline({ meshletPipeline: false })).toBe(false)
   })
 })
