@@ -72,6 +72,7 @@
     "showFrameStats": false
   },
   "assets": {
+    "aurora-launch-vehicle": {"type":"model","path":"assets/aurora-rocket.glb"},
     "alien-vine-emissary": {
       "type": "model",
       "path": "assets/alien-vine-emissary.glb"
@@ -8824,7 +8825,7 @@
       ],
       "modelPosition": [
         0,
-        0.38,
+        -0.07109473744927784,
         0
       ],
       "transformers": [
@@ -173384,7 +173385,7 @@
     },
     {
       "id": "baked-visual-nocturne-rocket-west",
-      "name": "Baked nocturne-rocket-west",
+      "name": "Aurora launch vehicle • west",
       "bodyType": "static",
       "colliderEnabled": false,
       "shape": {
@@ -173395,19 +173396,19 @@
       },
       "position": [
         20,
-        11.050000002980232,
+        11.050000193715096,
         411
       ],
-      "model": "baked-assembly-f4a41df93deb6c7c55c2",
+      "model": "aurora-launch-vehicle",
       "modelScale": [
-        22.099999994039536,
-        22.099999994039536,
-        22.099999994039536
+        22.10000037550926,
+        22.10000037550926,
+        22.10000037550926
       ]
     },
     {
       "id": "baked-visual-nocturne-rocket-east",
-      "name": "Baked nocturne-rocket-east",
+      "name": "Aurora launch vehicle • east",
       "bodyType": "static",
       "colliderEnabled": false,
       "shape": {
@@ -173418,19 +173419,19 @@
       },
       "position": [
         70,
-        11.050000002980232,
+        11.050000193715096,
         411
       ],
-      "model": "baked-assembly-f4a41df93deb6c7c55c2",
+      "model": "aurora-launch-vehicle",
       "modelScale": [
-        22.099999994039536,
-        22.099999994039536,
-        22.099999994039536
+        22.10000037550926,
+        22.10000037550926,
+        22.10000037550926
       ]
     },
     {
       "id": "baked-visual-nocturne-rocket-south",
-      "name": "Baked nocturne-rocket-south",
+      "name": "Aurora launch vehicle • south",
       "bodyType": "static",
       "colliderEnabled": false,
       "shape": {
@@ -173441,14 +173442,14 @@
       },
       "position": [
         20,
-        11.050000002980232,
+        11.050000193715096,
         459
       ],
-      "model": "baked-assembly-f4a41df93deb6c7c55c2",
+      "model": "aurora-launch-vehicle",
       "modelScale": [
-        22.099999994039536,
-        22.099999994039536,
-        22.099999994039536
+        22.10000037550926,
+        22.10000037550926,
+        22.10000037550926
       ]
     },
     {

@@ -1,0 +1,1683 @@
+{
+  "version": "1.0",
+  "world": {
+    "distanceCulling": false,
+    "gravity": [
+      0,
+      -9.81,
+      0
+    ],
+    "ambientLight": [
+      0.55,
+      0.59,
+      0.65
+    ],
+    "directionalLight": {
+      "direction": [
+        1,
+        3,
+        2
+      ],
+      "color": [
+        1,
+        0.94,
+        0.84
+      ],
+      "intensity": 1.6
+    },
+    "skyColor": [
+      0.055,
+      0.085,
+      0.14
+    ],
+    "camera": {
+      "mode": "thirdPerson",
+      "control": "follow",
+      "target": "atlas-spaceship",
+      "distance": 65,
+      "height": 32
+    },
+    "showFrameStats": false
+  },
+  "assets": {
+    "aurora-rocket": {
+      "type": "model",
+      "path": "assets/aurora-rocket.glb"
+    },
+    "atlas-spaceship": {
+      "type": "model",
+      "path": "assets/atlas-spaceship.glb"
+    },
+    "international-space-station": {
+      "type": "model",
+      "path": "assets/international-space-station.glb"
+    }
+  },
+  "entities": [
+    {
+      "id": "floor",
+      "name": "Gallery deck",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 110,
+        "height": 0.6,
+        "depth": 50
+      },
+      "position": [
+        0,
+        -0.3,
+        0
+      ],
+      "material": {
+        "color": [
+          0.14901960784313725,
+          0.20784313725490197,
+          0.25882352941176473
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      }
+    },
+    {
+      "id": "edge--52--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -52,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--52-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -52,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--48--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -48,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--48-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -48,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--44--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -44,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--44-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -44,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--40--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -40,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--40-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -40,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--36--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -36,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--36-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -36,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--32--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -32,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--32-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -32,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--28--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -28,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--28-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -28,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--24--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -24,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--24-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -24,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--20--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -20,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--20-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -20,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--16--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -16,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--16-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -16,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--12--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -12,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--12-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -12,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--8--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -8,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--8-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -8,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--4--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -4,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge--4-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        -4,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-0--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        0,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-0-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        0,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-4--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        4,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-4-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        4,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-8--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        8,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-8-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        8,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-12--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        12,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-12-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        12,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-16--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        16,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-16-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        16,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-20--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        20,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-20-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        20,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-24--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        24,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-24-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        24,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-28--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        28,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-28-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        28,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-32--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        32,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-32-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        32,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-36--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        36,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-36-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        36,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-40--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        40,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-40-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        40,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-44--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        44,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-44-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        44,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-48--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        48,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-48-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        48,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-52--23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        52,
+        0.025,
+        -23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "edge-52-23",
+      "name": "Deck marker",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.04,
+        "depth": 0.16
+      },
+      "position": [
+        52,
+        0.025,
+        23
+      ],
+      "material": {
+        "color": [
+          0.28627450980392155,
+          0.792156862745098,
+          0.8235294117647058
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "aurora-rocket",
+      "name": "Aurora launch vehicle",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        -34,
+        11.050000193715096,
+        0
+      ],
+      "material": {
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "model": "aurora-rocket",
+      "modelScale": [
+        22.10000037550926,
+        22.10000037550926,
+        22.10000037550926
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "atlas-spaceship-plinth",
+      "name": "Atlas survey spacecraft display pedestal",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 8,
+        "height": 0.8,
+        "depth": 8
+      },
+      "position": [
+        -3,
+        0.4,
+        0
+      ],
+      "material": {
+        "color": [
+          0.2627450980392157,
+          0.3411764705882353,
+          0.40784313725490196
+        ],
+        "metalness": 0.4,
+        "roughness": 0.6
+      }
+    },
+    {
+      "id": "atlas-spaceship-stem",
+      "name": "Atlas survey spacecraft display support",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 6.2,
+        "depth": 0.35
+      },
+      "position": [
+        -3,
+        3.9,
+        0
+      ],
+      "material": {
+        "color": [
+          0.44313725490196076,
+          0.5372549019607843,
+          0.6039215686274509
+        ],
+        "metalness": 0.7,
+        "roughness": 0.6
+      }
+    },
+    {
+      "id": "atlas-spaceship",
+      "name": "Atlas survey spacecraft",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        -3,
+        7.439999997615814,
+        0
+      ],
+      "material": {
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "model": "atlas-spaceship",
+      "modelScale": [
+        16.100000381469727,
+        16.100000381469727,
+        16.100000381469727
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "international-space-station-plinth",
+      "name": "International Space Station display pedestal",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 8,
+        "height": 0.8,
+        "depth": 8
+      },
+      "position": [
+        32,
+        0.4,
+        0
+      ],
+      "material": {
+        "color": [
+          0.2627450980392157,
+          0.3411764705882353,
+          0.40784313725490196
+        ],
+        "metalness": 0.4,
+        "roughness": 0.6
+      }
+    },
+    {
+      "id": "international-space-station-stem",
+      "name": "International Space Station display support",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 9.2,
+        "depth": 0.35
+      },
+      "position": [
+        32,
+        5.4,
+        0
+      ],
+      "material": {
+        "color": [
+          0.44313725490196076,
+          0.5372549019607843,
+          0.6039215686274509
+        ],
+        "metalness": 0.7,
+        "roughness": 0.6
+      }
+    },
+    {
+      "id": "international-space-station",
+      "name": "International Space Station",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        32,
+        9.87244999408722,
+        0
+      ],
+      "material": {
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "model": "international-space-station",
+      "modelScale": [
+        25,
+        25,
+        25
+      ],
+      "colliderEnabled": false
+    }
+  ]
+}
