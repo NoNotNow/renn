@@ -227,3 +227,7 @@ Kitsune Sanctuary also has twelve framed creature portraits on house walls and e
 `self_hunt_rebuild` includes Sunstone Court, Savannah Lanterns, Painted Highlands, Jade Lanterns, Boreal Crossing, Tidal Myth Isles, Astral Crags and Ochre Waterholes. Wide country roads connect them to the central boulevards and to one another. The roads have gentle grades and clear crossings. The villages use all artwork from the animals, aliens, cultures and creatures folders.
 
 Regenerate the additions on a world without the expansion using `python3 scripts/generate-village-expansion.py`. District palettes and artwork assignments are in `scripts/kitsune-expansion-districts.json`.
+
+### Dark science-fiction districts
+
+Follow the outer roads in `self_hunt_rebuild` to Obsidian Foundry (beyond Boreal Crossing), Nox Hollow (beyond Savannah Lanterns), and Nocturne Launch Basin (beyond Tidal Myth Isles). The districts contain large robotic sentinels, three sculpted alien forms, and three space-launch rockets with service towers. Regenerate on a world without these districts using `python3 scripts/generate-nocturne-districts.py`.
