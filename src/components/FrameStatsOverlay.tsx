@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import type { CSSProperties, MutableRefObject, PointerEvent as ReactPointerEvent } from 'react'
 import type { SceneFrameTiming } from '@/runtime/frameTiming'
+import type { RenderStats } from '@/runtime/renderStats'
 import { useLocalStorageState } from '@/hooks/useLocalStorageState'
 
 /** Limit React setState rate when overlay is on (Tier 3 — `performance-work.md` §11). */
@@ -42,6 +43,35 @@ function normalizePos(raw: unknown): { left: number; top: number } {
 function formatMs(ms: number): string {
   if (!Number.isFinite(ms)) return '—'
   return ms < 10 ? ms.toFixed(2) : ms.toFixed(1)
+}
+
+/** Older timing records carry no `renderStats`; show a dash rather than crashing. */
+function countText(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : '—'
+}
+
+function msText(value: unknown): string {
+  return typeof value === 'number' && Number.isFinite(value) ? `${formatMs(value)} ms` : '—'
+}
+
+type StatLine = { label: string; value: string }
+type StatGroup = { title: string; lines: StatLine[] }
+
+const LABEL_STYLE: CSSProperties = {
+  color: '#8b98a8',
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+}
+
+const SECTION_HEADER_STYLE: CSSProperties = {
+  marginTop: 6,
+  marginBottom: 1,
+  fontSize: 10,
+  letterSpacing: '0.06em',
+  textTransform: 'uppercase',
+  color: '#7d8ba0',
+  userSelect: 'none',
 }
 
 /**
@@ -131,7 +161,10 @@ export function FrameStatsOverlay({
       const now = performance.now()
       if (now - lastUiPushRef.current >= FRAME_STATS_UI_MIN_INTERVAL_MS) {
         lastUiPushRef.current = now
-        setSnapshot({ ...s })
+        // Copy the counter bundle too: the render path resets it in place.
+        setSnapshot(
+          s.renderStats ? { ...s, renderStats: { ...s.renderStats } } : { ...s },
+        )
       }
     }
     id = requestAnimationFrame(tick)
@@ -152,10 +185,58 @@ export function FrameStatsOverlay({
     ['render', s.renderMs],
   ]
 
+  // Older timing objects (or a step that has not rendered yet) may omit it.
+  const rs: Partial<RenderStats> = s.renderStats ?? {}
+  const renderGroups: StatGroup[] = [
+    {
+      title: 'Culling',
+      lines: [
+        { label: 'entities total', value: countText(rs.totalEntities) },
+        { label: 'entities visible', value: countText(rs.visibleEntities) },
+        { label: 'culled distance', value: countText(rs.culledDistance) },
+        { label: 'culled frustum', value: countText(rs.culledFrustum) },
+        { label: 'culled occlusion', value: countText(rs.culledOcclusion) },
+      ],
+    },
+    {
+      title: 'LOD',
+      lines: [
+        { label: 'near', value: countText(rs.lodNear) },
+        { label: 'medium', value: countText(rs.lodMedium) },
+        { label: 'far', value: countText(rs.lodFar) },
+        { label: 'impostor', value: countText(rs.lodImpostor) },
+      ],
+    },
+    {
+      title: 'Batching',
+      lines: [
+        { label: 'instanced entities', value: countText(rs.instancedEntities) },
+        { label: 'instanced batches', value: countText(rs.instancedBatches) },
+        { label: 'detail meshes', value: countText(rs.detailMeshes) },
+      ],
+    },
+    {
+      title: 'Passes',
+      lines: [
+        { label: 'draw calls main', value: countText(rs.drawCalls) },
+        { label: 'draw calls shadow', value: countText(rs.shadowDrawCalls) },
+        { label: 'draw calls rear-view', value: countText(rs.rearViewDrawCalls) },
+        { label: 'triangles', value: countText(rs.triangles) },
+        { label: 'shadow casters', value: countText(rs.shadowCasters) },
+        { label: 'main', value: msText(rs.mainRenderMs) },
+        { label: 'shadow', value: msText(rs.shadowRenderMs) },
+        { label: 'rear-view', value: msText(rs.rearViewRenderMs) },
+      ],
+    },
+  ]
+
   const panelStyle: CSSProperties = {
     ...PANEL_BASE,
     left: safePos.left,
     top: safePos.top,
+    // More rows than a short window fits; scroll rather than run off-screen.
+    maxHeight: 'calc(100vh - 16px)',
+    overflowY: 'auto',
   }
 
   const headerStyle: CSSProperties = {
@@ -227,24 +308,36 @@ export function FrameStatsOverlay({
       </div>
       {rows.map(([label, ms]) => (
         <div key={label} style={statRowStyle}>
-          <span style={{ color: '#8b98a8', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+          <span style={LABEL_STYLE}>{label}</span>
           <span style={statValueStyle}>{formatMs(ms)} ms</span>
         </div>
       ))}
       <div style={statRowStyle}>
-        <span style={{ color: '#8b98a8' }}>Simulation steps</span>
+        <span style={LABEL_STYLE}>Simulation steps</span>
         <span style={statValueStyle}>{s.simulationSteps}</span>
       </div>
-      <div style={{ ...statRowStyle, marginTop: 6 }}>
-        <span style={{ color: '#8b98a8' }}>GPU draw calls</span>
+      {renderGroups.map((group) => (
+        <div key={group.title}>
+          <div style={SECTION_HEADER_STYLE}>{group.title}</div>
+          {group.lines.map((line) => (
+            <div key={line.label} style={statRowStyle}>
+              <span style={LABEL_STYLE}>{line.label}</span>
+              <span style={statValueStyle}>{line.value}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+      <div style={SECTION_HEADER_STYLE}>Renderer info</div>
+      <div style={statRowStyle}>
+        <span style={LABEL_STYLE}>GPU draw calls</span>
         <span style={statValueStyle}>{s.renderCalls}</span>
       </div>
       <div style={statRowStyle}>
-        <span style={{ color: '#8b98a8' }}>GPU triangles</span>
+        <span style={LABEL_STYLE}>GPU triangles</span>
         <span style={statValueStyle}>{s.renderTriangles.toLocaleString()}</span>
       </div>
       <div style={statRowStyle}>
-        <span style={{ color: '#8b98a8' }}>geometries</span>
+        <span style={LABEL_STYLE}>geometries</span>
         <span style={statValueStyle}>{s.geometries}</span>
       </div>
     </div>

@@ -1,7 +1,13 @@
 /**
  * Last animation frame breakdown when `recordFrameTiming` is enabled.
  * Used by the optional Builder frame stats overlay (see `performance-work.md`).
+ *
+ * After the render phase the record also carries `renderStats`: the per-frame
+ * culling, LOD, instancing and per-pass counters the render path writes into
+ * `RenderStats` (see `renderStats.ts`).
  */
+import { createRenderStats, type RenderStats } from '@/runtime/renderStats'
+
 export interface SceneFrameTiming {
   /** CPU wall time for the full animation callback, including all simulation steps. */
   frameMs: number
@@ -29,6 +35,8 @@ export interface SceneFrameTiming {
   renderTriangles: number
   /** From `WebGLRenderer.info.memory.geometries` — unique geometry count for instancing analysis. */
   geometries: number
+  /** Render path counters copied from the last rendered step (see `RenderStats`). */
+  renderStats: RenderStats
 }
 
 export function emptySceneFrameTiming(): SceneFrameTiming {
@@ -46,10 +54,42 @@ export function emptySceneFrameTiming(): SceneFrameTiming {
     renderCalls: 0,
     renderTriangles: 0,
     geometries: 0,
+    renderStats: createRenderStats(),
   }
 }
 
-/** Accumulate a substep's timings while retaining the latest rendered GPU counts. */
+/**
+ * Copy the last rendered step's counters, leaving the accumulated per-pass ms
+ * alone. Missing counters read as zero so a partially filled step cannot leave
+ * stale values behind.
+ */
+function copyRenderCounters(target: RenderStats, source: Partial<RenderStats> | undefined): void {
+  target.totalEntities = source?.totalEntities ?? 0
+  target.visibleEntities = source?.visibleEntities ?? 0
+  target.culledDistance = source?.culledDistance ?? 0
+  target.culledFrustum = source?.culledFrustum ?? 0
+  target.culledOcclusion = source?.culledOcclusion ?? 0
+  target.lodNear = source?.lodNear ?? 0
+  target.lodMedium = source?.lodMedium ?? 0
+  target.lodFar = source?.lodFar ?? 0
+  target.lodImpostor = source?.lodImpostor ?? 0
+  target.instancedEntities = source?.instancedEntities ?? 0
+  target.instancedBatches = source?.instancedBatches ?? 0
+  target.detailMeshes = source?.detailMeshes ?? 0
+  target.shadowCasters = source?.shadowCasters ?? 0
+  target.drawCalls = source?.drawCalls ?? 0
+  target.triangles = source?.triangles ?? 0
+  target.shadowDrawCalls = source?.shadowDrawCalls ?? 0
+  target.rearViewDrawCalls = source?.rearViewDrawCalls ?? 0
+}
+
+/**
+ * Accumulate a substep's timings while retaining the latest rendered GPU counts
+ * and the last rendered step's `renderStats` counters.
+ *
+ * Counters snapshot the last rendered step; the per-pass ms fields accumulate
+ * so a frame with several rendered steps still reports total pass cost.
+ */
 export function addSceneFrameTiming(
   total: SceneFrameTiming,
   step: SceneFrameTiming,
@@ -64,9 +104,19 @@ export function addSceneFrameTiming(
   total.cameraMs += step.cameraMs
   total.hudMs += step.hudMs
   total.renderMs += step.renderMs
+
+  if (!total.renderStats) total.renderStats = createRenderStats()
+  const totalStats = total.renderStats
+  const stepStats = step.renderStats
+
+  totalStats.mainRenderMs += stepStats?.mainRenderMs ?? 0
+  totalStats.shadowRenderMs += stepStats?.shadowRenderMs ?? 0
+  totalStats.rearViewRenderMs += stepStats?.rearViewRenderMs ?? 0
+
   if (rendered) {
     total.renderCalls = step.renderCalls
     total.renderTriangles = step.renderTriangles
     total.geometries = step.geometries
+    copyRenderCounters(totalStats, stepStats)
   }
 }

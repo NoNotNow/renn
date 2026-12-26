@@ -1,0 +1,100 @@
+/**
+ * Per-frame rendering counters written by the render path (culling, LOD,
+ * instancing, passes) and read by the dev frame stats overlay.
+ *
+ * Mutated in place every frame: create once with `createRenderStats`, zero it
+ * with `resetRenderStats`, then let each phase overwrite its own fields.
+ * Deliberately dependency-free so the render item registry and the scene frame
+ * loop can both import it without a cycle.
+ */
+export interface RenderStats {
+  /** Registry sync: entities considered for drawing this frame. */
+  totalEntities: number
+  /** Registry sync: entities that survived culling and were submitted. */
+  visibleEntities: number
+  /** Distance culling: entities dropped beyond the cull distance. */
+  culledDistance: number
+  /** Frustum culling: entities dropped outside the camera frustum. */
+  culledFrustum: number
+  /** Occlusion culling: entities dropped behind an occluder query. */
+  culledOcclusion: number
+  /** LOD selection: entities drawn at the near (full detail) level. */
+  lodNear: number
+  /** LOD selection: entities drawn at the medium level. */
+  lodMedium: number
+  /** LOD selection: entities drawn at the far level. */
+  lodFar: number
+  /** LOD selection: entities drawn as impostors (billboard / cheapest level). */
+  lodImpostor: number
+  /** Instancing: entities drawn through an `InstancedMesh`. */
+  instancedEntities: number
+  /** Instancing: batches (one `InstancedMesh` per geometry + material). */
+  instancedBatches: number
+  /** Batching: entities drawn as their own mesh, outside any batch. */
+  detailMeshes: number
+  /** Shadow pass: entities counted as shadow casters. */
+  shadowCasters: number
+  /** Main pass: draw calls reported by `WebGLRenderer.info.render`. */
+  drawCalls: number
+  /** Main pass: triangles reported by `WebGLRenderer.info.render`. */
+  triangles: number
+  /** Shadow pass: draw calls for the shadow map render. */
+  shadowDrawCalls: number
+  /** Rear-view pass: draw calls for the rear-view mirror render. */
+  rearViewDrawCalls: number
+  /** Main pass: wall-clock ms around the main `render()`. */
+  mainRenderMs: number
+  /** Shadow pass: wall-clock ms around the shadow map render. */
+  shadowRenderMs: number
+  /** Rear-view pass: wall-clock ms around the rear-view render. */
+  rearViewRenderMs: number
+}
+
+export function createRenderStats(): RenderStats {
+  return {
+    totalEntities: 0,
+    visibleEntities: 0,
+    culledDistance: 0,
+    culledFrustum: 0,
+    culledOcclusion: 0,
+    lodNear: 0,
+    lodMedium: 0,
+    lodFar: 0,
+    lodImpostor: 0,
+    instancedEntities: 0,
+    instancedBatches: 0,
+    detailMeshes: 0,
+    shadowCasters: 0,
+    drawCalls: 0,
+    triangles: 0,
+    shadowDrawCalls: 0,
+    rearViewDrawCalls: 0,
+    mainRenderMs: 0,
+    shadowRenderMs: 0,
+    rearViewRenderMs: 0,
+  }
+}
+
+/** Zero every counter in place so the render path reuses one bundle. */
+export function resetRenderStats(stats: RenderStats): void {
+  stats.totalEntities = 0
+  stats.visibleEntities = 0
+  stats.culledDistance = 0
+  stats.culledFrustum = 0
+  stats.culledOcclusion = 0
+  stats.lodNear = 0
+  stats.lodMedium = 0
+  stats.lodFar = 0
+  stats.lodImpostor = 0
+  stats.instancedEntities = 0
+  stats.instancedBatches = 0
+  stats.detailMeshes = 0
+  stats.shadowCasters = 0
+  stats.drawCalls = 0
+  stats.triangles = 0
+  stats.shadowDrawCalls = 0
+  stats.rearViewDrawCalls = 0
+  stats.mainRenderMs = 0
+  stats.shadowRenderMs = 0
+  stats.rearViewRenderMs = 0
+}
