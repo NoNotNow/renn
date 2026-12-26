@@ -75,6 +75,10 @@
     "fovDegrees": 75
   },
   "assets": {
+    "foundry-robot": {
+      "type": "model",
+      "path": "assets/foundry-robot.glb"
+    },
     "forest-fir": {
       "type": "model",
       "path": "assets/forest-fir.glb"
@@ -430,14 +434,6 @@
     "baked-assembly-f4ec3dbffb363a746a96": {
       "type": "model",
       "path": "assets/assembly-f4ec3dbffb363a746a96.glb"
-    },
-    "baked-assembly-52857acde6f6523dc951": {
-      "type": "model",
-      "path": "assets/assembly-52857acde6f6523dc951.glb"
-    },
-    "baked-assembly-d0a2558ae51fc5fe4be9": {
-      "type": "model",
-      "path": "assets/assembly-d0a2558ae51fc5fe4be9.glb"
     },
     "baked-assembly-f4a41df93deb6c7c55c2": {
       "type": "model",
@@ -78345,9 +78341,9 @@
         "depth": 0.48
       },
       "position": [
-        -273.74471359411217,
+        -273.3632375236871,
         0.9,
-        -278.47203874273663
+        -268.6166740162393
       ],
       "rotation": [
         0,
@@ -86089,10 +86085,9 @@
       "name": "Sentinel plinth",
       "bodyType": "static",
       "shape": {
-        "type": "box",
-        "width": 10,
-        "height": 0.6,
-        "depth": 10
+        "type": "cylinder",
+        "radius": 5,
+        "height": 0.6
       },
       "position": [
         412,
@@ -86117,90 +86112,16 @@
         ],
         "roughness": 0.6
       },
-      "visible": false,
-      "colliderEnabled": true
-    },
-    {
-      "id": "nocturne_district_00053",
-      "name": "Sentinel foot",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 1.8,
-        "height": 0.85,
-        "depth": 3.2
-      },
-      "position": [
-        410.65,
-        0.95,
-        -177.45
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": {
-        "color": [
-          0.2,
-          0.2196078431372549,
-          0.2901960784313726
-        ],
-        "roughness": 0.6
-      },
-      "visible": false,
-      "colliderEnabled": true
-    },
-    {
-      "id": "nocturne_district_00059",
-      "name": "Sentinel foot",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 1.8,
-        "height": 0.85,
-        "depth": 3.2
-      },
-      "position": [
-        413.35,
-        0.95,
-        -177.45
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": {
-        "color": [
-          0.2,
-          0.2196078431372549,
-          0.2901960784313726
-        ],
-        "roughness": 0.6
-      },
-      "visible": false,
-      "colliderEnabled": true
+      "colliderEnabled": false
     },
     {
       "id": "nocturne_district_00095",
       "name": "Sentinel plinth",
       "bodyType": "static",
       "shape": {
-        "type": "box",
-        "width": 10,
-        "height": 0.6,
-        "depth": 10
+        "type": "cylinder",
+        "radius": 5,
+        "height": 0.6
       },
       "position": [
         458,
@@ -86225,80 +86146,7 @@
         ],
         "roughness": 0.6
       },
-      "visible": false,
-      "colliderEnabled": true
-    },
-    {
-      "id": "nocturne_district_00096",
-      "name": "Sentinel foot",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 1.8,
-        "height": 0.85,
-        "depth": 3.2
-      },
-      "position": [
-        456.65,
-        0.95,
-        -131.45
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": {
-        "color": [
-          0.2,
-          0.2196078431372549,
-          0.2901960784313726
-        ],
-        "roughness": 0.6
-      },
-      "visible": false,
-      "colliderEnabled": true
-    },
-    {
-      "id": "nocturne_district_00102",
-      "name": "Sentinel foot",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 1.8,
-        "height": 0.85,
-        "depth": 3.2
-      },
-      "position": [
-        459.35,
-        0.95,
-        -131.45
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": {
-        "color": [
-          0.2,
-          0.2196078431372549,
-          0.2901960784313726
-        ],
-        "roughness": 0.6
-      },
-      "visible": false,
-      "colliderEnabled": true
+      "colliderEnabled": false
     },
     {
       "id": "nocturne_district_00138",
@@ -86543,13 +86391,13 @@
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 4,
-        "height": 4,
-        "depth": 4
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
       },
       "position": [
         418,
-        2.7,
+        2.9,
         -131
       ],
       "rotation": [
@@ -86562,12 +86410,13 @@
         1,
         1
       ],
-      "model": "Stunning Bruticus-Esboo",
+      "model": "foundry-robot",
       "modelScale": [
         4,
         4,
         4
-      ]
+      ],
+      "colliderEnabled": false
     },
     {
       "id": "nocturne_district_00146",
@@ -86608,13 +86457,13 @@
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 4,
-        "height": 4,
-        "depth": 4
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
       },
       "position": [
         458,
-        2.7,
+        2.9,
         -179
       ],
       "rotation": [
@@ -86627,12 +86476,13 @@
         1,
         1
       ],
-      "model": "Stunning_Bruticus-Esboo_1",
+      "model": "foundry-robot",
       "modelScale": [
         4,
         4,
         4
-      ]
+      ],
+      "colliderEnabled": false
     },
     {
       "id": "nocturne_district_00148",
@@ -129831,7 +129681,7 @@
     },
     {
       "id": "baked-visual-nocturne-sentinel-west",
-      "name": "Baked nocturne-sentinel-west",
+      "name": "Obsidian Foundry • industrial sentinel",
       "bodyType": "static",
       "colliderEnabled": false,
       "shape": {
@@ -129842,19 +129692,19 @@
       },
       "position": [
         412,
-        7.264999765157699,
+        7.75,
         -178
       ],
-      "model": "baked-assembly-52857acde6f6523dc951",
+      "model": "foundry-robot",
       "modelScale": [
-        14.529999554157257,
-        14.529999554157257,
-        14.529999554157257
+        14.3,
+        14.3,
+        14.3
       ]
     },
     {
       "id": "baked-visual-nocturne-sentinel-east",
-      "name": "Baked nocturne-sentinel-east",
+      "name": "Obsidian Foundry • industrial sentinel",
       "bodyType": "static",
       "colliderEnabled": false,
       "shape": {
@@ -129865,14 +129715,14 @@
       },
       "position": [
         458,
-        7.264999765157699,
+        7.75,
         -132
       ],
-      "model": "baked-assembly-d0a2558ae51fc5fe4be9",
+      "model": "foundry-robot",
       "modelScale": [
-        14.529999554157257,
-        14.529999554157257,
-        14.529999554157257
+        14.3,
+        14.3,
+        14.3
       ]
     },
     {
@@ -132757,6 +132607,176 @@
         "width": 10.8,
         "height": 0.4,
         "depth": 10.8
+      }
+    },
+    {
+      "id": "foundry-plinth-west",
+      "name": "Foundry plinth collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        412,
+        0.3,
+        -178
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7,
+        "height": 0.6,
+        "depth": 7
+      }
+    },
+    {
+      "id": "foundry-foot-west-left",
+      "name": "Foundry sentinel foot collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        410.556,
+        1.22,
+        -177.9
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.73,
+        "height": 1.23,
+        "depth": 3.01
+      }
+    },
+    {
+      "id": "foundry-foot-west-right",
+      "name": "Foundry sentinel foot collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        413.444,
+        1.22,
+        -177.9
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.73,
+        "height": 1.23,
+        "depth": 3.01
+      }
+    },
+    {
+      "id": "foundry-plinth-east",
+      "name": "Foundry plinth collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        458,
+        0.3,
+        -132
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7,
+        "height": 0.6,
+        "depth": 7
+      }
+    },
+    {
+      "id": "foundry-foot-east-left",
+      "name": "Foundry sentinel foot collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        456.556,
+        1.22,
+        -131.9
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.73,
+        "height": 1.23,
+        "depth": 3.01
+      }
+    },
+    {
+      "id": "foundry-foot-east-right",
+      "name": "Foundry sentinel foot collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        459.444,
+        1.22,
+        -131.9
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.73,
+        "height": 1.23,
+        "depth": 3.01
+      }
+    },
+    {
+      "id": "foundry-fragment-foot-nocturne_district_00145-left",
+      "name": "Foundry exhibit foot collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        417.5960839160839,
+        1.0734265734265733,
+        -130.97202797202797
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.4839160839160839,
+        "height": 0.34405594405594403,
+        "depth": 0.8419580419580418
+      }
+    },
+    {
+      "id": "foundry-fragment-foot-nocturne_district_00145-right",
+      "name": "Foundry exhibit foot collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        418.4039160839161,
+        1.0734265734265733,
+        -130.97202797202797
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.4839160839160839,
+        "height": 0.34405594405594403,
+        "depth": 0.8419580419580418
+      }
+    },
+    {
+      "id": "foundry-fragment-foot-nocturne_district_00147-left",
+      "name": "Foundry exhibit foot collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        457.5960839160839,
+        1.0734265734265733,
+        -178.97202797202797
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.4839160839160839,
+        "height": 0.34405594405594403,
+        "depth": 0.8419580419580418
+      }
+    },
+    {
+      "id": "foundry-fragment-foot-nocturne_district_00147-right",
+      "name": "Foundry exhibit foot collision",
+      "bodyType": "static",
+      "visible": false,
+      "position": [
+        458.4039160839161,
+        1.0734265734265733,
+        -178.97202797202797
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.4839160839160839,
+        "height": 0.34405594405594403,
+        "depth": 0.8419580419580418
       }
     }
   ],
