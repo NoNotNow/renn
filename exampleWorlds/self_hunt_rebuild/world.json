@@ -171890,8 +171890,9 @@
         3.141592653589793,
         0
       ],
-      "scripts": [
-        "foundry-sentinel-patrol"
+      "transformers": [
+        "foundry-patrol-path",
+        "foundry-patrol-movement"
       ]
     },
     {
@@ -190200,12 +190201,7 @@
       ]
     }
   ],
-  "scripts": {
-    "foundry-sentinel-patrol": {
-      "event": "onUpdate",
-      "source": "const t = ctx.time % 16.8;\nconst smooth = x => x * x * (3 - 2 * x);\nlet z, yaw;\nif (t < 6) {\n  z = -190 - 14 * smooth(t / 6);\n  yaw = Math.PI;\n} else if (t < 8.4) {\n  z = -204;\n  yaw = Math.PI + Math.PI * smooth((t - 6) / 2.4);\n} else if (t < 14.4) {\n  z = -204 + 14 * smooth((t - 8.4) / 6);\n  yaw = 2 * Math.PI;\n} else {\n  z = -190;\n  yaw = 2 * Math.PI + Math.PI * smooth((t - 14.4) / 2.4);\n}\nctx.setPosition(undefined, 412, 7.30, z);\nctx.setRotation(undefined, 0, yaw, 0);"
-    }
-  },
+  "scripts": {},
   "transformers": {
     "coupe-input": {
       "type": "input",
@@ -190237,6 +190233,87 @@
         "steeringSpeed": 0.05,
         "lateralGrip": 18,
         "jumpImpulse": 9000
+      }
+    },
+    "foundry-patrol-path": {
+      "type": "targetPoseInput",
+      "priority": 5,
+      "enabled": true,
+      "params": {
+        "speed": 2.3,
+        "mode": "cycle",
+        "positionEpsilon": 0.05,
+        "rotationEpsilon": 0.04,
+        "poses": [
+          {
+            "position": [
+              412,
+              7.3,
+              -190
+            ],
+            "rotation": [
+              0,
+              3.141592653589793,
+              0
+            ]
+          },
+          {
+            "position": [
+              412,
+              7.3,
+              -204
+            ],
+            "rotation": [
+              0,
+              3.141592653589793,
+              0
+            ]
+          },
+          {
+            "position": [
+              412,
+              7.3,
+              -204
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "position": [
+              412,
+              7.3,
+              -190
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "position": [
+              412,
+              7.3,
+              -190
+            ],
+            "rotation": [
+              0,
+              3.141592653589793,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "foundry-patrol-movement": {
+      "type": "kinematicMovement",
+      "priority": 6,
+      "enabled": true,
+      "params": {
+        "maxRotationRate": 1.3
       }
     }
   }
