@@ -333,6 +333,15 @@ connect((280, -55), (435, -155))
 connect((-205, -280), (-460, -275))
 connect((190, 180), (45, 435))
 
+# Keep the launch basin perimeter clear. Filter after generation so the
+# sequential IDs and random placements of the remaining districts stay stable.
+entities[:] = [
+    e for e in entities
+    if not (e["name"] in ("Basalt outcrop", "Outcrop crystal")
+            and abs(e["position"][0] - 45) < 64
+            and abs(e["position"][2] - 435) < 64)
+]
+
 
 def update(text):
     world = json.loads(text)
