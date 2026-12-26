@@ -53,6 +53,7 @@ function sweep(k,points,radii,flatten=1,normal=V(0,0,1),steps=24,sides=10) {
   g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();add(k,g)
 }
 async function save(name) {
+  if(process.env.RENN_VINE_GUARD_ONLY==='1') return
   const group=new T.Group()
   for(const [k,gs] of Object.entries(parts)) if(gs.length) {
     let geo=mergeGeometries(gs,false)
@@ -481,3 +482,52 @@ bloom(V(.55,3.26,-.13),.125,V(.30,.14,1).normalize())
 bloom(V(-.68,2.15,.16),.10,V(-.18,.10,1).normalize())
 bloom(V(.30,1.19,.18),.10,V(.15,.06,1).normalize())
 await save('alien-vine-emissary')
+
+// Separate the guard's rigid head and root legs from the body for runtime motion.
+async function saveVineGuard() {
+  const root=new T.Group()
+  root.name='VineGuard'
+  const pivots={
+    Body:V(0,1.77,0), Head:V(0,3.20,0),
+    L_Hip:V(.20,1.77,0), R_Hip:V(-.20,1.77,0)
+  }
+  const groups={}
+  for(const [name,pivot] of Object.entries(pivots)) {
+    const node=new T.Group()
+    node.name=name
+    node.position.copy(pivot)
+    node.userData.rennMotion={
+      axis:name==='Head'?[0,1,0]:name==='Body'?[0,0,1]:[1,0,0],
+      amplitude:name==='Head'?.025:name==='Body'?.035:.32,
+      phase:name==='R_Hip'?Math.PI:0,
+      cyclesPerMeter:.16, offset:0,
+      idleAmplitude:name==='Head'?.025:0, idleHz:.25
+    }
+    groups[name]=node
+    root.add(node)
+  }
+  groups.Body.add(groups.Head)
+  groups.Head.position.sub(pivots.Body)
+  const center=V(0,0,0)
+  const grouped=Object.fromEntries(Object.keys(pivots).map(n=>[n,{}]))
+  for(const [materialName,geometries] of Object.entries(parts)) {
+    for(const geometry of geometries) {
+      geometry.computeBoundingBox()
+      geometry.boundingBox.getCenter(center)
+      const name=center.y>3.20 && Math.abs(center.x)<.49 ? 'Head'
+        : center.y<1.72 && Math.abs(center.x)>.10 ? (center.x>0?'L_Hip':'R_Hip') : 'Body'
+      const p=pivots[name]
+      const g=geometry.clone().translate(-p.x,-p.y,-p.z)
+      ;(grouped[name][materialName]??=[]).push(g)
+    }
+  }
+  for(const [name,materials] of Object.entries(grouped)) {
+    for(const [key,geometries] of Object.entries(materials)) {
+      const geometry=mergeVertices(mergeGeometries(geometries,false),1e-5)
+      groups[name].add(new T.Mesh(geometry,mats[key]))
+    }
+  }
+  const glb=await new GLTFExporter().parseAsync(root,{binary:true})
+  await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/alien-vine-guard.glb',Buffer.from(glb))
+}
+await saveVineGuard()
