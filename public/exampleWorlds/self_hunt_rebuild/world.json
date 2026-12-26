@@ -178290,6 +178290,5941 @@
         ],
         "roughness": 0.8
       }
+    },
+    {
+      "id": "kitsune_river_extension_0000",
+      "name": "Kitsune river • curved riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 17.18974369244075,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        -133.5,
+        0.032,
+        -77.8033052350282
+      ],
+      "rotation": [
+        0,
+        2.9833671186629713,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0001",
+      "name": "Kitsune river • river water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 17.18974369244075,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        -133.5,
+        0.122,
+        -77.8033052350282
+      ],
+      "rotation": [
+        0,
+        2.9833671186629713,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0002",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 17.18974369244075,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -134.53205832425812,
+        0.18,
+        -71.3351249951671
+      ],
+      "rotation": [
+        0,
+        2.9833671186629713,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0003",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -129.5420424822773,
+        0.27,
+        -68.868049744302
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0004",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -135.9920424822773,
+        0.27,
+        -69.89720724217774
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0005",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -140.7920424822773,
+        0.27,
+        -70.66309189175969
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0006",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 17.18974369244075,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -132.46794167574188,
+        0.18,
+        -84.2714854748893
+      ],
+      "rotation": [
+        0,
+        2.9833671186629713,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0007",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -126.95795751772268,
+        0.27,
+        -85.0631880547939
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0008",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -133.40795751772268,
+        0.27,
+        -86.09234555266964
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0009",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -138.2079575177227,
+        0.27,
+        -86.85823020225159
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0010",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        -130.5,
+        0.185,
+        -77.32462732903949
+      ],
+      "rotation": [
+        0,
+        2.9833671186629713,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0011",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        -136.5,
+        0.185,
+        -78.28198314101692
+      ],
+      "rotation": [
+        0,
+        2.9833671186629713,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0012",
+      "name": "Kitsune river • curved riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.649110640673518,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        -147.0,
+        0.032,
+        -81.0
+      ],
+      "rotation": [
+        0,
+        2.819842099193151,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0013",
+      "name": "Kitsune river • river water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.649110640673518,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        -147.0,
+        0.122,
+        -81.0
+      ],
+      "rotation": [
+        0,
+        2.819842099193151,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0014",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.649110640673518,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -149.07129186741028,
+        0.18,
+        -74.78612439776913
+      ],
+      "rotation": [
+        0,
+        2.819842099193151,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0015",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -145.3930676813381,
+        0.27,
+        -71.82079695598578
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0016",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -150.5530676813381,
+        0.27,
+        -73.54079695598578
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0017",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -154.3930676813381,
+        0.27,
+        -74.82079695598578
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0018",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.649110640673518,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -144.92870813258972,
+        0.18,
+        -87.21387560223087
+      ],
+      "rotation": [
+        0,
+        2.819842099193151,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0019",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -140.20693231866193,
+        0.27,
+        -87.3792030440142
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0020",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -145.36693231866192,
+        0.27,
+        -89.0992030440142
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0021",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -149.20693231866193,
+        0.27,
+        -90.3792030440142
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0022",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        -144.6,
+        0.185,
+        -80.2
+      ],
+      "rotation": [
+        0,
+        2.819842099193151,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0023",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        -149.4,
+        0.185,
+        -81.8
+      ],
+      "rotation": [
+        0,
+        2.819842099193151,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0024",
+      "name": "Kitsune river • curved riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.601470508735444,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        -158.5,
+        0.032,
+        -87.0
+      ],
+      "rotation": [
+        0,
+        2.5127963671743605,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0025",
+      "name": "Kitsune river • river water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.601470508735444,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        -158.5,
+        0.122,
+        -87.0
+      ],
+      "rotation": [
+        0,
+        2.5127963671743605,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0026",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.601470508735444,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -162.35252461977154,
+        0.18,
+        -81.70277864781411
+      ],
+      "rotation": [
+        0,
+        2.5127963671743605,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0027",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -159.47300792093537,
+        0.27,
+        -77.56836410871387
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0028",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -164.20300792093536,
+        0.27,
+        -81.00836410871386
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0029",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -167.72300792093537,
+        0.27,
+        -83.56836410871387
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0030",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.601470508735444,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -154.64747538022846,
+        0.18,
+        -92.29722135218589
+      ],
+      "rotation": [
+        0,
+        2.5127963671743605,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0031",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -149.82699207906464,
+        0.27,
+        -90.83163589128614
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0032",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -154.55699207906463,
+        0.27,
+        -94.27163589128614
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0033",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -158.07699207906464,
+        0.27,
+        -96.83163589128614
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0034",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        -156.3,
+        0.185,
+        -85.4
+      ],
+      "rotation": [
+        0,
+        2.5127963671743605,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0035",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        -160.7,
+        0.185,
+        -88.6
+      ],
+      "rotation": [
+        0,
+        2.5127963671743605,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0036",
+      "name": "Kitsune river • curved riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.08304597359457,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        -169.5,
+        0.032,
+        -93.5
+      ],
+      "rotation": [
+        0,
+        2.714965160462917,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0037",
+      "name": "Kitsune river • river water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.08304597359457,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        -169.5,
+        0.122,
+        -93.5
+      ],
+      "rotation": [
+        0,
+        2.714965160462917,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0038",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.08304597359457,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -172.21040928517274,
+        0.18,
+        -87.53709957261994
+      ],
+      "rotation": [
+        0,
+        2.714965160462917,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0039",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -169.0431841432697,
+        0.27,
+        -84.28499488480664
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0040",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -173.7731841432697,
+        0.27,
+        -86.43499488480664
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0041",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -177.2931841432697,
+        0.27,
+        -88.03499488480664
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0042",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.08304597359457,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -166.78959071482726,
+        0.18,
+        -99.46290042738006
+      ],
+      "rotation": [
+        0,
+        2.714965160462917,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0043",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -162.2568158567303,
+        0.27,
+        -99.21500511519336
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0044",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -166.9868158567303,
+        0.27,
+        -101.36500511519337
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0045",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -170.5068158567303,
+        0.27,
+        -102.96500511519336
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0046",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        -167.3,
+        0.185,
+        -92.5
+      ],
+      "rotation": [
+        0,
+        2.714965160462917,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0047",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        -171.7,
+        0.185,
+        -94.5
+      ],
+      "rotation": [
+        0,
+        2.714965160462917,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0048",
+      "name": "Kitsune river • curved riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.098900610451812,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        132.5,
+        0.032,
+        -84.1966947649718
+      ],
+      "rotation": [
+        0,
+        0.12296193644434938,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0049",
+      "name": "Kitsune river • river water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.098900610451812,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        132.5,
+        0.122,
+        -84.1966947649718
+      ],
+      "rotation": [
+        0,
+        0.12296193644434938,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0050",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.098900610451812,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        131.69662734363578,
+        0.18,
+        -90.69724030938623
+      ],
+      "rotation": [
+        0,
+        0.12296193644434938,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0051",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        126.94425102562037,
+        0.27,
+        -91.77246865223805
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0052",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        132.53425102562036,
+        0.27,
+        -92.4633111543623
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0053",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        136.69425102562036,
+        0.27,
+        -92.97742650478035
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0054",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.098900610451812,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        133.30337265636422,
+        0.18,
+        -77.69614922055736
+      ],
+      "rotation": [
+        0,
+        0.12296193644434938,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0055",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        128.95574897437962,
+        0.27,
+        -75.49629354866605
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0056",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        134.54574897437962,
+        0.27,
+        -76.1871360507903
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0057",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        138.70574897437962,
+        0.27,
+        -76.70125140120835
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0058",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        129.9,
+        0.185,
+        -83.87537267096052
+      ],
+      "rotation": [
+        0,
+        0.12296193644434938,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0059",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        135.1,
+        0.185,
+        -84.51801685898307
+      ],
+      "rotation": [
+        0,
+        0.12296193644434938,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0060",
+      "name": "Kitsune river • curved riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.416407864998739,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        145.0,
+        0.032,
+        -88.0
+      ],
+      "rotation": [
+        0,
+        0.4636476090008061,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0061",
+      "name": "Kitsune river • river water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.416407864998739,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        145.0,
+        0.122,
+        -88.0
+      ],
+      "rotation": [
+        0,
+        0.4636476090008061,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0062",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.416407864998739,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        142.07075094947527,
+        0.18,
+        -93.85849810104945
+      ],
+      "rotation": [
+        0,
+        0.4636476090008061,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0063",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        137.13284851690037,
+        0.27,
+        -93.23430296619931
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0064",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        142.29284851690036,
+        0.27,
+        -95.8143029661993
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0065",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        146.13284851690037,
+        0.27,
+        -97.73430296619931
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0066",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.416407864998739,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        147.92924905052473,
+        0.18,
+        -82.14150189895055
+      ],
+      "rotation": [
+        0,
+        0.4636476090008061,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0067",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        144.46715148309966,
+        0.27,
+        -78.5656970338007
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0068",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        149.62715148309965,
+        0.27,
+        -81.1456970338007
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0069",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        153.46715148309966,
+        0.27,
+        -83.0656970338007
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0070",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        142.6,
+        0.185,
+        -86.8
+      ],
+      "rotation": [
+        0,
+        0.4636476090008061,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0071",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        147.4,
+        0.185,
+        -89.2
+      ],
+      "rotation": [
+        0,
+        0.4636476090008061,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0072",
+      "name": "Kitsune river • curved riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 17.556349186104047,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        156.5,
+        0.032,
+        -96.5
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0073",
+      "name": "Kitsune river • river water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 17.556349186104047,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        156.5,
+        0.122,
+        -96.5
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0074",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 17.556349186104047,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        151.8684505832281,
+        0.18,
+        -101.13154941677189
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0075",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        146.85172439427032,
+        0.27,
+        -98.44827560572969
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0076",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        151.5817243942703,
+        0.27,
+        -103.17827560572968
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0077",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        155.10172439427032,
+        0.27,
+        -106.69827560572969
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0078",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 17.556349186104047,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        161.1315494167719,
+        0.18,
+        -91.86845058322811
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0079",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        158.4482756057297,
+        0.27,
+        -86.85172439427032
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0080",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        163.17827560572968,
+        0.27,
+        -91.58172439427031
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0081",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        166.6982756057297,
+        0.27,
+        -95.10172439427032
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0082",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        154.3,
+        0.185,
+        -94.3
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0083",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        158.7,
+        0.185,
+        -98.7
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0084",
+      "name": "Kitsune river • curved riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 16.212670403551897,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        166.5,
+        0.032,
+        -107.5
+      ],
+      "rotation": [
+        0,
+        0.8850668158886104,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0085",
+      "name": "Kitsune river • river water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 16.212670403551897,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        166.5,
+        0.122,
+        -107.5
+      ],
+      "rotation": [
+        0,
+        0.8850668158886104,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0086",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 16.212670403551897,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        161.43057969021825,
+        0.18,
+        -111.64770752618507
+      ],
+      "rotation": [
+        0,
+        0.8850668158886104,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0087",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        157.00355014653277,
+        0.27,
+        -108.84254988010956
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0088",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        160.87355014653278,
+        0.27,
+        -113.57254988010955
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0089",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        163.75355014653277,
+        0.27,
+        -117.09254988010956
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0090",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 16.212670403551897,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        171.56942030978175,
+        0.18,
+        -103.35229247381493
+      ],
+      "rotation": [
+        0,
+        0.8850668158886104,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0091",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        169.69644985346721,
+        0.27,
+        -98.45745011989045
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0092",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        173.56644985346722,
+        0.27,
+        -103.18745011989044
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0093",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        176.44644985346721,
+        0.27,
+        -106.70745011989045
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0094",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        164.7,
+        0.185,
+        -105.3
+      ],
+      "rotation": [
+        0,
+        0.8850668158886104,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0095",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        168.3,
+        0.185,
+        -109.7
+      ],
+      "rotation": [
+        0,
+        0.8850668158886104,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0096",
+      "name": "Kitsune river • curved riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.727922061357857,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        175.5,
+        0.032,
+        -117.5
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0097",
+      "name": "Kitsune river • river water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.727922061357857,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        175.5,
+        0.122,
+        -117.5
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0098",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.727922061357857,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        170.8684505832281,
+        0.18,
+        -122.13154941677189
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0099",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        166.5517243942703,
+        0.27,
+        -120.14827560572968
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0100",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        170.4217243942703,
+        0.27,
+        -124.01827560572968
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0101",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        173.3017243942703,
+        0.27,
+        -126.89827560572968
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0102",
+      "name": "Kitsune river • shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.727922061357857,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        180.1315494167719,
+        0.18,
+        -112.86845058322811
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0103",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        178.14827560572968,
+        0.27,
+        -108.55172439427031
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0104",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        182.01827560572968,
+        0.27,
+        -112.42172439427031
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0105",
+      "name": "Kitsune river • bank stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        184.89827560572968,
+        0.27,
+        -115.30172439427031
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.35,
+        0.65
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0106",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        173.7,
+        0.185,
+        -115.7
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0107",
+      "name": "Kitsune river • water ripple",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.3,
+        "height": 0.018,
+        "depth": 0.12
+      },
+      "position": [
+        177.3,
+        0.185,
+        -119.3
+      ],
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6941176470588235,
+          0.8392156862745098,
+          0.7764705882352941
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0108",
+      "name": "Kitsune river • lake gravel basin",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 24,
+        "height": 0.068
+      },
+      "position": [
+        190,
+        0.034,
+        -127
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0109",
+      "name": "Kitsune river • lake shallows",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 22,
+        "height": 0.09
+      },
+      "position": [
+        190,
+        0.115,
+        -127
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0110",
+      "name": "Kitsune river • lake water",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 19.7,
+        "height": 0.04
+      },
+      "position": [
+        190,
+        0.168,
+        -127
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0111",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        213.0,
+        0.36,
+        -127.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0112",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        212.42334198018193,
+        0.36,
+        -121.88201851900477
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0113",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        210.72228396175564,
+        0.36,
+        -117.02067400029617
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0114",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        207.9821240967647,
+        0.36,
+        -112.65973455724912
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0115",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        204.34026544275088,
+        0.36,
+        -109.0178759032353
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0116",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        199.97932599970383,
+        0.36,
+        -106.27771603824436
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0117",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        195.11798148099524,
+        0.36,
+        -104.57665801981805
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0118",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        190.0,
+        0.36,
+        -104.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0119",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        184.88201851900476,
+        0.36,
+        -104.57665801981805
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0120",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        180.02067400029617,
+        0.36,
+        -106.27771603824436
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0121",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        175.65973455724912,
+        0.36,
+        -109.0178759032353
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0122",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        169.27771603824436,
+        0.36,
+        -136.97932599970383
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0123",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        172.01787590323534,
+        0.36,
+        -141.34026544275088
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0124",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        175.65973455724912,
+        0.36,
+        -144.9821240967647
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0125",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        180.02067400029617,
+        0.36,
+        -147.72228396175564
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0126",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        184.88201851900476,
+        0.36,
+        -149.42334198018193
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0127",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        190.0,
+        0.36,
+        -150.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0128",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        195.1179814809952,
+        0.36,
+        -149.42334198018196
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0129",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        199.97932599970383,
+        0.36,
+        -147.72228396175564
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0130",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        204.34026544275088,
+        0.36,
+        -144.9821240967647
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0131",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        207.9821240967647,
+        0.36,
+        -141.34026544275088
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0132",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        210.72228396175564,
+        0.36,
+        -136.97932599970383
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0133",
+      "name": "Kitsune river • lakeside boulder",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        212.42334198018193,
+        0.36,
+        -132.11798148099524
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.2,
+        0.46,
+        0.9
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0134",
+      "name": "Kitsune river • water lily leaf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        202.0,
+        0.21,
+        -127.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.08,
+        0.8
+      ],
+      "material": {
+        "color": [
+          0.43529411764705883,
+          0.611764705882353,
+          0.4392156862745098
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0135",
+      "name": "Kitsune river • water lily flower",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        202.0,
+        0.34,
+        -127.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.33,
+        0.2,
+        0.33
+      ],
+      "material": {
+        "color": [
+          0.9294117647058824,
+          0.7254901960784313,
+          0.7411764705882353
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0136",
+      "name": "Kitsune river • water lily leaf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        197.4818776223048,
+        0.21,
+        -117.61802221038364
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.08,
+        0.8
+      ],
+      "material": {
+        "color": [
+          0.43529411764705883,
+          0.611764705882353,
+          0.4392156862745098
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0137",
+      "name": "Kitsune river • water lily flower",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        197.4818776223048,
+        0.34,
+        -117.61802221038364
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.33,
+        0.2,
+        0.33
+      ],
+      "material": {
+        "color": [
+          0.9294117647058824,
+          0.7254901960784313,
+          0.7411764705882353
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0138",
+      "name": "Kitsune river • water lily leaf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        187.32974879252424,
+        0.21,
+        -115.30086505381811
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.08,
+        0.8
+      ],
+      "material": {
+        "color": [
+          0.43529411764705883,
+          0.611764705882353,
+          0.4392156862745098
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0139",
+      "name": "Kitsune river • water lily flower",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        187.32974879252424,
+        0.34,
+        -115.30086505381811
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.33,
+        0.2,
+        0.33
+      ],
+      "material": {
+        "color": [
+          0.9294117647058824,
+          0.7254901960784313,
+          0.7411764705882353
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0140",
+      "name": "Kitsune river • water lily leaf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        179.18837358517098,
+        0.21,
+        -121.7933951305893
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.08,
+        0.8
+      ],
+      "material": {
+        "color": [
+          0.43529411764705883,
+          0.611764705882353,
+          0.4392156862745098
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0141",
+      "name": "Kitsune river • water lily flower",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        179.18837358517098,
+        0.34,
+        -121.7933951305893
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.33,
+        0.2,
+        0.33
+      ],
+      "material": {
+        "color": [
+          0.9294117647058824,
+          0.7254901960784313,
+          0.7411764705882353
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0142",
+      "name": "Kitsune river • water lily leaf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        179.18837358517098,
+        0.21,
+        -132.20660486941068
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.08,
+        0.8
+      ],
+      "material": {
+        "color": [
+          0.43529411764705883,
+          0.611764705882353,
+          0.4392156862745098
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0143",
+      "name": "Kitsune river • water lily flower",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        179.18837358517098,
+        0.34,
+        -132.20660486941068
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.33,
+        0.2,
+        0.33
+      ],
+      "material": {
+        "color": [
+          0.9294117647058824,
+          0.7254901960784313,
+          0.7411764705882353
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0144",
+      "name": "Kitsune river • water lily leaf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        187.3297487925242,
+        0.21,
+        -138.69913494618189
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.08,
+        0.8
+      ],
+      "material": {
+        "color": [
+          0.43529411764705883,
+          0.611764705882353,
+          0.4392156862745098
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0145",
+      "name": "Kitsune river • water lily flower",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        187.3297487925242,
+        0.34,
+        -138.69913494618189
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.33,
+        0.2,
+        0.33
+      ],
+      "material": {
+        "color": [
+          0.9294117647058824,
+          0.7254901960784313,
+          0.7411764705882353
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0146",
+      "name": "Kitsune river • water lily leaf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        197.4818776223048,
+        0.21,
+        -136.38197778961637
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.8,
+        0.08,
+        0.8
+      ],
+      "material": {
+        "color": [
+          0.43529411764705883,
+          0.611764705882353,
+          0.4392156862745098
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0147",
+      "name": "Kitsune river • water lily flower",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        197.4818776223048,
+        0.34,
+        -136.38197778961637
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        0.33,
+        0.2,
+        0.33
+      ],
+      "material": {
+        "color": [
+          0.9294117647058824,
+          0.7254901960784313,
+          0.7411764705882353
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0148",
+      "name": "Kitsune river • lakeside tree trunk",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.32,
+        "height": 3.2
+      },
+      "position": [
+        174,
+        1.6,
+        -144
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.3764705882352941,
+          0.2823529411764706,
+          0.24313725490196078
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0149",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        174,
+        3.8,
+        -144
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.2,
+        1.5,
+        2.1
+      ],
+      "material": {
+        "color": [
+          0.8627450980392157,
+          0.6509803921568628,
+          0.6705882352941176
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0150",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        174.8,
+        4.4,
+        -143.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.1,
+        1.5
+      ],
+      "material": {
+        "color": [
+          0.9450980392156862,
+          0.7803921568627451,
+          0.7607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0151",
+      "name": "Kitsune river • lakeside tree trunk",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.32,
+        "height": 3.2
+      },
+      "position": [
+        184,
+        1.6,
+        -150
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.3764705882352941,
+          0.2823529411764706,
+          0.24313725490196078
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0152",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        184,
+        3.8,
+        -150
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.2,
+        1.5,
+        2.1
+      ],
+      "material": {
+        "color": [
+          0.8627450980392157,
+          0.6509803921568628,
+          0.6705882352941176
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0153",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        184.8,
+        4.4,
+        -149.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.1,
+        1.5
+      ],
+      "material": {
+        "color": [
+          0.9450980392156862,
+          0.7803921568627451,
+          0.7607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0154",
+      "name": "Kitsune river • lakeside tree trunk",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.32,
+        "height": 3.2
+      },
+      "position": [
+        200,
+        1.6,
+        -150
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.3764705882352941,
+          0.2823529411764706,
+          0.24313725490196078
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0155",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        200,
+        3.8,
+        -150
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.2,
+        1.5,
+        2.1
+      ],
+      "material": {
+        "color": [
+          0.8627450980392157,
+          0.6509803921568628,
+          0.6705882352941176
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0156",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        200.8,
+        4.4,
+        -149.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.1,
+        1.5
+      ],
+      "material": {
+        "color": [
+          0.9450980392156862,
+          0.7803921568627451,
+          0.7607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0157",
+      "name": "Kitsune river • lakeside tree trunk",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.32,
+        "height": 3.2
+      },
+      "position": [
+        211,
+        1.6,
+        -141
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.3764705882352941,
+          0.2823529411764706,
+          0.24313725490196078
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0158",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        211,
+        3.8,
+        -141
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.2,
+        1.5,
+        2.1
+      ],
+      "material": {
+        "color": [
+          0.8627450980392157,
+          0.6509803921568628,
+          0.6705882352941176
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0159",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        211.8,
+        4.4,
+        -140.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.1,
+        1.5
+      ],
+      "material": {
+        "color": [
+          0.9450980392156862,
+          0.7803921568627451,
+          0.7607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0160",
+      "name": "Kitsune river • lakeside tree trunk",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.32,
+        "height": 3.2
+      },
+      "position": [
+        213,
+        1.6,
+        -119
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.3764705882352941,
+          0.2823529411764706,
+          0.24313725490196078
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0161",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        213,
+        3.8,
+        -119
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.2,
+        1.5,
+        2.1
+      ],
+      "material": {
+        "color": [
+          0.8627450980392157,
+          0.6509803921568628,
+          0.6705882352941176
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0162",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        213.8,
+        4.4,
+        -118.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.1,
+        1.5
+      ],
+      "material": {
+        "color": [
+          0.9450980392156862,
+          0.7803921568627451,
+          0.7607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0163",
+      "name": "Kitsune river • lakeside tree trunk",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.32,
+        "height": 3.2
+      },
+      "position": [
+        208,
+        1.6,
+        -109
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.3764705882352941,
+          0.2823529411764706,
+          0.24313725490196078
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0164",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        208,
+        3.8,
+        -109
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.2,
+        1.5,
+        2.1
+      ],
+      "material": {
+        "color": [
+          0.8627450980392157,
+          0.6509803921568628,
+          0.6705882352941176
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0165",
+      "name": "Kitsune river • lakeside blossoms",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        208.8,
+        4.4,
+        -108.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.5,
+        1.1,
+        1.5
+      ],
+      "material": {
+        "color": [
+          0.9450980392156862,
+          0.7803921568627451,
+          0.7607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0166",
+      "name": "Kitsune river • tunnel stone pier",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5,
+        "height": 6.4,
+        "depth": 3.0
+      },
+      "position": [
+        -176,
+        3.2,
+        -104
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0167",
+      "name": "Kitsune river • tunnel inset trim",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.25,
+        "height": 5.8,
+        "depth": 2.5
+      },
+      "position": [
+        -173.4,
+        3.2,
+        -104
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8235294117647058,
+          0.6509803921568628,
+          0.37254901960784315
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0168",
+      "name": "Kitsune river • tunnel stone pier",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5,
+        "height": 6.4,
+        "depth": 3.0
+      },
+      "position": [
+        -176,
+        3.2,
+        -88
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0169",
+      "name": "Kitsune river • tunnel inset trim",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.25,
+        "height": 5.8,
+        "depth": 2.5
+      },
+      "position": [
+        -173.4,
+        3.2,
+        -88
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8235294117647058,
+          0.6509803921568628,
+          0.37254901960784315
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0170",
+      "name": "Kitsune river • tunnel arch lintel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5,
+        "height": 1.0,
+        "depth": 19
+      },
+      "position": [
+        -176,
+        6.8,
+        -96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0171",
+      "name": "Kitsune river • tunnel shadow inside",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.25,
+        "height": 5.8,
+        "depth": 14
+      },
+      "position": [
+        -179,
+        3,
+        -96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.12549019607843137,
+          0.12941176470588237,
+          0.16470588235294117
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0172",
+      "name": "Kitsune river • tunnel hillside north",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -178,
+        2.6,
+        -108
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        10,
+        4.5,
+        6.5
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0173",
+      "name": "Kitsune river • tunnel hillside south",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -178,
+        2.6,
+        -84
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        10,
+        4.5,
+        6.5
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0174",
+      "name": "Kitsune river • tunnel capstone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 6,
+        "height": 0.35,
+        "depth": 20
+      },
+      "position": [
+        -176,
+        7.4,
+        -96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0175",
+      "name": "Kitsune river • tunnel lantern post",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.25,
+        "height": 3,
+        "depth": 0.25
+      },
+      "position": [
+        -171,
+        1.6,
+        -104
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6235294117647059,
+          0.20392156862745098,
+          0.18823529411764706
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0176",
+      "name": "Kitsune river • tunnel lantern",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.75,
+        "depth": 0.9
+      },
+      "position": [
+        -171,
+        3.3,
+        -104
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9450980392156862,
+          0.8431372549019608,
+          0.5568627450980392
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0177",
+      "name": "Kitsune river • lantern cap",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.1,
+        "height": 0.2,
+        "depth": 1.1
+      },
+      "position": [
+        -171,
+        3.75,
+        -104
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6235294117647059,
+          0.20392156862745098,
+          0.18823529411764706
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0178",
+      "name": "Kitsune river • tunnel lantern post",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.25,
+        "height": 3,
+        "depth": 0.25
+      },
+      "position": [
+        -171,
+        1.6,
+        -88
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6235294117647059,
+          0.20392156862745098,
+          0.18823529411764706
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0179",
+      "name": "Kitsune river • tunnel lantern",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.75,
+        "depth": 0.9
+      },
+      "position": [
+        -171,
+        3.3,
+        -88
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9450980392156862,
+          0.8431372549019608,
+          0.5568627450980392
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0180",
+      "name": "Kitsune river • lantern cap",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.1,
+        "height": 0.2,
+        "depth": 1.1
+      },
+      "position": [
+        -171,
+        3.75,
+        -88
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6235294117647059,
+          0.20392156862745098,
+          0.18823529411764706
+        ],
+        "roughness": 0.8
+      }
     }
   ],
   "scripts": {},
