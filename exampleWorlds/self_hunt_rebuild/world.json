@@ -72,6 +72,10 @@
     "showFrameStats": false
   },
   "assets": {
+    "alien-vine-guard": {
+      "type": "model",
+      "path": "assets/alien-vine-guard.glb"
+    },
     "foundry-robot-articulated": {
       "type": "model",
       "path": "assets/foundry-robot-articulated.glb"
@@ -182827,52 +182831,51 @@
     },
     {
       "id": "myth-landmark-vine-emissary",
-      "name": "Nox Hollow • vine plant alien",
-      "bodyType": "static",
-      "colliderEnabled": false,
+      "name": "Nox Hollow • vine plant alien guard",
+      "bodyType": "kinematic",
+      "colliderEnabled": true,
       "position": [
         -421,
-        6.61,
-        -257
+        9.86,
+        -275
       ],
       "rotation": [
         0,
-        -1.5707963267948966,
+        1.5707963267948966,
         0
       ],
       "shape": {
         "type": "box",
-        "width": 0.01,
-        "height": 0.01,
-        "depth": 0.01
+        "width": 5.46,
+        "height": 12.48,
+        "depth": 3.9
       },
-      "model": "alien-vine-emissary",
+      "model": "alien-vine-guard",
       "modelScale": [
-        13,
-        13,
-        13
-      ]
-    },
-    {
-      "id": "myth-landmark-vine-emissary-body",
-      "name": "Nox Hollow • vine plant alien • collision",
-      "bodyType": "static",
-      "visible": false,
-      "position": [
-        -421,
-        4.2700000000000005,
-        -257
+        19.5,
+        19.5,
+        19.5
       ],
-      "rotation": [
+      "modelRotation": [
         0,
-        -1.5707963267948966,
+        3.141592653589793,
         0
       ],
-      "shape": {
-        "type": "box",
-        "width": 3.6400000000000006,
-        "height": 8.32,
-        "depth": 2.6
+      "transformers": [
+        "foundry-walker-input",
+        "nox-guard-path",
+        "nox-guard-detection",
+        "foundry-patrol-movement",
+        "foundry-walker-movement"
+      ],
+      "avatar": {
+        "enabled": true,
+        "preferredCamera": {
+          "control": "follow",
+          "mode": "thirdPerson",
+          "distance": 30,
+          "height": 12
+        }
       }
     },
     {
@@ -190479,6 +190482,202 @@
         "carId": "plaza-coupe",
         "detectionRange": 100,
         "eyeHeight": 4,
+        "memorySeconds": 3,
+        "stopDistance": 8,
+        "speed": 5.46
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  const car = api.getWorldPosition(params.carId);\n  const dx = car ? car[0] - input.position[0] : 0;\n  const dz = car ? car[2] - input.position[2] : 0;\n  const distance = car ? Math.hypot(dx, car[1] - input.position[1], dz) : Infinity;\n  let visible = false;\n  if (car && distance <= params.detectionRange) {\n    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];\n    const dy = car[1] - eye[1];\n    const length = Math.hypot(dx, dy, dz);\n    if (length > 0.001) {\n      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);\n      visible = !hit.hit || hit.entityId === params.carId;\n    } else {\n      visible = true;\n    }\n  }\n  if (visible) input.modelLookAt = { nodeName: \"Head\", position: car };\n  if (input.isControlled) {\n    input.target = undefined;\n    state.remaining = 0;\n    return {};\n  }\n  if (visible) {\n    state.lastSeen = [car[0], car[2]];\n    state.remaining = params.memorySeconds;\n  } else {\n    state.remaining = Math.max(0, (state.remaining || 0) - dt);\n  }\n  if (!car || !state.lastSeen || !state.remaining) return {};\n  const x = state.lastSeen[0] - input.position[0];\n  const z = state.lastSeen[1] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const step = aligned && d > params.stopDistance ? (d - params.stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label: \"car\"\n  };\n  return { targetLabel: \"car\" };\n}"
+    },
+    "nox-guard-path": {
+      "type": "targetPoseInput",
+      "priority": 5,
+      "enabled": true,
+      "params": {
+        "speed": 4.55,
+        "mode": "cycle",
+        "positionEpsilon": 0.05,
+        "rotationEpsilon": 0.04,
+        "poses": [
+          {
+            "position": [
+              -421,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              1.5707963267948966,
+              0
+            ]
+          },
+          {
+            "position": [
+              -510,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              1.5707963267948966,
+              0
+            ]
+          },
+          {
+            "position": [
+              -510,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              -1.5707963267948966,
+              0
+            ]
+          },
+          {
+            "position": [
+              -460,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              -1.5707963267948966,
+              0
+            ]
+          },
+          {
+            "position": [
+              -460,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              0.0,
+              0
+            ]
+          },
+          {
+            "position": [
+              -460,
+              9.86,
+              -320
+            ],
+            "rotation": [
+              0,
+              0.0,
+              0
+            ]
+          },
+          {
+            "position": [
+              -460,
+              9.86,
+              -320
+            ],
+            "rotation": [
+              0,
+              3.141592653589793,
+              0
+            ]
+          },
+          {
+            "position": [
+              -460,
+              9.86,
+              -230
+            ],
+            "rotation": [
+              0,
+              3.141592653589793,
+              0
+            ]
+          },
+          {
+            "position": [
+              -460,
+              9.86,
+              -230
+            ],
+            "rotation": [
+              0,
+              0.0,
+              0
+            ]
+          },
+          {
+            "position": [
+              -460,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              0.0,
+              0
+            ]
+          },
+          {
+            "position": [
+              -460,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              -1.5707963267948966,
+              0
+            ]
+          },
+          {
+            "position": [
+              -410,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              -1.5707963267948966,
+              0
+            ]
+          },
+          {
+            "position": [
+              -410,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              1.5707963267948966,
+              0
+            ]
+          },
+          {
+            "position": [
+              -421,
+              9.86,
+              -275
+            ],
+            "rotation": [
+              0,
+              1.5707963267948966,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "nox-guard-detection": {
+      "type": "custom",
+      "priority": 6,
+      "enabled": true,
+      "name": "Car detection",
+      "params": {
+        "carId": "plaza-coupe",
+        "detectionRange": 100,
+        "eyeHeight": 6.5,
         "memorySeconds": 3,
         "stopDistance": 8,
         "speed": 5.46
