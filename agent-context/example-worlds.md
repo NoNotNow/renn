@@ -221,3 +221,9 @@ If `giraffe-world.zip` is missing, the giraffe suite is skipped. See [`e2e/fixtu
 The Kitsune district is reached across the central arched bridge over the river. Two smaller bridges lead to forest paths and the cedar groves flanking the village. The surrounding ridges and terrain can be regenerated with `python3 scripts/generate-kitsune-terrain.py` on a world without the terrain entities.
 
 Kitsune Sanctuary also has twelve framed creature portraits on house walls and eight stationary sculpted inhabitants, including a fox keeper, marsh sage, fairy, golem and river spirit. Regenerate them with `python3 scripts/generate-kitsune-inhabitants.py` on a world without the inhabitants.
+
+### Outer villages and country roads
+
+`self_hunt_rebuild` includes Sunstone Court, Savannah Lanterns, Painted Highlands, Jade Lanterns, Boreal Crossing, Tidal Myth Isles, Astral Crags and Ochre Waterholes. Wide country roads connect them to the central boulevards and to one another. The roads have gentle grades and clear crossings. The villages use all artwork from the animals, aliens, cultures and creatures folders.
+
+Regenerate the additions on a world without the expansion using `python3 scripts/generate-village-expansion.py`. District palettes and artwork assignments are in `scripts/kitsune-expansion-districts.json`.

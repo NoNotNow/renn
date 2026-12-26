@@ -1,0 +1,212 @@
+[
+  {
+    "id": "sunstone",
+    "name": "Sunstone Court",
+    "center": [
+      -260,
+      -120
+    ],
+    "palette": [
+      "#d8ae73",
+      "#79533d",
+      "#e9c678",
+      "#a98759"
+    ],
+    "architecture": "Terraced sandstone courtyards, tiled arches and mosaic colonnades",
+    "assets": [
+      "byzantine-mosaic-owl",
+      "egyptian-hieroglyph-cat",
+      "egyptian-ram-head-motif",
+      "greek-amphora-horse",
+      "greek-black-figure-bird",
+      "greek-black-figure-penguin",
+      "persian-miniature-lion",
+      "persian-miniature-rooster",
+      "roman-mosaic-dolphin",
+      "amazigh-symbols",
+      "desert-sand-mural",
+      "turkish-iznik"
+    ]
+  },
+  {
+    "id": "savannah",
+    "name": "Savannah Lanterns",
+    "center": [
+      -205,
+      -280
+    ],
+    "palette": [
+      "#b98959",
+      "#674832",
+      "#e8a84c",
+      "#856b46"
+    ],
+    "architecture": "Earth-toned courtyard houses, patterned walls and broad shaded market squares",
+    "assets": [
+      "adinkra-stamp-fish",
+      "african-rock-art-elephant",
+      "african-rock-art-giraffe",
+      "ethiopian-cross-pattern",
+      "kente-cloth",
+      "tribal_geometric_pattern",
+      "tribal_head_motif",
+      "tribal_mask_texture",
+      "tribal_people_dancers",
+      "tribal_sun_symbol"
+    ]
+  },
+  {
+    "id": "highlands",
+    "name": "Painted Highlands",
+    "center": [
+      0,
+      -350
+    ],
+    "palette": [
+      "#ae785a",
+      "#69483e",
+      "#e7ba6a",
+      "#8c7557"
+    ],
+    "architecture": "Stepped stone terraces, woven banners and patterned plazas",
+    "assets": [
+      "aztec-feather-frog",
+      "mexican-otomi-bird",
+      "mesoamerican-stone-pattern",
+      "inca-gold-textile",
+      "andean-textile",
+      "plains-geometric-beadwork"
+    ]
+  },
+  {
+    "id": "jade",
+    "name": "Jade Lanterns",
+    "center": [
+      220,
+      -280
+    ],
+    "palette": [
+      "#d4ba91",
+      "#355b51",
+      "#d69c43",
+      "#657758"
+    ],
+    "architecture": "Layered tiled roofs, garden courts and carved timber galleries",
+    "assets": [
+      "chinese-dragon-motif",
+      "chinese-ink-panda",
+      "chinese-ink-tiger",
+      "chinese-papercut-tiger",
+      "ainu-pattern",
+      "chinese-cloud-pattern",
+      "indian-block-print",
+      "korean-dancheong",
+      "thai-lai-kram",
+      "madhubani-elephant",
+      "warli-painting-deer",
+      "japanese-ukiyo-e-fox"
+    ]
+  },
+  {
+    "id": "boreal",
+    "name": "Boreal Crossing",
+    "center": [
+      280,
+      -55
+    ],
+    "palette": [
+      "#a38b73",
+      "#435851",
+      "#d5a560",
+      "#68705b"
+    ],
+    "architecture": "Steep timber roofs, stone hearth towers and carved woodland posts",
+    "assets": [
+      "cave-painting-bison",
+      "inuit-style-whale",
+      "northwest-coast-thunderbird",
+      "balkan-rug-pattern",
+      "celtic-spirals",
+      "sami-duodji",
+      "slavic-embroidery"
+    ]
+  },
+  {
+    "id": "tidal",
+    "name": "Tidal Myth Isles",
+    "center": [
+      190,
+      180
+    ],
+    "palette": [
+      "#86aeb0",
+      "#315b69",
+      "#d2b579",
+      "#658482"
+    ],
+    "architecture": "Lagoon terraces, wave-patterned piers and circular island halls",
+    "assets": [
+      "kraken-sea-monster",
+      "leviathan-sea-serpent",
+      "mermaid-ocean-tail",
+      "sea-serpent-tidal-coil",
+      "hydra-swamp-many-heads",
+      "maori-kowhaiwhai",
+      "polynesian-pattern"
+    ]
+  },
+  {
+    "id": "astral",
+    "name": "Astral Crags",
+    "center": [
+      -170,
+      200
+    ],
+    "palette": [
+      "#665678",
+      "#342d48",
+      "#b795dc",
+      "#514961"
+    ],
+    "architecture": "Crag-top observatories, luminous spires and vaulted creature galleries",
+    "assets": [
+      "arachnid-queen-alien",
+      "insectoid-alien-warrior",
+      "basilisk-king-serpent",
+      "centaur-archer",
+      "cerberus-three-headed-dog",
+      "chimera-hybrid-beast",
+      "cockerice-rooster-serpent",
+      "griffin-mythic",
+      "minotaur-labyrinth",
+      "pegasus-winged-horse",
+      "phoenix-flame-motif",
+      "phoenix-rebirth-egg",
+      "shadow-wraith-phantom",
+      "unicorn-mystic",
+      "western-dragon-heraldic",
+      "wyvern-storm-wings"
+    ]
+  },
+  {
+    "id": "ochre",
+    "name": "Ochre Waterholes",
+    "center": [
+      -340,
+      100
+    ],
+    "palette": [
+      "#c08c62",
+      "#805441",
+      "#edba72",
+      "#a5815f"
+    ],
+    "architecture": "Low ochre shelters, shaded gathering circles and stone-lined waterholes",
+    "assets": [
+      "aboriginal-dot-painting-bird",
+      "aboriginal-dot-painting-eagle",
+      "aboriginal-dot-painting-kangaroo",
+      "aboriginal-dot-painting-turtle"
+    ]
+  }
+]
