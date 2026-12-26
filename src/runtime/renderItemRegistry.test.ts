@@ -19,6 +19,7 @@ import {
   releaseAll,
   sharedAssetStats,
 } from '@/loader/sharedAssets'
+import { createRenderStats } from '@/runtime/renderStats'
 
 describe('renderItemRegistryPorts', () => {
   it('RenderItemRegistry satisfies SimulationFramePort', () => {
@@ -317,5 +318,347 @@ describe('shared asset cache through RenderItemRegistry', () => {
     expect(materialDispose).toHaveBeenCalledTimes(1)
     expect(sharedAssetStats()).toMatchObject({ geometries: 0, materials: 0, geometryRefs: 0, materialRefs: 0 })
     expect(secondMesh.geometry).toBe(firstMesh.geometry)
+  })
+})
+
+// -------------------------------------------------------------------------------------------------
+// Instanced batching through the registry
+//
+// `instanceBatches.ts` owns the slots; the registry owns the *policy*: which entity may join a batch,
+// when it has to leave again, and what the frame stats report. These tests pin that policy at the
+// unit level; `src/test/scenarios/instancing.integration.test.ts` drives the whole 320-entity world.
+// -------------------------------------------------------------------------------------------------
+
+describe('instanced batching through RenderItemRegistry', () => {
+  beforeEach(() => {
+    releaseAll()
+  })
+
+  it('batches two entities that share geometry and material, and draws the batch material', async () => {
+    const { registry, firstMesh, secondMesh } = await sharedPair()
+    const stats = createRenderStats()
+
+    registry.syncInstanceBatches(stats)
+
+    const batches = registry.instanceBatches.batches
+    expect(batches).toHaveLength(1)
+    expect(batches[0]!.material).toBe(firstMesh.material)
+    expect(batches[0]!.geometry).toBe(firstMesh.geometry)
+    expect(stats).toMatchObject({ instancedEntities: 2, instancedBatches: 1, detailMeshes: 0 })
+
+    // Both own meshes stop drawing; their transforms are only *mirrored* into instance slots.
+    for (const mesh of [firstMesh, secondMesh]) {
+      expect(mesh.visible).toBe(false)
+    }
+    const row = batches[0]!.mesh.instanceMatrix.array as Float32Array
+    const expectedA = new THREE.Matrix4().compose(firstMesh.position, firstMesh.quaternion, firstMesh.scale)
+    const slotA = batches[0]!.slotOf.get('a')!
+    for (let i = 0; i < 16; i += 1) {
+      expect(row[slotA * 16 + i]).toBeCloseTo(expectedA.elements[i]!, 6)
+    }
+    expect(registry.isInstanced('a')).toBe(true)
+    expect(registry.isInstanced('b')).toBe(true)
+    expect(registry.resolveInstancePick(batches[0]!.mesh, batches[0]!.slotOf.get('b')!)).toBe('b')
+  })
+
+  it('does not open a batch for a key only one entity holds', async () => {
+    const entity: Entity = { id: 'solo', shape: SHAPE, material: MATERIAL, position: [0, 0, 0] }
+    const mesh = await createPrimitiveMesh(SHAPE, MATERIAL)
+    const registry = RenderItemRegistry.create([{ entity, mesh }], null)
+    const stats = createRenderStats()
+
+    registry.syncInstanceBatches(stats)
+
+    expect(registry.instanceBatches.batches).toHaveLength(0)
+    expect(stats).toMatchObject({ instancedEntities: 0, instancedBatches: 0, detailMeshes: 1 })
+    expect(mesh.visible).toBe(true)
+    releaseAll()
+  })
+
+  it('leaves content it cannot instance on its own mesh (children, foreign assets, hidden)', async () => {
+    const shared = await createPrimitiveMesh(SHAPE, MATERIAL)
+    const withChild = await createPrimitiveMesh(SHAPE, MATERIAL)
+    withChild.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()))
+    const foreign = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial())
+    const plain = await createPrimitiveMesh(SHAPE, MATERIAL)
+    const entities: Entity[] = [
+      { id: 'shared', shape: SHAPE, material: MATERIAL, position: [0, 0, 0] },
+      { id: 'child', shape: SHAPE, material: MATERIAL, position: [2, 0, 0] },
+      { id: 'foreign', shape: SHAPE, position: [4, 0, 0] },
+      { id: 'plain', shape: SHAPE, material: MATERIAL, position: [6, 0, 0] },
+      { id: 'hidden', shape: SHAPE, material: MATERIAL, position: [8, 0, 0], visible: false },
+    ]
+    const hiddenMesh = await createPrimitiveMesh(SHAPE, MATERIAL)
+    hiddenMesh.visible = false
+    const registry = RenderItemRegistry.create(
+      [
+        { entity: entities[0]!, mesh: shared },
+        { entity: entities[1]!, mesh: withChild },
+        { entity: entities[2]!, mesh: foreign },
+        { entity: entities[3]!, mesh: plain },
+        { entity: entities[4]!, mesh: hiddenMesh },
+      ],
+      null,
+    )
+    const stats = createRenderStats()
+
+    registry.syncInstanceBatches(stats)
+
+    expect(registry.isInstanced('shared')).toBe(true)
+    expect(registry.isInstanced('plain')).toBe(true)
+    // A child hierarchy (model / trimesh wrapper) and a mesh whose assets the cache does not own can
+    // never collide on a key with anything.
+    expect(registry.isInstanced('child')).toBe(false)
+    expect(registry.isInstanced('foreign')).toBe(false)
+    // Authored-hidden entities are never batched, so unhiding them works exactly as before.
+    expect(registry.isInstanced('hidden')).toBe(false)
+    expect(withChild.visible).toBe(true)
+    expect(foreign.visible).toBe(true)
+    expect(hiddenMesh.visible).toBe(false)
+    expect(stats).toMatchObject({ instancedEntities: 2, instancedBatches: 1, detailMeshes: 2 })
+  })
+
+  it('re-writes nothing while a batched entity stands still', async () => {
+    const { registry } = await sharedPair()
+    const stats = createRenderStats()
+    registry.syncInstanceBatches(stats)
+    const matrix = registry.instanceBatches.batches[0]!.mesh.instanceMatrix
+
+    // `assign` is what bumps the upload version; a static frame must not reach it (a per-frame
+    // re-upload of the whole instance buffer is exactly what the zero-scale policy avoids).
+    const quietVersion = matrix.version
+    registry.syncInstanceBatches(stats)
+    expect(matrix.version).toBe(quietVersion)
+
+    registry.setPosition('a', [5, 0, 0])
+    registry.syncInstanceBatches(stats)
+    expect(matrix.version).toBeGreaterThan(quietVersion)
+  })
+
+  it('promotes on exclusion and keeps must-draw-alone ids through a selection replace', async () => {
+    // Three identical boxes: excluding one still leaves a key two entities hold, so the batch itself
+    // survives the promotion (a pair would drop to a batch of one, which is not worth a batch).
+    const shapes: Shape = SHAPE
+    const meshes = await Promise.all([0, 1, 2].map(() => createPrimitiveMesh(shapes, MATERIAL)))
+    const ids = ['a', 'b', 'c']
+    meshes.forEach((mesh, i) => mesh.position.set(i * 2, 0, 0))
+    const registry = RenderItemRegistry.create(
+      ids.map((id, i) => ({
+        entity: { id, shape: SHAPE, material: MATERIAL, position: [i * 2, 0, 0] } as Entity,
+        mesh: meshes[i]!,
+      })),
+      null,
+    )
+    const stats = createRenderStats()
+    registry.syncInstanceBatches(stats)
+    expect(stats.instancedEntities).toBe(3)
+
+    registry.setInstancingExclusions(['a'])
+    expect(registry.isInstanced('a')).toBe(false)
+    expect(meshes[0]!.visible).toBe(true)
+    registry.syncInstanceBatches(stats)
+    expect(stats.instancedEntities).toBe(2)
+    expect(stats.detailMeshes).toBe(1)
+
+    registry.setInstancingExclusions([])
+    registry.syncInstanceBatches(stats)
+    expect(registry.isInstanced('a')).toBe(true)
+    expect(meshes[0]!.visible).toBe(false)
+
+    // must-draw-alone survives a wholesale exclusion replace.
+    registry.setMustDrawAlone('b', true)
+    expect(registry.isInstanced('b')).toBe(false)
+    registry.setInstancingExclusions([])
+    registry.syncInstanceBatches(stats)
+    expect(registry.isInstanced('b')).toBe(false)
+    expect(stats.instancedEntities).toBe(2)
+
+    registry.setMustDrawAlone('b', false)
+    registry.syncInstanceBatches(stats)
+    expect(registry.isInstanced('b')).toBe(true)
+    expect(stats.instancedEntities).toBe(3)
+  })
+
+  it('never keeps a batch of one alive after the last partner leaves', async () => {
+    const { registry } = await sharedPair()
+    const stats = createRenderStats()
+    registry.syncInstanceBatches(stats)
+    expect(registry.instanceBatches.batches).toHaveLength(1)
+
+    registry.setInstancingExclusions(['a'])
+    registry.syncInstanceBatches(stats)
+
+    // One holder is a detail mesh, not a batch, so the now-empty `InstancedMesh` is disposed.
+    expect(registry.instanceBatches.batches).toHaveLength(0)
+    expect(stats).toMatchObject({ instancedEntities: 0, instancedBatches: 0, detailMeshes: 2 })
+  })
+
+  it('keeps a batched mesh hidden through an appearance patch, and releases it when hidden', async () => {
+    const { registry, first } = await sharedPair()
+    const stats = createRenderStats()
+    registry.syncInstanceBatches(stats)
+    expect(registry.get('a')!.mesh.visible).toBe(false)
+
+    // A material/appearance patch must not unhide the own mesh: it would draw the entity twice until
+    // the next batch sync.
+    registry.patchEntityAppearance('a', { ...first, doubleSided: true })
+    expect(registry.isInstanced('a')).toBe(true)
+    expect(registry.get('a')!.mesh.visible).toBe(false)
+
+    // Authored-hidden does leave the batch, and stays hidden.
+    registry.patchEntityAppearance('a', { ...first, visible: false })
+    expect(registry.isInstanced('a')).toBe(false)
+    expect(registry.get('a')!.mesh.visible).toBe(false)
+    registry.syncInstanceBatches(stats)
+    expect(registry.isInstanced('a')).toBe(false)
+    expect(stats.detailMeshes).toBe(1) // only the still-visible partner
+  })
+
+  it('releases the batch slot and restores the own mesh on removeEntity and clear', async () => {
+    const { registry, firstMesh } = await sharedPair()
+    const stats = createRenderStats()
+    registry.syncInstanceBatches(stats)
+    const batch = registry.instanceBatches.batches[0]!
+    const manager = registry.instanceBatches
+
+    registry.removeEntity('a')
+    expect(batch.slotOf.has('a')).toBe(false)
+    expect(firstMesh.visible).toBe(true)
+    expect(manager.batchStats()).toMatchObject({ batches: 1, instances: 1 })
+
+    registry.clear()
+    expect(manager.batchStats()).toMatchObject({ batches: 0, instances: 0 })
+    expect(firstMesh.visible).toBe(true)
+  })
+})
+
+// -------------------------------------------------------------------------------------------------
+// Directional-shadow casters through the registry
+//
+// The size half of the caster rule (`MIN_WORLD_EXTENT_FOR_SHADOW_CAST`) is decided at load / shape
+// change and cached on the item; the distance half runs once per frame from the view focus. Both tests
+// below drive the real pass.
+// -------------------------------------------------------------------------------------------------
+
+describe('directional shadow casters through RenderItemRegistry', () => {
+  /** Scene with a shadow-casting directional light, so the pass is not a no-op. */
+  function shadowScene(): THREE.Scene {
+    const scene = new THREE.Scene()
+    const light = new THREE.DirectionalLight()
+    light.castShadow = true
+    scene.userData.directionalLight = light
+    return scene
+  }
+
+  beforeEach(() => {
+    releaseAll()
+  })
+
+  it('stops distant casters and re-enables them when the camera comes back', async () => {
+    const scene = shadowScene()
+    const near = await createPrimitiveMesh(SHAPE, MATERIAL)
+    const far = await createPrimitiveMesh(SHAPE, MATERIAL)
+    // The loader's size rule would have set these on a real load.
+    near.castShadow = true
+    far.castShadow = true
+    near.position.set(5, 0, 0)
+    far.position.set(200, 0, 0)
+    scene.add(near, far)
+    const registry = RenderItemRegistry.create(
+      [
+        { entity: { id: 'near', shape: SHAPE, material: MATERIAL, position: [5, 0, 0] }, mesh: near },
+        { entity: { id: 'far', shape: SHAPE, material: MATERIAL, position: [200, 0, 0] }, mesh: far },
+      ],
+      null,
+    )
+    expect(registry.get('near')!.shadowCastsBySize).toBe(true)
+    expect(registry.get('far')!.shadowCastsBySize).toBe(true)
+
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.set(0, 0, 0)
+
+    registry.syncShadowCasters(scene, camera)
+    expect(near.castShadow).toBe(true)
+    // 200 m is past both the 70 m default shadow distance and its 1.2x caster band.
+    expect(far.castShadow).toBe(false)
+
+    // Back inside the band: the cached size verdict is what makes the flag come back.
+    far.position.set(20, 0, 0)
+    registry.syncShadowCasters(scene, camera)
+    expect(far.castShadow).toBe(true)
+  })
+
+  it('keeps the size rule authoritative and does nothing while shadows are off', async () => {
+    const scene = shadowScene()
+    const small = await createPrimitiveMesh(SHAPE, MATERIAL)
+    small.castShadow = false // size rule said "no shadow caster"
+    small.position.set(2, 0, 0)
+    scene.add(small)
+    const registry = RenderItemRegistry.create(
+      [{ entity: { id: 'small', shape: SHAPE, material: MATERIAL, position: [2, 0, 0] }, mesh: small }],
+      null,
+    )
+    const camera = new THREE.PerspectiveCamera()
+
+    registry.syncShadowCasters(scene, camera)
+    expect(small.castShadow).toBe(false)
+
+    // No directional light on the scene: the pass leaves every flag exactly as it found it.
+    const litScene = new THREE.Scene()
+    const caster = await createPrimitiveMesh(SHAPE, MATERIAL)
+    caster.castShadow = true
+    caster.position.set(400, 0, 0)
+    litScene.add(caster)
+    const other = RenderItemRegistry.create(
+      [{ entity: { id: 'caster', shape: SHAPE, material: MATERIAL, position: [400, 0, 0] }, mesh: caster }],
+      null,
+    )
+    other.syncShadowCasters(litScene, camera)
+    expect(caster.castShadow).toBe(true)
+  })
+
+  it('keeps a batch casting while one live instance is inside the caster distance', async () => {
+    const scene = shadowScene()
+    const meshes = await Promise.all([0, 1].map(() => createPrimitiveMesh(SHAPE, MATERIAL)))
+    meshes.forEach((mesh, i) => {
+      mesh.castShadow = true
+      mesh.position.set(i === 0 ? 500 : 600, 0, 0)
+      scene.add(mesh)
+    })
+    const registry = RenderItemRegistry.create(
+      meshes.map((mesh, i) => ({
+        entity: {
+          id: `box${i}`,
+          shape: SHAPE,
+          material: MATERIAL,
+          position: [i === 0 ? 500 : 600, 0, 0],
+        } as Entity,
+        mesh,
+      })),
+      null,
+    )
+    registry.syncInstanceBatches(createRenderStats())
+    const batch = registry.instanceBatches.batches[0]!
+    expect(batch.castShadow).toBe(true)
+    const camera = new THREE.PerspectiveCamera()
+
+    // Every instance is far away: the whole batch leaves the shadow pass.
+    registry.syncShadowCasters(scene, camera)
+    expect(batch.mesh.castShadow).toBe(false)
+    // The own meshes of batched entities are not the caster - they are not drawn at all.
+    expect(meshes[0]!.castShadow).toBe(true)
+
+    registry.setPosition('box1', [10, 0, 0])
+    registry.syncInstanceBatches(createRenderStats())
+    registry.syncShadowCasters(scene, camera)
+    expect(batch.mesh.castShadow).toBe(true)
+
+    // The distance write must not split or re-key the batch: `castShadow` in the batch key is the
+    // *size* verdict, not the live flag the caster pass overwrites.
+    expect(registry.instanceBatches.batches).toHaveLength(1)
+    expect(registry.instanceBatches.batches[0]).toBe(batch)
+    expect(batch.count).toBe(2)
+    expect(batch.slotOf.get('box0')).toBe(0)
+    expect(batch.slotOf.get('box1')).toBe(1)
   })
 })

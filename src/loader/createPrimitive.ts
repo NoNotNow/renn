@@ -154,7 +154,12 @@ export async function materialFromRef(
   options?: MaterialFromRefOptions
 ): Promise<THREE.MeshStandardMaterial> {
   const forceDoubleSided = options?.forceDoubleSided === true
-  const key = materialKey(material, { forceDoubleSided })
+  // A textured ref resolved without an asset resolver yields an untextured material; give it its own
+  // key so a later resolved call for the same ref does not inherit the texture-less cache entry.
+  const unresolvedMap = material?.map != null && assetResolver == null
+  const key = unresolvedMap
+    ? `${materialKey(material, { forceDoubleSided })}|unresolved`
+    : materialKey(material, { forceDoubleSided })
 
   // A cached material already owns its texture clone; only a first acquire decodes the source.
   let texture = materialRefCount(key) > 0 ? null : await cloneMapTexture(material, assetResolver)

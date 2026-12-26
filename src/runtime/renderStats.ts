@@ -31,11 +31,20 @@ export interface RenderStats {
   lodFar: number
   /** LOD selection: entities drawn as impostors (billboard / cheapest level). */
   lodImpostor: number
-  /** Instancing: entities drawn through an `InstancedMesh`. */
+  /**
+   * Instancing: visible instances actually drawn through an `InstancedMesh` this frame (batch slots
+   * that are live *and* not zero-scaled by distance culling).
+   */
   instancedEntities: number
-  /** Instancing: batches (one `InstancedMesh` per geometry + material). */
+  /** Instancing: batches with at least one live slot (one `InstancedMesh` per geometry + material). */
   instancedBatches: number
-  /** Batching: entities drawn as their own mesh, outside any batch. */
+  /**
+   * Batching: visible entities still drawn as their own mesh, outside any batch - unique props,
+   * selected/target entities, model + trimesh hierarchies and anything culling kept out of a batch.
+   *
+   * `instancedBatches` is the draw-call count these two split: `instancedEntities + detailMeshes`
+   * entities become `instancedBatches + detailMeshes` draws.
+   */
   detailMeshes: number
   /** Shadow pass: visible entities whose mesh casts a shadow (counted by the culling pass). */
   shadowCasters: number

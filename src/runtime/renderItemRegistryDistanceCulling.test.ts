@@ -5,6 +5,7 @@ import { resolveDistanceCullingSettings } from '@/types/world'
 import type { CullingCamera } from '@/utils/screenSpaceCulling'
 import { createRenderStats, resetRenderStats } from './renderStats'
 import { RenderItem } from './renderItem'
+import { createInstanceBatchManager, type InstanceBatch } from './instanceBatches'
 import {
   LEGACY_CALL_VERTICAL_FOV_RAD,
   LEGACY_CALL_VIEWPORT_HEIGHT_PX,
@@ -441,5 +442,153 @@ describe('renderItemRegistryDistanceCulling', () => {
     item.cullingRadius = 0
     pass([item], [cameraAt(0, 0, 0)])
     expect(item.distanceCulled).toBe(true)
+  })
+})
+// -------------------------------------------------------------------------------------------------
+// Batched items: the cull write goes to the instance row, never to `mesh.visible`
+// -------------------------------------------------------------------------------------------------
+
+describe('renderItemRegistryDistanceCulling — batched items', () => {
+  let culledSleepingForScripts: Set<string>
+  let sleepToggle: DistanceCullingSleepToggleState
+
+  beforeEach(() => {
+    culledSleepingForScripts = new Set()
+    sleepToggle = { lastSleepCulled: undefined }
+  })
+
+  /**
+   * Two items in one batch (the registry only batches a key two entities hold). Their own meshes are
+   * already hidden by the manager, exactly like a real promotion/hide cycle.
+   */
+  function batchedPair(options?: { withBody?: boolean }): {
+    items: RenderItem[]
+    batch: InstanceBatch
+    manager: ReturnType<typeof createInstanceBatchManager>
+    rowOf: (id: string) => Float32Array
+  } {
+    const geometry = new THREE.BoxGeometry(1, 1, 1)
+    const material = new THREE.MeshBasicMaterial()
+    const manager = createInstanceBatchManager()
+    const batch = manager.acquireBatch(
+      { geometry, material, flags: { castShadow: false, receiveShadow: false, renderOrder: 0 } },
+      { parent: null },
+    )
+    const items = [
+      makeItem('near', [0, 0, 0], { withBody: options?.withBody }),
+      makeItem('far', [900, 0, 0], { withBody: options?.withBody }),
+    ]
+    for (const item of items) {
+      const matrix = new THREE.Matrix4().compose(item.mesh.position, item.mesh.quaternion, item.mesh.scale)
+      manager.assign(batch, item.entity.id, matrix, { mesh: item.mesh })
+      item.instanceBatch = batch
+    }
+    const rowOf = (id: string): Float32Array => {
+      const slot = batch.slotOf.get(id)!
+      const array = batch.mesh.instanceMatrix.array as Float32Array
+      return array.subarray(slot * 16, slot * 16 + 16)
+    }
+    return { items, batch, manager, rowOf }
+  }
+
+  it('hides a culled batched instance by a zero-scale row and leaves mesh.visible alone', () => {
+    const { items, batch, manager, rowOf } = batchedPair()
+    const [near, far] = items as [RenderItem, RenderItem]
+    for (const item of items) expect(item.mesh.visible).toBe(false)
+
+    applyDistanceCullingPass(
+      items,
+      [cameraAt(0, 0, 0)],
+      defaultSettings,
+      view,
+      null,
+      culledSleepingForScripts,
+      sleepToggle,
+      undefined,
+      manager,
+    )
+
+    // The near box survives, the far one is culled - and the write landed on the instance, not the mesh.
+    expect(near.distanceCulled).toBe(false)
+    expect(far.distanceCulled).toBe(true)
+    expect(far.mesh.visible).toBe(false)
+    expect(near.mesh.visible).toBe(false)
+    expect(manager.isInstanceVisible(batch, 'far')).toBe(false)
+    expect(manager.isInstanceVisible(batch, 'near')).toBe(true)
+    const hidden = rowOf('far')
+    for (let i = 0; i < 12; i += 1) expect(hidden[i]).toBe(0)
+    expect(hidden[15]).toBe(1)
+    // The pose survives the cull write, so unculling is a copy and the pick map stays valid.
+    expect(rowOf('near')[12]).toBeCloseTo(0, 6)
+
+    // Sleep / script-skip bookkeeping is identical to a detail item.
+    expect(culledSleepingForScripts.has('far')).toBe(false)
+  })
+
+  it('restores the instance when culling is cleared or the item comes back on screen', () => {
+    const { items, batch, manager, rowOf } = batchedPair()
+    const far = items[1]!
+
+    applyDistanceCullingPass(
+      items,
+      [cameraAt(0, 0, 0)],
+      defaultSettings,
+      view,
+      null,
+      culledSleepingForScripts,
+      sleepToggle,
+      undefined,
+      manager,
+    )
+    expect(far.distanceCulled).toBe(true)
+
+    clearDistanceCullingPass(items, null, culledSleepingForScripts, sleepToggle, manager)
+
+    expect(far.distanceCulled).toBe(false)
+    expect(manager.isInstanceVisible(batch, 'far')).toBe(true)
+    expect(far.mesh.visible).toBe(false) // still owned by the batch manager, still not drawn
+    const row = rowOf('far')
+    expect(row[12]).toBeCloseTo(900, 6)
+    expect(row[0]).toBeCloseTo(1, 6)
+  })
+
+  it('keeps the sleep bookkeeping for a batched item culled with sleepCulled', () => {
+    const { items, manager } = batchedPair({ withBody: true })
+    const settings = resolveDistanceCullingSettings({ maxDistance: 2000, sleepCulled: true })!
+    const pw = mockPhysicsWorld()
+
+    applyDistanceCullingPass(
+      items,
+      [cameraAt(0, 0, 0)],
+      settings,
+      view,
+      pw as never,
+      culledSleepingForScripts,
+      sleepToggle,
+      undefined,
+      manager,
+    )
+
+    expect(culledSleepingForScripts.has('far')).toBe(true)
+    expect(culledSleepingForScripts.has('near')).toBe(false)
+    expect(pw.disableBodyForCulling).toHaveBeenCalledWith('far')
+  })
+
+  it('still writes mesh.visible for a detail item when no batch manager is passed', () => {
+    const item = makeItem('detail', [900, 0, 0])
+    applyDistanceCullingPass(
+      [item],
+      [cameraAt(0, 0, 0)],
+      defaultSettings,
+      view,
+      null,
+      culledSleepingForScripts,
+      sleepToggle,
+    )
+    expect(item.distanceCulled).toBe(true)
+    expect(item.mesh.visible).toBe(false)
+
+    clearDistanceCullingPass([item], null, culledSleepingForScripts, sleepToggle)
+    expect(item.mesh.visible).toBe(true)
   })
 })

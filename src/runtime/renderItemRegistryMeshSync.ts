@@ -16,9 +16,19 @@ import {
   releaseGeometry,
 } from '@/loader/sharedAssets'
 import { syncShapeWireframeOverlay } from '@/loader/shapeWireframeOverlay'
-import { updateMeshCastShadowFromWorldAabb } from '@/utils/shadowBounds'
+import {
+  DEFAULT_SHADOW_DISTANCE,
+  DEFAULT_SHADOW_MAP_SIZE,
+  readDirectionalShadowSettingsInto,
+  shadowCasterExclusionDistance,
+  shouldCastShadowAtDistance,
+  updateMeshCastShadowFromWorldAabb,
+  type ResolvedDirectionalShadowSettings,
+} from '@/utils/shadowBounds'
+import { getSceneUserData } from '@/types/sceneUserData'
 import { setVisualBaseFromShape } from '@/utils/visualBaseQuaternion'
 import type { RenderItem } from './renderItem'
+import type { InstanceBatch } from './instanceBatches'
 
 const shapeUpdateShadowBox = new THREE.Box3()
 const shapeUpdateShadowSize = new THREE.Vector3()
@@ -106,6 +116,79 @@ export function disposeMeshHierarchy(mesh: THREE.Mesh): void {
   releaseMeshHierarchy(mesh)
 }
 
+/** Reused settings scratch: the caster pass reads the directional shadow settings once per frame. */
+const _casterPassSettings: ResolvedDirectionalShadowSettings = {
+  shadowDistance: DEFAULT_SHADOW_DISTANCE,
+  shadowMapSize: DEFAULT_SHADOW_MAP_SIZE,
+}
+
+/**
+ * Distance half of the directional-shadow caster rule, for every item of one frame.
+ *
+ * The **size** half (`MIN_WORLD_EXTENT_FOR_SHADOW_CAST`, plus "planes never cast") is decided once,
+ * when a mesh is loaded or its shape changes, and cached on `RenderItem.shadowCastsBySize`. This pass
+ * multiplies it with {@link shouldCastShadowAtDistance} measured from the view focus (the camera), so
+ * an object far outside `world.directionalLight.shadowDistance` stops entering the shadow pass instead
+ * of paying for a shadow that is already clipped by the shadow map. The cut-off band is
+ * `1.2 x shadowDistance`, i.e. entirely outside the shadow frustum, so nothing pops.
+ *
+ * Settings are read **once per pass**, never per item. The whole pass is allocation-free: no world
+ * vectors, no closures, and the per-batch rule uses a squared-distance compare.
+ *
+ * Batched items: an `InstancedMesh` carries a single `castShadow` for the whole batch, so a batch keeps
+ * casting while at least one live instance is inside the caster distance. The own meshes of batched
+ * entities are skipped - they are not drawn at all while the batch draws them.
+ *
+ * No-op while the scene's directional light does not cast shadows: nothing renders them, and rewriting
+ * the flags would only churn.
+ */
+export function syncShadowCastersForPass(
+  items: Iterable<RenderItem>,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  batches?: readonly InstanceBatch[],
+): void {
+  if (getSceneUserData(scene).directionalLight?.castShadow !== true) return
+  const settings = readDirectionalShadowSettingsInto(scene, _casterPassSettings)
+  const shadowDistance = settings.shadowDistance
+  const eyeX = camera.position.x
+  const eyeY = camera.position.y
+  const eyeZ = camera.position.z
+
+  for (const item of items) {
+    // Drawn by a batch, not by its own mesh (see the batch rule below).
+    if (item.instanceBatch) continue
+    const p = item.mesh.position
+    const dx = p.x - eyeX
+    const dy = p.y - eyeY
+    const dz = p.z - eyeZ
+    const distance = Math.sqrt(dx * dx + dy * dy + dz * dz)
+    item.mesh.castShadow = item.shadowCastsBySize && shouldCastShadowAtDistance(distance, shadowDistance)
+  }
+
+  if (!batches || batches.length === 0) return
+  // Same threshold as `shouldCastShadowAtDistance`, squared so the per-instance loop needs no sqrt.
+  const exclusion = shadowCasterExclusionDistance(shadowDistance)
+  const exclusionSq = exclusion * exclusion
+  for (const batch of batches) {
+    // The batch key already folds in the size verdict of every entity it holds.
+    if (batch.castShadow !== true) continue
+    const pose = batch.pose
+    let anyNear = false
+    for (let slot = 0; slot < batch.count; slot += 1) {
+      const offset = slot * 16
+      const dx = pose[offset + 12] - eyeX
+      const dy = pose[offset + 13] - eyeY
+      const dz = pose[offset + 14] - eyeZ
+      if (dx * dx + dy * dy + dz * dz <= exclusionSq) {
+        anyNear = true
+        break
+      }
+    }
+    batch.mesh.castShadow = anyNear
+  }
+}
+
 /**
  * Clone-on-write every distinct cached material used in `root` once, then remap every slot.
  *
@@ -138,6 +221,14 @@ function isolateHierarchyMaterials(root: THREE.Object3D): void {
   })
 }
 
+/**
+ * Writes a per-entity colour into the mesh's own (clone-on-write) material.
+ *
+ * **Batched entities must be promoted first.** A mesh drawn through an `InstancedMesh` has no own
+ * draw and its material is the shared one the whole batch uses, so the caller
+ * (`RenderItemRegistry.setColor` / `resetColor`) releases the batch slot before calling this - that
+ * is what keeps the write off the batch material and off every other instance's colour.
+ */
 export function setMeshColor(mesh: THREE.Mesh, r: number, g: number, b: number): void {
   // The material may be shared with other entities; give this one its own copy before writing.
   isolateHierarchyMaterials(mesh)
@@ -299,7 +390,10 @@ export function patchEntityAppearanceSync(item: RenderItem, entity: Entity): voi
   const mesh = item.mesh
   item.entity = entity
   mesh.userData.entity = entity
-  mesh.visible = entity.visible !== false && !item.distanceCulled
+  // While the entity is batched its own mesh must stay hidden (the batch manager owns that flag):
+  // writing it here would draw the entity twice until the next batch sync. `RenderItemRegistry`
+  // releases the batch slot when the entity turns invisible, and restores the flag then.
+  if (!item.instanceBatch) mesh.visible = entity.visible !== false && !item.distanceCulled
   const ctx = resolveGltfVisualContext(mesh)
   if (!ctx) return
   applyModelVisualSides(
@@ -349,6 +443,9 @@ export function updateEntityShapeSync(
     shapeUpdateShadowBox,
     shapeUpdateShadowSize,
   )
+  // Remember the size verdict: the per-frame caster pass multiplies it with the distance rule and
+  // writes the result to `mesh.castShadow`, so the two halves must stay separable.
+  item.shadowCastsBySize = mesh.castShadow
 
   item.entity = newEntity
   mesh.userData.entity = newEntity
@@ -368,6 +465,10 @@ export function updateEntityShapeSync(
  * The replacement comes from the shared cache and the displaced material is *released* (not
  * disposed): other entities of the same `MaterialRef` may still draw with it. Releases are
  * deduplicated by identity because one cached material can sit on several child meshes.
+ *
+ * **Batched entities must be promoted first** (`RenderItemRegistry.updateMaterial` does): the
+ * displaced material may be the batch material every other instance draws with, so this entity has
+ * to be out of the batch before it swaps its own reference.
  */
 export async function updateEntityMaterialSync(
   item: RenderItem,

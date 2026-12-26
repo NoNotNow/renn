@@ -123,6 +123,24 @@ interface ScreenSpaceCullingPort {
   ): void
 }
 
+/**
+ * Instancing entry point the frame loop needs from the registry: one batch sync per frame. Declared
+ * structurally for the same reason as {@link ScreenSpaceCullingPort} - `SimulationFramePort` is
+ * implemented by other consumers and must not grow a method only the real registry has. Registries
+ * without it (test doubles, benchmark fixtures) simply keep drawing every entity as its own mesh.
+ */
+interface InstanceBatchingPort {
+  syncInstanceBatches(stats?: RenderStats): void
+}
+
+/**
+ * Shadow-caster entry point the frame loop needs from the registry: the per-frame distance cut-off for
+ * casters. Structural for the same reason as the ports above.
+ */
+interface ShadowCasterPort {
+  syncShadowCasters(scene: THREE.Scene, camera: THREE.Camera): void
+}
+
 /** Mutable camera descriptor so the two descriptors are re-filled instead of re-allocated. */
 type MutableCullingCamera = { -readonly [K in keyof CullingCamera]: CullingCamera[K] }
 
@@ -354,7 +372,8 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
    * Left at 0 here on purpose:
    * - `culledFrustum` — Three.js frustum-culls per mesh at draw time, this path does not duplicate it;
    * - `culledOcclusion` — no occlusion queries yet;
-   * - `lod*`, `instanced*`, `detailMeshes` — those passes have not landed;
+   * - `lod*` — that pass has not landed (`instanced*` / `detailMeshes` are written by the registry's
+   *   `syncInstanceBatches` below);
    * - `shadowDrawCalls`, `shadowRenderMs` — the shadow map is drawn inside `renderer.render()`, so it is
    *   part of `drawCalls` / `mainRenderMs`.
    */
@@ -523,6 +542,20 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     prev = n
   }
 
+  // Directional-shadow caster cut-off, before the culling pass so `shadowCasters` and the draw set
+  // agree: casters outside `world.directionalLight.shadowDistance` stop entering the shadow pass. The
+  // scene supplies the settings (read once inside the pass), the camera is the shadow focus.
+  const shadowCasterPort = registryRef.current as Partial<ShadowCasterPort> | null
+  if (
+    shadowCasterPort &&
+    typeof shadowCasterPort.syncShadowCasters === 'function' &&
+    loadedScene &&
+    cam &&
+    !isCancelled()
+  ) {
+    shadowCasterPort.syncShadowCasters(loadedScene, cam)
+  }
+
   // Screen-space culling after the camera update (and before physics/scripts) so visibility, the
   // physics freeze and the script-skip set all describe the current view. The camera descriptors are
   // built once per frame into the module scratch array: no per-item, per-frame allocation.
@@ -585,6 +618,15 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     } else {
       registry.clearDistanceCulling()
     }
+  }
+
+  // Instanced batching, once per frame: join the entities that share geometry + material into their
+  // batches, write the poses that changed, hand back the ones that stopped being eligible, and fill
+  // the instanced/detail split for the frame stats. It runs *after* the culling pass so per-instance
+  // visibility is already decided for this frame, and before `render()` so the draw set is final.
+  const instancingPort = registry as Partial<InstanceBatchingPort> | null
+  if (instancingPort && typeof instancingPort.syncInstanceBatches === 'function') {
+    instancingPort.syncInstanceBatches(timing?.renderStats)
   }
 
   const scriptSkipIds = registry?.culledSleepingEntityIds

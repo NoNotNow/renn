@@ -5,6 +5,7 @@ import { DEFAULT_POSITION, DEFAULT_ROTATION } from '@/types/world'
 import { quaternionToEuler, eulerToRapierQuaternion } from '@/utils/rotationUtils'
 import { applyVisualBase, stripVisualBase } from '@/utils/visualBaseQuaternion'
 import type { TransformerChain } from '@/transformers/transformer'
+import type { InstanceBatch } from './instanceBatches'
 
 const _scratchReadQuat = new THREE.Quaternion()
 
@@ -37,12 +38,55 @@ export class RenderItem {
   /** True when this entity's physics body was disabled for distance-culling sleep. */
   distanceCullingPhysicsFrozen = false
 
+  // -----------------------------------------------------------------------------------------------
+  // Instancing state (owned by `RenderItemRegistry`; read, never written, from elsewhere)
+  // -----------------------------------------------------------------------------------------------
+
+  /**
+   * Batch currently drawing this entity, or `null` while it draws {@link mesh} itself.
+   *
+   * Non-null means the entity's pose lives in `batch.pose` for its slot and `mesh.visible` is held
+   * `false` by the batch manager. The registry keeps the pose in sync and hands the mesh back when
+   * the entity stops being batchable.
+   */
+  instanceBatch: InstanceBatch | null = null
+  /**
+   * Cached batch key for the entity's current drawn state (geometry + material + shadow flags), or
+   * `null` when it must keep its own mesh. Recomputed only while {@link instanceDirty} is set, so the
+   * per-frame pass never builds a key string.
+   */
+  instanceKey: string | null = null
+  /** Set when a change (shape, material, appearance, scale, ...) may have changed {@link instanceKey}. */
+  instanceDirty = true
+  /**
+   * Registry decision for the current frame: {@link instanceKey} is a real key and nothing excludes
+   * this entity (selection, camera target, must-draw-alone). Valid only inside one sync pass.
+   */
+  instanceEligible = false
+
+  // -----------------------------------------------------------------------------------------------
+  // Shadow caster state
+  // -----------------------------------------------------------------------------------------------
+
+  /**
+   * `castShadow` as decided by the *size* half of the caster rule (`MIN_WORLD_EXTENT_FOR_SHADOW_CAST`,
+   * applied by `updateMeshCastShadowFromWorldAabb` when the entity was loaded or its shape changed).
+   *
+   * The per-frame caster pass combines this with the *distance* half and writes the result back to
+   * `mesh.castShadow`. Keeping the size verdict apart is what lets a mesh start casting again when the
+   * camera comes back into range: once the distance rule has written `false`, `mesh.castShadow` no
+   * longer says why it is false.
+   */
+  shadowCastsBySize = false
+
   constructor(
     entity: Entity,
     readonly mesh: THREE.Mesh,
     readonly body: RAPIER.RigidBody | null
   ) {
     this.entity = entity
+    // `loadWorld` already ran the size rule on the loaded mesh, so its flag is the size verdict.
+    this.shadowCastsBySize = mesh.castShadow
   }
 
   /** Returns position from mesh (physics-driven) or entity (static). No copy from body in getter. */

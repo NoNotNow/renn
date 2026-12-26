@@ -64,7 +64,6 @@ import {
 import { getSceneDependencyKey } from '@/utils/sceneDependencyKey'
 import { diffEntityWorld, worldPipeRegistryChanged } from '@/utils/incrementalSceneSync'
 import { syncEntityDocumentToScene } from '@/utils/syncEntityDocumentToScene'
-import { computeDirectionalShadowCameraExtent } from '@/utils/shadowBounds'
 import { countVisualModelTriangles } from '@/utils/geometryExtractor'
 import { findEntityRootForPicking } from '@/utils/entityPicking'
 import { ScriptSnackbar } from '@/components/ScriptSnackbar'
@@ -218,6 +217,26 @@ export interface SceneViewHandle {
   syncWorldEntities: (prev: RennWorld, next: RennWorld) => Promise<void>
   /** Toggle native fullscreen for this scene host (Builder column or scene root). */
   toggleFullscreen: () => void
+}
+
+/**
+ * TransformControls helper root of the mounted gizmo (`isTransformControlsRoot`), or null.
+ *
+ * Picking needs it because the handles render with depth test off: they are visible on top of
+ * everything, so a ray that hits a handle means the user clicked the handle, even when a mesh is
+ * geometrically in front of it.
+ */
+function findTransformControlRoot(scene: THREE.Scene | null): THREE.Object3D | null {
+  if (!scene) return null
+  for (const child of scene.children) {
+    if ((child as { isTransformControlsRoot?: boolean }).isTransformControlsRoot === true) return child
+  }
+  return null
+}
+
+/** True for a root the registry draws as an `InstancedMesh` (one draw call for many entities). */
+function isInstanceBatchRoot(obj: THREE.Object3D): boolean {
+  return (obj.userData as { instancingBatch?: boolean } | undefined)?.instancingBatch === true
 }
 
 function SceneViewInner({
@@ -508,16 +527,107 @@ function SceneViewInner({
       e.stopPropagation()
       setNdcFromPointerEvent(ndc, e, dom)
       raycaster.setFromCamera(ndc, camera)
-      const roots = scene.children.filter((o) => o.userData?.entityId != null && o.userData.entity?.visible !== false)
+      // Batch meshes are roots too: a batched entity is drawn by an `InstancedMesh`, so the hit is an
+      // instance id that only the registry can resolve back to an entity.
+      const roots = scene.children.filter(
+        (o) =>
+          (o.userData?.entityId != null && o.userData.entity?.visible !== false) ||
+          isInstanceBatchRoot(o),
+      )
       const hits = raycaster.intersectObjects(roots, true)
-      if (hits.length === 0) return
-      const root = findEntityRootForPicking(hits[0]!.object)
-      const id = root?.userData?.entityId
-      if (typeof id === 'string') perfPickCb(id)
+      const registry = registryRef.current
+      for (const hit of hits) {
+        if (hit.instanceId !== undefined) {
+          const instancedId = registry?.resolveInstancePick(hit.object, hit.instanceId) ?? null
+          // A culled or already-released instance resolves to null: keep looking at the next hit
+          // instead of dropping the click.
+          if (instancedId !== null) {
+            perfPickCb(instancedId)
+            return
+          }
+          continue
+        }
+        const root = findEntityRootForPicking(hit.object)
+        const id = root?.userData?.entityId
+        if (typeof id === 'string') {
+          perfPickCb(id)
+          return
+        }
+      }
     }
     dom.addEventListener('pointerdown', onDown, { capture: true })
     return () => dom.removeEventListener('pointerdown', onDown, { capture: true })
   }, [playMode, scene, camera, renderer, perfPickMode, perfPickCb])
+
+  /**
+   * Entities that must draw their own mesh while they are selected or followed by the camera.
+   *
+   * A batch slot cannot host a gizmo, a per-entity material or a paint stroke, and the gizmo attaches
+   * to `mesh`, so the selection has to leave the batch *before* the gizmo syncs. The registry promotes
+   * immediately and keeps the ids out of the next batch sync; deselecting re-batches them.
+   */
+  useEffect(() => {
+    const registry = registryRef.current
+    if (!registry) return
+    const ids: string[] = [...selectedEntityIdsRef.current]
+    const target = (cameraConfig?.target ?? cameraCtrlRef.current?.getConfig().target ?? '').trim()
+    if (target.length > 0 && !ids.includes(target)) ids.push(target)
+    registry.setInstancingExclusions(ids)
+  }, [selectionSyncKey, cameraConfig?.target, registryEpoch])
+
+  /**
+   * Pick bridge for batched entities.
+   *
+   * A batch mesh is a scene root **without** `entityId` (one `InstancedMesh` draws many entities), so
+   * the builder's picker - which collects roots by `userData.entityId` - cannot see a batched entity
+   * at all: a click on one is a miss, which deselects. This resolves the instance under the pointer
+   * and hands the entity id to the same selection callback the picker calls.
+   *
+   * Capture on the canvas host, because an ancestor's capture listener runs before the
+   * TransformControls / picker listeners on the canvas itself. When a batch instance is under the
+   * pointer the event is consumed, so the picker's "nothing hit -> deselect" never runs. A hit on a
+   * gizmo handle wins over any mesh behind it (handles draw on top), and a click that resolves to no
+   * live instance falls through to the normal picker untouched.
+   */
+  useEffect(() => {
+    if (playMode || perfPickMode || !scene || !camera || !renderer) return
+    const dom = renderer.domElement
+    const host = containerRef.current ?? dom
+    const raycaster = new THREE.Raycaster()
+    const ndc = new THREE.Vector2()
+    const batchRoots: THREE.Object3D[] = []
+    const onPointerDownCapture = (e: PointerEvent): void => {
+      if (e.button === 1) return
+      if (gizmoDraggingRef.current) return
+      const registry = registryRef.current
+      const select = onSelectEntityRef.current
+      if (!registry || !select) return
+      setNdcFromPointerEvent(ndc, e, dom)
+      const helper = findTransformControlRoot(scene)
+      if (helper) {
+        raycaster.setFromCamera(ndc, camera)
+        if (raycaster.intersectObject(helper, true).length > 0) return
+      }
+      batchRoots.length = 0
+      for (const child of scene.children) {
+        if (isInstanceBatchRoot(child)) batchRoots.push(child)
+      }
+      if (batchRoots.length === 0) return
+      raycaster.setFromCamera(ndc, camera)
+      for (const hit of raycaster.intersectObjects(batchRoots, false)) {
+        // `null` means the instance was culled (zero-scale row), released between frames or is already
+        // owned by another batch: keep walking the hits instead of dropping the click.
+        const id = registry.resolveInstancePick(hit.object, hit.instanceId)
+        if (id === null) continue
+        e.stopPropagation()
+        select(id, { additive: e.shiftKey || e.metaKey || e.ctrlKey })
+        return
+      }
+    }
+    const listener = onPointerDownCapture as EventListener
+    host.addEventListener('pointerdown', listener, { capture: true })
+    return () => host.removeEventListener('pointerdown', listener, { capture: true })
+  }, [playMode, perfPickMode, scene, camera, renderer])
 
   const syncWorldEntities = useCallback(async (prev: RennWorld, next: RennWorld) => {
     const sceneObj = scene
@@ -923,22 +1033,9 @@ function SceneViewInner({
     if (renderer) renderer.setPixelRatio(resolvedPixelRatio(world.world))
   }, [world.world, renderer])
 
-  // Update the directional shadow camera orthographic bounds when planes change.
-  // Note: plane `scale`/`position` updates in the Builder do not trigger a full scene rebuild.
-  useEffect(() => {
-    if (!scene) return
-    const sceneUserData = getSceneUserData(scene)
-    const dirLight = sceneUserData.directionalLight
-    if (!dirLight) return
-
-    const extent = computeDirectionalShadowCameraExtent(world.entities)
-    const shadowCam = dirLight.shadow.camera
-    shadowCam.left = -extent
-    shadowCam.right = extent
-    shadowCam.top = extent
-    shadowCam.bottom = -extent
-    shadowCam.updateProjectionMatrix()
-  }, [scene, world.entities])
+  // No plane-based orthographic box here any more: the per-frame fit
+  // (`syncDirectionalLightShadowFocusToCamera`, run from `runSceneFrame` before every render) is the
+  // authoritative coverage, so rewriting it from the largest ground plane would fight it.
 
   // Update sky color when it changes (without full reload)
   useEffect(() => {

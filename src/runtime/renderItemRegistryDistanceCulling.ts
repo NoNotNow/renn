@@ -10,6 +10,7 @@ import {
 } from '@/utils/screenSpaceCulling'
 import type { RenderItem } from './renderItem'
 import type { RenderStats } from './renderStats'
+import type { InstanceBatchManager } from './instanceBatches'
 
 /** Previous frame's `sleepCulled` flag (registry-owned; mutated by these passes). */
 export type DistanceCullingSleepToggleState = {
@@ -104,13 +105,18 @@ export function resolveMinScreenPixels(
  * and script-skip registration, with counters written into `stats`.
  *
  * Call shape with real cameras (the scene frame loop):
- * `(items, cameras, settings, view, physicsWorld, culledSleepingForScripts, sleepToggle, stats?)`
+ * `(items, cameras, settings, view, physicsWorld, culledSleepingForScripts, sleepToggle, stats?, instanceBatches?)`
  *
  * The deprecated view-less shape `(items, cameraPosition, settings, physicsWorld, set, sleepToggle)`
  * stays supported for the benchmark harness and `SimulationFramePort` adapters, which only have a
  * camera position: it assumes the {@link LEGACY_CALL_VIEWPORT_HEIGHT_PX} reference view and the
  * engine pixel default (it cannot tell an authored ratio from `DEFAULT_DISTANCE_CULLING`, so the
  * ratio conversion lives in `resolveDistanceCullingSettings` instead).
+ *
+ * **Batched items.** An item drawn by an `InstancedMesh` has no own draw, so its culling result is
+ * written as a zero-scale instance row (`setInstanceVisible`) instead of `mesh.visible`. The own mesh
+ * stays hidden while batched - writing `mesh.visible` there would record the cull state as the
+ * entity's *authored* visibility, and the next promotion would restore a hidden mesh.
  */
 export function applyDistanceCullingPass(
   items: Iterable<RenderItem>,
@@ -121,6 +127,7 @@ export function applyDistanceCullingPass(
   culledSleepingForScripts: Set<string>,
   sleepToggle: DistanceCullingSleepToggleState,
   stats?: RenderStats,
+  instanceBatches?: InstanceBatchManager | null,
 ): void
 /** @deprecated View-less call shape; pass camera descriptors instead (see above). */
 export function applyDistanceCullingPass(
@@ -131,6 +138,7 @@ export function applyDistanceCullingPass(
   culledSleepingForScripts: Set<string>,
   sleepToggle: DistanceCullingSleepToggleState,
   stats?: RenderStats,
+  instanceBatches?: InstanceBatchManager | null,
 ): void
 export function applyDistanceCullingPass(
   items: Iterable<RenderItem>,
@@ -140,7 +148,10 @@ export function applyDistanceCullingPass(
   physicsWorldOrSet: PhysicsWorld | null | Set<string>,
   setOrToggle: Set<string> | DistanceCullingSleepToggleState,
   toggleOrStats?: DistanceCullingSleepToggleState | RenderStats,
-  maybeStats?: RenderStats,
+  // Positional slot 8 is `stats` for the camera-descriptor shape and `instanceBatches` for the
+  // deprecated view-less one (which has one argument fewer before it).
+  maybeStats?: RenderStats | InstanceBatchManager | null,
+  instanceBatches?: InstanceBatchManager | null,
 ): void {
   if (isCameraList(camerasOrPosition)) {
     runCullingPass(
@@ -151,7 +162,8 @@ export function applyDistanceCullingPass(
       physicsWorldOrSet as PhysicsWorld | null,
       setOrToggle as Set<string>,
       toggleOrStats as DistanceCullingSleepToggleState,
-      maybeStats,
+      maybeStats as RenderStats | undefined,
+      instanceBatches,
     )
     return
   }
@@ -179,6 +191,7 @@ export function applyDistanceCullingPass(
     physicsWorldOrSet as Set<string>,
     setOrToggle as DistanceCullingSleepToggleState,
     toggleOrStats as RenderStats | undefined,
+    maybeStats as InstanceBatchManager | null | undefined,
   )
 }
 
@@ -199,6 +212,7 @@ function runCullingPass(
   culledSleepingForScripts: Set<string>,
   sleepToggle: DistanceCullingSleepToggleState,
   stats: RenderStats | undefined,
+  instanceBatches: InstanceBatchManager | null | undefined,
 ): void {
   const sleepCulled = settings.sleepCulled === true
   const pw = physicsWorld
@@ -263,7 +277,14 @@ function runCullingPass(
 
     if (shouldCull !== item.distanceCulled) {
       item.distanceCulled = shouldCull
-      item.mesh.visible = !shouldCull && item.entity.visible !== false
+      const batch = item.instanceBatch
+      if (batch && instanceBatches) {
+        // Batched: hide the *instance* (a zero-scale row keeps the slot, the pose and the pick map
+        // intact) and leave the own mesh hidden - the batch manager owns that flag until promotion.
+        instanceBatches.setInstanceVisible(batch, item.entity.id, !shouldCull)
+      } else {
+        item.mesh.visible = !shouldCull && item.entity.visible !== false
+      }
     }
 
     if (stats) {
@@ -285,6 +306,7 @@ export function clearDistanceCullingPass(
   physicsWorld: PhysicsWorld | null,
   culledSleepingForScripts: Set<string>,
   sleepToggle: DistanceCullingSleepToggleState,
+  instanceBatches?: InstanceBatchManager | null,
 ): void {
   const pw = physicsWorld
   for (const item of items) {
@@ -294,7 +316,9 @@ export function clearDistanceCullingPass(
     item.distanceCullingPhysicsFrozen = false
     if (item.distanceCulled) {
       item.distanceCulled = false
-      item.mesh.visible = item.entity.visible !== false
+      const batch = item.instanceBatch
+      if (batch && instanceBatches) instanceBatches.setInstanceVisible(batch, item.entity.id, true)
+      else item.mesh.visible = item.entity.visible !== false
     }
   }
   culledSleepingForScripts.clear()

@@ -694,7 +694,12 @@ describe('runSceneFrame — screen-space culling', () => {
     // Fields that stay 0 until their phases land.
     expect(stats.culledFrustum).toBe(0)
     expect(stats.lodNear).toBe(0)
+    // Instancing has landed, but these fixtures build their geometry/material by hand instead of
+    // going through the shared-asset cache, so nothing here is batchable: the visible box is a detail
+    // mesh and no batch is opened.
     expect(stats.instancedEntities).toBe(0)
+    expect(stats.instancedBatches).toBe(0)
+    expect(stats.detailMeshes).toBe(1)
     // Counters describe one pass, not an accumulation across frames.
     expect(info.reset).toHaveBeenCalled()
     expect(stats.drawCalls).toBe(1)
@@ -1185,5 +1190,147 @@ describe('runSceneFrame — HUD rear-view mirror', () => {
     // Drive camera looks −Z, so the mirror looks +Z.
     expect(dir.z).toBeGreaterThan(0.9)
     expect(render).toHaveBeenNthCalledWith(1, scene, cam)
+  })
+})
+
+// -------------------------------------------------------------------------------------------------
+// Instanced batching: the frame loop drives the registry's batch sync
+// -------------------------------------------------------------------------------------------------
+
+describe('runSceneFrame — instanced batching', () => {
+  /** Registry stub with the optional instancing entry point, recording the call order. */
+  function instancingRegistry(order: string[], sync = vi.fn()) {
+    const reg = {
+      get culledSleepingEntityIds() {
+        return new Set<string>()
+      },
+      applyScreenSpaceCulling: () => order.push('cull'),
+      applyDistanceCulling: vi.fn(),
+      clearDistanceCulling: vi.fn(),
+      syncInstanceBatches: (stats?: unknown) => {
+        order.push('instancing')
+        sync(stats)
+      },
+    } as unknown as RenderItemRegistry
+    return { reg, sync }
+  }
+
+  it('calls syncInstanceBatches once per frame, after culling and before render', () => {
+    const order: string[] = []
+    const render = vi.fn(() => order.push('render'))
+    const rend = {
+      shadowMap: { enabled: false },
+      domElement: { clientWidth: 600, clientHeight: 900 },
+      render,
+      info: { render: { calls: 0, triangles: 0 }, memory: { geometries: 0 }, reset: vi.fn() },
+    } as unknown as THREE.WebGLRenderer
+    const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 20000)
+    const { reg, sync } = instancingRegistry(order)
+
+    runSceneFrame(
+      makeBaseInput({
+        registryRef: { current: reg },
+        cam,
+        rend,
+        loadedScene: new THREE.Scene(),
+        worldRef: { current: makeWorld({ maxDistance: 2000 }) },
+      }),
+    )
+
+    expect(sync).toHaveBeenCalledTimes(1)
+    expect(order).toEqual(['cull', 'instancing', 'render'])
+  })
+
+  it('passes the frame of the stats bundle and leaves it undefined when timing is off', () => {
+    const order: string[] = []
+    const { reg, sync } = instancingRegistry(order)
+
+    runSceneFrame(
+      makeBaseInput({
+        registryRef: { current: reg },
+        cam: new THREE.PerspectiveCamera(),
+        rend: null,
+      }),
+    )
+    expect(sync).toHaveBeenCalledWith(undefined)
+  })
+
+  it('reports the instanced/detail split into the frame stats bundle', () => {
+    const order: string[] = []
+    const { reg } = instancingRegistry(order)
+    const info = {
+      render: { calls: 0, triangles: 0 },
+      memory: { geometries: 0 },
+      reset: vi.fn(),
+    }
+    const rend = {
+      shadowMap: { enabled: false },
+      domElement: { clientWidth: 600, clientHeight: 900 },
+      render: vi.fn(),
+      info,
+    } as unknown as THREE.WebGLRenderer
+    const input = makeBaseInput({
+      registryRef: { current: reg },
+      cam: new THREE.PerspectiveCamera(),
+      rend,
+      loadedScene: new THREE.Scene(),
+      recordFrameTiming: true,
+    })
+
+    runSceneFrame(input)
+    const first = input.frameTimingRef.current!.renderStats
+    expect(order).toContain('instancing')
+    // The stub never writes counters; the bundle is owned by the frame loop, so they stay zeroed.
+    expect(first.instancedEntities).toBe(0)
+    expect(first.detailMeshes).toBe(0)
+  })
+
+  it('runs the shadow-caster pass before culling and the batch sync', () => {
+    const order: string[] = []
+    const reg = {
+      get culledSleepingEntityIds() {
+        return new Set<string>()
+      },
+      applyScreenSpaceCulling: () => order.push('cull'),
+      applyDistanceCulling: vi.fn(),
+      clearDistanceCulling: vi.fn(),
+      syncShadowCasters: () => order.push('shadow'),
+      syncInstanceBatches: () => order.push('instancing'),
+    } as unknown as RenderItemRegistry
+    const render = vi.fn(() => order.push('render'))
+    const rend = {
+      shadowMap: { enabled: true },
+      domElement: { clientWidth: 600, clientHeight: 900 },
+      render,
+      info: { render: { calls: 0, triangles: 0 }, memory: { geometries: 0 }, reset: vi.fn() },
+    } as unknown as THREE.WebGLRenderer
+
+    runSceneFrame(
+      makeBaseInput({
+        registryRef: { current: reg },
+        cam: new THREE.PerspectiveCamera(55, 1, 0.1, 20000),
+        rend,
+        loadedScene: new THREE.Scene(),
+        worldRef: { current: makeWorld({ maxDistance: 2000 }) },
+      }),
+    )
+
+    // Caster flags first, so the culling pass counts `shadowCasters` for the frame it is drawing.
+    expect(order).toEqual(['shadow', 'cull', 'instancing', 'render'])
+  })
+
+  it('keeps working for a registry without the instancing entry point', () => {
+    const reg = {
+      get culledSleepingEntityIds() {
+        return new Set<string>()
+      },
+      applyDistanceCulling: vi.fn(),
+      clearDistanceCulling: vi.fn(),
+    } as unknown as RenderItemRegistry
+    expect(() =>
+      runSceneFrame(
+        makeBaseInput({ registryRef: { current: reg }, worldRef: { current: makeWorld(false) } }),
+      ),
+    ).not.toThrow()
   })
 })

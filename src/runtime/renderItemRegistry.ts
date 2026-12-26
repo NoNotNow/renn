@@ -58,6 +58,16 @@ import { clearCoordinateEntries } from '@/runtime/coordinateOverlayBridge'
 import type { EntityHandlePort, SceneEditPort, SimulationFramePort } from '@/runtime/renderItemRegistryPorts'
 import { VisualPoseStateRegistry } from '@/runtime/renderItemRegistryVisualPose'
 import {
+  ASSIGN_REJECTED,
+  createInstanceBatchManager,
+  instanceBatchKey,
+  type InstanceBatch,
+  type InstanceBatchFlags,
+  type InstanceBatchManager,
+  type PromotionReason,
+} from '@/runtime/instanceBatches'
+import { geometryCacheKey, materialCacheKey } from '@/loader/sharedAssets'
+import {
   applyModelTransformSync,
   disposeMeshHierarchy,
   getMeshColor,
@@ -65,6 +75,7 @@ import {
   resetMeshColor,
   setMeshColor,
   syncAllShapeWireframeOverlaysForItems,
+  syncShadowCastersForPass,
   updateEntityMaterialSync,
   updateEntityShapeSync,
 } from '@/runtime/renderItemRegistryMeshSync'
@@ -117,10 +128,93 @@ function isInertOutput(o: TransformOutput): boolean {
   return isZeroVec(o.force) && isZeroVec(o.impulse) && isZeroVec(o.torque) && isZeroVec(o.addRotation as number[] | null | undefined) && !o.setPose
 }
 
+// -------------------------------------------------------------------------------------------------
+// Instanced batching (see `instanceBatches.ts` for the batch side; this is the registry-side policy)
+// -------------------------------------------------------------------------------------------------
+
+/**
+ * Entities that must share one batch key before that key becomes an `InstancedMesh`.
+ *
+ * A batch of one is strictly worse than the entity's own mesh - same draw call, plus a 64-slot
+ * instance buffer - so a key held by a single eligible entity stays a detail mesh. That is also what
+ * makes "identical props batch, unique props do not" exact instead of best-effort: the census runs
+ * over the whole eligible set every frame, so the decision never depends on iteration order.
+ */
+export const MIN_INSTANCES_PER_BATCH = 2
+
+/**
+ * Batch bounding spheres are recomputed every N frames (`{ force: true }`), so a batch that grew
+ * while instances moved away can shrink again. In between, `assign` invalidates the bounds only when
+ * an instance leaves the cached sphere, i.e. the sphere is only ever stale in the safe direction.
+ */
+export const BATCH_BOUNDS_REFRESH_FRAMES = 30
+
+/**
+ * Prefix `sharedAssets.registerUnsharedMaterial` gives a clone-on-write material. Such a material is
+ * a *per-entity* appearance override: it must never leave its entity's own mesh, because the colour
+ * it carries belongs to that entity alone. (Its key is already unique, so it could never reach
+ * {@link MIN_INSTANCES_PER_BATCH}; the check states the intent instead of relying on that.)
+ */
+const UNIQUE_MATERIAL_KEY_PREFIX = 'mat-unique/'
+
+/** Reused compose scratch for the per-item pose write (no `Matrix4` allocation per entity). */
+const _instancePose = new THREE.Matrix4()
+/** Reused flag bag for {@link instanceBatchKey} (no object literal per entity). */
+const _instanceFlags: InstanceBatchFlags = { castShadow: false, receiveShadow: false, renderOrder: 0 }
+/** Reused `{ force: true }` options object for the periodic bounds refresh. */
+const _forceBoundsOptions = { force: true } as const
+
+/** True when the batch slot already holds exactly this pose row (no upload needed). */
+function poseRowMatches(batch: InstanceBatch, slot: number, elements: number[]): boolean {
+  const offset = slot * 16
+  const pose = batch.pose
+  for (let i = 0; i < 16; i += 1) {
+    if (pose[offset + i] !== elements[i]) return false
+  }
+  return true
+}
+
 export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, EntityHandlePort {
   private items = new Map<string, RenderItem>()
   private physicsWorld: PhysicsWorld | null = null
   private rawInputGetter: (() => RawInput | null) | null = null
+
+  // -----------------------------------------------------------------------------------------------
+  // Instanced batching state
+  // -----------------------------------------------------------------------------------------------
+
+  /**
+   * One batch manager per registry (= per scene runtime). It owns every `InstancedMesh`, the
+   * `instanceId -> entityId` pick map and the zero-scale cull writes; the registry only decides which
+   * entity may join a batch and mirrors its pose into a slot.
+   */
+  private readonly _instanceBatches = createInstanceBatchManager()
+  /**
+   * Ids that must draw their own mesh right now: the selection and the camera target. Replaced
+   * wholesale by {@link setInstancingExclusions} on every selection / target change.
+   */
+  private readonly _instancingExcluded = new Set<string>()
+  /**
+   * Ids that must draw alone until cleared (gizmo drag, paint target, one-off diagnostics). Kept apart
+   * from {@link _instancingExcluded} so replacing the selection list cannot drop them.
+   */
+  private readonly _mustDrawAlone = new Set<string>()
+  /** Batches this registry opened, in creation order: stats, bounds refresh, empty-batch pruning. */
+  private readonly _batchList: InstanceBatch[] = []
+  /** Per-frame census of batch-key frequency, reused between frames (`clear` keeps the capacity). */
+  private readonly _instanceKeyCounts = new Map<string, number>()
+  /** Frame counter behind the periodic forced bounds recompute ({@link BATCH_BOUNDS_REFRESH_FRAMES}). */
+  private _batchBoundsFrame = 0
+
+  /**
+   * The batch manager of this runtime. Read-only for callers: picking (`resolvePick`), the frame-stats
+   * overlay and tests read it; batching decisions stay with the registry.
+   */
+  get instanceBatches(): InstanceBatchManager {
+    return this._instanceBatches
+  }
+
+
   /** When set and `current` is non-null, only that entity receives keyboard input via InputTransformer. */
   private controlledEntityIdRef: { current: string | null } | null = null
   /** World-level transformer registry: maps IDs to configs, used to resolve entity.transformers string[]. */
@@ -303,6 +397,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   removeEntity(id: string, scene?: THREE.Scene): void {
     const item = this.items.get(id)
     if (!item) return
+    // Give the batch slot back first: the swap-with-last release moves another entity's row into this
+    // slot and restores this mesh's `visible` flag, both of which need a live mesh and a live item.
+    if (item.instanceBatch) this.releaseItem(item, 'caller')
+    this._instanceBatches.unregisterEntity(id)
     if (scene) scene.remove(item.mesh)
     this.physicsWorld?.removeEntity(id)
     disposeMeshHierarchy(item.mesh)
@@ -592,7 +690,12 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
 
   /** Mesh + entity only; use during scale gizmo drag. */
   patchScale(id: string, v: Vec3): void {
-    this.items.get(id)?.patchScale(v)
+    const item = this.items.get(id)
+    if (!item) return
+    item.patchScale(v)
+    // Instance rows are refreshed by the next batch sync; the cached batch sphere also covers the
+    // instance corners, which a scale change moves.
+    this.invalidateInstanceBounds(item)
   }
 
   /** Rebuild collider after scale gizmo drag (or external scale apply). */
@@ -603,6 +706,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       this.physicsWorld.updateShape(id, item.entity, item.mesh)
     }
     this.refreshCullingWorldSize(item)
+    this.invalidateInstanceBounds(item)
   }
 
   /**
@@ -657,6 +761,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     if (!item) return
     applyModelTransformSync(id, item, patch, this.physicsWorld)
     this.refreshCullingWorldSize(item)
+    // A model wrapper draws through children (never batchable), but a double-sided edit on a shared
+    // material can still change which material the mesh ends up with.
+    item.instanceDirty = true
+    this.invalidateInstanceBounds(item)
   }
 
   /** Sync registry entity snapshot and GLTF material sides (no material allocation). */
@@ -665,6 +773,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     if (!item) return
     patchEntityAppearanceSync(item, entity)
     this.refreshCullingWorldSize(item)
+    item.instanceDirty = true
+    // Hiding an entity while it is batched has to leave the batch now, otherwise the batch keeps
+    // drawing it and the write above (own `mesh.visible = false`) is overwritten on the next release.
+    if (entity.visible === false && item.instanceBatch) this.releaseItem(item, 'caller')
   }
 
   /** Add a vector to the entity position. Uses internal buffer to avoid allocation. When resetVelocity is true, zeroes linear velocity so the move persists (e.g. under gravity). */
@@ -680,10 +792,16 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
   }
 
-  /** Set mesh color (RGB 0–1). Sync; only updates material.color on existing materials. */
+  /**
+   * Set mesh color (RGB 0–1). Sync; only updates material.color on existing materials.
+   *
+   * A batched entity is promoted first: the colour belongs to that entity, so it needs its own
+   * (clone-on-write) material instead of the batch material the other instances draw with.
+   */
   setColor(id: string, r: number, g: number, b: number): void {
     const item = this.items.get(id)
     if (!item) return
+    this.promoteForAppearanceWrite(item, 'colorOverride')
     setMeshColor(item.mesh, r, g, b)
   }
 
@@ -691,6 +809,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   resetColor(id: string): void {
     const item = this.items.get(id)
     if (!item) return
+    this.promoteForAppearanceWrite(item, 'colorOverride')
     resetMeshColor(item.mesh)
   }
 
@@ -791,6 +910,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     const applied = updateEntityShapeSync(id, item, newEntity, this.physicsWorld)
     if (applied) {
       this.refreshCullingWorldSize(item)
+      // New geometry object (and possibly a new shadow flag): the batch key changes, so the next sync
+      // moves the entity into the batch of the new key (or back to its own mesh).
+      item.instanceDirty = true
     }
     return applied
   }
@@ -800,11 +922,17 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * or restore original model materials when newEntity.material is undefined (model/trimesh only).
    * For model-based meshes all child meshes are updated too.
    * Old material(s) are disposed when applying override. Async because texture loading may be required.
+   *
+   * A batched entity is promoted before the swap: it must hold its own material reference, and the
+   * batch material (shared by its instances) must not be released by this entity's swap.
    */
   async updateMaterial(id: string, newEntity: Entity, assetResolver?: DisposableAssetResolver): Promise<void> {
     const item = this.items.get(id)
     if (!item) return
+    this.promoteForAppearanceWrite(item, 'materialOverride')
     await updateEntityMaterialSync(item, newEntity, assetResolver)
+    // The replacement is usually a shared-cache material again, so re-batching is allowed.
+    item.instanceDirty = true
   }
 
   /**
@@ -839,6 +967,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       this._culledSleepingForScripts,
       this._distanceCullingSleepToggle,
       stats,
+      // Batched items are hidden by writing a zero-scale instance row; their own mesh stays hidden by
+      // the batch manager, so the pass must not fight that write.
+      this._instanceBatches,
     )
   }
 
@@ -859,7 +990,19 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       this.physicsWorld,
       this._culledSleepingForScripts,
       this._distanceCullingSleepToggle,
+      undefined,
+      this._instanceBatches,
     )
+  }
+
+  /**
+   * Distance half of the directional-shadow caster rule, once per frame: read the shadow settings from
+   * the scene a single time, then switch `castShadow` off for casters outside the shadow distance
+   * (see {@link syncShadowCastersForPass}). The size rule and the "planes never cast" rule keep coming
+   * from the load / shape-change path, so this pass only ever *multiplies* them.
+   */
+  syncShadowCasters(scene: THREE.Scene, camera: THREE.Camera): void {
+    syncShadowCastersForPass(this.items.values(), scene, camera, this._batchList)
   }
 
   /** Restore visibility and physics; call when culling is disabled. */
@@ -869,7 +1012,269 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       this.physicsWorld,
       this._culledSleepingForScripts,
       this._distanceCullingSleepToggle,
+      this._instanceBatches,
     )
+  }
+
+  // -----------------------------------------------------------------------------------------------
+  // Instanced batching
+  // -----------------------------------------------------------------------------------------------
+
+  /** True while the entity is drawn through a batch instead of its own mesh. */
+  isInstanced(id: string): boolean {
+    return this.items.get(id)?.instanceBatch != null
+  }
+
+  /**
+   * Replace the set of entities that must draw their own mesh this frame: the current selection and
+   * the camera target. Called by `SceneView` when either changes.
+   *
+   * Promotion happens here, not on the next sync, so the entity that was just selected has its own
+   * mesh (and therefore its gizmo and material) back in the same tick. `promote` is idempotent, and
+   * the next {@link syncInstanceBatches} cannot silently re-batch the id while it stays in this list.
+   */
+  setInstancingExclusions(ids: readonly string[]): void {
+    this._instancingExcluded.clear()
+    for (const id of ids) {
+      if (typeof id === 'string' && id.length > 0) this._instancingExcluded.add(id)
+    }
+    for (const id of this._instancingExcluded) {
+      const item = this.items.get(id)
+      if (item?.instanceBatch) this.releaseItem(item, 'selection')
+    }
+  }
+
+  /**
+   * Keep one entity on its own mesh until cleared (gizmo drag, paint target, diagnostics). Independent
+   * of {@link setInstancingExclusions} so a selection change cannot clear it by accident.
+   */
+  setMustDrawAlone(id: string, value: boolean): void {
+    if (typeof id !== 'string' || id.length === 0) return
+    if (!value) {
+      this._mustDrawAlone.delete(id)
+      return
+    }
+    this._mustDrawAlone.add(id)
+    const item = this.items.get(id)
+    if (item?.instanceBatch) this.releaseItem(item, 'gizmo')
+  }
+
+  /** Entity id behind a `raycaster` hit on a batch mesh, or `null` (culled, released, not a batch). */
+  resolveInstancePick(
+    object: THREE.Object3D | null | undefined,
+    instanceId: number | null | undefined,
+  ): string | null {
+    return this._instanceBatches.resolvePick(object, instanceId)
+  }
+
+  /**
+   * One instancing pass. Call once per frame after the pose sync and the culling pass, before render.
+   *
+   * Attention, in order:
+   * 1. **Eligibility census.** Refresh the cached batch key of items whose drawn state changed, then
+   *    count how many eligible entities hold each key. A key needs {@link MIN_INSTANCES_PER_BATCH}
+   *    holders to become a batch; everything below that stays a detail mesh.
+   * 2. **Join / leave.** Each eligible item gets a slot in the batch of its key and its pose written
+   *    from `position`/`quaternion`/`scale` - not `matrixWorld`, because the scene graph traversal for
+   *    this frame has not run yet. Everything else is handed back to its own mesh.
+   * 3. **Bounds and stats.** Empty batches are disposed, the rest get their bounding sphere refreshed
+   *    (forced every {@link BATCH_BOUNDS_REFRESH_FRAMES} frames), and the instanced/detail split is
+   *    written into `stats`.
+   *
+   * Allocation-free per entity: the key string is cached, the pose goes through one module-level
+   * `Matrix4`, and a slot is only written when its row actually changed.
+   */
+  syncInstanceBatches(stats?: RenderStats): void {
+    const counts = this._instanceKeyCounts
+    counts.clear()
+    const excluded = this._instancingExcluded
+    const alone = this._mustDrawAlone
+
+    // 1. Eligibility + key census.
+    for (const item of this.items.values()) {
+      if (item.instanceDirty) this.refreshInstanceEligibility(item)
+      const key = item.instanceKey
+      const eligible =
+        key !== null && !excluded.has(item.entity.id) && !alone.has(item.entity.id)
+      item.instanceEligible = eligible
+      if (!eligible) continue
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+
+    // 2. Join / leave the batch of the item's key.
+    let detailMeshes = 0
+    for (const item of this.items.values()) {
+      if (item.instanceEligible && (counts.get(item.instanceKey as string) ?? 0) >= MIN_INSTANCES_PER_BATCH) {
+        this.batchItem(item)
+        continue
+      }
+      if (item.instanceBatch) this.releaseItem(item, 'caller')
+      // Visibly drawn as its own mesh: the authored `visible` flag and this frame's cull decision.
+      if (item.entity.visible !== false && !item.distanceCulled) detailMeshes += 1
+    }
+
+    // 3. Bounds, empty-batch pruning and the frame-stats split.
+    this._batchBoundsFrame += 1
+    const boundsOptions =
+      this._batchBoundsFrame % BATCH_BOUNDS_REFRESH_FRAMES === 0 ? _forceBoundsOptions : undefined
+    let batchesDrawn = 0
+    let instancesDrawn = 0
+    let live = 0
+    for (let i = 0; i < this._batchList.length; i += 1) {
+      const batch = this._batchList[i] as InstanceBatch
+      if (batch.count === 0) {
+        this._instanceBatches.disposeBatch(batch)
+        continue
+      }
+      this._instanceBatches.updateBatchBounds(batch, boundsOptions)
+      batchesDrawn += 1
+      instancesDrawn += batch.activeInstances
+      this._batchList[live] = batch
+      live += 1
+    }
+    this._batchList.length = live
+
+    if (stats) {
+      stats.instancedEntities = instancesDrawn
+      stats.instancedBatches = batchesDrawn
+      stats.detailMeshes = detailMeshes
+    }
+  }
+
+  /**
+   * Batch eligibility, in one place. An entity may be drawn by an `InstancedMesh` only when **all** of
+   * these hold; anything else keeps its own mesh and renders exactly as before:
+   *
+   * 1. a single `THREE.Mesh` (not an `InstancedMesh` / `BatchedMesh` / skinned mesh),
+   * 2. no children (a model or trimesh wrapper draws through its child hierarchy),
+   * 3. geometry without morph targets,
+   * 4. a single material, without a video texture (a live element cannot be instanced),
+   * 5. no per-entity appearance override: the material must still be the *shared* cache instance, not a
+   *    clone-on-write copy (`mat-unique/...`) that carries one entity's colour,
+   * 6. geometry **and** material owned by the shared-asset cache - that is what makes two entities
+   *    collide on one key at all,
+   * 7. `entity.visible !== false`,
+   * 8. not selected, not the camera target, not required to draw alone (checked per frame by
+   *    {@link syncInstanceBatches}, because those change without any mesh write).
+   *
+   * A uniform `mesh.scale` is applied through the instance matrix, so scale is *not* an exclusion.
+   */
+  private refreshInstanceEligibility(item: RenderItem): void {
+    item.instanceDirty = false
+    item.instanceKey = this.computeInstanceKey(item)
+  }
+
+  private computeInstanceKey(item: RenderItem): string | null {
+    const mesh = item.mesh
+    if (item.entity.visible === false) return null
+    if (!(mesh instanceof THREE.Mesh)) return null
+    const instanced = mesh as THREE.Mesh & { isInstancedMesh?: boolean; isBatchedMesh?: boolean; isSkinnedMesh?: boolean }
+    if (instanced.isInstancedMesh === true) return null
+    if (instanced.isBatchedMesh === true) return null
+    if (instanced.isSkinnedMesh === true) return null
+    if (mesh.children.length > 0) return null
+    if (mesh.userData.usesModel === true || mesh.userData.isTrimeshSource === true) return null
+    // `Mesh` fills `morphTargetInfluences` from the geometry's morph attributes in its constructor, so
+    // this is the allocation-free equivalent of "the geometry has morph targets".
+    if (mesh.morphTargetInfluences !== undefined) return null
+
+    const geometry = mesh.geometry
+    const material = Array.isArray(mesh.material) ? null : mesh.material
+    if (!geometry || !material) return null
+    if (geometryCacheKey(geometry) === undefined) return null
+    const materialKey = materialCacheKey(material)
+    if (materialKey === undefined || materialKey.startsWith(UNIQUE_MATERIAL_KEY_PREFIX)) return null
+    const map = (material as THREE.Material & { map?: THREE.Texture | null }).map
+    if (map instanceof THREE.VideoTexture) return null
+    if ((map as { isVideoTexture?: boolean } | null | undefined)?.isVideoTexture === true) return null
+
+    // The *size* verdict, not the live flag: the per-frame shadow caster pass writes `mesh.castShadow`
+    // from the distance rule, and a key that followed that would re-batch every entity each time the
+    // camera crossed the caster band - and split one group into "near casters" and "far casters".
+    // What belongs in the key is "does this entity cast when it is in range", which is stable.
+    _instanceFlags.castShadow = item.shadowCastsBySize
+    _instanceFlags.receiveShadow = mesh.receiveShadow
+    _instanceFlags.renderOrder = mesh.renderOrder
+    return instanceBatchKey(geometry, material, _instanceFlags)
+  }
+
+  /** Put one eligible item into the batch of its key (or into a second batch when that one is full). */
+  private batchItem(item: RenderItem): void {
+    const mesh = item.mesh
+    const key = item.instanceKey
+    if (key === null) return
+    let batch = item.instanceBatch
+    if (batch === null || batch.disposed || batch.key !== key || batch.isFull) {
+      batch = this.openBatch(item, key)
+    }
+    // A batch is a scene root, like the entity meshes it replaces, so frustum culling and picking see
+    // it in `scene.children`. Reparent only when the entity meshes moved (load, after a scene swap).
+    const parent = mesh.parent
+    if (parent && batch.parent !== parent) {
+      batch.parent = parent
+      if (batch.mesh.parent !== parent) parent.add(batch.mesh)
+    }
+
+    _instancePose.compose(mesh.position, mesh.quaternion, mesh.scale)
+    const slot = this._instanceBatches.slotOf(batch, item.entity.id)
+    if (slot === ASSIGN_REJECTED || !poseRowMatches(batch, slot, _instancePose.elements)) {
+      const assigned = this._instanceBatches.assign(batch, item.entity.id, _instancePose, {
+        mesh,
+        visible: !item.distanceCulled,
+      })
+      if (assigned === ASSIGN_REJECTED) {
+        // Refused (capacity, non-finite pose): keep the entity's own mesh rather than lose it.
+        item.instanceBatch = null
+        this.applyOwnMeshVisibility(item)
+        return
+      }
+      item.instanceBatch = batch
+      return
+    }
+    item.instanceBatch = batch
+  }
+
+  private openBatch(item: RenderItem, key: string): InstanceBatch {
+    const mesh = item.mesh
+    // Same fields `computeInstanceKey` folded into `key` (see the note there about `castShadow`).
+    _instanceFlags.castShadow = item.shadowCastsBySize
+    _instanceFlags.receiveShadow = mesh.receiveShadow
+    _instanceFlags.renderOrder = mesh.renderOrder
+    const holders = this._instanceKeyCounts.get(key) ?? MIN_INSTANCES_PER_BATCH
+    const batch = this._instanceBatches.acquireBatch(
+      { geometry: mesh.geometry, material: mesh.material, flags: _instanceFlags },
+      { parent: mesh.parent ?? null, initialCapacity: holders },
+    )
+    if (!this._batchList.includes(batch)) this._batchList.push(batch)
+    return batch
+  }
+
+  /**
+   * Take an entity out of its batch (swap-with-last, so no slot is wasted) and give it its own mesh
+   * back. The mesh transform is untouched: this only changes *how* the entity is submitted.
+   */
+  private releaseItem(item: RenderItem, reason: PromotionReason): void {
+    const batch = item.instanceBatch
+    item.instanceBatch = null
+    item.instanceEligible = false
+    if (batch) this._instanceBatches.promote(item.entity.id, reason)
+    this.applyOwnMeshVisibility(item)
+  }
+
+  /** Authoritative `mesh.visible` for an entity that draws its own mesh (authored flag + culling). */
+  private applyOwnMeshVisibility(item: RenderItem): void {
+    item.mesh.visible = item.entity.visible !== false && !item.distanceCulled
+  }
+
+  /** A per-entity appearance write needs the entity's own material: promote, then let the caller write. */
+  private promoteForAppearanceWrite(item: RenderItem, reason: PromotionReason): void {
+    if (item.instanceBatch) this.releaseItem(item, reason)
+    item.instanceDirty = true
+  }
+
+  /** Drop the cached whole-batch bounds (scale changes move instance corners, not just centres). */
+  private invalidateInstanceBounds(item: RenderItem): void {
+    if (item.instanceBatch) this._instanceBatches.invalidateBatchBounds(item.instanceBatch)
   }
 
   /**
@@ -1180,7 +1585,16 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * to avoid double-free issues.
    */
   clear(): void {
+    // Batches first, and before the shared-asset release below: `disposeAll` restores every batched
+    // mesh's `visible` flag and frees only the batch `InstancedMesh` buffers (geometry and material
+    // belong to the shared cache, which `disposeMeshHierarchy` releases afterwards).
+    this._instanceBatches.disposeAll()
+    this._batchList.length = 0
+    this._instanceKeyCounts.clear()
+    this._instancingExcluded.clear()
+    this._mustDrawAlone.clear()
     for (const item of this.items.values()) {
+      item.instanceBatch = null
       disposeMeshHierarchy(item.mesh)
     }
     this.items.clear()
