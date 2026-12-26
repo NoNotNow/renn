@@ -54,6 +54,7 @@ function bearing(p,axis,r,len) {
   tube('steel',b,b.clone().addScaledVector(axis,.05),r*.52)
 }
 async function save(name) {
+  if(process.env.RENN_HAULER_GUARD_ONLY==='1') return
   const scene=new T.Scene()
   for(const [k,gs] of Object.entries(parts)) if(gs.length) {
     const mesh=new T.Mesh(mergeVertices(mergeGeometries(gs,false),1e-4),palette[k])
@@ -137,6 +138,7 @@ await save('robot-hover-drone')
 
 // Tracked foundry hauler: continuous treads, a rotating turret and asymmetric lifting arm.
 start([0x7d3c25,0xc76c34,0xd6ac60,0x70e2ff])
+const fixedTreads=new Set()
 for(const s of [-1,1]) {
   const x=s*.86
   box('rubber',V(x,.46,0),[.52,.83,2.13],.30)
@@ -145,8 +147,10 @@ for(const s of [-1,1]) {
     ring('trim',V(x+s*.30,.46,z),V(s,0,0),.17,.035)
     bolt(V(x+s*.33,.46,z),V(s,0,0),.075)
   }
-  for(let j=0;j<9;j++) for(const y of [.08,.85])
+  for(let j=0;j<9;j++) for(const y of [.08,.85]) {
     box('dark',V(x,y,-.83+j*.207),[.55,.105,.15],.025)
+    fixedTreads.add(parts.dark.at(-1))
+  }
 }
 box('hull',V(0,.90,0),[1.66,.47,1.87],.17)
 tube('dark',V(0,1.03,0),V(0,1.24,0),.55)
@@ -174,3 +178,93 @@ for(const s of [-1,1]) {
 }
 wire('rubber',[a.clone().add(V(.13,0,0)),b.clone().add(V(.13,.04,0)),c.clone().add(V(.1,.04,0))],.037)
 await save('robot-tracked-hauler')
+
+// Articulated guard variant. Each belt shoe follows a capsule around the wheels.
+async function saveHaulerGuard() {
+  const root=new T.Group()
+  root.name='HaulerGuard'
+  function pivot(name,p,parent=root,motion=null) {
+    const node=new T.Group()
+    node.name=name
+    node.position.copy(p)
+    if(motion) node.userData.rennMotion={axis:[0,1,0],...motion}
+    parent.add(node)
+    return node
+  }
+  const hull=pivot('Hull',V(0,0,0))
+  const h=.73,r=.42,length=4*h+2*Math.PI*r
+  const chassisPivot=V(0,.90,0),turretPivot=V(0,1.23,0)
+  const chassis=pivot('Suspension',chassisPivot,root,{
+    mode:'bob',axis:[0,1,0],amplitude:.045,cyclesPerMeter:6/length,
+    phase:-2*Math.PI*6*(3*h+Math.PI*r)/length
+  })
+  const turret=pivot('Turret',turretPivot.clone().sub(chassisPivot),chassis,{
+    amplitude:.16,cyclesPerMeter:.12,idleAmplitude:.65,idleHz:.12
+  })
+  const armPivot=V(.35,1.56,-.27)
+  const arm=pivot('Arm',armPivot.clone().sub(turretPivot),turret,{
+    axis:[1,0,0],amplitude:.08,cyclesPerMeter:.12,idleAmplitude:.06,idleHz:.18
+  })
+  const wheels=new Map()
+  const wheelZ=[-.73,-.37,0,.37,.73]
+  for(const s of [-1,1]) for(const [i,z] of wheelZ.entries()) {
+    const p=V(s*.86,.46,z)
+    wheels.set(s+':'+i,{p,node:pivot('Wheel_'+s+'_'+i,p,root,{
+      mode:'spin',axis:[1,0,0],cyclesPerMeter:1/(2*Math.PI*.25),sideOffset:p.x
+    })})
+  }
+  const center=V(0,0,0),size=V(0,0,0)
+  const buckets=new Map()
+  function collect(node,key,g,p) {
+    let b=buckets.get(node)
+    if(!b) { b={};buckets.set(node,b) }
+    ;(b[key]??=[]).push(g.clone().translate(-p.x,-p.y,-p.z))
+  }
+  for(const [key,gs] of Object.entries(parts)) for(const g of gs) {
+    if(fixedTreads.has(g)) continue
+    g.computeBoundingBox()
+    g.boundingBox.getCenter(center);g.boundingBox.getSize(size)
+    const side=center.x<0?-1:1
+    if(Math.abs(center.x)>.55 && Math.abs(center.y-.46)<.10 && size.z<.65) {
+      let i=0
+      for(let j=1;j<wheelZ.length;j++) if(Math.abs(center.z-wheelZ[j])<Math.abs(center.z-wheelZ[i])) i=j
+      const w=wheels.get(side+':'+i)
+      collect(w.node,key,g,w.p)
+    } else if(center.y>1.85 || (center.z>1 && center.x>.3 && center.y>1.5)) {
+      collect(arm,key,g,armPivot)
+    } else if(center.y>1.25) {
+      collect(turret,key,g,turretPivot)
+    } else if(center.y>.70) {
+      collect(chassis,key,g,chassisPivot)
+    } else collect(hull,key,g,V(0,0,0))
+  }
+  for(const [node,b] of buckets) for(const [key,gs] of Object.entries(b)) {
+    node.add(new T.Mesh(mergeVertices(mergeGeometries(gs,false),1e-4),palette[key]))
+  }
+  function sample(d) {
+    const straight=2*h,arc=Math.PI*r
+    d=((d%length)+length)%length
+    if(d<straight) return [r,-h+d,0]
+    d-=straight
+    if(d<arc) return [r*Math.cos(d/r),h+r*Math.sin(d/r),d/r]
+    d-=arc
+    if(d<straight) return [-r,h-d,Math.PI]
+    const a=(d-straight)/r
+    return [-r*Math.cos(a),-h-r*Math.sin(a),Math.PI+a]
+  }
+  const shoe=new RoundedBoxGeometry(.55,.105,.19,1,.025)
+  for(const s of [-1,1]) for(let i=0;i<24;i++) {
+    const x=s*.86,phase=i/24
+    const [y,z,a]=sample(phase*length)
+    const node=pivot('Tread_'+s+'_'+i,V(x,.46+y,z),root,{
+      mode:'belt',axis:[1,0,0],track:{x,y:.46,z:0,halfLength:h,radius:r,phase}
+    })
+    node.rotation.x=a
+    node.add(new T.Mesh(shoe,palette.dark))
+  }
+  const bounds=new T.Box3().setFromObject(root),c=bounds.getCenter(V(0,0,0))
+  root.position.set(-c.x,-bounds.min.y,-c.z)
+  const data=await new GLTFExporter().parseAsync(root,{binary:true})
+  await writeFile(output+'/robot-hauler-guard.glb',Buffer.from(data))
+}
+await saveHaulerGuard()

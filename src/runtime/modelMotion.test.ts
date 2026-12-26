@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { ModelMotion } from './modelMotion'
+import { ModelMotion, sampleTrackPath } from './modelMotion'
 
 describe('model look direction', () => {
   function makeModel() {
@@ -34,5 +34,61 @@ describe('model look direction', () => {
     motion.setLookAt(undefined)
     for (let i = 0; i < 120; i++) motion.advance(root.position, 1 / 60)
     expect(head.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(0.06)
+  })
+})
+
+describe('tracked model motion', () => {
+  it('raises the suspension on tread contact and settles when stopped', () => {
+    const root = new THREE.Group()
+    const chassis = new THREE.Group()
+    chassis.position.y = 1
+    chassis.userData.rennMotion = {
+      mode: 'bob', axis: [0, 1, 0], amplitude: 0.1, cyclesPerMeter: 1, phase: 0,
+    }
+    root.add(chassis)
+    const motion = new ModelMotion(root)
+    root.position.z = -0.5
+    motion.advance(root.position, 0.1)
+    expect(chassis.position.y).toBeCloseTo(1)
+    root.position.z = -1
+    motion.advance(root.position, 0.1)
+    expect(chassis.position.y).toBeGreaterThan(1.09)
+    for (let i = 0; i < 120; i++) motion.advance(root.position, 1 / 60)
+    expect(chassis.position.y).toBeCloseTo(1, 4)
+  })
+
+  it('wraps smoothly around both ends of a tread', () => {
+    const h = 0.73
+    const r = 0.42
+    const length = 4 * h + 2 * Math.PI * r
+    const start = sampleTrackPath(0, h, r, new THREE.Vector3())
+    const end = sampleTrackPath(length, h, r, new THREE.Vector3())
+    expect(start.distanceTo(end)).toBeLessThan(1e-8)
+    const front = sampleTrackPath(2 * h + Math.PI * r / 2, h, r, new THREE.Vector3())
+    expect(front.y).toBeCloseTo(h + r)
+    expect(front.z).toBeCloseTo(Math.PI / 2)
+  })
+
+  it('rolls forward, reverses and moves opposite tracks during a turn', () => {
+    const root = new THREE.Group()
+    const belts = [-1, 1].map(x => {
+      const node = new THREE.Group()
+      node.userData.rennMotion = {
+        mode: 'belt', axis: [1, 0, 0],
+        track: { x, y: 0, z: 0, halfLength: 0.73, radius: 0.42, phase: 0 },
+      }
+      root.add(node)
+      return node
+    })
+    const motion = new ModelMotion(root)
+    root.position.z = -0.2
+    motion.advance(root.position, 1 / 60)
+    expect(belts[0]!.position.z).toBeCloseTo(-0.53)
+    root.position.z = 0
+    motion.advance(root.position, 1 / 60)
+    expect(belts[0]!.position.z).toBeCloseTo(-0.73)
+    root.rotation.y = 0.2
+    motion.advance(root.position, 1 / 60)
+    expect(belts[0]!.position.z).not.toBeCloseTo(belts[1]!.position.z)
   })
 })

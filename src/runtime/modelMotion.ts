@@ -11,6 +11,10 @@ interface MotionNode {
   offset: number
   idleAmplitude: number
   idleHz: number
+  mode: 'wave' | 'spin' | 'belt' | 'bob'
+  sideOffset: number
+  restPosition: THREE.Vector3
+  track?: { x: number; y: number; z: number; halfLength: number; radius: number; phase: number }
 }
 
 const finiteNumber = (value: unknown, fallback = 0): number =>
@@ -22,6 +26,9 @@ function readMotion(node: THREE.Object3D): MotionNode | null {
   if (!data.axis.every((component: unknown) => typeof component === 'number' && Number.isFinite(component))) return null
   const axis = new THREE.Vector3(...(data.axis as [number, number, number]))
   if (axis.lengthSq() === 0) return null
+  const t = data.track
+  const track = t && [t.x, t.y, t.z, t.halfLength, t.radius, t.phase].every(Number.isFinite)
+    && t.halfLength > 0 && t.radius > 0 ? t : undefined
   return {
     node,
     rest: node.quaternion.clone(),
@@ -32,7 +39,29 @@ function readMotion(node: THREE.Object3D): MotionNode | null {
     offset: finiteNumber(data.offset),
     idleAmplitude: finiteNumber(data.idleAmplitude),
     idleHz: finiteNumber(data.idleHz),
+    mode: data.mode === 'belt' && track ? 'belt' : data.mode === 'spin' ? 'spin' : data.mode === 'bob' ? 'bob' : 'wave',
+    sideOffset: finiteNumber(data.sideOffset),
+    restPosition: node.position.clone(),
+    track,
   }
+}
+
+/** Sample a capsule-shaped tread path. The result holds Y, Z and rotation about X. */
+export function sampleTrackPath(distance: number, halfLength: number, radius: number, out: THREE.Vector3): THREE.Vector3 {
+  const straight = 2 * halfLength
+  const arc = Math.PI * radius
+  const length = 2 * (straight + arc)
+  let d = ((distance % length) + length) % length
+  if (d < straight) return out.set(radius, -halfLength + d, 0)
+  d -= straight
+  if (d < arc) {
+    const a = d / radius
+    return out.set(radius * Math.cos(a), halfLength + radius * Math.sin(a), a)
+  }
+  d -= arc
+  if (d < straight) return out.set(-radius, halfLength - d, Math.PI)
+  const a = (d - straight) / radius
+  return out.set(-radius * Math.cos(a), -halfLength - radius * Math.sin(a), Math.PI + a)
 }
 
 /** GLTF node extras opt in to distance-driven local joint rotations and optional idle motion. */
@@ -50,12 +79,20 @@ export class ModelMotion {
   private readonly worldScale = new THREE.Vector3()
   private coordinateSpace: THREE.Object3D | null = null
   private readonly previousPosition = new THREE.Vector3()
+  private readonly root: THREE.Object3D
+  private readonly forward = new THREE.Vector3()
+  private readonly trackSample = new THREE.Vector3()
+  private signedDistance = 0
+  private turn = 0
+  private previousYaw = 0
+  private hasTracks = false
   private readonly lookPosition = new THREE.Vector3()
   private readonly lookDirection = new THREE.Vector3()
   private readonly inverseRest = new THREE.Quaternion()
   private readonly lookEuler = new THREE.Euler(0, 0, 0, 'YXZ')
   private lookNode: MotionNode | undefined
   private looking = false
+  private lookYawOnly = false
   private lookYaw = 0
   private lookPitch = 0
   private distance = 0
@@ -63,11 +100,17 @@ export class ModelMotion {
   private movement = 0
 
   constructor(root: THREE.Object3D) {
+    this.root = root
     this.previousPosition.copy(root.position)
+    this.forward.set(0, 0, -1).applyQuaternion(root.quaternion)
+    this.previousYaw = Math.atan2(-this.forward.x, -this.forward.z)
     root.traverse((node) => {
       if (node.userData.modelMotionCoordinateSpace === true) this.coordinateSpace = node
       const motion = readMotion(node)
-      if (motion) this.nodes.push(motion)
+      if (motion) {
+        this.nodes.push(motion)
+        if (motion.mode !== 'wave') this.hasTracks = true
+      }
     })
   }
 
@@ -85,20 +128,54 @@ export class ModelMotion {
       return
     }
     this.lookPosition.set(...target.position)
+    this.lookYawOnly = target.yawOnly === true
   }
 
   /** Advance the visual pose using horizontal world displacement from one physics step. */
   advance(position: THREE.Vector3, dt: number): void {
     if (!(dt > 0)) return
-    const step = Math.hypot(position.x - this.previousPosition.x, position.z - this.previousPosition.z)
+    const dx = position.x - this.previousPosition.x
+    const dz = position.z - this.previousPosition.z
+    const step = Math.hypot(dx, dz)
     this.previousPosition.copy(position)
     // Ignore discontinuous moves such as reset or teleport.
     const speed = step > 2 ? 0 : step / dt
     const authoredUnitScale = this.coordinateSpace?.getWorldScale(this.worldScale).y || 1
     if (speed > 0.02) this.distance += step / Math.abs(authoredUnitScale)
+    if (this.hasTracks) {
+      this.forward.set(0, 0, -1).applyQuaternion(this.root.quaternion)
+      const yaw = Math.atan2(-this.forward.x, -this.forward.z)
+      const yawDelta = Math.atan2(Math.sin(yaw - this.previousYaw), Math.cos(yaw - this.previousYaw))
+      this.previousYaw = yaw
+      if (step <= 2) {
+        this.signedDistance += (dx * this.forward.x + dz * this.forward.z) / Math.abs(authoredUnitScale)
+        this.turn += yawDelta
+      }
+    }
     this.elapsed += dt
     this.movement = THREE.MathUtils.lerp(this.movement, THREE.MathUtils.clamp(speed / (0.6 * Math.abs(authoredUnitScale)), 0, 1), 1 - Math.exp(-12 * dt))
     for (const motion of this.nodes) {
+      if (motion.mode === 'bob') {
+        const phase = this.signedDistance * motion.cyclesPerMeter * Math.PI * 2 + motion.phase
+        motion.node.position.copy(motion.restPosition)
+        motion.node.position.y += motion.amplitude * (0.5 + 0.5 * Math.cos(phase)) * this.movement
+        continue
+      }
+      if (motion.mode === 'belt' && motion.track) {
+        const t = motion.track
+        const length = 4 * t.halfLength + 2 * Math.PI * t.radius
+        const travel = this.signedDistance - this.turn * t.x
+        sampleTrackPath(travel + t.phase * length, t.halfLength, t.radius, this.trackSample)
+        motion.node.position.set(t.x, t.y + this.trackSample.x, t.z + this.trackSample.y)
+        motion.node.quaternion.setFromAxisAngle(motion.axis, this.trackSample.z)
+        continue
+      }
+      if (motion.mode === 'spin') {
+        const angle = (this.signedDistance - this.turn * motion.sideOffset) * motion.cyclesPerMeter * Math.PI * 2
+        this.rotation.setFromAxisAngle(motion.axis, angle)
+        motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
+        continue
+      }
       const walkPhase = this.distance * motion.cyclesPerMeter * Math.PI * 2 + motion.phase
       const idlePhase = this.elapsed * motion.idleHz * Math.PI * 2 + motion.phase
       const angle = this.movement * (motion.offset + motion.amplitude * Math.sin(walkPhase)) +
@@ -115,7 +192,7 @@ export class ModelMotion {
         node.parent.worldToLocal(this.lookDirection)
         this.lookDirection.sub(node.position).applyQuaternion(this.inverseRest.copy(rest).invert())
         yaw = Math.atan2(this.lookDirection.x, this.lookDirection.z)
-        pitch = -Math.atan2(this.lookDirection.y, Math.hypot(this.lookDirection.x, this.lookDirection.z))
+        pitch = this.lookYawOnly ? 0 : -Math.atan2(this.lookDirection.y, Math.hypot(this.lookDirection.x, this.lookDirection.z))
       }
       const blend = this.looking ? 1 : 1 - Math.exp(-7 * dt)
       this.lookYaw = THREE.MathUtils.lerp(this.lookYaw, yaw, blend)

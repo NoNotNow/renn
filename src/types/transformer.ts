@@ -194,7 +194,7 @@ export interface TransformInput {
   isControlled?: boolean
 
   /** Optional world-space visual aim published by a transformer for a named model pivot. */
-  modelLookAt?: { nodeName: string; position: Vec3 }
+  modelLookAt?: { nodeName: string; position: Vec3; yawOnly?: boolean }
 
   /**
    * Optional movement intent from target sources (waypoints, AI, etc.).
