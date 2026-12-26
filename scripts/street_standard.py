@@ -36,6 +36,34 @@ SPEC = {
     "junction_clearance": 0.9,
 }
 
+# One design for every street in the world: a carriageway this wide, a darker apron
+# two metres out from each side of it, and a painted cyan edge just inside the
+# carriageway. Scripts that lay a carriageway read these, and
+# ``scripts/unify-street-design.py`` brings the streets already in the world onto the
+# same design, so a regenerated district and an existing one look the same.
+STREET_WIDTH = 11.0
+APRON_WIDTH = STREET_WIDTH + 2 * SPEC["shoulder_overhang"]
+PAINT_OFFSET = STREET_WIDTH / 2 - SPEC["edge_inset"]
+PALETTE = {
+    "paving": {"color": [11 / 255, 14 / 255, 24 / 255], "roughness": 0.6},
+    "shoulder": {"color": [16 / 255, 18 / 255, 31 / 255], "roughness": 0.6},
+    "edge": {"color": [81 / 255, 227 / 255, 213 / 255], "roughness": 0.6},
+}
+
+UNPAINTED = ("map", "mapRepeat", "mapWrapS", "mapWrapT")
+
+
+def painted(material, role, palette=PALETTE):
+    """``material`` wearing the standard street surface for ``role``.
+
+    Street surfaces are flat colour, so any texture the material carried is dropped:
+    a striped or dirt-textured street would be a second surface design again.
+    """
+    out = {key: value for key, value in (material or {}).items() if key not in UNPAINTED}
+    out["color"] = list(palette[role]["color"])
+    out["roughness"] = palette[role]["roughness"]
+    return out
+
 
 def rotation(yaw, pitch):
     """Three.js XYZ Euler angles for a yaw about Y followed by a pitch about X."""

@@ -179,6 +179,8 @@ for district in districts:
     # Rounded outer plots soften the transition from village to countryside.
     cylinder(name+" • meadow edge", (x, 0.006, z), 64, 0.035, ground)
     box(name+" • terrace", (x, 0.025, z), (94, 0.05, 94), ground)
+    # Street surface colours here are placeholders: scripts/unify-street-design.py
+    # repaints them onto street_standard.PALETTE.
     box(name+" • east west street", (x, 0.09, z), (94, 0.12, 11), "514c47")
     box(name+" • north south street", (x, 0.095, z), (11, 0.12, 94), "514c47")
     for off in (-5.25, 5.25):

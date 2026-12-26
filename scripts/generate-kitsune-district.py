@@ -92,6 +92,8 @@ def house(x, z, facing, tall=False):
 
 # A broad approach connects the new district to the existing crossroads.
 box("approach verge", (0, 0.025, -77), (12, 0.05, 70), stone)
+# Street surface colours here are placeholders: scripts/unify-street-design.py
+# repaints them onto street_standard.PALETTE.
 box("approach paving", (0, 0.065, -77), (9.6, 0.06, 70), black)
 for x in (-4.65, 4.65):
     box("gold road border", (x, 0.105, -77), (0.15, 0.035, 70), gold)

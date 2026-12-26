@@ -95,6 +95,8 @@ def make_entities():
         for i in range(32):
             a = math.tau*i/32
             yaw = math.pi/2-a
+            # Street surface colours here are placeholders: scripts/unify-street-design.py
+            # repaints them onto street_standard.PALETTE.
             box("promenade paving", radial(cx, cz, 12.0, a, .205),
                 (2.03, .14, 1.55), EDGE if i % 2 else SLATE, yaw)
             if i % 2 == 0:

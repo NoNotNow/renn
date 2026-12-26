@@ -30,7 +30,9 @@ def make_entities():
         })
 
     # The road covers the old straight lane markings at the junction.
-    # Its bottom reaches the ground in the diagonal sectors.
+    # Its bottom reaches the ground in the diagonal sectors. The colour and the
+    # texture here are placeholders: scripts/unify-street-design.py lays the whole
+    # roundabout onto street_standard.PALETTE like every other street.
     asphalt = {
         "color": [1, 1, 1],
         "roughness": .8,
