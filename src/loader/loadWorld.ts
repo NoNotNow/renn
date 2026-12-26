@@ -36,9 +36,11 @@ import { isVideoMapAsset } from '@/utils/videoManager'
 import { getSceneUserData } from '@/types/sceneUserData'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
 import {
-  computeDirectionalShadowCameraExtent,
+  applyDirectionalShadowCameraSettings,
   DIRECTIONAL_LIGHT_OFFSET_DISTANCE,
+  resolveDirectionalShadowSettings,
   updateMeshCastShadowFromWorldAabb,
+  writeDirectionalShadowSettings,
 } from '@/utils/shadowBounds'
 import { ensureMeshoptSimplifierReady } from '@/utils/meshSimplifier'
 import { applySceneFog } from '@/utils/sceneFog'
@@ -125,7 +127,11 @@ export async function loadWorld(
   const dirColor = dirLightConfig?.color ?? [1, 0.98, 0.9]
   const dirIntensity = dirLightConfig?.intensity ?? 1.2
 
-  const shadowExtent = computeDirectionalShadowCameraExtent(world.entities)
+  // Viewer-anchored shadow coverage: the ortho box follows the camera at a fixed radius instead of
+  // spanning the largest ground plane, so texel density is a property of the settings, not the world.
+  // A change to either setting rewrites `world.directionalLight`, which `worldChangesRequireSceneRebuild`
+  // treats as a scene-rebuilding world edit, so the new values arrive here through a normal reload.
+  const shadowSettings = resolveDirectionalShadowSettings(dirLightConfig)
 
   const dirLight = new THREE.DirectionalLight(
     new THREE.Color(dirColor[0], dirColor[1], dirColor[2]),
@@ -136,20 +142,20 @@ export async function loadWorld(
   dirLight.position.set(dx * dist, dy * dist, dz * dist)
   dirLight.target.position.set(0, 0, 0)
   dirLight.castShadow = true
-  dirLight.shadow.mapSize.width = 1024
-  dirLight.shadow.mapSize.height = 1024
-  dirLight.shadow.bias = -0.0001
+  // Map size, bias/normalBias and the ortho depth range. The extent is set here around the load-time
+  // focus (world origin, before any camera exists); the frame loop re-centres and texel-snaps it.
+  const shadowExtent = applyDirectionalShadowCameraSettings(dirLight, dirDirection, shadowSettings)
   const shadowCam = dirLight.shadow.camera
   shadowCam.left = -shadowExtent
   shadowCam.right = shadowExtent
   shadowCam.top = shadowExtent
   shadowCam.bottom = -shadowExtent
-  shadowCam.near = 0.5
-  shadowCam.far = 150
   shadowCam.updateProjectionMatrix()
   scene.add(dirLight)
   scene.add(dirLight.target)
   userData.directionalLight = dirLight
+  // Settings for `syncDirectionalLightShadowFocusToCamera` (per-frame fit), resolved and clamped once.
+  writeDirectionalShadowSettings(scene, shadowSettings)
 
   const skyColor = world.world.skyColor
   if (skyColor) {

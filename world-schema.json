@@ -225,7 +225,18 @@
       "properties": {
         "direction": { "$ref": "#/$defs/Vec3" },
         "color": { "$ref": "#/$defs/Color" },
-        "intensity": { "type": "number" }
+        "intensity": { "type": "number" },
+        "shadowDistance": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "Radius in world units around the viewer covered by the directional shadow map (default 70). Coverage follows the camera, independent of world size; casters beyond shadowDistance * 1.2 stop casting"
+        },
+        "shadowMapSize": {
+          "type": "integer",
+          "enum": [256, 512, 1024, 2048, 4096],
+          "description": "Shadow map edge length in texels: power of two, 256-4096 (default 1024). Larger is sharper and slower"
+        }
       },
       "additionalProperties": false
     },

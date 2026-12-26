@@ -133,6 +133,22 @@ export interface DirectionalLightConfig {
   direction?: Vec3
   color?: Color
   intensity?: number
+  /**
+   * Radius in world units around the viewer that the directional shadow map covers. Coverage follows
+   * the camera and never grows with the world, so texel density stays predictable: half-extent is
+   * `shadowDistance * 1.1` (see `shadowCameraExtentForDistance`). Casters beyond
+   * `shadowDistance * 1.2` stop casting (`shouldCastShadowAtDistance`).
+   *
+   * Omitted: 70 world units — `recommendedShadowDistance(null)` for a 1024² map at ~15 cm texels.
+   * Clamped to 1–500 by `resolveShadowDistance`.
+   */
+  shadowDistance?: number
+  /**
+   * Shadow map edge length in texels. Must be a power of two; omitted: 1024.
+   * `resolveShadowMapSize` rounds to the nearest power of two and clamps to 256–4096 (three.js
+   * additionally clamps to the GPU's `maxTextureSize`).
+   */
+  shadowMapSize?: number
 }
 
 /** Rapier-style sleep tuning: negative linearThreshold or angularThreshold disables that velocity check. */

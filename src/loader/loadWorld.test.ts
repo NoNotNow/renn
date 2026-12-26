@@ -7,6 +7,18 @@ import { getSceneUserData } from '@/types/sceneUserData'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { disposeStaleLoadWorldEntities } from '@/runtime/sceneRuntimeSessionLoad'
 import {
+  DEFAULT_SHADOW_BIAS,
+  DEFAULT_SHADOW_DISTANCE,
+  DEFAULT_SHADOW_MAP_SIZE,
+  DIRECTIONAL_LIGHT_OFFSET_DISTANCE,
+  computeDirectionalShadowCameraExtent,
+  computeShadowTexelWorldSize,
+  readDirectionalShadowSettings,
+  shadowCameraExtentForDistance,
+} from '@/utils/shadowBounds'
+import { validateWorldDocument } from '@/schema/validate'
+import { worldChangesRequireSceneRebuild } from '@/utils/sceneDependencyKey'
+import {
   geometryCacheKey,
   geometryRefCount,
   materialCacheKey,
@@ -127,10 +139,12 @@ describe('loadWorld', () => {
     expect(mat).not.toBeInstanceOf(THREE.MeshBasicMaterial)
   })
 
-  it('sets directional shadow camera bounds based on the largest plane entity', async () => {
+  it('covers shadowDistance around the viewer instead of the largest plane entity', async () => {
+    // A sprawling world used to size the ortho box: 1000 m of ground gave a ~1100 m extent and
+    // ~2.1 m of shadow map per texel. Coverage is viewer-anchored now, so the plane does not matter.
     const plane = createDefaultEntity('plane')
     plane.position = [10, 0, -20]
-    plane.scale = [2, 3, 1]
+    plane.scale = [5, 5, 1]
 
     const world: RennWorld = {
       version: '1.0',
@@ -143,17 +157,109 @@ describe('loadWorld', () => {
     const dirLight = sceneUserData.directionalLight
     expect(dirLight).toBeDefined()
 
-    const baseHalf = 100
-    const halfX = baseHalf * Math.abs(plane.scale[0])
-    const halfZ = baseHalf * Math.abs(plane.scale[1])
-    const bound = Math.max(Math.abs(plane.position[0]) + halfX, Math.abs(plane.position[2]) + halfZ)
-    const expectedExtent = Math.max(bound * 1.1, 40)
-
-    const shadowCam = dirLight!.shadow.camera
+    const expectedExtent = shadowCameraExtentForDistance(DEFAULT_SHADOW_DISTANCE)
+    const shadowCam = dirLight!.shadow.camera as THREE.OrthographicCamera
     expect(shadowCam.left).toBeCloseTo(-expectedExtent)
     expect(shadowCam.right).toBeCloseTo(expectedExtent)
     expect(shadowCam.top).toBeCloseTo(expectedExtent)
     expect(shadowCam.bottom).toBeCloseTo(-expectedExtent)
+    // Same extent as a small world would get: no dependence on world size.
+    expect(expectedExtent).toBeLessThan(computeDirectionalShadowCameraExtent([plane]))
+  })
+
+  it('applies shadowMapSize, shadowDistance, bias and depth range from world.directionalLight', async () => {
+    const world: RennWorld = {
+      version: '1.0',
+      world: {
+        gravity: [0, -9.81, 0],
+        directionalLight: {
+          direction: [0, 1, 0],
+          color: [1, 1, 1],
+          intensity: 1,
+          shadowDistance: 40,
+          shadowMapSize: 2048,
+        },
+      },
+      entities: [createDefaultEntity('box')],
+    }
+
+    const { scene } = await loadWorld(world)
+    const dirLight = getSceneUserData(scene).directionalLight!
+    expect(dirLight.shadow.mapSize.width).toBe(2048)
+    expect(dirLight.shadow.mapSize.height).toBe(2048)
+    expect(dirLight.shadow.bias).toBe(DEFAULT_SHADOW_BIAS)
+    expect(dirLight.shadow.normalBias).toBeGreaterThan(0)
+    // Larger texels (40 m radius on 2048²) need a slightly larger normal bias than the default.
+    expect(dirLight.shadow.normalBias).toBeCloseTo(
+      computeShadowTexelWorldSize(shadowCameraExtentForDistance(40), 2048),
+      9,
+    )
+
+    const extent = shadowCameraExtentForDistance(40)
+    const shadowCam = dirLight.shadow.camera as THREE.OrthographicCamera
+    expect(shadowCam.right).toBeCloseTo(extent)
+    expect(shadowCam.left).toBeCloseTo(-extent)
+    // Depth range follows the light offset (50 units along the direction) plus coverage.
+    const lightDistance = DIRECTIONAL_LIGHT_OFFSET_DISTANCE
+    expect(shadowCam.far).toBeCloseTo(lightDistance + 2 * extent, 6)
+    expect(shadowCam.near).toBeLessThan(lightDistance)
+    // Direction, colour, intensity and the offset constant are untouched by the shadow settings.
+    expect(dirLight.position.toArray()).toEqual([0, DIRECTIONAL_LIGHT_OFFSET_DISTANCE, 0])
+    expect(dirLight.target.position.toArray()).toEqual([0, 0, 0])
+    expect(dirLight.intensity).toBe(1)
+  })
+
+  it('defaults the shadow settings for worlds that omit them and stores them for the frame loop', async () => {
+    const world: RennWorld = {
+      version: '1.0',
+      world: { gravity: [0, -9.81, 0] },
+      entities: [createDefaultEntity('box')],
+    }
+
+    const { scene } = await loadWorld(world)
+    const dirLight = getSceneUserData(scene).directionalLight!
+    expect(dirLight.shadow.mapSize.width).toBe(DEFAULT_SHADOW_MAP_SIZE)
+    expect(dirLight.shadow.mapSize.height).toBe(DEFAULT_SHADOW_MAP_SIZE)
+    expect(readDirectionalShadowSettings(scene)).toEqual({
+      shadowDistance: DEFAULT_SHADOW_DISTANCE,
+      shadowMapSize: DEFAULT_SHADOW_MAP_SIZE,
+    })
+  })
+
+  it('schema accepts world JSON with and without the shadow settings and rejects bad values', async () => {
+    const base = (directionalLight?: unknown): Record<string, unknown> => ({
+      version: '1.0',
+      world: { gravity: [0, -9.81, 0], ...(directionalLight ? { directionalLight } : {}) },
+      entities: [],
+    })
+
+    expect(() => validateWorldDocument(base())).not.toThrow()
+    expect(() =>
+      validateWorldDocument(base({ direction: [1, 2, 1], shadowDistance: 45, shadowMapSize: 2048 })),
+    ).not.toThrow()
+
+    // Non-power-of-two and zero are rejected by the enum.
+    for (const shadowMapSize of [1000, 0, 4097]) {
+      expect(() => validateWorldDocument(base({ shadowMapSize }))).toThrow()
+    }
+    for (const shadowDistance of [0, -5, 501]) {
+      expect(() => validateWorldDocument(base({ shadowDistance }))).toThrow()
+    }
+    await expect(loadWorld(base({ shadowMapSize: 1000 }))).rejects.toThrow()
+  })
+
+  it('treats a shadow settings change as a scene-rebuilding edit, so it reaches loadWorld', () => {
+    const before: RennWorld = {
+      version: '1.0',
+      world: { gravity: [0, -9.81, 0], directionalLight: { direction: [1, 2, 1], shadowDistance: 70 } },
+      entities: [],
+    }
+    const after = structuredClone(before)
+    after.world.directionalLight!.shadowMapSize = 2048
+
+    // The World panel writes go through `applyWorldEdit(..., { scene: 'auto' })`, which classifies
+    // with this helper and bumps the scene version -> SceneView restarts -> loadWorld applies them.
+    expect(worldChangesRequireSceneRebuild(before, after)).toBe(true)
   })
 
   it('applies linear fog when world.world.fog is set', async () => {
