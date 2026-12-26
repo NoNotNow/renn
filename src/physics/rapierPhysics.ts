@@ -310,6 +310,7 @@ export class PhysicsWorld {
         if (!body || body.isSleeping() || this.culledForDistance.has(id)) continue
         const { throttle = 0, steering = 0, power = 0 } = vehicle.control ?? {}
         const tireGrip = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'grip')
+        const rollingResistance = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'rollingResistance')
         const carFriction = Math.max(0, this.colliderMap.get(id)?.friction() ?? 0.5)
         const gravity = Math.hypot(this.world.gravity.x, this.world.gravity.y, this.world.gravity.z)
         for (let i = 0; i < 4; i++) {
@@ -325,6 +326,11 @@ export class PhysicsWorld {
           const maxForce = body.mass() * gravity * grip / 4
           const requestedForce = -throttle * power / 4
           vehicle.controller.setWheelEngineForce(i, Math.max(-maxForce, Math.min(maxForce, requestedForce)))
+          // Wheel brakes take an impulse limit. Apply a small rolling
+          // resistance only while coasting, and cap it by available traction.
+          const coastImpulse = throttle === 0
+            ? body.mass() * gravity * Math.min(rollingResistance, grip) * dt / 4 : 0
+          vehicle.controller.setWheelBrake(i, coastImpulse)
           vehicle.controller.setWheelSteering(i, i < 2 ? steering * 0.5 : 0)
         }
         vehicle.controller.updateVehicle(dt, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS)

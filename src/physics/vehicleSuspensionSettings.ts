@@ -11,6 +11,7 @@ export const SUSPENSION_FIELDS: Record<SuspensionSetting, {
   rebound: { label: 'Rebound damping', description: 'Resistance as the suspension extends.', defaultValue: 5.2, min: 0, max: 20, step: 0.1 },
   travel: { label: 'Suspension travel', description: 'Maximum suspension travel as a fraction of wheel radius.', defaultValue: 0.6, min: 0.1, max: 2, step: 0.05 },
   grip: { label: 'Tire grip', description: 'Wheel traction multiplier applied with car and surface friction.', defaultValue: 1.2, min: 0.1, max: 5, step: 0.1 },
+  rollingResistance: { label: 'Rolling resistance', description: 'Coasting resistance as a fraction of vehicle weight. Higher values slow the car sooner after releasing throttle.', defaultValue: 0.04, min: 0, max: 1, step: 0.01 },
 }
 
 export const SUSPENSION_KEYS = Object.keys(SUSPENSION_FIELDS) as SuspensionSetting[]

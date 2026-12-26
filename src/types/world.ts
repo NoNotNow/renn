@@ -420,6 +420,7 @@ export interface VehicleSuspensionSettings {
   rebound?: number
   travel?: number
   grip?: number
+  rollingResistance?: number
 }
 
 export interface Entity {
