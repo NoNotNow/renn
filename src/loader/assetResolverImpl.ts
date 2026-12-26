@@ -1,3 +1,4 @@
+import { decodeMaterialImageBitmap } from './decodeMaterialImageBitmap'
 import * as THREE from 'three'
 import type { GLTFLoader } from 'three-stdlib'
 import type { GLTF } from './assetResolver'
@@ -120,7 +121,7 @@ export function createAssetResolverFromGetter(
       if (typeof createImageBitmap === 'function') {
         // Off-main-thread decode (Chrome: truly parallel; Firefox: faster than <img>).
         // `colorSpaceConversion: 'none'` preserves raw pixel data; we set SRGBColorSpace on the texture.
-        const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' })
+        const bitmap = await decodeMaterialImageBitmap(blob)
         texture = new THREE.Texture(bitmap)
         texture.colorSpace = THREE.SRGBColorSpace
         texture.needsUpdate = true

@@ -164,6 +164,7 @@ describe('scheduleMaterialTextureDecodePrefetch', () => {
       expect(cacheTexture).toHaveBeenCalledOnce()
     }, { timeout: 500 })
 
+    expect(globalStubRef.createImageBitmap).toHaveBeenCalledWith(blob, { colorSpaceConversion: 'none', imageOrientation: 'flipY' })
     const [id, texture, calledBlob] = cacheTexture.mock.calls[0]!
     expect(id).toBe('tex1')
     expect(texture).toBeInstanceOf(THREE.Texture)

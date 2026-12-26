@@ -1,3 +1,4 @@
+import { decodeMaterialImageBitmap } from './decodeMaterialImageBitmap'
 import * as THREE from 'three'
 import type { RennWorld } from '@/types/world'
 import type { DisposableAssetResolver } from './assetResolverImpl'
@@ -54,7 +55,7 @@ export function scheduleMaterialTextureDecodePrefetch(
       }
 
       try {
-        const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' })
+        const bitmap = await decodeMaterialImageBitmap(blob)
         if (cancelled) {
           bitmap.close()
           return
