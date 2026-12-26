@@ -1,29 +1,24 @@
-"""Install the west sentinel's short, flat patrol on the Foundry approach."""
+"""Install the west sentinel's waypoint input and kinematic movement chain."""
 import json
+import re
 import runpy
 from pathlib import Path
 
 WORLD = Path("public/exampleWorlds/self_hunt_rebuild/world.json")
 ENTITY = "baked-visual-nocturne-sentinel-west"
-SCRIPT = "foundry-sentinel-patrol"
-SOURCE = """const t = ctx.time % 16.8;
-const smooth = x => x * x * (3 - 2 * x);
-let z, yaw;
-if (t < 6) {
-  z = -190 - 14 * smooth(t / 6);
-  yaw = Math.PI;
-} else if (t < 8.4) {
-  z = -204;
-  yaw = Math.PI + Math.PI * smooth((t - 6) / 2.4);
-} else if (t < 14.4) {
-  z = -204 + 14 * smooth((t - 8.4) / 6);
-  yaw = 2 * Math.PI;
-} else {
-  z = -190;
-  yaw = 2 * Math.PI + Math.PI * smooth((t - 14.4) / 2.4);
-}
-ctx.setPosition(undefined, 412, 7.30, z);
-ctx.setRotation(undefined, 0, yaw, 0);"""
+OLD_SCRIPT = "foundry-sentinel-patrol"
+INPUT = "foundry-patrol-path"
+MOVEMENT = "foundry-patrol-movement"
+
+
+def replace_section(text, key, value):
+    """Replace one top-level object without reformatting the rest of the world."""
+    match = re.search(r'^  "' + re.escape(key) + r'"\s*:\s*', text, re.MULTILINE)
+    if not match:
+        raise ValueError(f"Missing section {key}")
+    _, end = json.JSONDecoder().raw_decode(text, match.end())
+    formatted = json.dumps(value, ensure_ascii=False, indent=2).replace("\n", "\n  ")
+    return text[:match.end()] + formatted + text[end:]
 
 
 def install(text):
@@ -35,20 +30,37 @@ def install(text):
     entity.update(model="foundry-robot-articulated", position=[412, 7.30, -190],
                   rotation=[0, 3.141592653589793, 0], bodyType="kinematic",
                   colliderEnabled=True, shape={"type": "box", "width": 3.5,
-                  "height": 13.8, "depth": 3})
-    entity["scripts"] = list(dict.fromkeys([*entity.get("scripts", []), SCRIPT]))
+                  "height": 13.8, "depth": 3}, transformers=[INPUT, MOVEMENT])
+    entity["scripts"] = [s for s in entity.get("scripts", []) if s != OLD_SCRIPT]
+    if not entity["scripts"]:
+        del entity["scripts"]
     world["entities"] = [e for e in world["entities"] if e["id"] not in
                          {"foundry-foot-west-left", "foundry-foot-west-right"}]
     patch = runpy.run_path("scripts/convert-world-models.py")["patch_document"]
     result = patch(text, world)
-    scripts = world.setdefault("scripts", {})
-    scripts[SCRIPT] = {"event": "onUpdate", "source": SOURCE}
-    old_scripts = json.dumps(json.loads(result).get("scripts", {}), ensure_ascii=False, indent=2).replace("\n", "\n  ")
-    new_scripts = json.dumps(scripts, ensure_ascii=False, indent=2).replace("\n", "\n  ")
-    marker = '"scripts": ' + old_scripts
-    if marker not in result:
-        raise ValueError("Unexpected scripts formatting")
-    result = result.replace(marker, '"scripts": ' + new_scripts, 1)
+    world.get("scripts", {}).pop(OLD_SCRIPT, None)
+    world.setdefault("transformers", {}).update({
+        INPUT: {
+            "type": "targetPoseInput", "priority": 5, "enabled": True,
+            "params": {
+                "speed": 2.3, "mode": "cycle", "positionEpsilon": 0.05,
+                "rotationEpsilon": 0.04,
+                "poses": [
+                    {"position": [412, 7.30, -190], "rotation": [0, 3.141592653589793, 0]},
+                    {"position": [412, 7.30, -204], "rotation": [0, 3.141592653589793, 0]},
+                    {"position": [412, 7.30, -204], "rotation": [0, 0, 0]},
+                    {"position": [412, 7.30, -190], "rotation": [0, 0, 0]},
+                    {"position": [412, 7.30, -190], "rotation": [0, 3.141592653589793, 0]},
+                ],
+            },
+        },
+        MOVEMENT: {
+            "type": "kinematicMovement", "priority": 6, "enabled": True,
+            "params": {"maxRotationRate": 1.3},
+        },
+    })
+    result = replace_section(result, "scripts", world.get("scripts", {}))
+    result = replace_section(result, "transformers", world["transformers"])
     assert json.loads(result) == world
     return result
 
