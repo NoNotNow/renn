@@ -1,0 +1,19 @@
+{
+  "width": 221,
+  "height": 221,
+  "encoding": "signed little-endian int16, decimetres",
+  "pixelSizeMetres": 9.116523547899941,
+  "centerLatitude": 17.417804710489865,
+  "centerLongitude": -92.10491180419922,
+  "source": "Mapzen Terrain Tiles, AWS Open Data, terrarium zoom 14",
+  "tileWindow": {
+    "x": 3999,
+    "y": 7385,
+    "mosaicCenterPixel": [
+      308,
+      460
+    ]
+  },
+  "attribution": "Source: INEGI, Continental relief, 2016. Mapzen Terrain Tiles, via AWS Open Data. https://registry.opendata.aws/terrain-tiles/",
+  "license": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+}

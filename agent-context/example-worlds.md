@@ -231,3 +231,13 @@ Regenerate the additions on a world without the expansion using `python3 scripts
 ### Dark science-fiction districts
 
 Follow the outer roads in `self_hunt_rebuild` to Obsidian Foundry (beyond Boreal Crossing), Nox Hollow (beyond Savannah Lanterns), and Nocturne Launch Basin (beyond Tidal Myth Isles). The districts contain large robotic sentinels, three sculpted alien forms, and three space-launch rockets with service towers. Regenerate on a world without these districts using `python3 scripts/generate-nocturne-districts.py`.
+
+### Chiapas mountain
+
+Beyond Nocturne Launch Basin, a graded winding road climbs a mountain based on
+Chiapas elevation data to a fictional Classic Maya-inspired stone complex.
+The summit includes stepped temples, vaulted rooms, roof combs and a ballcourt.
+Terrain attribution and architectural references are in
+[`meso-mountain-credits.txt`](../public/exampleWorlds/self_hunt_rebuild/assets/meso-mountain-credits.txt).
+Regenerate with `node scripts/generate-maya-mountain.mjs` and check the exported
+road and terrain colliders with `node scripts/check-maya-mountain.mjs`.

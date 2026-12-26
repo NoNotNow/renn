@@ -1,0 +1,20 @@
+Chiapas mountain and Maya-inspired summit complex
+
+Terrain elevation sample centered at 17.417805 N, 92.104912 W.
+Source: INEGI, Continental relief, 2016, distributed through Mapzen Terrain
+Tiles on AWS Open Data.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+The elevation sample has been adapted to the game's coordinate system.
+Its perimeter is blended into the world. The summit is leveled and a graded
+access road is cut into the slopes for driving. The road and complex are
+fictional and do not represent existing structures at the sample location.
+
+The fictional complex draws on Classic Maya architecture at Palenque,
+including stepped platforms, vaulted rooms and roof combs. The supplied
+mesoamerican-stone-pattern.png is used in framed facade panels.
+The design is an interpretation, not a reconstruction of a sacred site.
+Architectural references
+https://lugares.inah.gob.mx/en/node/4529
+https://bibliotecadigital.inah.gob.mx/janium/Documentos/TSER/000F02494.pdf
