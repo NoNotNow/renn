@@ -114,15 +114,16 @@ export class ModelMotion {
         this.lookDirection.copy(this.lookPosition)
         node.parent.worldToLocal(this.lookDirection)
         this.lookDirection.sub(node.position).applyQuaternion(this.inverseRest.copy(rest).invert())
-        yaw = THREE.MathUtils.clamp(Math.atan2(this.lookDirection.x, this.lookDirection.z), -1.15, 1.15)
-        pitch = THREE.MathUtils.clamp(-Math.atan2(this.lookDirection.y, Math.hypot(this.lookDirection.x, this.lookDirection.z)), -0.6, 0.6)
+        yaw = Math.atan2(this.lookDirection.x, this.lookDirection.z)
+        pitch = -Math.atan2(this.lookDirection.y, Math.hypot(this.lookDirection.x, this.lookDirection.z))
       }
-      const blend = 1 - Math.exp(-7 * dt)
+      const blend = this.looking ? 1 : 1 - Math.exp(-7 * dt)
       this.lookYaw = THREE.MathUtils.lerp(this.lookYaw, yaw, blend)
       this.lookPitch = THREE.MathUtils.lerp(this.lookPitch, pitch, blend)
       this.lookEuler.set(this.lookPitch, this.lookYaw, 0, 'YXZ')
       this.rotation.setFromEuler(this.lookEuler)
-      node.quaternion.multiply(this.rotation)
+      if (this.looking) node.quaternion.copy(rest).multiply(this.rotation)
+      else node.quaternion.multiply(this.rotation)
       if (!this.looking && Math.abs(this.lookYaw) + Math.abs(this.lookPitch) < 0.001) this.lookNode = undefined
     }
   }
