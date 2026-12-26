@@ -498,9 +498,9 @@ async function saveVineGuard() {
     node.position.copy(pivot)
     node.userData.rennMotion={
       axis:name==='Head'?[0,1,0]:name==='Body'?[0,0,1]:[1,0,0],
-      amplitude:name==='Head'?.025:name==='Body'?.035:.32,
+      amplitude:name==='Head'?.025:name==='Body'?.035:.64,
       phase:name==='R_Hip'?Math.PI:0,
-      cyclesPerMeter:.16, offset:0,
+      cyclesPerMeter:name.endsWith('_Hip')?.48:.16, offset:0,
       idleAmplitude:name==='Head'?.025:0, idleHz:.25
     }
     groups[name]=node
