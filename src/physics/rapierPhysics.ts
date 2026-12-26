@@ -38,6 +38,10 @@ export class PhysicsWorld {
   private readonly world: RAPIER.World
   private readonly bodyMap: Map<string, RAPIER.RigidBody> = new Map()
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
+  private readonly vehicles = new Map<string, {
+    controller: RAPIER.DynamicRayCastVehicleController
+    control?: { throttle: number; steering: number; power: number }
+  }>()
   private readonly colliderHandleToEntityId: Map<number, string> = new Map()
   private lastCollisions: CollisionPair[] = []
   private disposed: boolean = false
@@ -151,10 +155,72 @@ export class PhysicsWorld {
       this.colliderMap.set(entity.id, collider)
       this.colliderHandleToEntityId.set(collider.handle, entity.id)
     }
+    this.configureVehicle(entity.id, entity)
+  }
+
+  /** Recreate wheel geometry when the body or its dimensions change. */
+  configureVehicle(entityId: string, entity: Entity): void {
+    const previous = this.vehicles.get(entityId)
+    if (previous) {
+      this.world.removeVehicleController(previous.controller)
+      this.vehicles.delete(entityId)
+    }
+    const body = this.bodyMap.get(entityId)
+    if (!entity.vehicleSuspension || !body?.isDynamic()) return
+    const shape = entity.shape
+    const scale = entity.scale ?? [1, 1, 1]
+    const width = Math.max(0.01, (shape?.type === 'box' ? shape.width : 2) * Math.abs(scale[0]))
+    const height = Math.max(0.01, (shape?.type === 'box' ? shape.height : 1) * Math.abs(scale[1]))
+    const length = Math.max(0.01, (shape?.type === 'box' ? shape.depth : 4) * Math.abs(scale[2]))
+    const radius = Math.min(width * 0.18, length * 0.15)
+    const controller = this.world.createVehicleController(body)
+    controller.indexUpAxis = 1
+    controller.setIndexForwardAxis = 2
+    const gravity = Math.max(1, Math.hypot(this.world.gravity.x, this.world.gravity.y, this.world.gravity.z))
+    for (const z of [-length * 0.32, length * 0.32]) {
+      for (const x of [-width * 0.4, width * 0.4]) {
+        const i = controller.numWheels()
+        controller.addWheel(
+          { x, y: -height / 2 + radius * 0.5, z },
+          { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, radius * 0.85, radius,
+        )
+        controller.setWheelSuspensionStiffness(i, gravity / (0.72 * radius))
+        controller.setWheelSuspensionCompression(i, 4.4)
+        controller.setWheelSuspensionRelaxation(i, 5.2)
+        controller.setWheelMaxSuspensionTravel(i, radius * 0.6)
+        controller.setWheelMaxSuspensionForce(i, Math.max(1, body.mass()) * gravity * 2)
+        controller.setWheelFrictionSlip(i, 1.2)
+      }
+    }
+    this.vehicles.set(entityId, { controller })
+  }
+
+  setVehicleControl(entityId: string, control: { throttle: number; steering: number; power: number }): void {
+    const vehicle = this.vehicles.get(entityId)
+    if (!vehicle) return
+    vehicle.control = control
+    if (control.throttle !== 0 || control.steering !== 0) this.bodyMap.get(entityId)?.wakeUp()
+  }
+
+  clearVehicleControl(entityId: string): void {
+    const vehicle = this.vehicles.get(entityId)
+    if (vehicle) vehicle.control = undefined
+  }
+
+  isVehicleGrounded(entityId: string): boolean {
+    const controller = this.vehicles.get(entityId)?.controller
+    if (!controller) return false
+    for (let i = 0; i < 4; i++) if (controller.wheelIsInContact(i)) return true
+    return false
   }
 
   /** Remove rigid body, collider, and cached state for an entity. */
   removeEntity(entityId: string): void {
+    const vehicle = this.vehicles.get(entityId)
+    if (vehicle) {
+      this.world.removeVehicleController(vehicle.controller)
+      this.vehicles.delete(entityId)
+    }
     const collider = this.colliderMap.get(entityId)
     if (collider) {
       this.colliderHandleToEntityId.delete(collider.handle)
@@ -232,6 +298,16 @@ export class PhysicsWorld {
     this.stepping = true
     try {
       this.world.timestep = dt
+      for (const [id, vehicle] of this.vehicles) {
+        const body = this.bodyMap.get(id)
+        if (!body || body.isSleeping() || this.culledForDistance.has(id)) continue
+        const { throttle = 0, steering = 0, power = 0 } = vehicle.control ?? {}
+        for (let i = 0; i < 4; i++) {
+          vehicle.controller.setWheelEngineForce(i, -throttle * power / 4)
+          vehicle.controller.setWheelSteering(i, i < 2 ? steering * 0.5 : 0)
+        }
+        vehicle.controller.updateVehicle(dt, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS)
+      }
       this.world.step(this.eventQueue)
 
       // Cache transforms + velocities AFTER step to avoid WASM aliasing errors.
@@ -753,6 +829,7 @@ export class PhysicsWorld {
     const newCollider = this.world.createCollider(colliderDesc, body)
     this.colliderMap.set(entityId, newCollider)
     this.colliderHandleToEntityId.set(newCollider.handle, entityId)
+    this.configureVehicle(entityId, entity)
   }
 
   setBodyType(entityId: string, type: 'static' | 'dynamic' | 'kinematic', linearDamping?: number, angularDamping?: number): void {
@@ -900,6 +977,8 @@ export class PhysicsWorld {
     }
     
     this.disposed = true
+    for (const vehicle of this.vehicles.values()) this.world.removeVehicleController(vehicle.controller)
+    this.vehicles.clear()
     
     // Clear maps first to prevent further access
     this.bodyMap.clear()

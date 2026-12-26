@@ -112,6 +112,8 @@ export interface InputMapping {
 
 /** Environmental conditions available to transformers. */
 export interface EnvironmentState {
+  /** The entity uses Rapier wheel suspension for driving. */
+  vehicleSuspension?: boolean
   wind?: Vec3
   isGrounded?: boolean
   groundNormal?: Vec3
@@ -210,6 +212,8 @@ export interface TransformInput {
  * Forces and torques are *additive* — the chain sums them up.
  */
 export interface TransformOutput {
+  /** Vehicle controls, with positive throttle and steering meaning forward and left. */
+  vehicleControl?: { throttle: number; steering: number; power: number }
   /** Linear force to add (world-space). */
   force?: Vec3
   /** Instantaneous impulse to add (world-space). */

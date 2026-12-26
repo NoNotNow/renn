@@ -4,7 +4,7 @@ import type { TransformerConfig } from '@/types/transformer'
 import type { Vec3, Rotation } from '@/types/world'
 
 type EntityPhysicsPatch = Partial<
-  Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType'>
+  Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension'>
 >
 
 export interface EntitySceneSyncOps {
@@ -27,7 +27,8 @@ function physicsFieldsChanged(prev: Entity, next: Entity): boolean {
     prev.restitution !== next.restitution ||
     prev.friction !== next.friction ||
     prev.linearDamping !== next.linearDamping ||
-    prev.angularDamping !== next.angularDamping
+    prev.angularDamping !== next.angularDamping ||
+    prev.vehicleSuspension !== next.vehicleSuspension
   )
 }
 
@@ -86,6 +87,7 @@ export function syncEntityDocumentToScene(
       friction: next.friction,
       linearDamping: next.linearDamping,
       angularDamping: next.angularDamping,
+      vehicleSuspension: next.vehicleSuspension ?? false,
     })
   }
   if (shapeChanged(prev, next)) {

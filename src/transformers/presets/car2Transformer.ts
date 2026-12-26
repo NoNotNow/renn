@@ -74,6 +74,18 @@ export class CarTransformer2 extends BaseTransformer {
     const jumpRisingEdge = jumpHeld && !this.jumpHeldPrev
     this.jumpHeldPrev = jumpHeld
 
+    if (input.environment.vehicleSuspension) {
+      return {
+        vehicleControl: {
+          throttle: this.getAction(input, 'throttle') - this.getAction(input, 'brake'),
+          steering: clamp(this.wheelAngle * this.params.steeringIntensity / 0.1, -1.4, 1.4),
+          power: this.params.power,
+        },
+        impulse: jumpRisingEdge && input.environment.isGrounded
+          ? [0, this.params.jumpImpulse, 0] : undefined,
+      }
+    }
+
     const forwardVector = this.getForwardVector(input.rotation)
     const touching = input.environment.isTouchingObject === true
 

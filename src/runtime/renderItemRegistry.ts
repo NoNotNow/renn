@@ -347,6 +347,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   syncEntityTransformers(id: string, configs: TransformerConfig[] | undefined): void {
     const item = this.items.get(id)
     if (!item) return
+    this.physicsWorld?.clearVehicleControl(id)
 
     // Map configs into worldTransformers and build the ID array
     // Live ids live in their own namespace and in a copy of the registry: `worldTransformers` is the document's
@@ -711,11 +712,13 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * Apply incremental physics property changes to an entity's body/collider directly.
    * Only the properties present in the patch are updated; others are left unchanged.
    */
-  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType'>>): void {
+  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension'>>): void {
     if (!this.physicsWorld) return
     const item = this.items.get(id)
     if (!item) return
     const pw = this.physicsWorld
+    const previous = item.entity
+    item.entity = { ...item.entity, ...patch }
     if (patch.linearDamping !== undefined) pw.setLinearDamping(id, patch.linearDamping)
     if (patch.angularDamping !== undefined) pw.setAngularDamping(id, patch.angularDamping)
     if (patch.restitution !== undefined) pw.setRestitution(id, patch.restitution)
@@ -728,6 +731,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       const entity = item.entity
       pw.setBodyType(id, patch.bodyType, entity.linearDamping, entity.angularDamping)
       pw.syncBodyToCache(id)
+    }
+    if (previous.vehicleSuspension !== item.entity.vehicleSuspension || previous.bodyType !== item.entity.bodyType) {
+      pw.configureVehicle(id, item.entity)
     }
   }
 
@@ -917,7 +923,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       this._tfAngularVelocity[2] = cached.angvel.z
 
       env.wind = wind ?? undefined
-      env.isGrounded = false
+      env.vehicleSuspension = item.entity.vehicleSuspension === true && item.entity.bodyType === 'dynamic'
+      env.isGrounded = item.entity.vehicleSuspension === true && this.physicsWorld.isVehicleGrounded(item.entity.id)
       const cachedTouch = this.physicsWorld.getCachedTouching(item.entity.id)
       if (cachedTouch) {
         env.isTouchingObject = cachedTouch.touching
@@ -985,6 +992,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         publishTransformerLiveTrace(item.entity.id, traceSteps)
       }
 
+      if (output.vehicleControl) this.physicsWorld.setVehicleControl(item.entity.id, output.vehicleControl)
+      else if (item.entity.vehicleSuspension) this.physicsWorld.clearVehicleControl(item.entity.id)
       if (sleepTick && isInertOutput(output)) continue
 
       // Apply forces to physics body (hasPhysicsBody() is guaranteed by loop guard)

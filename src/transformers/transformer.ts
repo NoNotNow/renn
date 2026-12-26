@@ -181,6 +181,7 @@ export class TransformerChain {
     let lastColor: Vec3 | undefined
     let lastAddRotation: Rotation | null | undefined
     let lastSetPose: TransformOutput['setPose']
+    let lastVehicleControl: TransformOutput['vehicleControl']
     let sawEarlyExit = false
 
     const f = input.accumulatedForce
@@ -258,6 +259,7 @@ export class TransformerChain {
       if (output.setPose) {
         lastSetPose = output.setPose
       }
+      if (output.vehicleControl) lastVehicleControl = output.vehicleControl
       if (output.earlyExit) {
         sawEarlyExit = true
         break
@@ -273,12 +275,13 @@ export class TransformerChain {
       tq[2] === 0 &&
       !sawEarlyExit
     ) {
-      if (lastColor !== undefined || lastAddRotation != null || lastSetPose !== undefined) {
+      if (lastColor !== undefined || lastAddRotation != null || lastSetPose !== undefined || lastVehicleControl) {
         return {
           ...EMPTY_TRANSFORM_OUTPUT,
           color: lastColor,
           addRotation: lastAddRotation,
           setPose: lastSetPose,
+          vehicleControl: lastVehicleControl,
         }
       }
       return EMPTY_TRANSFORM_OUTPUT
@@ -291,6 +294,7 @@ export class TransformerChain {
       color: lastColor,
       addRotation: lastAddRotation,
       setPose: lastSetPose,
+      vehicleControl: lastVehicleControl,
     }
   }
 }

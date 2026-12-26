@@ -3,6 +3,16 @@ import { CarTransformer2 } from './car2Transformer'
 import { createMockTransformInput } from '@/test/helpers/transformer'
 
 describe('CarTransformer2', () => {
+  test('uses wheel controls instead of chassis impulses when suspension is enabled', () => {
+    const output = new CarTransformer2().transform(createMockTransformInput({
+      actions: { throttle: 1, steer_left: 1 },
+      environment: { vehicleSuspension: true, isTouchingObject: false },
+    }), 0.016)
+    expect(output.vehicleControl?.throttle).toBe(1)
+    expect(output.vehicleControl?.steering).toBeGreaterThan(0)
+    expect(output.impulse).toBeUndefined()
+    expect(output.addRotation).toBeUndefined()
+  })
   const t = new CarTransformer2(10)
 
   test('opts into wake on keyboard activity when body is asleep', () => {

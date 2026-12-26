@@ -599,6 +599,7 @@
         "friction": { "type": "number" },
         "linearDamping": { "type": "number" },
         "angularDamping": { "type": "number" },
+        "vehicleSuspension": { "type": "boolean" },
         "scripts": { "$ref": "#/$defs/EntityScripts" },
         "locked": { "type": "boolean" },
         "transformers": {

@@ -200,6 +200,8 @@ export default function PropertyPanel({
   const mergedFriction = mergeNumber(entities, (e) => e.friction, 0.5)
   const mergedLinearDamping = mergeNumber(entities, (e) => e.linearDamping, 0.3)
   const mergedAngularDamping = mergeNumber(entities, (e) => e.angularDamping, 0.3)
+  const suspension = entities.every((e) => !!e.vehicleSuspension === !!primaryEntity?.vehicleSuspension)
+    ? !!primaryEntity?.vehicleSuspension : null
 
   const shapeLayout = allTrimeshOrAllPrimitiveModelLayout(entities)
   const showShapeMaterialWarning = shapeLayout === 'mixed'
@@ -433,6 +435,7 @@ export default function PropertyPanel({
               friction: mergedFriction ?? 0.5,
               linearDamping: mergedLinearDamping ?? 0.3,
               angularDamping: mergedAngularDamping ?? 0.3,
+              vehicleSuspension: suspension,
             }}
           >
             <PhysicsEditor
@@ -443,6 +446,10 @@ export default function PropertyPanel({
               friction={mergedFriction}
               linearDamping={mergedLinearDamping}
               angularDamping={mergedAngularDamping}
+              vehicleSuspension={suspension}
+              onVehicleSuspensionChange={(vehicleSuspension) =>
+                onEntityPhysicsChange ? onEntityPhysicsChange(ids, { vehicleSuspension }) : updateAll({ vehicleSuspension })
+              }
               onBodyTypeChange={(bodyType) =>
                 onEntityPhysicsChange ? onEntityPhysicsChange(ids, { bodyType }) : updateAll({ bodyType })
               }

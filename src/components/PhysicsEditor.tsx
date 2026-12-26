@@ -11,6 +11,8 @@ export interface PhysicsEditorProps {
   friction: number | null
   linearDamping: number | null
   angularDamping: number | null
+  vehicleSuspension: boolean | null
+  onVehicleSuspensionChange: (enabled: boolean) => void
   onBodyTypeChange: (bodyType: Entity['bodyType']) => void
   onMassChange: (mass: number) => void
   onRestitutionChange: (restitution: number) => void
@@ -28,6 +30,8 @@ export default function PhysicsEditor({
   friction,
   linearDamping,
   angularDamping,
+  vehicleSuspension,
+  onVehicleSuspensionChange,
   onBodyTypeChange,
   onMassChange,
   onRestitutionChange,
@@ -60,6 +64,17 @@ export default function PhysicsEditor({
       />
       {(bodyType ?? 'static') === 'dynamic' && (
         <>
+          <SelectInput
+            id={`${entityId}-vehicle-suspension`}
+            label="Vehicle suspension"
+            labelTitle="Use four ray-cast wheels for suspension and car2 driving. The chassis remains a rigid body."
+            value={vehicleSuspension == null ? '' : vehicleSuspension ? 'on' : 'off'}
+            emptyLabel={vehicleSuspension == null ? '—' : undefined}
+            options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]}
+            onBeforeCommit={pushUndo}
+            onChange={(value) => onVehicleSuspensionChange(value === 'on')}
+            disabled={disabled}
+          />
           <NumberInput onBeforeCommit={pushUndo}
             id={`${entityId}-mass`}
             label="Mass"

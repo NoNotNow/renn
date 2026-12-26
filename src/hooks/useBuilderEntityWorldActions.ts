@@ -412,6 +412,19 @@ export function useBuilderEntityWorldActions({
           : undefined
         nextWorld = commitTransformerConfigsToWorld(nextWorld, id, transformers, idsForEntity)
       }
+      if (transformers.some((config) => config.type === 'car2')) {
+        const selected = new Set(entityIds)
+        const enabled: string[] = []
+        nextWorld = {
+          ...nextWorld,
+          entities: nextWorld.entities.map((entity) => {
+            if (!selected.has(entity.id) || entity.bodyType !== 'dynamic' || entity.vehicleSuspension !== undefined) return entity
+            enabled.push(entity.id)
+            return { ...entity, vehicleSuspension: true }
+          }),
+        }
+        for (const id of enabled) sceneViewRef.current?.updateEntityPhysics(id, { vehicleSuspension: true })
+      }
       updateWorld(() => nextWorld)
       syncMergedEntityTransformers(entityIds, nextWorld)
     },

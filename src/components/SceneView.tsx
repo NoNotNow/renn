@@ -172,7 +172,7 @@ export interface SceneViewProps {
   playMode?: boolean
 }
 
-export type EntityPhysicsPatch = Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType'>>
+export type EntityPhysicsPatch = Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension'>>
 
 export type { SceneCameraPose } from '@/utils/sceneCameraPose'
 

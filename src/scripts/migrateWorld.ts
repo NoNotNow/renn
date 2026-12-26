@@ -324,6 +324,18 @@ export function migrateEntityTransformersToRegistry(worldData: unknown): void {
 
     entity.transformers = ids
   }
+
+  // Existing car2 vehicles receive suspension by default. An explicit false
+  // preserves the original chassis-impulse driving mode.
+  for (const entity of entities) {
+    if (!entity || entity.vehicleSuspension !== undefined || entity.bodyType !== 'dynamic') continue
+    const ids = entity.transformers
+    if (Array.isArray(ids) && ids.some((id) =>
+      typeof id === 'string' && (registry[id] as { type?: string } | undefined)?.type === 'car2'
+    )) {
+      entity.vehicleSuspension = true
+    }
+  }
 }
 
 const RING_SHAPE_MIGRATION_WARNING =

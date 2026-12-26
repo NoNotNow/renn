@@ -446,6 +446,8 @@ export interface Entity {
   friction?: number
   linearDamping?: number
   angularDamping?: number
+  /** Use four ray-cast wheels and suspension on a dynamic body. */
+  vehicleSuspension?: boolean
   /** Script IDs from world.scripts. Each script declares its own event type. */
   scripts?: string[]
   locked?: boolean
