@@ -171887,13 +171887,27 @@
       ],
       "rotation": [
         0,
-        3.141592653589793,
+        0,
         0
       ],
       "transformers": [
-        "foundry-patrol-path",
-        "foundry-patrol-movement"
-      ]
+        "foundry-walker-input",
+        "foundry-walker-movement"
+      ],
+      "modelRotation": [
+        0,
+        3.141592653589793,
+        0
+      ],
+      "avatar": {
+        "enabled": true,
+        "preferredCamera": {
+          "control": "follow",
+          "mode": "thirdPerson",
+          "distance": 24,
+          "height": 9
+        }
+      }
     },
     {
       "id": "baked-visual-nocturne-sentinel-east",
@@ -190253,19 +190267,7 @@
             ],
             "rotation": [
               0,
-              3.141592653589793,
-              0
-            ]
-          },
-          {
-            "position": [
-              412,
-              7.3,
-              -204
-            ],
-            "rotation": [
               0,
-              3.141592653589793,
               0
             ]
           },
@@ -190285,11 +190287,11 @@
             "position": [
               412,
               7.3,
-              -190
+              -204
             ],
             "rotation": [
               0,
-              0,
+              3.141592653589793,
               0
             ]
           },
@@ -190302,6 +190304,18 @@
             "rotation": [
               0,
               3.141592653589793,
+              0
+            ]
+          },
+          {
+            "position": [
+              412,
+              7.3,
+              -190
+            ],
+            "rotation": [
+              0,
+              0,
               0
             ]
           }
@@ -190315,6 +190329,35 @@
       "params": {
         "maxRotationRate": 1.3
       }
+    },
+    "foundry-walker-input": {
+      "type": "input",
+      "priority": 0,
+      "enabled": true,
+      "name": "Sentinel controls",
+      "inputMapping": {
+        "keyboard": {
+          "w": "forward",
+          "s": "backward",
+          "a": "turn_left",
+          "d": "turn_right"
+        },
+        "sensitivity": {
+          "keyboard": 1,
+          "wheel": 1
+        }
+      }
+    },
+    "foundry-walker-movement": {
+      "type": "custom",
+      "priority": 10,
+      "enabled": true,
+      "name": "Sentinel walking",
+      "params": {
+        "speed": 2.3,
+        "turnRate": 0.9
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  if (!drive && !turn) return {};\n  const forward = api.vec.getForwardVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]) + turn * params.turnRate * dt;\n  const distance = drive * params.speed * dt;\n  return {\n    setPose: {\n      position: [\n        input.position[0] - Math.sin(yaw) * distance,\n        input.position[1],\n        input.position[2] - Math.cos(yaw) * distance\n      ],\n      rotation: [0, yaw, 0]\n    }\n  };\n}"
     }
   }
 }
