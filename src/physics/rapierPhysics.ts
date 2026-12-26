@@ -43,6 +43,9 @@ export class PhysicsWorld {
     controller: RAPIER.DynamicRayCastVehicleController
     entity: Entity
     control?: { throttle: number; steering: number; power: number }
+    overturnedTime?: number
+    hungUpTime?: number
+    hungUpCooldown?: number
   }>()
   private readonly colliderHandleToEntityId: Map<number, string> = new Map()
   private lastCollisions: CollisionPair[] = []
@@ -307,7 +310,45 @@ export class PhysicsWorld {
       this.world.timestep = dt
       for (const [id, vehicle] of this.vehicles) {
         const body = this.bodyMap.get(id)
-        if (!body || body.isSleeping() || this.culledForDistance.has(id)) continue
+        if (!body || this.culledForDistance.has(id)) continue
+        const rotation = body.rotation()
+        const upY = 1 - 2 * (rotation.x * rotation.x + rotation.z * rotation.z)
+        const velocity = body.linvel()
+        const angularVelocity = body.angvel()
+        const slow = Math.hypot(velocity.x, velocity.y, velocity.z) < 1 &&
+          Math.hypot(angularVelocity.x, angularVelocity.y, angularVelocity.z) < 1
+        // Only recover a settled car in physical contact. Airborne flips and
+        // normal jumps must be left to the simulation.
+        if (upY < 0.1 && slow && this.getContactSummary(id).length > 0) {
+          vehicle.overturnedTime = (vehicle.overturnedTime ?? 0) + dt
+          if (vehicle.overturnedTime >= 2) {
+            const q = new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w)
+            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(q)
+            const yaw = Math.atan2(-forward.x, -forward.z)
+            const upright = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
+            const p = body.translation()
+            const shape = vehicle.entity.shape
+            const scale = vehicle.entity.scale ?? [1, 1, 1]
+            const width = (shape?.type === 'box' ? shape.width : 2) * Math.abs(scale[0])
+            const height = (shape?.type === 'box' ? shape.height : 1) * Math.abs(scale[1])
+            const target = { x: p.x, y: p.y + Math.max(width, height) * 0.5 + 0.4, z: p.z }
+            const collider = this.colliderMap.get(id)
+            // Avoid moving the car into a ceiling or other nearby object.
+            if (!collider || this.world.intersectionWithShape(target, upright, collider.shape,
+              RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, collider, body)) {
+              vehicle.overturnedTime = 0
+              continue
+            }
+            body.setTranslation(target, true)
+            body.setRotation(upright, true)
+            body.setLinvel({ x: 0, y: 0, z: 0 }, true)
+            body.setAngvel({ x: 0, y: 0, z: 0 }, true)
+            vehicle.overturnedTime = 0
+          }
+        } else {
+          vehicle.overturnedTime = 0
+        }
+        if (body.isSleeping()) continue
         const { throttle = 0, steering = 0, power = 0 } = vehicle.control ?? {}
         const tireGrip = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'grip')
         const rollingResistance = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'rollingResistance')
@@ -315,6 +356,21 @@ export class PhysicsWorld {
         const gravity = Math.hypot(this.world.gravity.x, this.world.gravity.y, this.world.gravity.z)
         const contacts = Array.from({ length: 4 }, (_, i) => vehicle.controller.wheelIsInContact(i))
         const contactCount = contacts.filter(Boolean).length
+        vehicle.hungUpCooldown = Math.max(0, (vehicle.hungUpCooldown ?? 0) - dt)
+        // A chassis balanced on an obstacle can lose all wheel contact. Under
+        // sustained throttle, give it a small upward impulse to regain contact.
+        // This is a physical impulse, so walls continue to block the vehicle.
+        if (upY > 0.6 && contactCount === 0 && Math.abs(throttle) > 0.1 && slow &&
+            this.getContactSummary(id).length > 0 && vehicle.hungUpCooldown === 0) {
+          vehicle.hungUpTime = (vehicle.hungUpTime ?? 0) + dt
+          if (vehicle.hungUpTime >= 1.5) {
+            body.applyImpulse({ x: 0, y: body.mass() * 1.5, z: 0 }, true)
+            vehicle.hungUpTime = 0
+            vehicle.hungUpCooldown = 2
+          }
+        } else {
+          vehicle.hungUpTime = 0
+        }
         const frontContact = contacts[0] || contacts[1]
         for (let i = 0; i < 4; i++) {
           // Ray-cast tires do not automatically inherit collider friction.
