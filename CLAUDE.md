@@ -41,7 +41,7 @@ Mirrored into `.claude/skills/` so they're invocable the same way here:
 
 Claude-only (no Cursor copy; relies on the Agent tool with per-agent models):
 
-- `.claude/skills/orchestrate/SKILL.md` — `/orchestrate` three-level agents (L1 dispatcher → one opus L2 → N parallel sonnet/haiku L3), small contexts, handoff docs.
+- `.claude/skills/orchestrate/SKILL.md` — `/orchestrate` cost-first parallel subagents, with an optional separate L2 for complex work, small contexts and handoffs.
 
 The originals under `.cursor/skills/` remain the Cursor-side copies; keep both in sync
 when editing either (or replace the Cursor one with a pointer if that drifts).

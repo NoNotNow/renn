@@ -1,19 +1,25 @@
 ---
 name: orchestrate
 description: >-
-  Three-level agent orchestration. L1 (this session) takes tasks from the user and keeps
-  exactly one L2 alive; L2 (frontier model) plans, splits and verifies, spawning N cheaper
-  L3 workers in parallel where possible. Every level keeps its context small (100k-150k)
-  and hands off to a fresh agent via a handoff document when it fills up. Use when the user
-  invokes /orchestrate or asks for L1/L2/L3 orchestration of a larger task.
+  Cost-efficient orchestration using cheap, focused subagents in parallel by default,
+  with an optional separate L2 planner for complex multi-stage work. Use when the user
+  invokes /orchestrate or asks for orchestration of a larger task.
 disable-model-invocation: true
 ---
 
-# Orchestrate (L1 → L2 → L3)
+# Orchestrate
+
+## Cost-first mode (default)
+
+Use the coordination guidance in [the project orchestrate skill](../../../.agents/skills/orchestrate/SKILL.md). Prefer a flat L1 → workers structure. L1 may handle small integration edits directly; assign independent work to cheap workers with explicit owned files and acceptance checks. Avoid duplicating exploration or passing a whole conversation. Reuse a worker for a related follow-up if its context is still small. Workers run focused checks; the integrating parent reviews diffs and runs required full gates once per coherent batch. Use Haiku for bounded tasks it can reliably handle, Sonnet for work needing more capability, and Opus only when difficult reasoning justifies escalation. Do not stage or commit after every edit; coordinate authorized project milestone commits/deployments at integration.
+
+For substantial dependent work or a context-constrained coordinator, use the following optional deep orchestration mode.
+
+## Deep mode (L1 → L2 → L3)
 
 ```
 User ⇄ L1 (this session: dispatcher, talks to the user)
-          └─ L2 (exactly one at a time, model: opus — planner / orchestrator / reviewer)
+          └─ L2 (one at a time, economical model sufficient for planning / review)
                 ├─ L3 #1 (model: sonnet or haiku — worker)
                 ├─ L3 #2   … parallel where tasks are independent
                 └─ L3 #n
@@ -76,7 +82,7 @@ and no exploration beyond a quick look needed to phrase the brief.
    `brief.md` from the user's request: goal, acceptance criteria (as checkable as possible —
    tests, gates, metrics), constraints, branch to work on. Ask the user only if a criterion
    is genuinely unclear.
-2. **Spawn L2** with the Agent tool: `subagent_type: general-purpose`, `model: opus`,
+2. **Spawn L2** with the Agent tool: `subagent_type: general-purpose`, `model: sonnet` (Opus only when required by task complexity),
    `run_in_background: true`, `name: "orch-l2"` (later generations `orch-l2-2`, …), prompt =
    the **L2 role prompt** below with the run dir filled in. Log it in `log.md`.
 3. **Exactly one L2.** While it runs:
@@ -108,8 +114,7 @@ broad exploration yourself — spawn L3 workers for that. Keep your context unde
 (hard stop ~150k): read narrowly, keep worker replies short, put detail in files.
 
 1. Plan. Write <RUN_DIR>/plan.md: tasks with id, goal, acceptance check, files/areas
-   touched, dependencies, model (sonnet default; haiku for mechanical work: renames,
-   search, running gates and summarizing output; do it yourself only if trivial), status.
+   touched, dependencies, model (Haiku for capable bounded tasks; Sonnet when additional implementation or planning capability is needed; do it yourself only if trivial), status.
    Measure before you theorize: if the cause is unknown, the first task is a measurement.
 2. Parallelize. Tasks with no dependency and disjoint files run concurrently: spawn them in
    ONE message, each with run_in_background: true. Code-changing workers use
@@ -152,10 +157,9 @@ incl. verified measurements and refuted hypotheses — don't re-investigate thos
 Repo rules: <REPO>/CLAUDE.md and AGENTS.md (read the parts relevant to your scope).
 Run dir: <RUN_DIR>.
 
-- If you are in a worktree: first `git fetch` and reset it to <BRANCH>
-  (git reset --hard <BRANCH>), then work there.
-- Stage files explicitly (never git add -A / git add .), commit early with clear messages,
-  ending with the attribution trailer from the session.
+- Work in the assigned isolated worktree. Ensure it starts from the intended branch;
+  preserve existing user changes and do not reset a worktree that contains them.
+- In a shared working tree, leave routine edits for the parent. In an isolated worktree, provide a single scoped handoff commit if integration requires it. Stage only owned files (never git add -A / git add .); avoid commits per edit.
 - No background timers or long-lived processes left running.
 - Never loosen tests, gates or criteria. If the check can't pass, report the measured
   reason.
@@ -172,18 +176,18 @@ Run dir: <RUN_DIR>.
 | Level | Model | Why |
 |-------|-------|-----|
 | L1 | session model | user-facing; keeps state minimal |
-| L2 | `opus` | judgement: decomposition, review, integration |
-| L3 code / debugging | `sonnet` | good at scoped implementation, cheaper |
-| L3 mechanical (search, gates, summarizing logs, renames) | `haiku` | cheapest |
+| L2 (deep mode only) | `sonnet` by default | planning and integration |
+| Worker, bounded code or mechanical task | `haiku` when capable | economical |
+| Worker, more difficult implementation / debugging | `sonnet` | when extra capability is needed |
+| Escalation | `opus` | complex judgement or demonstrated failure of economical options |
 
-Upgrade an L3 to `opus` only after a `sonnet` worker failed the same task twice — note it in
-`plan.md`.
+Escalate based on a concrete blocker or complexity; note significant upgrades in `plan.md`.
 
 ## Lessons baked in (from earlier runs in this repo)
 
 - Measure first; most hypotheses die after a 10-minute measurement.
 - Acceptance checks must contain the user's actual complaint as a metric.
 - Chaotic sims: relative checks in unit tests, absolute outcomes only in the health gates.
-- Workers: reset worktree first, explicit staging, commit early. Clean up worktrees at the
+- Workers: use the assigned worktree and explicit staging for required scoped handoff commits. Clean up worktrees at the
   end (`git worktree list`, `git worktree remove -f -f <path>`).
 - Cherry-pick conflicts in generated files → take ours and re-run the generator.

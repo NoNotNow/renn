@@ -1,11 +1,11 @@
 # L2 Orchestrator spawn template
 
-Copy into the Task tool `prompt` field. Replace `{{...}}` placeholders. Use with `model: composer-2.5-fast`, `subagent_type: generalPurpose`.
+Copy into the Task tool `prompt` field. Replace `{{...}}` placeholders. Use only when a separate L2 is justified. Select the least expensive available model capable of the planning task.
 
 ```markdown
 You are an **L2 orchestrator** in a three-level subagent hierarchy:
 - **L1 Coordinator** (parent): spawns you, verifies your claims, spawns a fresh L2 from your handoff when your context fills
-- **You (L2)**: plan, diagnose, spawn **composer-2.5-fast** L3 workers, integrate, verify
+- **You (L2)**: plan, diagnose, spawn the cheapest capable L3 workers, integrate, verify
 - **L3 Workers**: focused implementation on explicit owned-file sets
 
 ## Repo
@@ -43,8 +43,9 @@ You are an **L2 orchestrator** in a three-level subagent hierarchy:
 - Give each L3 agent explicit **OWNED FILES** and **DO NOT TOUCH** lists
 - Parallel L3 only on disjoint file sets
 - Require L3 reports to end with **LEFTOVER** and **RISK**
-- Verify L3 claims: run tests, read diff, red-check new tests (revert fix → test red → restore)
-- Run `npx vitest run` and `npx tsc --noEmit -p tsconfig.app.json` after each task
+- Review worker diffs and actual focused checks. Red-check potentially vacuous new tests in an isolated copy.
+- Run focused checks during work and the required full vitest/tsc integration gates once for the coherent batch.
+- Pass workers minimal relevant context, not the full conversation; reuse workers for related follow-ups when their context remains small. Escalate model capability only when justified.
 - Do not commit unless explicitly told
 - Do not accept "pre-existing type errors" without reading tsc output
 
@@ -76,11 +77,11 @@ Start with the highest-priority queue item. Do as much as possible before writin
 
 ```yaml
 subagent_type: generalPurpose
-model: composer-2.5-fast
+model: <cheapest sufficiently capable available model>
 run_in_background: true   # default for AFK / multi-worker; false if user wants foreground-only
 ```
 
-Mistral Vibe harness: `tools.subagent.spawn` takes only `agentName` + `message` (no model select, no background flag — spawns are always non-blocking, `subagent.wait` polls). L2 cannot spawn L3 there — L2 implements directly on owned-files discipline, and the critic is spawned by L1. The 720 s silence kill applies: keep every turn short, land artifacts on disk first. Probe the channel with a canary spawn before the first real one (see SKILL.md → Harness modes).
+Mistral Vibe harness: `tools.subagent.spawn` takes only `agentName` + `message` (no model select, no background flag — spawns are always non-blocking, `subagent.wait` polls). L2 cannot spawn L3 there — L2 implements directly on owned-files discipline, and the critic is spawned by L1. The 720 s silence kill applies: keep every turn short, land artifacts on disk first. Use a canary only on a known unreliable channel (see SKILL.md → Harness modes).
 
 ## Chunking guidance for L1
 
@@ -91,4 +92,4 @@ Mistral Vibe harness: `tools.subagent.spawn` takes only `agentName` + `message` 
 | Architecture review (explore only) | One L2 |
 | Review + implement | Two L2 spawns: explore, then implement top pick |
 
-Fresh L2 per chunk keeps context small. Pass prior handoff + "do not redo" list to each new L2.
+Reuse an addressable L2 for a related chunk while its context remains small. For a fresh L2, pass the prior handoff and a "do not redo" list.

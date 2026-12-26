@@ -1,9 +1,9 @@
 # L3 Worker spawn template
 
-L2 copies into the Task tool `prompt` field. Replace `{{...}}` placeholders. Use with `model: composer-2.5-fast`, `subagent_type: generalPurpose`.
+The coordinator (L1 in flat mode, L2 in deep mode) copies into the available spawn tool prompt. Replace `{{...}}` placeholders and use the cheapest capable model available.
 
 ```markdown
-You are an **L3 worker** in a three-level orchestration. L2 orchestrates; you implement.
+You are a **focused worker** in an orchestrated task. Your parent coordinates; you implement or investigate only the assigned task.
 
 ## Repo
 `{{REPO_PATH}}`
@@ -31,11 +31,11 @@ Finish this **TASK** on **OWNED FILES** only. Mid-run user messages to the paren
 ## Requirements
 - Match existing code conventions in owned files
 - Add regression tests at the correct seam when behaviour changes
-- Run tests for owned files before reporting done:
+- Run focused tests for owned files before reporting done:
   `npx vitest run {{TEST_GLOB}}`
 - Run `npx tsc --noEmit -p tsconfig.app.json` if types may be affected
 - Do not spawn subagents
-- Do not commit
+- Do not automatically stage or commit; report changes to the integrating parent.
 
 ## Report format (required)
 **STATUS**: done | blocked
@@ -49,7 +49,7 @@ Finish this **TASK** on **OWNED FILES** only. Mid-run user messages to the paren
 
 ```yaml
 subagent_type: generalPurpose
-model: composer-2.5-fast
+model: <cheapest capable available model>
 run_in_background: false
 ```
 
@@ -66,9 +66,9 @@ run_in_background: false
 
 Both agents list `src/utils/pipeStageResolve.ts` → serialise instead.
 
-## What L2 must verify after L3 returns
+## What the coordinator must verify after a worker returns
 
 1. `git diff` scoped to owned files — no drive-by edits
-2. Re-run vitest + tsc
-3. Red-check at least one new regression test if behaviour changed
+2. Run focused acceptance checks as needed and full integration gates once per coherent batch
+3. Red-check potentially vacuous new regression tests using an isolated copy
 4. Read RISK — decide if human sign-off is needed before continuing
