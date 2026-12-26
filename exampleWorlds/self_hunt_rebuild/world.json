@@ -189758,6 +189758,468 @@
         0,
         0
       ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-base-0",
+      "name": "Summit • stela-base-0 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 3.8,
+        "height": 0.6,
+        "depth": 1.9
+      },
+      "position": [
+        17,
+        551.5,
+        1717
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-0",
+      "name": "Summit • stela-0 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.72,
+        "height": 4.9,
+        "depth": 0.75
+      },
+      "position": [
+        17,
+        554.15,
+        1717
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-base-1",
+      "name": "Summit • stela-base-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 3.8,
+        "height": 0.6,
+        "depth": 1.9
+      },
+      "position": [
+        17,
+        551.5,
+        1735
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-1",
+      "name": "Summit • stela-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.72,
+        "height": 4.9,
+        "depth": 0.75
+      },
+      "position": [
+        17,
+        554.15,
+        1735
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-base-2",
+      "name": "Summit • stela-base-2 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 3.8,
+        "height": 0.6,
+        "depth": 1.9
+      },
+      "position": [
+        17,
+        551.5,
+        1753
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-2",
+      "name": "Summit • stela-2 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.72,
+        "height": 4.9,
+        "depth": 0.75
+      },
+      "position": [
+        17,
+        554.15,
+        1753
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-base-3",
+      "name": "Summit • stela-base-3 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 3.8,
+        "height": 0.6,
+        "depth": 1.9
+      },
+      "position": [
+        73,
+        551.5,
+        1717
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-3",
+      "name": "Summit • stela-3 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.72,
+        "height": 4.9,
+        "depth": 0.75
+      },
+      "position": [
+        73,
+        554.15,
+        1717
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-base-4",
+      "name": "Summit • stela-base-4 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 3.8,
+        "height": 0.6,
+        "depth": 1.9
+      },
+      "position": [
+        73,
+        551.5,
+        1735
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-4",
+      "name": "Summit • stela-4 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.72,
+        "height": 4.9,
+        "depth": 0.75
+      },
+      "position": [
+        73,
+        554.15,
+        1735
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-base-5",
+      "name": "Summit • stela-base-5 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 3.8,
+        "height": 0.6,
+        "depth": 1.9
+      },
+      "position": [
+        73,
+        551.5,
+        1753
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-stela-5",
+      "name": "Summit • stela-5 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.72,
+        "height": 4.9,
+        "depth": 0.75
+      },
+      "position": [
+        73,
+        554.15,
+        1753
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-vessel-0",
+      "name": "Summit • vessel-0 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.1,
+        "height": 1.58,
+        "depth": 2.1
+      },
+      "position": [
+        27,
+        552.16,
+        1704
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-vessel-1",
+      "name": "Summit • vessel-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.1,
+        "height": 1.58,
+        "depth": 2.1
+      },
+      "position": [
+        27,
+        552.16,
+        1715
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-vessel-2",
+      "name": "Summit • vessel-2 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.1,
+        "height": 1.58,
+        "depth": 2.1
+      },
+      "position": [
+        63,
+        552.16,
+        1704
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-vessel-3",
+      "name": "Summit • vessel-3 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.1,
+        "height": 1.58,
+        "depth": 2.1
+      },
+      "position": [
+        63,
+        552.16,
+        1715
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-seated-figure-0",
+      "name": "Summit • seated-figure-0 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.9,
+        "height": 3.5,
+        "depth": 2.5
+      },
+      "position": [
+        32,
+        553.25,
+        1756
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-seated-figure-1",
+      "name": "Summit • seated-figure-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.9,
+        "height": 3.5,
+        "depth": 2.5
+      },
+      "position": [
+        58,
+        553.25,
+        1756
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-label-0",
+      "name": "Summit • label-0 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.15,
+        "height": 1.8,
+        "depth": 1.12
+      },
+      "position": [
+        32,
+        552,
+        1722
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-label-1",
+      "name": "Summit • label-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.15,
+        "height": 1.8,
+        "depth": 1.12
+      },
+      "position": [
+        58,
+        552,
+        1722
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-label-2",
+      "name": "Summit • label-2 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.15,
+        "height": 1.8,
+        "depth": 1.12
+      },
+      "position": [
+        22,
+        552,
+        1697
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
     }
   ],
   "scripts": {},
