@@ -75,6 +75,10 @@
     "fovDegrees": 75
   },
   "assets": {
+    "crossroads-asphalt": {
+      "type": "texture",
+      "path": "assets/crossroads-asphalt.png"
+    },
     "crossroads-azaleas": {
       "type": "model",
       "path": "assets/crossroads-azaleas.glb"
@@ -1535,174 +1539,6 @@
       },
       "position": [
         -21,
-        0.119,
-        0
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0035",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 2,
-        "height": 0.012,
-        "depth": 0.12
-      },
-      "position": [
-        -16,
-        0.119,
-        0
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0036",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 2,
-        "height": 0.012,
-        "depth": 0.12
-      },
-      "position": [
-        -11,
-        0.119,
-        0
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0037",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 2,
-        "height": 0.012,
-        "depth": 0.12
-      },
-      "position": [
-        -6,
-        0.119,
-        0
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0038",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 2,
-        "height": 0.012,
-        "depth": 0.12
-      },
-      "position": [
-        -1,
-        0.119,
-        0
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0039",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 2,
-        "height": 0.012,
-        "depth": 0.12
-      },
-      "position": [
-        4,
-        0.119,
-        0
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0040",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 2,
-        "height": 0.012,
-        "depth": 0.12
-      },
-      "position": [
-        9,
-        0.119,
-        0
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0041",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 2,
-        "height": 0.012,
-        "depth": 0.12
-      },
-      "position": [
-        14,
         0.119,
         0
       ],
@@ -3424,78 +3260,6 @@
       }
     },
     {
-      "id": "district_0111",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 0.12,
-        "height": 0.012,
-        "depth": 2
-      },
-      "position": [
-        0,
-        0.119,
-        -16
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0112",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 0.12,
-        "height": 0.012,
-        "depth": 2
-      },
-      "position": [
-        0,
-        0.119,
-        -11
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0113",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 0.12,
-        "height": 0.012,
-        "depth": 2
-      },
-      "position": [
-        0,
-        0.119,
-        -6
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
       "id": "district_0114",
       "name": "Boulevard • stone verge",
       "bodyType": "static",
@@ -3547,78 +3311,6 @@
           12,
           1
         ]
-      }
-    },
-    {
-      "id": "district_0116",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 0.12,
-        "height": 0.012,
-        "depth": 2
-      },
-      "position": [
-        0,
-        0.119,
-        6
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0117",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 0.12,
-        "height": 0.012,
-        "depth": 2
-      },
-      "position": [
-        0,
-        0.119,
-        11
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
-      }
-    },
-    {
-      "id": "district_0118",
-      "name": "Boulevard • lane marker",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 0.12,
-        "height": 0.012,
-        "depth": 2
-      },
-      "position": [
-        0,
-        0.119,
-        16
-      ],
-      "material": {
-        "color": [
-          0.9019607843137255,
-          0.8235294117647058,
-          0.6039215686274509
-        ],
-        "roughness": 0.8
       }
     },
     {
@@ -213097,6 +212789,4669 @@
           0.6784313725490196
         ],
         "roughness": 0.65
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0000",
+      "name": "Crossroads roundabout • asphalt",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 17.5,
+        "height": 0.15
+      },
+      "position": [
+        0,
+        0.065,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "roughness": 0.8,
+        "map": "crossroads-asphalt",
+        "mapRepeat": [
+          7,
+          7,
+          1
+        ]
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0001",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        12.35,
+        0.143,
+        0.0
+      ],
+      "rotation": [
+        0,
+        1.570796,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0002",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        12.303005,
+        0.143,
+        1.076373
+      ],
+      "rotation": [
+        0,
+        1.48353,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0003",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        12.162376,
+        0.143,
+        2.144555
+      ],
+      "rotation": [
+        0,
+        1.396263,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0004",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        11.929184,
+        0.143,
+        3.196415
+      ],
+      "rotation": [
+        0,
+        1.308997,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0005",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        16.517332,
+        0.143,
+        4.425806
+      ],
+      "rotation": [
+        0,
+        1.308997,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0006",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        11.605204,
+        0.143,
+        4.223949
+      ],
+      "rotation": [
+        0,
+        1.22173,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0007",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        16.068744,
+        0.143,
+        5.848544
+      ],
+      "rotation": [
+        0,
+        1.22173,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0008",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        11.192901,
+        0.143,
+        5.219336
+      ],
+      "rotation": [
+        0,
+        1.134464,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0009",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        15.497863,
+        0.143,
+        7.226772
+      ],
+      "rotation": [
+        0,
+        1.134464,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0010",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        10.695414,
+        0.143,
+        6.175
+      ],
+      "rotation": [
+        0,
+        1.047198,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0011",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        14.809034,
+        0.143,
+        8.55
+      ],
+      "rotation": [
+        0,
+        1.047198,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0012",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        10.116528,
+        0.143,
+        7.083669
+      ],
+      "rotation": [
+        0,
+        0.959931,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0013",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        14.0075,
+        0.143,
+        9.808157
+      ],
+      "rotation": [
+        0,
+        0.959931,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0014",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        9.460649,
+        0.143,
+        7.938427
+      ],
+      "rotation": [
+        0,
+        0.872665,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0015",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        13.09936,
+        0.143,
+        10.991668
+      ],
+      "rotation": [
+        0,
+        0.872665,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0016",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        8.732769,
+        0.143,
+        8.732769
+      ],
+      "rotation": [
+        0,
+        0.785398,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0017",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        12.091526,
+        0.143,
+        12.091526
+      ],
+      "rotation": [
+        0,
+        0.785398,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0018",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        7.938427,
+        0.143,
+        9.460649
+      ],
+      "rotation": [
+        0,
+        0.698132,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0019",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        10.991668,
+        0.143,
+        13.09936
+      ],
+      "rotation": [
+        0,
+        0.698132,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0020",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        7.083669,
+        0.143,
+        10.116528
+      ],
+      "rotation": [
+        0,
+        0.610865,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0021",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        9.808157,
+        0.143,
+        14.0075
+      ],
+      "rotation": [
+        0,
+        0.610865,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0022",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        6.175,
+        0.143,
+        10.695414
+      ],
+      "rotation": [
+        0,
+        0.523599,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0023",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        8.55,
+        0.143,
+        14.809034
+      ],
+      "rotation": [
+        0,
+        0.523599,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0024",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        5.219336,
+        0.143,
+        11.192901
+      ],
+      "rotation": [
+        0,
+        0.436332,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0025",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        7.226772,
+        0.143,
+        15.497863
+      ],
+      "rotation": [
+        0,
+        0.436332,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0026",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        4.223949,
+        0.143,
+        11.605204
+      ],
+      "rotation": [
+        0,
+        0.349066,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0027",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        5.848544,
+        0.143,
+        16.068744
+      ],
+      "rotation": [
+        0,
+        0.349066,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0028",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        3.196415,
+        0.143,
+        11.929184
+      ],
+      "rotation": [
+        0,
+        0.261799,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0029",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        4.425806,
+        0.143,
+        16.517332
+      ],
+      "rotation": [
+        0,
+        0.261799,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0030",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        2.144555,
+        0.143,
+        12.162376
+      ],
+      "rotation": [
+        0,
+        0.174533,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0031",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        1.076373,
+        0.143,
+        12.303005
+      ],
+      "rotation": [
+        0,
+        0.087266,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0032",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        0.0,
+        0.143,
+        12.35
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0033",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -1.076373,
+        0.143,
+        12.303005
+      ],
+      "rotation": [
+        0,
+        -0.087266,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0034",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -2.144555,
+        0.143,
+        12.162376
+      ],
+      "rotation": [
+        0,
+        -0.174533,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0035",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -3.196415,
+        0.143,
+        11.929184
+      ],
+      "rotation": [
+        0,
+        -0.261799,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0036",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -4.425806,
+        0.143,
+        16.517332
+      ],
+      "rotation": [
+        0,
+        -0.261799,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0037",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -4.223949,
+        0.143,
+        11.605204
+      ],
+      "rotation": [
+        0,
+        -0.349066,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0038",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -5.848544,
+        0.143,
+        16.068744
+      ],
+      "rotation": [
+        0,
+        -0.349066,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0039",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -5.219336,
+        0.143,
+        11.192901
+      ],
+      "rotation": [
+        0,
+        -0.436332,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0040",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -7.226772,
+        0.143,
+        15.497863
+      ],
+      "rotation": [
+        0,
+        -0.436332,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0041",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -6.175,
+        0.143,
+        10.695414
+      ],
+      "rotation": [
+        0,
+        -0.523599,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0042",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -8.55,
+        0.143,
+        14.809034
+      ],
+      "rotation": [
+        0,
+        -0.523599,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0043",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -7.083669,
+        0.143,
+        10.116528
+      ],
+      "rotation": [
+        0,
+        -0.610865,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0044",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -9.808157,
+        0.143,
+        14.0075
+      ],
+      "rotation": [
+        0,
+        -0.610865,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0045",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -7.938427,
+        0.143,
+        9.460649
+      ],
+      "rotation": [
+        0,
+        -0.698132,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0046",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -10.991668,
+        0.143,
+        13.09936
+      ],
+      "rotation": [
+        0,
+        -0.698132,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0047",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -8.732769,
+        0.143,
+        8.732769
+      ],
+      "rotation": [
+        0,
+        -0.785398,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0048",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -12.091526,
+        0.143,
+        12.091526
+      ],
+      "rotation": [
+        0,
+        -0.785398,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0049",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -9.460649,
+        0.143,
+        7.938427
+      ],
+      "rotation": [
+        0,
+        -0.872665,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0050",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -13.09936,
+        0.143,
+        10.991668
+      ],
+      "rotation": [
+        0,
+        -0.872665,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0051",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -10.116528,
+        0.143,
+        7.083669
+      ],
+      "rotation": [
+        0,
+        -0.959931,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0052",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -14.0075,
+        0.143,
+        9.808157
+      ],
+      "rotation": [
+        0,
+        -0.959931,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0053",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -10.695414,
+        0.143,
+        6.175
+      ],
+      "rotation": [
+        0,
+        -1.047198,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0054",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -14.809034,
+        0.143,
+        8.55
+      ],
+      "rotation": [
+        0,
+        -1.047198,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0055",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -11.192901,
+        0.143,
+        5.219336
+      ],
+      "rotation": [
+        0,
+        -1.134464,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0056",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -15.497863,
+        0.143,
+        7.226772
+      ],
+      "rotation": [
+        0,
+        -1.134464,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0057",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -11.605204,
+        0.143,
+        4.223949
+      ],
+      "rotation": [
+        0,
+        -1.22173,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0058",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -16.068744,
+        0.143,
+        5.848544
+      ],
+      "rotation": [
+        0,
+        -1.22173,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0059",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -11.929184,
+        0.143,
+        3.196415
+      ],
+      "rotation": [
+        0,
+        -1.308997,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0060",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -16.517332,
+        0.143,
+        4.425806
+      ],
+      "rotation": [
+        0,
+        -1.308997,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0061",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -12.162376,
+        0.143,
+        2.144555
+      ],
+      "rotation": [
+        0,
+        -1.396263,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0062",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -12.303005,
+        0.143,
+        1.076373
+      ],
+      "rotation": [
+        0,
+        -1.48353,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0063",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -12.35,
+        0.143,
+        0.0
+      ],
+      "rotation": [
+        0,
+        -1.570796,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0064",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -12.303005,
+        0.143,
+        -1.076373
+      ],
+      "rotation": [
+        0,
+        -1.658063,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0065",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -12.162376,
+        0.143,
+        -2.144555
+      ],
+      "rotation": [
+        0,
+        -1.745329,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0066",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -11.929184,
+        0.143,
+        -3.196415
+      ],
+      "rotation": [
+        0,
+        -1.832596,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0067",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -16.517332,
+        0.143,
+        -4.425806
+      ],
+      "rotation": [
+        0,
+        -1.832596,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0068",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -11.605204,
+        0.143,
+        -4.223949
+      ],
+      "rotation": [
+        0,
+        -1.919862,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0069",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -16.068744,
+        0.143,
+        -5.848544
+      ],
+      "rotation": [
+        0,
+        -1.919862,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0070",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -11.192901,
+        0.143,
+        -5.219336
+      ],
+      "rotation": [
+        0,
+        -2.007129,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0071",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -15.497863,
+        0.143,
+        -7.226772
+      ],
+      "rotation": [
+        0,
+        -2.007129,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0072",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -10.695414,
+        0.143,
+        -6.175
+      ],
+      "rotation": [
+        0,
+        -2.094395,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0073",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -14.809034,
+        0.143,
+        -8.55
+      ],
+      "rotation": [
+        0,
+        -2.094395,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0074",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -10.116528,
+        0.143,
+        -7.083669
+      ],
+      "rotation": [
+        0,
+        -2.181662,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0075",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -14.0075,
+        0.143,
+        -9.808157
+      ],
+      "rotation": [
+        0,
+        -2.181662,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0076",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -9.460649,
+        0.143,
+        -7.938427
+      ],
+      "rotation": [
+        0,
+        -2.268928,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0077",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -13.09936,
+        0.143,
+        -10.991668
+      ],
+      "rotation": [
+        0,
+        -2.268928,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0078",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -8.732769,
+        0.143,
+        -8.732769
+      ],
+      "rotation": [
+        0,
+        -2.356194,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0079",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -12.091526,
+        0.143,
+        -12.091526
+      ],
+      "rotation": [
+        0,
+        -2.356194,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0080",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -7.938427,
+        0.143,
+        -9.460649
+      ],
+      "rotation": [
+        0,
+        -2.443461,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0081",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -10.991668,
+        0.143,
+        -13.09936
+      ],
+      "rotation": [
+        0,
+        -2.443461,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0082",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -7.083669,
+        0.143,
+        -10.116528
+      ],
+      "rotation": [
+        0,
+        -2.530727,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0083",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -9.808157,
+        0.143,
+        -14.0075
+      ],
+      "rotation": [
+        0,
+        -2.530727,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0084",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -6.175,
+        0.143,
+        -10.695414
+      ],
+      "rotation": [
+        0,
+        -2.617994,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0085",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -8.55,
+        0.143,
+        -14.809034
+      ],
+      "rotation": [
+        0,
+        -2.617994,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0086",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -5.219336,
+        0.143,
+        -11.192901
+      ],
+      "rotation": [
+        0,
+        -2.70526,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0087",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -7.226772,
+        0.143,
+        -15.497863
+      ],
+      "rotation": [
+        0,
+        -2.70526,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0088",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -4.223949,
+        0.143,
+        -11.605204
+      ],
+      "rotation": [
+        0,
+        -2.792527,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0089",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -5.848544,
+        0.143,
+        -16.068744
+      ],
+      "rotation": [
+        0,
+        -2.792527,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0090",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -3.196415,
+        0.143,
+        -11.929184
+      ],
+      "rotation": [
+        0,
+        -2.879793,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0091",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -4.425806,
+        0.143,
+        -16.517332
+      ],
+      "rotation": [
+        0,
+        -2.879793,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0092",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -2.144555,
+        0.143,
+        -12.162376
+      ],
+      "rotation": [
+        0,
+        -2.96706,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0093",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -1.076373,
+        0.143,
+        -12.303005
+      ],
+      "rotation": [
+        0,
+        -3.054326,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0094",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        -0.0,
+        0.143,
+        -12.35
+      ],
+      "rotation": [
+        0,
+        -3.141593,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0095",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        1.076373,
+        0.143,
+        -12.303005
+      ],
+      "rotation": [
+        0,
+        -3.228859,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0096",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        2.144555,
+        0.143,
+        -12.162376
+      ],
+      "rotation": [
+        0,
+        -3.316126,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0097",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        3.196415,
+        0.143,
+        -11.929184
+      ],
+      "rotation": [
+        0,
+        -3.403392,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0098",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        4.425806,
+        0.143,
+        -16.517332
+      ],
+      "rotation": [
+        0,
+        -3.403392,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0099",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        4.223949,
+        0.143,
+        -11.605204
+      ],
+      "rotation": [
+        0,
+        -3.490659,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0100",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        5.848544,
+        0.143,
+        -16.068744
+      ],
+      "rotation": [
+        0,
+        -3.490659,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0101",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        5.219336,
+        0.143,
+        -11.192901
+      ],
+      "rotation": [
+        0,
+        -3.577925,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0102",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        7.226772,
+        0.143,
+        -15.497863
+      ],
+      "rotation": [
+        0,
+        -3.577925,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0103",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        6.175,
+        0.143,
+        -10.695414
+      ],
+      "rotation": [
+        0,
+        -3.665191,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0104",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        8.55,
+        0.143,
+        -14.809034
+      ],
+      "rotation": [
+        0,
+        -3.665191,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0105",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        7.083669,
+        0.143,
+        -10.116528
+      ],
+      "rotation": [
+        0,
+        -3.752458,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0106",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        9.808157,
+        0.143,
+        -14.0075
+      ],
+      "rotation": [
+        0,
+        -3.752458,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0107",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        7.938427,
+        0.143,
+        -9.460649
+      ],
+      "rotation": [
+        0,
+        -3.839724,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0108",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        10.991668,
+        0.143,
+        -13.09936
+      ],
+      "rotation": [
+        0,
+        -3.839724,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0109",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        8.732769,
+        0.143,
+        -8.732769
+      ],
+      "rotation": [
+        0,
+        -3.926991,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0110",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        12.091526,
+        0.143,
+        -12.091526
+      ],
+      "rotation": [
+        0,
+        -3.926991,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0111",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        9.460649,
+        0.143,
+        -7.938427
+      ],
+      "rotation": [
+        0,
+        -4.014257,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0112",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        13.09936,
+        0.143,
+        -10.991668
+      ],
+      "rotation": [
+        0,
+        -4.014257,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0113",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        10.116528,
+        0.143,
+        -7.083669
+      ],
+      "rotation": [
+        0,
+        -4.101524,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0114",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        14.0075,
+        0.143,
+        -9.808157
+      ],
+      "rotation": [
+        0,
+        -4.101524,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0115",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        10.695414,
+        0.143,
+        -6.175
+      ],
+      "rotation": [
+        0,
+        -4.18879,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0116",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        14.809034,
+        0.143,
+        -8.55
+      ],
+      "rotation": [
+        0,
+        -4.18879,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0117",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        11.192901,
+        0.143,
+        -5.219336
+      ],
+      "rotation": [
+        0,
+        -4.276057,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0118",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        15.497863,
+        0.143,
+        -7.226772
+      ],
+      "rotation": [
+        0,
+        -4.276057,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0119",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        11.605204,
+        0.143,
+        -4.223949
+      ],
+      "rotation": [
+        0,
+        -4.363323,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0120",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        16.068744,
+        0.143,
+        -5.848544
+      ],
+      "rotation": [
+        0,
+        -4.363323,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0121",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        11.929184,
+        0.143,
+        -3.196415
+      ],
+      "rotation": [
+        0,
+        -4.45059,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0122",
+      "name": "Crossroads roundabout • outer edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.43,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        16.517332,
+        0.143,
+        -4.425806
+      ],
+      "rotation": [
+        0,
+        -4.45059,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0123",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        12.162376,
+        0.143,
+        -2.144555
+      ],
+      "rotation": [
+        0,
+        -4.537856,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0124",
+      "name": "Crossroads roundabout • inner edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.04,
+        "height": 0.006,
+        "depth": 0.09
+      },
+      "position": [
+        12.303005,
+        0.143,
+        -1.076373
+      ],
+      "rotation": [
+        0,
+        -4.625123,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0125",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        17.1,
+        0.143,
+        -0.45
+      ],
+      "rotation": [
+        0,
+        1.570796,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0126",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        17.1,
+        0.143,
+        -1.35
+      ],
+      "rotation": [
+        0,
+        1.570796,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0127",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        17.1,
+        0.143,
+        -2.25
+      ],
+      "rotation": [
+        0,
+        1.570796,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0128",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        0.45,
+        0.143,
+        17.1
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0129",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        1.35,
+        0.143,
+        17.1
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0130",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        2.25,
+        0.143,
+        17.1
+      ],
+      "rotation": [
+        0,
+        0.0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0131",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        -17.1,
+        0.143,
+        0.45
+      ],
+      "rotation": [
+        0,
+        -1.570796,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0132",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        -17.1,
+        0.143,
+        1.35
+      ],
+      "rotation": [
+        0,
+        -1.570796,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0133",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        -17.1,
+        0.143,
+        2.25
+      ],
+      "rotation": [
+        0,
+        -1.570796,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0134",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        -0.45,
+        0.143,
+        -17.1
+      ],
+      "rotation": [
+        0,
+        -3.141593,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0135",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        -1.35,
+        0.143,
+        -17.1
+      ],
+      "rotation": [
+        0,
+        -3.141593,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "crossroads_roundabout_0136",
+      "name": "Crossroads roundabout • give-way marking",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.52,
+        "height": 0.006,
+        "depth": 0.14
+      },
+      "position": [
+        -2.25,
+        0.143,
+        -17.1
+      ],
+      "rotation": [
+        0,
+        -3.141593,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9019607843137255,
+          0.8235294117647058,
+          0.6039215686274509
+        ],
+        "roughness": 0.8
       }
     }
   ],
