@@ -309,8 +309,22 @@ export class PhysicsWorld {
         const body = this.bodyMap.get(id)
         if (!body || body.isSleeping() || this.culledForDistance.has(id)) continue
         const { throttle = 0, steering = 0, power = 0 } = vehicle.control ?? {}
+        const tireGrip = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'grip')
+        const carFriction = Math.max(0, this.colliderMap.get(id)?.friction() ?? 0.5)
+        const gravity = Math.hypot(this.world.gravity.x, this.world.gravity.y, this.world.gravity.z)
         for (let i = 0; i < 4; i++) {
-          vehicle.controller.setWheelEngineForce(i, -throttle * power / 4)
+          // Ray-cast tires do not automatically inherit collider friction.
+          // Normalize the geometric mean so two default (0.5) surfaces retain
+          // the configured tire grip. Contacts come from the previous update.
+          const groundFriction = Math.max(0, vehicle.controller.wheelGroundObject(i)?.friction() ?? 0.5)
+          const grip = tireGrip * Math.sqrt(carFriction * groundFriction) / 0.5
+          vehicle.controller.setWheelFrictionSlip(i, grip)
+          vehicle.controller.setWheelSideFrictionStiffness(i, grip > 0 ? 1 : 0)
+          // Rapier can apply straight-line engine force even at zero slip
+          // friction. Bound it by the approximate per-wheel traction load.
+          const maxForce = body.mass() * gravity * grip / 4
+          const requestedForce = -throttle * power / 4
+          vehicle.controller.setWheelEngineForce(i, Math.max(-maxForce, Math.min(maxForce, requestedForce)))
           vehicle.controller.setWheelSteering(i, i < 2 ? steering * 0.5 : 0)
         }
         vehicle.controller.updateVehicle(dt, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS)

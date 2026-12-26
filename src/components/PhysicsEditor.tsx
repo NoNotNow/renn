@@ -172,7 +172,7 @@ export default function PhysicsEditor({
       <NumberInput onBeforeCommit={pushUndo}
         id={`${entityId}-friction`}
         label="Friction"
-        labelTitle="Contact friction coefficient. Higher values make surfaces grip more and slide less."
+        labelTitle="Contact friction coefficient. Ray-cast vehicle traction also uses the car and surface friction values."
         value={friction}
         onChange={onFrictionChange}
         min={0}
