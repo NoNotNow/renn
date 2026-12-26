@@ -216,17 +216,17 @@ for(const s of [-1,1]){
 // Procedural walking pose parameters travel with the model's pivot nodes.
 function motion(name,axis,amplitude,phase,offset=0,idleAmplitude=0,idleHz=0){
   const node=segments.find(s=>s.node.name===name).node
-  node.userData.rennMotion={axis,amplitude,phase,cyclesPerMeter:.4,offset,idleAmplitude,idleHz}
+  node.userData.rennMotion={axis,amplitude,phase,cyclesPerMeter:.18,offset,idleAmplitude,idleHz}
 }
 for(const side of ['L','R']){
   const phase=side==='L'?0:Math.PI
-  motion(side+'_Hip',[1,0,0],.32,phase)
-  motion(side+'_Knee',[1,0,0],.20,phase-Math.PI/2,.20)
-  motion(side+'_Ankle',[1,0,0],.15,phase+Math.PI/2,-.08)
+  motion(side+'_Hip',[1,0,0],.45,phase)
+  motion(side+'_Knee',[1,0,0],.23,phase-Math.PI/2,.23)
+  motion(side+'_Ankle',[1,0,0],.18,phase+Math.PI/2,-.08)
   motion(side+'_Shoulder',[1,0,0],.22,phase+Math.PI)
   motion(side+'_Elbow',[1,0,0],.08,phase+Math.PI,-.10,.025,.5)
 }
-motion('Waist',[0,1,0],.07,0,0,.025,.35)
+motion('Waist',[0,0,1],.045,0,0,.01,.35)
 motion('Head',[0,1,0],.04,Math.PI,0,.035,.25)
 
 const scene=new T.Scene()
