@@ -130226,38 +130226,6 @@
       ]
     },
     {
-      "id": "village_expansion_02037",
-      "name": "Country • tree 3D tree",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 0.48,
-        "height": 1.8,
-        "depth": 0.48
-      },
-      "position": [
-        167.020784,
-        0.897655,
-        257.941813
-      ],
-      "rotation": [
-        0,
-        3.380763,
-        0
-      ],
-      "model": "forest-fir",
-      "modelPosition": [
-        0,
-        1.4499999999999997,
-        0
-      ],
-      "modelScale": [
-        3.9762,
-        4.3953,
-        4.6963
-      ]
-    },
-    {
       "id": "village_expansion_02039",
       "name": "Country • tree 3D tree",
       "bodyType": "static",
