@@ -190,6 +190,12 @@ export interface TransformInput {
   /** Id of the owning entity. */
   entityId: string
 
+  /** True while this entity is the active play avatar. */
+  isControlled?: boolean
+
+  /** Optional world-space visual aim published by a transformer for a named model pivot. */
+  modelLookAt?: { nodeName: string; position: Vec3 }
+
   /**
    * Optional movement intent from target sources (waypoints, AI, etc.).
    * Last writer wins if multiple transformers mutate it in one frame.

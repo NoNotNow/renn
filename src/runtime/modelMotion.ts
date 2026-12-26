@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { TransformInput } from '@/types/transformer'
 
 interface MotionNode {
   node: THREE.Object3D
@@ -49,6 +50,14 @@ export class ModelMotion {
   private readonly worldScale = new THREE.Vector3()
   private coordinateSpace: THREE.Object3D | null = null
   private readonly previousPosition = new THREE.Vector3()
+  private readonly lookPosition = new THREE.Vector3()
+  private readonly lookDirection = new THREE.Vector3()
+  private readonly inverseRest = new THREE.Quaternion()
+  private readonly lookEuler = new THREE.Euler(0, 0, 0, 'YXZ')
+  private lookNode: MotionNode | undefined
+  private looking = false
+  private lookYaw = 0
+  private lookPitch = 0
   private distance = 0
   private elapsed = 0
   private movement = 0
@@ -64,6 +73,18 @@ export class ModelMotion {
 
   get enabled(): boolean {
     return this.nodes.length > 0
+  }
+
+  /** Aim a motion pivot at a world position, or smoothly return it to its gait pose. */
+  setLookAt(target: TransformInput['modelLookAt']): void {
+    this.looking = !!target
+    if (!target) return
+    this.lookNode = this.nodes.find(({ node }) => node.name === target.nodeName)
+    if (!this.lookNode) {
+      this.looking = false
+      return
+    }
+    this.lookPosition.set(...target.position)
   }
 
   /** Advance the visual pose using horizontal world displacement from one physics step. */
@@ -84,6 +105,25 @@ export class ModelMotion {
         (1 - this.movement) * motion.idleAmplitude * Math.sin(idlePhase)
       this.rotation.setFromAxisAngle(motion.axis, angle)
       motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
+    }
+    if (this.lookNode) {
+      const { node, rest } = this.lookNode
+      let yaw = 0
+      let pitch = 0
+      if (this.looking && node.parent) {
+        this.lookDirection.copy(this.lookPosition)
+        node.parent.worldToLocal(this.lookDirection)
+        this.lookDirection.sub(node.position).applyQuaternion(this.inverseRest.copy(rest).invert())
+        yaw = THREE.MathUtils.clamp(Math.atan2(this.lookDirection.x, this.lookDirection.z), -1.15, 1.15)
+        pitch = THREE.MathUtils.clamp(-Math.atan2(this.lookDirection.y, Math.hypot(this.lookDirection.x, this.lookDirection.z)), -0.6, 0.6)
+      }
+      const blend = 1 - Math.exp(-7 * dt)
+      this.lookYaw = THREE.MathUtils.lerp(this.lookYaw, yaw, blend)
+      this.lookPitch = THREE.MathUtils.lerp(this.lookPitch, pitch, blend)
+      this.lookEuler.set(this.lookPitch, this.lookYaw, 0, 'YXZ')
+      this.rotation.setFromEuler(this.lookEuler)
+      node.quaternion.multiply(this.rotation)
+      if (!this.looking && Math.abs(this.lookYaw) + Math.abs(this.lookPitch) < 0.001) this.lookNode = undefined
     }
   }
 }
