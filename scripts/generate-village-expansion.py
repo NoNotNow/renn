@@ -133,6 +133,8 @@ for number, (a, b, gate_a, gate_b) in enumerate(links):
         for u, v in zip(pts, pts[1:]):
             road_segment(u, v, f"Country road {number+1}")
         if leg < len(lengths)-1:
+            # Bends are not built here: scripts/unify-street-network.py reads these
+            # slabs back as a centreline and lays tangent arcs through street_standard.
             x, z, y = pts[-1]
             cylinder("Road bend shoulder", (x, y-1.6, z), 8, 3, "76694e")
             cylinder("Road bend paving", (x, y-0.045, z), 5.65, 0.12, "514c47")

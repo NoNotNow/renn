@@ -321,6 +321,8 @@ def connect(source, target):
                                            pz-side*math.sin(yaw)*5.2),
                     (0.18, 0.03, span-0.15), cyan, rot)
         if leg < 2:
+            # Bends are not built here: scripts/unify-street-network.py reads these
+            # slabs back as a centreline and lays tangent arcs through street_standard.
             x, z, y = points[-1]
             cyl("Road bend shoulder", (x, y-1.6, z), 8, 3, basalt)
             cyl("Road bend paving", (x, y-0.05, z), 5.65, 0.12, black)
