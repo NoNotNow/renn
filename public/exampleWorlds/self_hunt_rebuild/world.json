@@ -644,10 +644,12 @@
         "roughness": 1,
         "map": "caner-ercan-highresscreenshot00014-kopya",
         "mapRepeat": [
-          1000,
-          1000,
+          1600,
+          2844,
           1
-        ]
+        ],
+        "mapWrapS": "mirroredRepeat",
+        "mapWrapT": "mirroredRepeat"
       },
       "locked": false,
       "rotation": [
