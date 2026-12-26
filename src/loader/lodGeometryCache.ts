@@ -90,7 +90,7 @@ export const DEFAULT_LOD_MAX_ERROR = 0.02
 export interface LodGeometryOptions {
   /** meshoptimizer error budget relative to mesh extent. Default {@link DEFAULT_LOD_MAX_ERROR}. */
   maxError?: number
-  /** Backend; `'meshoptimizer'` (default) or the slower `'simplifyModifier'` fallback. */
+  /** Backend; `'meshoptimizer'` (default, flag/error tuned) or the count-driven, UV-weighted `'simplifyModifier'` variant. */
   algorithm?: 'meshoptimizer' | 'simplifyModifier'
   /**
    * Reject results that remove fewer triangles than this fraction (`0..1`).

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three-stdlib'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Shape, Vec3, Rotation, MaterialRef, TrimeshSimplificationConfig } from '@/types/world'
 import type { DisposableAssetResolver } from './assetResolverImpl'
 import { PLANE_GEOMETRY_MAX_EDGE } from './planeGeometryConstants'

@@ -125,8 +125,8 @@ type MultiDragState = {
 
 /**
  * Installs TransformControls (translate / rotate / scale) and click-to-select on the canvas.
- * Selection listener is registered after TransformControls.connect() so pointerdown on handles
- * sets dragging before selection runs.
+ * Selection listener is registered after the TransformControls connect() re-registration so
+ * pointerdown on handles sets dragging before selection runs.
  */
 export function installBuilderPickAndGizmo(
   p: InstallBuilderPickAndGizmoParams
@@ -429,7 +429,10 @@ export function installBuilderPickAndGizmo(
   controls.addEventListener('mouseDown', onMouseDown)
   controls.addEventListener('mouseUp', onMouseUp)
 
-  controls.connect()
+  // Re-registers the gizmo's canvas listeners last so they run before the selection listener added
+  // below. Since three r175 `Controls.connect()` takes the DOM element (it disconnects the previous
+  // one internally), which reproduces the r170 `connect()` re-registration order.
+  controls.connect(p.domElement)
 
   const onSelectPointerDown = (e: PointerEvent): void => {
     if (e.button === 1) return

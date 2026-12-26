@@ -486,7 +486,7 @@ export interface AssetRef {
   type?: 'texture' | 'model' | 'cubeTexture' | 'audio' | 'video'
 }
 
-/** Mesh decimation backend; `meshoptimizer` is higher quality, `simplifyModifier` is the legacy Three.js path. */
+/** Mesh decimation backend; `meshoptimizer` tunes flags/error, `simplifyModifier` is the count-driven, UV-weighted variant (both meshoptimizer based since three r188). */
 export type SimplificationAlgorithm = 'meshoptimizer' | 'simplifyModifier'
 
 export interface TrimeshSimplificationConfig {

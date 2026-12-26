@@ -1,5 +1,3 @@
-import * as THREE from 'three'
-import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import type { ExtractedGeometry } from './geometryExtractor'
 import type { TrimeshSimplificationConfig } from '@/types/world'
@@ -177,111 +175,101 @@ function simplifyWithMeshoptimizer(geometry: ExtractedGeometry, config: TrimeshS
   }
 }
 
-function simplifyWithThreeModifier(geometry: ExtractedGeometry, config: TrimeshSimplificationConfig): SimplificationResult {
-  const bufferGeometry = new THREE.BufferGeometry()
-  bufferGeometry.setAttribute('position', new THREE.BufferAttribute(geometry.vertices, 3))
-  bufferGeometry.setIndex(new THREE.BufferAttribute(geometry.indices, 1))
-  const nPos = geometry.vertices.length / 3
-  if (geometry.uvs && geometry.uvs.length === nPos * 2) {
-    bufferGeometry.setAttribute('uv', new THREE.BufferAttribute(geometry.uvs, 2))
-  }
-  if (geometry.colors && geometry.colors.length === nPos * 3) {
-    bufferGeometry.setAttribute('color', new THREE.BufferAttribute(geometry.colors, 3))
-  }
-
+/**
+ * `simplifyModifier` backend.
+ *
+ * three r186 rewrote `SimplifyModifier` on top of meshoptimizer and made `modify()` async, so the
+ * addon can no longer be called from Renn's synchronous geometry paths (`createColliderDesc` runs
+ * during the synchronous Rapier world build). This mirrors the r188 implementation with the local
+ * meshoptimizer build instead: attribute-weighted error (UVs, so collapses that distort texture
+ * seams are penalised), count-driven target, compacted result. Requires
+ * `ensureMeshoptSimplifierReady()` beforehand, like the default path.
+ */
+function simplifyWithAttributeAwareMeshopt(
+  geometry: ExtractedGeometry,
+  config: TrimeshSimplificationConfig,
+): SimplificationResult {
   const originalTriangleCount = geometry.indices.length / 3
   const originalVertexCount = geometry.vertices.length / 3
   let targetTriangleCount = computeTargetTriangleCount(originalTriangleCount, config)
   targetTriangleCount = Math.max(500, targetTriangleCount)
 
+  const unchanged: SimplificationResult = {
+    vertices: geometry.vertices,
+    indices: geometry.indices,
+    uvs: geometry.uvs,
+    colors: geometry.colors,
+    originalTriangleCount,
+    simplifiedTriangleCount: originalTriangleCount,
+    reductionPercentage: 0,
+  }
+
   if (originalTriangleCount <= targetTriangleCount) {
-    return {
-      vertices: geometry.vertices,
-      indices: geometry.indices,
-      uvs: geometry.uvs,
-      colors: geometry.colors,
-      originalTriangleCount,
-      simplifiedTriangleCount: originalTriangleCount,
-      reductionPercentage: 0,
-    }
+    return unchanged
+  }
+
+  if (!MeshoptSimplifier.supported) {
+    console.warn('[meshSimplifier] MeshoptSimplifier not supported, keeping original geometry')
+    return unchanged
   }
 
   const targetVertexReduction = 1 - targetTriangleCount / originalTriangleCount
   const verticesToRemove = Math.floor(originalVertexCount * targetVertexReduction)
   const maxVerticesToRemove = Math.floor(originalVertexCount * 0.95)
   const safeVerticesToRemove = Math.min(verticesToRemove, maxVerticesToRemove)
+  // `count` is an approximate vertex count to remove, mapped to an index budget like three does.
+  const targetIndexCount = Math.max(3, Math.round(originalVertexCount - safeVerticesToRemove) * 3)
 
-  const modifier = new SimplifyModifier()
-  const simplifiedGeometry = modifier.modify(bufferGeometry, Math.max(1, safeVerticesToRemove))
+  const uvAttribute =
+    geometry.uvs && geometry.uvs.length === originalVertexCount * 2 ? geometry.uvs : undefined
 
-  const simplifiedVertices = simplifiedGeometry.getAttribute('position')
-  if (!simplifiedVertices || simplifiedVertices.count === 0) {
-    simplifiedGeometry.dispose()
-    return {
-      vertices: geometry.vertices,
-      indices: geometry.indices,
-      uvs: geometry.uvs,
-      colors: geometry.colors,
-      originalTriangleCount,
-      simplifiedTriangleCount: originalTriangleCount,
-      reductionPercentage: 0,
-    }
+  let simplifiedIndices: Uint32Array | null = null
+  try {
+    const inputIndices = new Uint32Array(geometry.indices)
+    const [indices] = uvAttribute
+      ? MeshoptSimplifier.simplifyWithAttributes(
+          inputIndices,
+          geometry.vertices,
+          3,
+          uvAttribute,
+          2,
+          [0.5, 0.5],
+          null,
+          targetIndexCount,
+          1,
+        )
+      : MeshoptSimplifier.simplify(inputIndices, geometry.vertices, 3, targetIndexCount, 1)
+    simplifiedIndices = indices
+  } catch (e) {
+    console.error('[meshSimplifier] simplifyModifier backend failed, keeping original geometry:', e)
+    return unchanged
   }
 
-  const simplifiedVerticesArray = simplifiedVertices.array as Float32Array
-  const simplifiedVertexCount = simplifiedVertices.count
-  const simplifiedIndices = new Uint32Array(simplifiedVertexCount)
-  for (let i = 0; i < simplifiedVertexCount; i++) {
-    simplifiedIndices[i] = i
+  const simplifiedTriangleCount = simplifiedIndices ? simplifiedIndices.length / 3 : 0
+  if (!simplifiedIndices || simplifiedTriangleCount < 1 || simplifiedTriangleCount >= originalTriangleCount) {
+    return unchanged
   }
 
-  const simplifiedTriangleCount = simplifiedVertexCount / 3
+  const compacted = compactIndexedMesh(
+    geometry.vertices,
+    simplifiedIndices,
+    geometry.uvs,
+    geometry.colors,
+  )
+  const compactedTriangleCount = compacted.indices.length / 3
 
-  if (simplifiedTriangleCount < 500) {
-    simplifiedGeometry.dispose()
-    return {
-      vertices: geometry.vertices,
-      indices: geometry.indices,
-      uvs: geometry.uvs,
-      colors: geometry.colors,
-      originalTriangleCount,
-      simplifiedTriangleCount: originalTriangleCount,
-      reductionPercentage: 0,
-    }
+  if (compactedTriangleCount < 500) {
+    return unchanged
   }
-
-  const uvAttr = simplifiedGeometry.getAttribute('uv')
-  let outUvs: Float32Array | undefined
-  if (uvAttr && uvAttr.count === simplifiedVertexCount) {
-    outUvs = new Float32Array(simplifiedVertexCount * 2)
-    for (let i = 0; i < simplifiedVertexCount; i++) {
-      outUvs[i * 2] = uvAttr.getX(i)
-      outUvs[i * 2 + 1] = uvAttr.getY(i)
-    }
-  }
-
-  const colorAttr = simplifiedGeometry.getAttribute('color')
-  let outColors: Float32Array | undefined
-  if (colorAttr && colorAttr.count === simplifiedVertexCount) {
-    outColors = new Float32Array(simplifiedVertexCount * 3)
-    for (let i = 0; i < simplifiedVertexCount; i++) {
-      outColors[i * 3] = colorAttr.getX(i)
-      outColors[i * 3 + 1] = colorAttr.getY(i)
-      outColors[i * 3 + 2] = colorAttr.getZ(i)
-    }
-  }
-
-  const reductionPercentage = ((originalTriangleCount - simplifiedTriangleCount) / originalTriangleCount) * 100
-  simplifiedGeometry.dispose()
 
   return {
-    vertices: simplifiedVerticesArray,
-    indices: simplifiedIndices,
-    uvs: outUvs,
-    colors: outColors,
+    vertices: compacted.vertices,
+    indices: compacted.indices,
+    uvs: compacted.uvs,
+    colors: compacted.colors,
     originalTriangleCount,
-    simplifiedTriangleCount,
-    reductionPercentage,
+    simplifiedTriangleCount: compactedTriangleCount,
+    reductionPercentage: ((originalTriangleCount - compactedTriangleCount) / originalTriangleCount) * 100,
   }
 }
 
@@ -291,17 +279,17 @@ function simplifyWithThreeModifier(geometry: ExtractedGeometry, config: TrimeshS
 export function simplifyGeometry(geometry: ExtractedGeometry, config: TrimeshSimplificationConfig): SimplificationResult {
   const algo = config.algorithm ?? 'meshoptimizer'
   if (algo === 'simplifyModifier') {
-    return simplifyWithThreeModifier(geometry, config)
+    return simplifyWithAttributeAwareMeshopt(geometry, config)
   }
   if (!MeshoptSimplifier.supported) {
-    console.warn('[meshSimplifier] MeshoptSimplifier not supported, falling back to SimplifyModifier')
-    return simplifyWithThreeModifier(geometry, config)
+    console.warn('[meshSimplifier] MeshoptSimplifier not supported, using the simplifyModifier backend')
+    return simplifyWithAttributeAwareMeshopt(geometry, config)
   }
   try {
     return simplifyWithMeshoptimizer(geometry, config)
   } catch (e) {
     console.error('[meshSimplifier] meshoptimizer simplify failed, falling back:', e)
-    return simplifyWithThreeModifier(geometry, config)
+    return simplifyWithAttributeAwareMeshopt(geometry, config)
   }
 }
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three-stdlib'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { convertZUpToYUpIfNeeded } from '@/utils/normalizeModelToUnitCube'
 import { resolvedLogarithmicDepthBuffer } from '@/types/world'
 import { disposeObject, frameCamera } from '@/utils/modelPreviewFraming'

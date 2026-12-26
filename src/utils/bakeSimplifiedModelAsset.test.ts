@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, beforeAll } from 'vitest'
 import * as THREE from 'three'
-import { GLTFLoader } from 'three-stdlib'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { RennWorld } from '@/types/world'
 import { countTrianglesInObject3D } from '@/utils/geometryExtractor'

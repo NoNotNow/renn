@@ -250,7 +250,10 @@ export function executeSceneRuntimeLoadPath(
   rend.setSize(w, h)
   rend.setPixelRatio(resolvedPixelRatio(config.world.world))
   rend.shadowMap.enabled = config.shadowsEnabled
-  rend.shadowMap.type = THREE.PCFSoftShadowMap
+  // r182+ deprecated PCFSoftShadowMap for WebGLRenderer and r188 removed it: it now warns and
+  // resolves to PCFShadowMap, which uses the soft PCF path itself. Setting PCFShadowMap keeps the
+  // resolved behaviour and avoids the warning.
+  rend.shadowMap.type = THREE.PCFShadowMap
   // Touch-action is not inherited: the canvas itself must disable browser take-over, or iOS
   // fires pointercancel on the first move and the camera gesture recognizer never sees it.
   rend.domElement.style.touchAction = 'none'

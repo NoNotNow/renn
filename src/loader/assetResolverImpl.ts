@@ -1,6 +1,6 @@
 import { decodeMaterialImageBitmap } from './decodeMaterialImageBitmap'
 import * as THREE from 'three'
-import type { GLTFLoader } from 'three-stdlib'
+import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { GLTF } from './assetResolver'
 
 export interface AssetResolverOptions {

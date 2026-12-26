@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three-stdlib'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import type { Entity, RennWorld, TrimeshSimplificationConfig } from '@/types/world'
 import { applyTrimeshVisualSimplification } from '@/loader/createPrimitive'

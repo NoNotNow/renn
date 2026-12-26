@@ -33,6 +33,7 @@ Docs for LLM/code agents. Read `start-here.md` first, then only what the task re
 | **project-status**                     | What is built vs. what remains                                                                                 |
 | **example-worlds**                     | Example JSON configs and world structure                                                                       |
 | **performance-work**                   | Performance backlog (ordered work items, profiling notes)                                                      |
+| **r188-migration-notes**               | Three.js r170→r188 migration: versions, breaking changes touched, WebGPU-stage leftovers                        |
 | **codebase-cleanup-audit**             | Cleanup backlog + short phase log                                                                              |
 | **codebase-cleanup-history**           | Archive of verbose cleanup phases (read only if you need old detail)                                           |
 | **nomenclature**                       | Canonical names for all transformer/pipe concepts (stages, bindings, param scopes, merge rules)                |

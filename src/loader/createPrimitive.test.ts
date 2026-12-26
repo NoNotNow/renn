@@ -201,7 +201,8 @@ describe('primitive geometry keys match the constructors the loader runs', () =>
       cylinder: { radiusTop: 0.5, radiusBottom: 0.5, height: 2, radialSegments: CYLINDER_RADIAL_SEGMENTS },
       capsule: {
         radius: 0.5,
-        length: Math.max(0, 2 - 2 * 0.5),
+        // three r176 renamed the CapsuleGeometry `length` parameter to `height` (same value, same geometry).
+        height: Math.max(0, 2 - 2 * 0.5),
         capSegments: CAPSULE_CAP_SEGMENTS,
         radialSegments: CAPSULE_RADIAL_SEGMENTS,
       },
