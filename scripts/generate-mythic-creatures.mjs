@@ -1,6 +1,6 @@
 /** Stylized Y-up, +Z-forward creatures inspired by the world's creature illustrations. */
 import * as T from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { mkdir, writeFile } from 'node:fs/promises'
 
@@ -55,8 +55,11 @@ function sweep(k,points,radii,flatten=1,normal=V(0,0,1),steps=24,sides=10) {
 async function save(name) {
   const group=new T.Group()
   for(const [k,gs] of Object.entries(parts)) if(gs.length) {
-    const geo=mergeGeometries(gs,false)
+    let geo=mergeGeometries(gs,false)
     if(!geo) throw Error('Cannot merge '+k)
+    // The runtime recomputes normals after normalizing. Indexed vertices
+    // preserve smooth botanical surfaces through that operation.
+    if(name==='alien-vine-emissary') geo=mergeVertices(geo,1e-5)
     const mesh=new T.Mesh(geo,mats[k]);mesh.name=k;group.add(mesh)
   }
   group.name=name
@@ -294,67 +297,187 @@ for(const s of [-1,1]){
 seam([V(-.35,3.91,.27),V(-.15,3.94,.37),V(.03,3.86,.42),V(.08,3.53,.38)],.028)
 await save('alien-stone-golem')
 
-// Vine emissary: intertwined stems, leaf armor and a luminous flower crown.
+// Vine emissary: a slender botanical figure with a pale, tapered mask,
+// intertwined tendrils, folded leaf layers and five-petal violet blooms.
 start({
-  stem:material(0x326b3c,.08,.67),leaf:material(0x54a34d,.06,.55),
-  shade:material(0x24704f,.05,.64),vein:material(0x9aca61,.08,.52),
-  petal:material(0x9d58bd,.12,.43),pink:material(0xe38ac8,.10,.41),
-  glow:material(0xc8f07a,.1,.31,0x71c52b,.65),eye:material(0x193b30,.12,.29)
+  bark:material(0x356a3b,.08,.66),stem:material(0x659342,.06,.58),
+  leaf:material(0x62a944,.06,.51),deep:material(0x287449,.07,.61),
+  lightLeaf:material(0x9bc657,.06,.49),rib:material(0xc3db78,.12,.43),
+  face:material(0xc5dd84,.08,.47),cheek:material(0x93bd5d,.08,.49),
+  eye:material(0x142824,.32,.16),iris:material(0x397653,.25,.24,0x0c2414,.16),
+  rim:material(0x698849,.2,.39),
+  violet:material(0x9146bd,.14,.40),lilac:material(0xc87ee1,.10,.39),
+  pollen:material(0xffe6a1,.12,.32,0xffc66d,.58),
+  glint:material(0xe9f9b4,.05,.22,0xadc96c,.3)
 })
-function leaf(base,tip,bend,width,k='leaf',normal=Z) {
+// Smooth, closed elliptical rings describe the face and the torso.
+function loft(k, profile, zAt, steps=32, sides=24) {
+  const curve=new T.CatmullRomCurve3(profile.map(([rx,y,rz])=>V(rx,y,rz)))
+  const pos=[],idx=[]
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,p=curve.getPoint(t),z=zAt(t)
+    for(let j=0;j<sides;j++){
+      const a=j/sides*Math.PI*2
+      pos.push(Math.cos(a)*Math.max(.001,p.x),p.y,z+Math.sin(a)*Math.max(.001,p.z))
+      if(i<steps){
+        const n=i*sides+j,m=i*sides+(j+1)%sides
+        idx.push(n,n+sides,m,m,n+sides,m+sides)
+      }
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.computeVertexNormals();add(k,g)
+}
+function vine(k,pts,radii,steps=28) { sweep(k,pts,radii,1,Z,steps,9) }
+function glint(p,s) { add('glint',new T.SphereGeometry(1,8,6),p,Q(),V(...s)) }
+// Folded, pointed leaves with an arched midrib and delicate lateral veins.
+function blade(base,tip,bend,width,k='leaf',normal=Z) {
   const mid=base.clone().lerp(tip,.5).add(bend)
-  sweep(k,[base,mid,tip],[.015,width,.001],.24,normal,15,8)
-  sweep('vein',[base.clone().addScaledVector(normal,.025),mid.clone().addScaledVector(normal,width*.22),tip],
-    [.014,.023,.001],1,normal,12,6)
+  const radii=[.007,width*.70,width,width*.62,.001]
+  sweep(k,[base,mid,tip],radii,.24,normal,20,10)
+  const curve=new T.CatmullRomCurve3([base,mid,tip])
+  // Follow the swept leaf surface so the veins end within its outline.
+  function surface(t,side) {
+    const p=curve.getPoint(t),d=curve.getTangent(t).normalize()
+    const u=new T.Vector3().crossVectors(d,normal)
+    if(u.lengthSq()<.001) u.crossVectors(d,Y)
+    u.normalize()
+    const v=new T.Vector3().crossVectors(d,u).normalize()
+    const n=t*(radii.length-1),i=Math.min(Math.floor(n),radii.length-2)
+    const r=T.MathUtils.lerp(radii[i],radii[i+1],n-i)
+    return p.addScaledVector(u,r*side)
+      .addScaledVector(v,-r*.24*Math.sqrt(1-side*side)-.001)
+  }
+  sweep('rib',[.03,.25,.5,.75,.98].map(t=>surface(t,0)),[.006,.010,.007,.001],1,normal,20,6)
+  for(const s of [-1,1]) for(const t of [.34,.55,.72]){
+    const pts=[0,.35,.7,1].map(f=>surface(t+f*.16,s*f*.74))
+    sweep('rib',pts,[.0045,.004,.001],1,normal,10,5)
+  }
 }
+// Five cupped petals around a bright pollen cluster, facing outward.
+function bloom(center,r,normal=Z) {
+  const q=Q().setFromUnitVectors(Z,normal.clone().normalize())
+  const local=(x,y,z)=>V(x,y,z).applyQuaternion(q).add(center)
+  for(let j=0;j<5;j++){
+    const a=j*Math.PI*2/5+.28,c=Math.cos(a),s=Math.sin(a)
+    const b=local(c*r*.13,s*r*.13,0)
+    const m=local(c*r*.63-s*r*.10,s*r*.63+c*r*.10,r*.18)
+    const e=local(c*r,s*r,r*.12)
+    sweep(j%2?'violet':'lilac',[b,m,e],[r*.07,r*.30,r*.33,r*.22,.001],.30,normal,18,10)
+    sweep('lilac',[b.clone().addScaledVector(normal,r*.045),m.clone().addScaledVector(normal,r*.08),e],
+      [r*.012,r*.025,.001],1,normal,12,6)
+  }
+  ball('pollen',center.clone().addScaledVector(normal,r*.13),[r*.23,r*.23,r*.18],q)
+  for(let j=0;j<5;j++){
+    const a=j*Math.PI*2/5
+    glint(local(Math.cos(a)*r*.13,Math.sin(a)*r*.13,r*.26),[r*.045,r*.045,r*.045])
+  }
+}
+// Long, sinuous legs and root toes.
 for(const s of [-1,1]){
-  const hip=V(s*.27,1.55,0),knee=V(s*.36,.84,.12),ankle=V(s*.40,.22,.05)
-  sweep('stem',[hip,knee,ankle],[.19,.15,.13],1,Z,22)
-  sweep('vein',[hip.clone().add(V(0,0,.15)),knee.clone().add(V(0,0,.12)),ankle.clone().add(V(0,0,.11))],
-    [.025,.032,.01],1,Z,17,6)
+  const hip=V(s*.20,1.77,0),knee=V(s*.30,1.02,.08),ankle=V(s*.33,.19,.015)
+  vine('stem',[hip,V(s*.26,1.43,-.015),knee,V(s*.29,.57,-.03),ankle],[.16,.145,.12,.095,.075],34)
+  for(let j=0;j<2;j++){
+    const pts=[]
+    for(let i=0;i<=20;i++){
+      const t=i/20,a=t*Math.PI*3+j*Math.PI
+      const x=s*(.20+.13*t),y=1.76-t*1.56,z=.035
+      pts.push(V(x+Math.cos(a)*(.145-.06*t),y,z+Math.sin(a)*(.14-.06*t)))
+    }
+    vine(j?'bark':'lightLeaf',pts,[.038,.036,.027,.014],44)
+  }
   for(let j=-1;j<=1;j++){
-    const foot=V(s*.40+j*.16,.07,.45-Math.abs(j)*.07)
-    sweep('stem',[ankle,V(s*.40+j*.10,.12,.24),foot],[.12,.095,.025],1,Z,14)
+    vine('stem',[ankle,V(s*.33+j*.075,.11,.21),V(s*.33+j*.14,.045,.36-Math.abs(j)*.04)],
+      [.08,.057,.003],17)
   }
-  leaf(V(s*.32,1.31,.10),V(s*.59,.70,.24),V(s*.10,0,.05),.16,'shade')
-  leaf(V(s*.32,1.21,.10),V(s*.19,.74,.29),V(-s*.06,0,.05),.12)
+  blade(V(s*.29,.91,.08),V(s*.46,.46,.13),V(s*.08,0,.03),.095,'deep')
+  blade(V(s*.22,1.72,.10),V(s*.46,1.36,.18),V(s*.07,0,.04),.12,'leaf')
 }
-ball('shade',V(0,1.62,0),[.43,.32,.31])
-sweep('stem',[V(0,1.64,0),V(-.10,2.05,0),V(.06,2.53,0),V(0,2.86,0)],[.31,.33,.28,.18],.9,Z,30)
-for(const s of [-1,1]){
-  for(let j=0;j<4;j++){
-    const y=1.79+j*.24
-    leaf(V(s*.04,y,.24),V(s*(.48+j*.025),y+.24,.18),V(s*.05,.03,.10),.16,j%2?'leaf':'shade')
-  }
-  const shoulder=V(s*.37,2.57,0),elbow=V(s*.75,2.12,.03),hand=V(s*.98,1.68,.18)
-  sweep('stem',[shoulder,elbow,hand],[.15,.12,.085],1,Z,25)
-  leaf(shoulder,V(s*.77,2.59,.18),V(s*.09,.13,0),.18)
-  leaf(elbow,V(s*.97,2.14,.20),V(s*.06,.07,0),.13,'shade')
-  for(let j=-1;j<=1;j++){
-    sweep('leaf',[hand,V(s*(1.02+j*.07),1.53,.23),V(s*(1.02+j*.10),1.38,.24)],
-      [.055,.045,.007],1,Z,12,7)
-  }
-}
-ball('shade',V(0,3.04,.02),[.35,.43,.32])
-ball('leaf',V(0,3.09,.20),[.30,.32,.22])
-for(const s of [-1,1]){
-  ball('eye',V(s*.15,3.12,.385),[.115,.15,.074])
-  ball('glow',V(s*.15,3.13,.442),[.055,.084,.045])
-  leaf(V(s*.22,3.13,0),V(s*.60,3.40,-.10),V(s*.03,.10,0),.16)
-}
-for(let j=0;j<7;j++){
-  const a=j/7*Math.PI*2
-  const base=V(0,3.34,0),tip=V(Math.cos(a)*.47,3.64+Math.sin(a)*.10,Math.sin(a)*.37)
-  sweep(j%2?'petal':'pink',[base,base.clone().lerp(tip,.56).add(V(0,.15,0)),tip],[.035,.13,.001],.48,Z,14,8)
-}
-ball('glow',V(0,3.53,.02),[.13,.16,.13])
-// Twined creepers curl around the shoulders and waist.
+// Slender waist, flared shoulders and long neck.
+loft('stem',[[.04,1.61,.04],[.25,1.75,.16],[.27,1.92,.17],[.17,2.13,.13],
+  [.22,2.39,.16],[.37,2.72,.19],[.37,2.85,.17],[.15,2.99,.12],[.095,3.21,.09]],
+  t=>-.025*Math.sin(t*Math.PI))
 for(const s of [-1,1]){
   const pts=[]
-  for(let i=0;i<=12;i++){
-    const t=i/12,a=t*Math.PI*3
-    pts.push(V(s*Math.cos(a)*(.31-.09*t),1.55+t*1.25,Math.sin(a)*.29))
+  for(let i=0;i<=24;i++){
+    const t=i/24,a=t*Math.PI*3.1+(s<0?Math.PI:0)
+    const r=.21+.10*Math.sin(t*Math.PI*1.7)
+    pts.push(V(Math.cos(a)*r,1.68+t*1.29,Math.sin(a)*r*.68))
   }
-  sweep('vein',pts,[.037,.044,.035,.012],1,Z,42,7)
+  vine(s<0?'bark':'lightLeaf',pts,[.032,.039,.030,.012],46)
+  // Overlapping leaf layers sweep upward from the center of the chest.
+  for(let j=0;j<3;j++){
+    const y=2.19+j*.24
+    blade(V(s*.015,y,.145),V(s*(.19+j*.055),y+.25,.13),
+      V(s*.035,.02,.055),.080+j*.012,j%2?'deep':'leaf')
+  }
+  // An airy spray behind each shoulder frames the silhouette.
+  const trail=[V(s*.21,2.79,-.08),V(s*.53,3.08,-.18),V(s*.65,3.39,-.27),V(s*.59,3.63,-.31)]
+  vine('stem',trail,[.063,.055,.036,.004],28)
+  blade(trail[1],V(s*.82,3.34,-.16),V(s*.04,.07,.03),.12,'leaf')
+  blade(trail[2],V(s*.76,3.60,-.20),V(s*.03,.04,.03),.10,'lightLeaf')
+  const sh=V(s*.34,2.81,0),el=V(s*.58,2.38,.025),wrist=V(s*.72,1.99,.12)
+  vine('stem',[sh,V(s*.48,2.62,-.02),el,wrist],[.115,.102,.083,.061],30)
+  vine('lightLeaf',[sh.clone().add(V(0,0,.08)),V(s*.51,2.57,.09),el.clone().add(V(0,0,.07)),wrist],
+    [.025,.032,.026,.008],27)
+  vine('deep',[sh.clone().add(V(0,0,-.08)),V(s*.48,2.60,.07),V(s*.61,2.39,-.04),wrist],
+    [.026,.034,.027,.009],26)
+  vine('bark',[V(s*.35,2.78,.06),V(s*.53,2.58,.11),V(s*.60,2.36,-.04),
+    V(s*.68,2.15,.12),wrist],[.025,.032,.026,.018,.006],34)
+  blade(V(s*.38,2.79,.02),V(s*.66,2.91,.09),V(s*.02,.07,.035),.105,'lightLeaf')
+  blade(V(s*.59,2.38,.06),V(s*.78,2.11,.16),V(s*.04,.015,.04),.085,'deep')
+  for(let j=-1;j<=1;j++){
+    vine('leaf',[wrist,V(s*(.74+j*.04),1.87,.15),V(s*(.76+j*.075),1.75+Math.abs(j)*.025,.18)],
+      [.040,.028,.004],16)
+  }
 }
+// Two soft stems cross the chest and curl around the waist.
+vine('lightLeaf',[V(-.31,2.83,.12),V(-.19,2.73,.23),V(.04,2.60,.26),
+  V(.20,2.39,.18),V(.15,2.18,.13),V(-.12,2.02,.16)],
+  [.018,.038,.045,.037,.025,.006],42)
+vine('stem',[V(.30,2.83,.12),V(.19,2.70,.22),V(-.03,2.54,.27),
+  V(-.19,2.37,.19),V(-.16,2.19,.13),V(.08,1.98,.17)],
+  [.018,.035,.038,.032,.023,.005],42)
+// A high forehead tapers into a narrow chin. Face surface is smooth and pale lime.
+loft('face',[[.008,3.17,.008],[.105,3.24,.095],[.18,3.42,.15],[.235,3.61,.19],
+  [.248,3.78,.18],[.205,3.92,.14],[.10,4.00,.075],[.005,4.025,.005]],
+  t=>.045+.018*Math.sin(t*Math.PI),40,32)
+for(const s of [-1,1]){
+  // Dark almond eyes set into a thin olive rim.
+  const a=V(s*.028,3.60,.222),m=V(s*.137,3.64,.225),b=V(s*.230,3.69,.167)
+  sweep('rim',[a,m,b],[.002,.050,.064,.043,.001],.47,Z,24,12)
+  sweep('eye',[a.clone().add(V(s*.012,.004,.015)),m.clone().add(V(0,0,.023)),b.clone().add(V(-s*.008,-.002,.012))],
+    [.001,.040,.052,.034,.001],.45,Z,24,12)
+  ball('iris',V(s*.135,3.641,.267),[.025,.037,.010],rot(0,0,-s*.12))
+  glint(V(s*.128,3.656,.278),[.010,.012,.008])
+  glint(V(s*.149,3.630,.277),[.004,.005,.004])
+  // Leaf-shaped markings on the forehead echo the crown.
+  sweep('cheek',[V(s*.075,3.77,.231),V(s*.115,3.86,.203),V(s*.125,3.96,.14)],
+    [.001,.023,.019,.001],.20,Z,22,10)
+  blade(V(s*.16,3.45,.17),V(s*.37,3.72,.07),V(s*.03,.02,.02),.085,'cheek')
+  blade(V(s*.20,3.67,-.03),V(s*.39,3.93,-.12),V(s*.04,.04,0),.09,'leaf')
+}
+sweep('cheek',[V(-.065,3.34,.192),V(0,3.325,.208),V(.065,3.34,.192)],[.001,.012,.001],.45,Z,12,7)
+// Cascading stems behind the head and a bright, asymmetric floral crown.
+for(let j=-2;j<=2;j++){
+  const x=j*.067
+  vine(j%2?'stem':'bark',[V(x,3.98,-.055),V(x*1.5,3.70,-.16),V(x*1.65,3.33,-.19),
+    V(x*2.7,3.03,-.23),V(x*3.2,2.80-Math.abs(j)*.045,-.20)],
+    [.045,.055,.04,.025,.002],34)
+}
+for(const s of [-1,1]){
+  blade(V(s*.08,3.95,.00),V(s*.37,4.19,-.02),V(s*.035,.055,.015),.095,'lightLeaf')
+  blade(V(s*.13,3.90,-.04),V(s*.43,4.04,-.10),V(s*.05,.03,0),.09,'deep')
+}
+bloom(V(-.105,4.08,.085),.285,V(-.18,.24,1).normalize())
+bloom(V(.245,3.97,.04),.145,V(.4,.25,1).normalize())
+bloom(V(.37,2.84,.19),.16,V(.30,.12,1).normalize())
+bloom(V(-.23,1.85,.17),.125,V(-.20,.04,1).normalize())
+bloom(V(-.37,2.78,.18),.145,V(-.28,.10,1).normalize())
+bloom(V(.10,2.55,.19),.11,V(.08,.02,1).normalize())
+bloom(V(-.14,2.25,.15),.095,V(-.12,.02,1).normalize())
+bloom(V(.55,3.26,-.13),.125,V(.30,.14,1).normalize())
+bloom(V(-.68,2.15,.16),.10,V(-.18,.10,1).normalize())
+bloom(V(.30,1.19,.18),.10,V(.15,.06,1).normalize())
 await save('alien-vine-emissary')

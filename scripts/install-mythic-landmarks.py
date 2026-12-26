@@ -14,7 +14,7 @@ SITES = (
     ("basilisk", "Lake shore • crowned basilisk", 160, -127, 8, 1, 2.4, math.pi / 2),
     ("griffin", "Wolfwood • griffin monument", -42, 62, 9, 3.058 / 6.263, 2.7, math.pi),
     ("stone-golem", "Obsidian Foundry • stone golem", 423, -167, 8, 1, 3.2, math.pi / 4),
-    ("vine-emissary", "Nox Hollow • vine plant alien", -421, -257, 7, 1, 2.6, -math.pi / 2),
+    ("vine-emissary", "Nox Hollow • vine plant alien", -421, -257, 13, 1, 2.6, -math.pi / 2),
 )
 
 
@@ -48,7 +48,9 @@ def update(text):
             put({"id": prefix + "-body", "name": name + " • collision", "bodyType": "static",
                  "visible": False, "position": [x, .11 + size * .32, z],
                  "rotation": [0, yaw, 0], "shape": {"type": "box",
-                     "width": size * .42, "height": size * .64, "depth": size * .32}})
+                     "width": size * (.28 if kind == "vine-emissary" else .42),
+                     "height": size * .64,
+                     "depth": size * (.20 if kind == "vine-emissary" else .32)}})
             continue
         put({"id": prefix + "-base", "name": name + " • stone plinth",
              "bodyType": "static", "position": [x, .24, z],
