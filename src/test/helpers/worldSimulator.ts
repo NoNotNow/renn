@@ -278,7 +278,7 @@ export class WorldSimulator {
     for (let i = 0; i < steps; i++) {
       this.registry.executeTransformers(dt, this.wind, frameIndex)
       this.physicsWorld.step(dt)
-      this.registry.syncFromPhysics()
+      this.registry.syncFromPhysics(dt)
     }
   }
 
@@ -302,7 +302,7 @@ export class WorldSimulator {
       const t1 = performance.now()
       this.physicsWorld.step(dt)
       const t2 = performance.now()
-      this.registry.syncFromPhysics()
+      this.registry.syncFromPhysics(dt)
       const t3 = performance.now()
       timings.push({
         transformersMs: t1 - t0,

@@ -20,12 +20,27 @@ const mats={
   glow:mat(0xffd184,.3,.2,{emissive:0xff8d32,emissiveIntensity:1.3}),
   glass:mat(0x4c291e,.6,.17)
 }
-const parts=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]))
+const root=new T.Group()
+root.name='FoundryRobot'
+const segments=[]
+let active
+function segment(name,pivot,parent=root){
+  const node=new T.Group()
+  node.name=name
+  const parentPivot=segments.find(s=>s.node===parent)?.pivot??V(0,0,0)
+  node.position.copy(pivot).sub(parentPivot)
+  parent.add(node)
+  active={node,pivot,parts:Object.fromEntries(Object.keys(mats).map(k=>[k,[]]))}
+  segments.push(active)
+  return node
+}
+const pelvis=segment('Pelvis',V(0,3.30,0))
 function add(k,g,p=V(0,0,0),q=Q(),s=V(1,1,1)){
   g.applyMatrix4(new T.Matrix4().compose(p,q,s))
   if(g.index)g=g.toNonIndexed()
   for(const a of Object.keys(g.attributes))if(!['position','normal'].includes(a))g.deleteAttribute(a)
-  parts[k].push(g)
+  g.translate(-active.pivot.x,-active.pivot.y,-active.pivot.z)
+  active.parts[k].push(g)
 }
 function box(k,p,d,r=.05,q=Q()){add(k,new RoundedBoxGeometry(...d,1,Math.min(r,...d.map(v=>v*.48))),p,q)}
 function ball(k,p,d,q=Q(),fine=false){add(k,new T.SphereGeometry(1,fine?20:10,fine?12:6),p,q,V(...d))}
@@ -54,14 +69,20 @@ function joint(p,axis,r,len){
 // Broad, stable boots, inset tread and heel pistons.
 for(const s of [-1,1]){
   const x=s*.72
+  const ankle=V(x,.83,-.06),knee=V(s*.77,2.02,.08),hip=V(s*.55,3.21,0)
+  const side=s===1?'L':'R'
+  // Define the chain top-down. Populate its segments in the original authoring order.
+  const thigh=segment(side+'_Hip',hip,pelvis)
+  const shin=segment(side+'_Knee',knee,thigh)
+  segment(side+'_Ankle',ankle,shin)
   box('dark',V(x,.16,.22),[.86,.24,1.50],.09)
   for(let j=0;j<5;j++)box('rubber',V(x,.052,-.37+j*.29),[.80,.10,.15],.025)
   box('steel',V(x,.40,.16),[.80,.43,1.32],.15)
   box('orange',V(x,.48,.66),[.77,.35,.55],.13)
   box('ivory',V(x,.61,.18),[.55,.14,.53],.06)
   for(const dx of [-.26,.26])bolt(V(x+dx,.65,.71),Y,.045)
-  const ankle=V(x,.83,-.06),knee=V(s*.77,2.02,.08),hip=V(s*.55,3.21,0)
   joint(ankle,V(1,0,0),.24,.65)
+  active=segments.find(s=>s.node===shin)
   cyl('dark',ankle,knee,.18)
   box('steel',V(x,1.41,.03),[.59,.94,.59],.13,rot(.10,0,-s*.035))
   box('orange',V(x,1.43,.34),[.50,.80,.15],.07,rot(.10,0,-s*.035))
@@ -69,6 +90,7 @@ for(const s of [-1,1]){
   for(const y of [1.11,1.78])for(const dx of [-.19,.19])bolt(V(x+dx,y,.43),Z,.043)
   joint(knee,V(1,0,0),.28,.72)
   cyl('bolt',knee.clone().add(V(-.39,0,0)),knee.clone().add(V(.39,0,0)),.18)
+  active=segments.find(s=>s.node===thigh)
   cyl('dark',knee,hip,.20)
   const mid=knee.clone().lerp(hip,.55)
   box('red',mid,[.62,.93,.58],.15,rot(.05,0,-s*.13))
@@ -97,9 +119,11 @@ function curvedPlate(k,center,width,height,bulge,corner=.22) {
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();add(k,g)
 }
 // Pelvis, rotary waist and cast chest housing.
+active=segments.find(s=>s.node===pelvis)
 box('dark',V(0,3.30,0),[1.52,.40,.75],.14)
 box('red',V(0,3.35,.34),[1.06,.32,.18],.07)
 box('gold',V(0,3.37,.46),[.32,.22,.07],.04)
+const waist=segment('Waist',V(0,3.66,0),pelvis)
 joint(V(0,3.66,0),Y,.48,.36)
 // The cast housing and overlapping enamel plates wrap around the rib cage.
 add('steel',new RoundedBoxGeometry(1.98,1.49,.97,3,.34),V(0,4.48,0))
@@ -127,6 +151,7 @@ for(const s of [-1,1]){
 }
 cyl('dark',V(0,5.13,0),V(0,5.48,0),.27)
 torus('edge',V(0,5.30,0),Y,.28,.05)
+segment('Head',V(0,5.30,0),waist)
 // Rounded red helmet with a single deeply recessed camera objective.
 // An enamel dome wraps around the lens and a raised spine protects the crown.
 ball('orange',V(0,5.89,-.035),[.65,.55,.53],Q(),true)
@@ -156,6 +181,8 @@ ball('orange',V(.62,7.00,-.37),[.095,.13,.095])
 // Heavy shoulder castings, ribbed flexures and articulated grippers.
 for(const s of [-1,1]){
   const sh=V(s*1.10,4.92,0),el=V(s*1.47,4.09,.02),wr=V(s*1.55,3.42,.18)
+  const side=s===1?'L':'R'
+  const shoulder=segment(side+'_Shoulder',sh,waist)
   joint(sh,V(1,0,0),.30,.36)
   box('orange',V(s*1.17,4.98,0),[.61,.62,.86],.19)
   box('ivory',V(s*1.18,5.19,.01),[.49,.15,.68],.065)
@@ -163,12 +190,14 @@ for(const s of [-1,1]){
   cyl('dark',sh,el,.20)
   const upper=sh.clone().lerp(el,.52)
   box('red',upper,[.44,.55,.53],.12,rot(0,0,s*.38))
+  const elbow=segment(side+'_Elbow',el,shoulder)
   joint(el,V(1,0,0),.23,.51)
   cyl('dark',el,wr,.17)
   const fore=el.clone().lerp(wr,.54)
   box('steel',fore,[.47,.57,.53],.10,rot(-.22,0,-s*.12))
   box('orange',fore.clone().add(V(0,0,.26)),[.35,.42,.13],.055,rot(-.22,0,-s*.12))
   for(const dy of [-.14,.14])bolt(fore.clone().add(V(0,dy,.34)),Z,.045)
+  segment(side+'_Wrist',wr,elbow)
   joint(wr,Y,.17,.22)
   const palm=V(s*1.55,3.22,.22)
   box('red',palm,[.46,.36,.36],.07)
@@ -184,14 +213,35 @@ for(const s of [-1,1]){
   const a=V(s*1.30,3.24,.24),b=V(s*1.23,3.08,.38),c=V(s*1.27,2.98,.44)
   cyl('steel',a,b,.08,.067,10);ball('dark',b,[.07,.07,.07]);cyl('ivory',b,c,.06,.035,10)
 }
+// Procedural walking pose parameters travel with the model's pivot nodes.
+function motion(name,axis,amplitude,phase,offset=0,idleAmplitude=0,idleHz=0){
+  const node=segments.find(s=>s.node.name===name).node
+  node.userData.rennMotion={axis,amplitude,phase,cyclesPerMeter:.4,offset,idleAmplitude,idleHz}
+}
+for(const side of ['L','R']){
+  const phase=side==='L'?0:Math.PI
+  motion(side+'_Hip',[1,0,0],.32,phase)
+  motion(side+'_Knee',[1,0,0],.20,phase-Math.PI/2,.20)
+  motion(side+'_Ankle',[1,0,0],.15,phase+Math.PI/2,-.08)
+  motion(side+'_Shoulder',[1,0,0],.22,phase+Math.PI)
+  motion(side+'_Elbow',[1,0,0],.08,phase+Math.PI,-.10,.025,.5)
+}
+motion('Waist',[0,1,0],.07,0,0,.025,.35)
+motion('Head',[0,1,0],.04,Math.PI,0,.035,.25)
+
 const scene=new T.Scene()
-for(const [k,gs] of Object.entries(parts)){
-  const mesh=new T.Mesh(mergeVertices(mergeGeometries(gs,false),1e-4),mats[k])
-  mesh.name=k;scene.add(mesh)
+scene.add(root)
+for(const {node,parts} of segments){
+  for(const [k,gs] of Object.entries(parts)){
+    if(!gs.length)continue
+    const mesh=new T.Mesh(mergeVertices(mergeGeometries(gs,false),1e-4),mats[k])
+    mesh.name=node.name+'_'+k
+    node.add(mesh)
+  }
 }
 const bounds=new T.Box3().setFromObject(scene),center=bounds.getCenter(V(0,0,0))
-for(const m of scene.children)m.geometry.translate(-center.x,-bounds.min.y,-center.z)
+root.position.set(-center.x,-bounds.min.y,-center.z)
 const final=new T.Box3().setFromObject(scene)
 const glb=await new GLTFExporter().parseAsync(scene,{binary:true})
-await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/foundry-robot.glb',Buffer.from(glb))
+await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/foundry-robot-articulated.glb',Buffer.from(glb))
 console.log('Robot bounds',final.min.toArray(),final.max.toArray(),'size',final.getSize(V(0,0,0)).toArray(),'author center',center.toArray(),'base',bounds.min.y,'bytes',glb.byteLength)

@@ -17,6 +17,7 @@ import {
 import { disposeVideoAwareMaterial } from '@/utils/videoTextureLifecycle'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
 import { convertZUpToYUpIfNeeded, normalizeSceneToUnitCube } from '@/utils/normalizeModelToUnitCube'
+import { hasModelMotion } from '@/runtime/modelMotion'
 import { normalizeModelTextureUVs } from '@/utils/normalizeModelTextureUVs'
 import { initVisualBaseFromShape } from '@/utils/visualBaseQuaternion'
 import {
@@ -649,9 +650,30 @@ export async function buildEntityMesh(
     try {
       const gltf = await assetResolver.loadModel(modelId, gltfLoader)
       if (gltf) {
-        const modelScene = gltf.scene.clone(true)
+        let modelScene = gltf.scene.clone(true)
         convertZUpToYUpIfNeeded(modelScene)
-        normalizeSceneToUnitCube(modelScene)
+        const articulated = hasModelMotion(modelScene)
+        if (articulated) {
+          // Articulated models keep their authored local pivots. A separate parent
+          // centers and scales the model beneath its editable model transform.
+          const box = new THREE.Box3().setFromObject(modelScene)
+          const size = box.getSize(new THREE.Vector3())
+          const maxDimension = Math.max(size.x, size.y, size.z)
+          if (maxDimension > 0) {
+            const normalization = new THREE.Group()
+            normalization.userData.modelMotionCoordinateSpace = true
+            normalization.scale.setScalar(1 / maxDimension)
+            normalization.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-1 / maxDimension)
+            normalization.add(modelScene)
+            modelScene = new THREE.Group()
+            modelScene.add(normalization)
+          }
+          modelScene.traverse((child) => {
+            if (child instanceof THREE.Mesh) child.geometry = child.geometry.clone()
+          })
+        } else {
+          normalizeSceneToUnitCube(modelScene)
+        }
         normalizeModelTextureUVs(modelScene)
         const originalMaterialEntries = collectOriginalMaterialClones(modelScene)
         const usingMatOverride = materialRef !== undefined
@@ -681,6 +703,7 @@ export async function buildEntityMesh(
         applyTransform(resultMesh, position, rotation, scale)
         initVisualBaseFromShape(resultMesh, s.type)
         resultMesh.userData.usesModel = true
+        if (articulated) resultMesh.userData.hasModelMotion = true
         resultMesh.userData.modelId = modelId
         resultMesh.userData.originalMaterialEntries = originalMaterialEntries
         return resultMesh

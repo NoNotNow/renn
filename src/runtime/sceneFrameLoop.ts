@@ -444,7 +444,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
         }
 
         pw.step(dt)
-        registryRef.current?.syncFromPhysics()
+        registryRef.current?.syncFromPhysics(dt)
         if (timing) {
           const n = performance.now()
           timing.physicsMs = n - prev

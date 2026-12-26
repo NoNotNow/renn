@@ -19,7 +19,7 @@ import type { RenderItem } from '@/runtime/renderItem'
 export interface SimulationFramePort {
   setRawInputGetter(getter: () => RawInput | null): void
   executeTransformers(dt: number, wind?: Vec3, frameIndex?: number): void
-  syncFromPhysics(): void
+  syncFromPhysics(dt?: number): void
   applyInterpolatedVisualPoses(alpha: number): void
   applyDistanceCulling(camPos: THREE.Vector3, settings: DistanceCullingSettings): void
   clearDistanceCulling(): void

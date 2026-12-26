@@ -27,6 +27,7 @@ import {
   releaseAll,
   sharedAssetStats,
 } from '@/loader/sharedAssets'
+import { ModelMotion } from '@/runtime/modelMotion'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 
 beforeEach(() => {
@@ -58,6 +59,44 @@ describe('buildEntityMesh', () => {
     const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
     expect(mat).toBeInstanceOf(THREE.MeshStandardMaterial)
     expect(mat).not.toBeInstanceOf(THREE.MeshBasicMaterial)
+  })
+
+  it('normalizes an articulated model without baking away its joint pivot', async () => {
+    const scene = new THREE.Group()
+    const pivot = new THREE.Group()
+    pivot.name = 'joint'
+    pivot.position.y = 2
+    pivot.userData.rennMotion = { axis: [1, 0, 0], amplitude: 0.5, cyclesPerMeter: 1 }
+    const limb = new THREE.Mesh(new THREE.BoxGeometry(1, 4, 1))
+    limb.name = 'limb'
+    limb.position.y = -2
+    pivot.add(limb)
+    scene.add(pivot)
+    const assetResolver = { loadModel: vi.fn().mockResolvedValue({ scene }) } as unknown as DisposableAssetResolver
+    const root = await buildEntityMesh(
+      { type: 'box', width: 1, height: 1, depth: 1 }, undefined,
+      [0, 0, 0], [0, 0, 0], [1, 1, 1], assetResolver, 'articulated',
+      [0, 0, 0], [0, 0, 0], [8, 8, 8],
+    )
+    const joint = root.getObjectByName('joint')!
+    const animatedLimb = root.getObjectByName('limb')!
+    const box = new THREE.Box3().setFromObject(root.children[0]!)
+    expect(box.getSize(new THREE.Vector3()).y).toBeCloseTo(8)
+    expect(joint.position.y).toBe(2)
+    expect(animatedLimb.position.y).toBe(-2)
+    expect(animatedLimb.getWorldPosition(new THREE.Vector3()).z).toBeCloseTo(0)
+
+    expect(root.userData.hasModelMotion).toBe(true)
+    const motion = new ModelMotion(root)
+    // The 8m visual height divided by the 4m authored height gives a 2m per authored unit
+    // conversion. A 0.5m step is therefore a quarter authored cycle.
+    const step = new THREE.Vector3(0, 0, 0.5)
+    motion.advance(step, 0.25)
+    expect(joint.rotation.x).toBeGreaterThan(0.4)
+    expect(animatedLimb.getWorldPosition(new THREE.Vector3()).z).toBeLessThan(-1)
+    for (let frame = 0; frame < 60; frame++) motion.advance(step, 1 / 60)
+    expect(joint.rotation.x).toBeCloseTo(0)
+    expect(pivot.rotation.x).toBe(0)
   })
 
   it('accepts optional modelPosition, modelRotation and modelScale for primitive shape', async () => {

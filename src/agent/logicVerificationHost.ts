@@ -303,7 +303,7 @@ export class LogicVerificationHost {
       bindScriptedInput()
       this.registry.executeTransformers(this.dt, this.wind)
       this.physicsWorld.step(this.dt)
-      this.registry.syncFromPhysics()
+      this.registry.syncFromPhysics(this.dt)
       this.stepCount += 1
       this.simTime += this.dt
       this.observationSession.recordAfterStep({ simTime: this.simTime, dt: this.dt })

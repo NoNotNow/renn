@@ -1517,7 +1517,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * Call once per frame after physics.step().
    * Uses cached transforms to avoid WASM aliasing errors.
    */
-  syncFromPhysics(): void {
+  syncFromPhysics(dt = 1 / 60): void {
     if (!this.physicsWorld) return
     
     for (const item of this.items.values()) {
@@ -1532,6 +1532,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       item.mesh.position.copy(state.currentPosition)
       item.mesh.quaternion.copy(state.currentRotation)
       applyVisualBase(item.mesh.quaternion, item.mesh)
+      if ((item.entity.bodyType ?? 'static') !== 'static') item.modelMotion?.advance(state.currentPosition, dt)
     }
   }
 
