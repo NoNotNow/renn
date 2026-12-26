@@ -73,7 +73,7 @@ export function applyDistanceCullingPass(
 
     if (shouldCull !== item.distanceCulled) {
       item.distanceCulled = shouldCull
-      item.mesh.visible = !shouldCull
+      item.mesh.visible = !shouldCull && item.entity.visible !== false
     }
   }
 }
@@ -93,7 +93,7 @@ export function clearDistanceCullingPass(
     item.distanceCullingPhysicsFrozen = false
     if (item.distanceCulled) {
       item.distanceCulled = false
-      item.mesh.visible = true
+      item.mesh.visible = item.entity.visible !== false
     }
   }
   culledSleepingForScripts.clear()

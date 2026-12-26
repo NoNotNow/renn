@@ -47,6 +47,35 @@ describe('PhysicsWorld', () => {
     pw.dispose()
   })
 
+  it('omits visual-only colliders and restores them on shape updates', () => {
+    const pw = new PhysicsWorld()
+    const entity: Entity = {
+      id: 'foliage', bodyType: 'static', colliderEnabled: false,
+      shape: { type: 'box', width: 1, height: 3, depth: 1 },
+    }
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1), new THREE.MeshBasicMaterial())
+    pw.addEntity(entity, mesh)
+    const body = pw.getBody(entity.id)!
+    expect(body.numColliders()).toBe(0)
+    pw.updateShape(entity.id, { ...entity, colliderEnabled: true }, mesh)
+    expect(body.numColliders()).toBe(1)
+    pw.updateShape(entity.id, entity, mesh)
+    expect(body.numColliders()).toBe(0)
+    pw.dispose()
+  })
+
+  it('keeps physics for hidden visuals', () => {
+    const pw = new PhysicsWorld()
+    const entity: Entity = {
+      id: 'proxy', bodyType: 'static', visible: false,
+      shape: { type: 'box', width: 1, height: 3, depth: 1 },
+    }
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1), new THREE.MeshBasicMaterial())
+    pw.addEntity(entity, mesh)
+    expect(pw.getBody(entity.id)?.numColliders()).toBe(1)
+    pw.dispose()
+  })
+
   it('adds a dynamic entity', () => {
     const pw = new PhysicsWorld()
     const entity: Entity = {

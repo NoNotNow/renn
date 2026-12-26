@@ -208,6 +208,7 @@ export function patchEntityAppearanceSync(item: RenderItem, entity: Entity): voi
   const mesh = item.mesh
   item.entity = entity
   mesh.userData.entity = entity
+  mesh.visible = entity.visible !== false && !item.distanceCulled
   const ctx = resolveGltfVisualContext(mesh)
   if (!ctx) return
   applyModelVisualSides(

@@ -32,6 +32,14 @@ describe('validateWorldDocument', () => {
     expect(warnings).toEqual([])
   })
 
+  it('preserves explicit collider and visibility flags during strict validation', () => {
+    const world = structuredClone(sampleWorld)
+    world.entities[0]!.colliderEnabled = false
+    world.entities[0]!.visible = false
+    expect(() => validateWorldDocument(world)).not.toThrow()
+    expect(world.entities[0]).toMatchObject({ colliderEnabled: false, visible: false })
+  })
+
   it('does not throw for sampleWorld', () => {
     expect(() => validateWorldDocument(sampleWorld)).not.toThrow()
   })

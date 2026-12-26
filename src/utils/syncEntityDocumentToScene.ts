@@ -4,7 +4,7 @@ import type { TransformerConfig } from '@/types/transformer'
 import type { Vec3, Rotation } from '@/types/world'
 
 type EntityPhysicsPatch = Partial<
-  Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension' | 'vehicleSuspensionSettings'>
+  Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings'>
 >
 
 export interface EntitySceneSyncOps {
@@ -23,6 +23,7 @@ export interface EntitySceneSyncOps {
 function physicsFieldsChanged(prev: Entity, next: Entity): boolean {
   return (
     prev.bodyType !== next.bodyType ||
+    prev.colliderEnabled !== next.colliderEnabled ||
     prev.mass !== next.mass ||
     prev.restitution !== next.restitution ||
     prev.friction !== next.friction ||
@@ -63,7 +64,7 @@ function transformersChanged(prev: Entity, next: Entity): boolean {
 }
 
 function appearanceFieldsChanged(prev: Entity, next: Entity): boolean {
-  return prev.name !== next.name || prev.locked !== next.locked || prev.avatar !== next.avatar
+  return prev.name !== next.name || prev.locked !== next.locked || prev.avatar !== next.avatar || prev.visible !== next.visible
 }
 
 /** Apply document-only entity field changes to the live scene (no full reload). */
@@ -83,6 +84,7 @@ export function syncEntityDocumentToScene(
   if (physicsFieldsChanged(prev, next)) {
     scene.updateEntityPhysics(next.id, {
       bodyType: next.bodyType,
+      colliderEnabled: next.colliderEnabled ?? true,
       mass: next.mass,
       restitution: next.restitution,
       friction: next.friction,

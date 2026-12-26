@@ -63,6 +63,24 @@ describe('renderItemRegistryDistanceCulling', () => {
     expect(far.mesh.visible).toBe(true)
   })
 
+  it('keeps authored invisible entities hidden after culling and clearing', () => {
+    const item = makeItem('proxy', [1000, 0, 0], { worldSize: 1 })
+    item.entity.visible = false
+    item.mesh.visible = false
+    const cam = new THREE.Vector3()
+    const settings = { maxDistance: 100, minSizeDistanceRatio: 0.02, sleepCulled: false }
+    applyDistanceCullingPass([item], cam, settings, null, culledSleepingForScripts, sleepToggle)
+    expect(item.distanceCulled).toBe(true)
+    cam.set(1000, 0, 0)
+    applyDistanceCullingPass([item], cam, settings, null, culledSleepingForScripts, sleepToggle)
+    expect(item.distanceCulled).toBe(false)
+    expect(item.mesh.visible).toBe(false)
+    cam.set(0, 0, 0)
+    applyDistanceCullingPass([item], cam, settings, null, culledSleepingForScripts, sleepToggle)
+    clearDistanceCullingPass([item], null, culledSleepingForScripts, sleepToggle)
+    expect(item.mesh.visible).toBe(false)
+  })
+
   it('freezes physics and registers script skip when sleepCulled and culled', () => {
     const pw = mockPhysicsWorld()
     const dynamic = makeItem('dyn', [500, 0, 0], { worldSize: 1, withBody: true })

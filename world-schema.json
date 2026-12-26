@@ -566,6 +566,8 @@
         "name": { "type": "string" },
         "bodyType": { "enum": ["static", "dynamic", "kinematic"] },
         "shape": { "$ref": "#/$defs/Shape" },
+        "colliderEnabled": { "type": "boolean", "description": "Set false to omit the physics collider while retaining the body and visual. Defaults to true." },
+        "visible": { "type": "boolean", "description": "Set false to hide the visual while retaining physics. Defaults to true." },
         "position": { "$ref": "#/$defs/Vec3" },
         "rotation": { "$ref": "#/$defs/Rotation" },
         "scale": { "$ref": "#/$defs/Vec3" },

@@ -83,6 +83,14 @@ describe('buildWorldToSave', () => {
     expect(saved.world.camera).not.toHaveProperty('editorFreePose')
   })
 
+  it('retains authored visibility and collider flags through JSON persistence', () => {
+    const world = makeWorld()
+    world.entities[0]!.visible = false
+    world.entities[0]!.colliderEnabled = false
+    const saved = JSON.parse(JSON.stringify(buildWorldToSave(world, CAMERA, null))) as RennWorld
+    expect(saved.entities[0]).toMatchObject({ visible: false, colliderEnabled: false })
+  })
+
   it('does not mutate the input world', () => {
     const world = makeWorld({ control: 'free', target: 'old', mode: 'follow' })
     const before = JSON.stringify(world)

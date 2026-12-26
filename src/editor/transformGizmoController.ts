@@ -144,7 +144,7 @@ export function installBuilderPickAndGizmo(
   p.scene.add(pivot)
 
   const getEntityMeshes = (): THREE.Object3D[] =>
-    p.scene.children.filter((o) => o.userData?.entityId != null)
+    p.scene.children.filter((o) => o.userData?.entityId != null && o.userData.entity?.visible !== false)
 
   const getGizmoTargetIds = (): string[] =>
     p.getSelectedIds().filter((id) => {

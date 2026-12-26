@@ -9,6 +9,8 @@ import { eulerToRapierQuaternion } from '@/utils/rotationUtils'
 import { computeColliderVolume, createColliderDesc } from '@/physics/colliderDescBuilder'
 import type { CollisionImpact } from '@/scripts/scriptCtx'
 import { suspensionValue } from './vehicleSuspensionSettings'
+import { updateVehicleRecoveryTime, updateVehicleInstabilityTime, VEHICLE_RECOVERY_SECONDS, VEHICLE_INSTABILITY_SECONDS } from './vehicleRecoveryState'
+import { findVehicleRecoveryTarget } from './vehicleRecoveryTarget'
 
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
 
@@ -29,6 +31,7 @@ function pairKey(handle1: number, handle2: number): string {
 /** Chamfer the ends of vehicle chassis so a glancing post contact can slide
  * along the body. Tire traction is handled separately by the wheel controller. */
 function createVehicleAwareColliderDesc(entity: Entity, mesh: THREE.Mesh, dynamic: boolean): RAPIER.ColliderDesc | null {
+  if (entity.colliderEnabled === false) return null
   if (!dynamic || !entity.vehicleSuspension || entity.shape?.type !== 'box') {
     return createColliderDesc(entity.shape, entity, mesh)
   }
@@ -63,6 +66,7 @@ export class PhysicsWorld {
     control?: { throttle: number; steering: number; power: number }
     tireFriction: number
     overturnedTime?: number
+    instabilityTime?: number
     hungUpTime?: number
     hungUpCooldown?: number
   }>()
@@ -195,7 +199,7 @@ export class PhysicsWorld {
       this.vehicles.delete(entityId)
     }
     const body = this.bodyMap.get(entityId)
-    if (!entity.vehicleSuspension || !body?.isDynamic()) return
+    if (entity.colliderEnabled === false || !entity.vehicleSuspension || !body?.isDynamic()) return
     const shape = entity.shape
     const scale = entity.scale ?? [1, 1, 1]
     const width = Math.max(0.01, (shape?.type === 'box' ? shape.width : 2) * Math.abs(scale[0]))
@@ -339,36 +343,46 @@ export class PhysicsWorld {
         const angularVelocity = body.angvel()
         const slow = Math.hypot(velocity.x, velocity.y, velocity.z) < 1 &&
           Math.hypot(angularVelocity.x, angularVelocity.y, angularVelocity.z) < 1
-        // Only recover a settled car in physical contact. Airborne flips and
-        // normal jumps must be left to the simulation.
-        if (upY < 0.1 && slow && this.getContactSummary(id).length > 0) {
-          vehicle.overturnedTime = (vehicle.overturnedTime ?? 0) + dt
-          if (vehicle.overturnedTime >= 2) {
-            const q = new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w)
-            const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(q)
-            const yaw = Math.atan2(-forward.x, -forward.z)
-            const upright = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
-            const p = body.translation()
-            const shape = vehicle.entity.shape
-            const scale = vehicle.entity.scale ?? [1, 1, 1]
-            const width = (shape?.type === 'box' ? shape.width : 2) * Math.abs(scale[0])
-            const height = (shape?.type === 'box' ? shape.height : 1) * Math.abs(scale[1])
-            const target = { x: p.x, y: p.y + Math.max(width, height) * 0.5 + 0.4, z: p.z }
-            const collider = this.colliderMap.get(id)
-            // Avoid moving the car into a ceiling or other nearby object.
-            if (!collider || this.world.intersectionWithShape(target, upright, collider.shape,
-              RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, collider, body)) {
-              vehicle.overturnedTime = 0
-              continue
-            }
+        // A wedged chassis can rock and briefly lose contact every solver
+        // frame. Accumulate evidence of sustained side contact instead of
+        // requiring low angular and vertical velocities on every frame.
+        const tiltedContact = upY < 0.65 && this.getContactSummary(id).length > 0
+        vehicle.overturnedTime = updateVehicleRecoveryTime(
+          vehicle.overturnedTime ?? 0, dt, upY,
+          Math.hypot(velocity.x, velocity.z), tiltedContact,
+        )
+        const angularSpeed = Math.hypot(angularVelocity.x, angularVelocity.y, angularVelocity.z)
+        const horizontalSpeed = Math.hypot(velocity.x, velocity.z)
+        const suspectRocking = horizontalSpeed < 3 && (angularSpeed > 1.25 || Math.abs(velocity.y) > 1.8)
+        const sideContact = suspectRocking && this.getContactSummary(id).some(c => Math.abs(c.normal[1]) < 0.65)
+        vehicle.instabilityTime = updateVehicleInstabilityTime(
+          vehicle.instabilityTime ?? 0, dt, horizontalSpeed, angularSpeed, velocity.y, sideContact,
+        )
+        if (vehicle.overturnedTime >= VEHICLE_RECOVERY_SECONDS || vehicle.instabilityTime >= VEHICLE_INSTABILITY_SECONDS) {
+          const q = new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w)
+          const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(q)
+          const yaw = Math.atan2(-forward.x, -forward.z)
+          const upright = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
+          const shape = vehicle.entity.shape
+          const scale = vehicle.entity.scale ?? [1, 1, 1]
+          const width = (shape?.type === 'box' ? shape.width : 2) * Math.abs(scale[0])
+          const height = (shape?.type === 'box' ? shape.height : 1) * Math.abs(scale[1])
+          const collider = this.colliderMap.get(id)
+          const target = collider && findVehicleRecoveryTarget(
+            this.world, body, collider, upright, Math.max(width, height) * 0.5 + 0.4,
+          )
+          // Retry shortly if every nearby pose is obstructed.
+          if (!target) {
+            vehicle.overturnedTime = Math.min(vehicle.overturnedTime, VEHICLE_RECOVERY_SECONDS - 0.3)
+            vehicle.instabilityTime = Math.min(vehicle.instabilityTime, VEHICLE_INSTABILITY_SECONDS - 0.3)
+          } else {
             body.setTranslation(target, true)
             body.setRotation(upright, true)
             body.setLinvel({ x: 0, y: 0, z: 0 }, true)
             body.setAngvel({ x: 0, y: 0, z: 0 }, true)
             vehicle.overturnedTime = 0
+            vehicle.instabilityTime = 0
           }
-        } else {
-          vehicle.overturnedTime = 0
         }
         if (body.isSleeping()) continue
         const { throttle = 0, steering = 0, power = 0 } = vehicle.control ?? {}
@@ -947,7 +961,10 @@ export class PhysicsWorld {
       this.colliderMap.delete(entityId)
     }
     const colliderDesc = createVehicleAwareColliderDesc(entity, mesh, body.isDynamic())
-    if (!colliderDesc) return
+    if (!colliderDesc) {
+      this.configureVehicle(entityId, entity)
+      return
+    }
     colliderDesc.setRestitution(entity.restitution ?? 0)
     colliderDesc.setFriction(entity.vehicleSuspension ? Math.min(entity.friction ?? 0.5, 0.05) : entity.friction ?? 0.5)
     if (hadActiveEvents) {

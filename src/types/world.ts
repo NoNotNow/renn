@@ -428,6 +428,10 @@ export interface Entity {
   name?: string
   bodyType?: 'static' | 'dynamic' | 'kinematic'
   shape?: Shape
+  /** Set false for visual-only entities. Defaults to true. The body and visual remain available. */
+  colliderEnabled?: boolean
+  /** Set false to hide the visual while retaining physics. Defaults to true. */
+  visible?: boolean
   position?: Vec3
   rotation?: Rotation
   scale?: Vec3

@@ -206,6 +206,7 @@ export async function buildLoadedEntity(
     mesh.scale.set(scale[0], scale[1], scale[2])
   }
 
+  mesh.visible = entity.visible !== false
   mesh.name = entity.id
   mesh.userData.entityId = entity.id
   mesh.userData.entity = entity

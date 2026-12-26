@@ -172,7 +172,7 @@ export interface SceneViewProps {
   playMode?: boolean
 }
 
-export type EntityPhysicsPatch = Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension' | 'vehicleSuspensionSettings'>>
+export type EntityPhysicsPatch = Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings'>>
 
 export type { SceneCameraPose } from '@/utils/sceneCameraPose'
 
@@ -486,7 +486,7 @@ function SceneViewInner({
       e.stopPropagation()
       setNdcFromPointerEvent(ndc, e, dom)
       raycaster.setFromCamera(ndc, camera)
-      const roots = scene.children.filter((o) => o.userData?.entityId != null)
+      const roots = scene.children.filter((o) => o.userData?.entityId != null && o.userData.entity?.visible !== false)
       const hits = raycaster.intersectObjects(roots, true)
       if (hits.length === 0) return
       const root = findEntityRootForPicking(hits[0]!.object)

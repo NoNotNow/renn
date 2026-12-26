@@ -36,6 +36,16 @@ describe('loadWorld', () => {
     expect(result.warnings).toEqual([])
   })
 
+  it('loads hidden physics proxies without rendering their visuals', async () => {
+    const world = minimalWorldWithShapes()
+    world.entities[0]!.visible = false
+    world.entities[1]!.colliderEnabled = false
+    const { entities } = await loadWorld(world)
+    expect(entities[0]!.mesh.visible).toBe(false)
+    expect(entities[1]!.mesh.visible).toBe(true)
+    expect(entities[1]!.entity.colliderEnabled).toBe(false)
+  })
+
   it('returns one LoadedEntity per world entity with mesh and entity', async () => {
     const world = minimalWorldWithShapes()
     const { entities } = await loadWorld(world)

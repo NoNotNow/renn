@@ -233,6 +233,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       this.physicsWorld.addEntity(entity, mesh, scriptDefs)
     }
     const body = this.physicsWorld?.getBody(entity.id) ?? null
+    mesh.visible = entity.visible !== false
     const item = new RenderItem(entity, mesh, body ?? null)
     this.refreshCullingWorldSize(item)
 
@@ -712,7 +713,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * Apply incremental physics property changes to an entity's body/collider directly.
    * Only the properties present in the patch are updated; others are left unchanged.
    */
-  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension' | 'vehicleSuspensionSettings'>>): void {
+  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings'>>): void {
     if (!this.physicsWorld) return
     const item = this.items.get(id)
     if (!item) return
@@ -727,12 +728,15 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       const entity = item.entity
       pw.setMass(id, patch.mass, entity.shape, entity.scale)
     }
+    if (previous.colliderEnabled !== item.entity.colliderEnabled) {
+      pw.updateShape(id, item.entity, item.mesh)
+    }
     if (patch.bodyType !== undefined && previous.bodyType !== item.entity.bodyType) {
       const entity = item.entity
       pw.setBodyType(id, patch.bodyType, entity.linearDamping, entity.angularDamping)
       pw.syncBodyToCache(id)
     }
-    if (previous.vehicleSuspension !== item.entity.vehicleSuspension || previous.bodyType !== item.entity.bodyType ||
+    if (previous.colliderEnabled !== item.entity.colliderEnabled || previous.vehicleSuspension !== item.entity.vehicleSuspension || previous.bodyType !== item.entity.bodyType ||
       JSON.stringify(previous.vehicleSuspensionSettings) !== JSON.stringify(item.entity.vehicleSuspensionSettings)) {
       pw.configureVehicle(id, item.entity)
     }
