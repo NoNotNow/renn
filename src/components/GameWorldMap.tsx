@@ -1,137 +1,288 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Modal from '@/components/Modal'
-import { theme } from '@/config/theme'
-import type { Entity } from '@/types/world'
-import { fitMapScale, mapBounds, placeMapLabels, worldMapFeatures, worldMapLabels, type MapPose } from '@/utils/worldMap'
+import { usePointerDrag } from '@/hooks/usePointerDrag'
+import { useLocalStorageState } from '@/hooks/useLocalStorageState'
+import { resolveRearViewPaneRect } from '@/runtime/rearViewMirror'
+import { clampDrawerPosition } from '@/components/workspace/floatingDrawerLayout'
+import type { Entity, Vec3 } from '@/types/world'
+import {
+  fitMapScale, mapBounds, mapFeaturesAtLivePositions, placeMapLabels, worldMapFeatures,
+  worldMapLabels, type MapFeature, type MapLabel, type MapPose
+} from '@/utils/worldMap'
+import './GameWorldMap.css'
 
-const W = 800, H = 480
-const colors = { road: '#89959f', water: '#408ab1', building: '#b89a70', landmark: '#ba86d2' }
-const buttonStyle = {
-  color: theme.text.primary, background: theme.bg.panel, border: `1px solid ${theme.border.default}`,
-  borderRadius: 6, padding: '7px 12px', cursor: 'pointer',
+const FULL_W = 800, FULL_H = 480
+const WIDTHS = { small: 190, medium: 256, large: 324 } as const
+const COLORS = {
+  road: { fill: '#a3a99f', stroke: '#c4c6b6' },
+  water: { fill: '#287f9e', stroke: '#55abc0' },
+  building: { fill: '#bd956c', stroke: '#e1be8f' },
+  landmark: { fill: '#986eb6', stroke: '#c5a1df' },
+}
+type MapSize = keyof typeof WIDTHS
+interface MapOptions { range: number; headingUp: boolean; labels: boolean; size: MapSize }
+interface Point { x: number; y: number }
+const DEFAULT_OPTIONS: MapOptions = { range: 90, headingUp: false, labels: true, size: 'medium' }
+const POSITION_KEY = 'gameHubMapPosition'
+const OPTIONS_KEY = 'gameHubMapOptions'
+
+function safeOptions(value: MapOptions): MapOptions {
+  return {
+    range: Number.isFinite(value?.range) ? Math.max(25, Math.min(300, value.range)) : 90,
+    headingUp: value?.headingUp === true,
+    labels: value?.labels !== false,
+    size: value?.size in WIDTHS ? value.size : 'medium',
+  }
 }
 
-export function GameWorldMap({ entities, readPose }: {
+function headingDegrees(pose: MapPose | null): number {
+  return pose ? Math.atan2(pose.forward[0], -pose.forward[2]) * 180 / Math.PI : 0
+}
+
+function MapDrawing({ features, labels, pose, center, scale, width, height, headingUp = false,
+  showLabels = true, compact = false }: {
+  features: MapFeature[]; labels: MapLabel[]; pose: MapPose | null; center: [number, number]
+  scale: number; width: number; height: number; headingUp?: boolean; showLabels?: boolean; compact?: boolean
+}) {
+  const id = 'map-' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const heading = headingDegrees(pose)
+  const mapAngle = headingUp ? heading : 0
+  const grid = compact ? 24 : 40
+  const rad = -mapAngle * Math.PI / 180
+  const cos = Math.cos(rad), sin = Math.sin(rad)
+  const [cx, cz] = center
+  const project = (x: number, z: number): [number, number] => {
+    const dx = x - cx, dz = z - cz
+    return [width / 2 + (dx * cos - dz * sin) * scale, height / 2 + (dx * sin + dz * cos) * scale]
+  }
+  // Rotate label anchors into the same map space, keeping the lettering upright.
+  const projectedLabels = showLabels ? labels.map(label => {
+    const [x, y] = project(label.x, label.z)
+    return { ...label, x: cx + (x - width / 2) / scale, z: cz + (y - height / 2) / scale }
+  }) : []
+  const featureOrder = ['water', 'road', 'building', 'landmark'] as const
+  const marker = pose ? project(pose.position[0], pose.position[2]) : null
+  return <svg viewBox={`0 0 ${width} ${height}`} role="img"
+    aria-label={compact ? 'Live mini-map' : 'Top-down world map'} className="game-hub-map-drawing">
+    <defs>
+      <radialGradient id={id + '-bg'}>
+        <stop offset="0%" stopColor="#263c40" /><stop offset="100%" stopColor="#17272e" />
+      </radialGradient>
+      <pattern id={id + '-grid'} width={compact ? 24 : 40} height={compact ? 24 : 40}
+        patternUnits="userSpaceOnUse" x={((width / 2 - cx * scale) % grid + grid) % grid}
+        y={((height / 2 - cz * scale) % grid + grid) % grid}>
+        <path d={compact ? 'M24 0H0V24' : 'M40 0H0V40'} fill="none" stroke="#68858a" strokeOpacity=".22" />
+      </pattern>
+      <clipPath id={id + '-clip'}><rect width={width} height={height} rx={compact ? 5 : 8} /></clipPath>
+    </defs>
+    <g clipPath={`url(#${id}-clip)`}>
+      <rect width={width} height={height} fill={`url(#${id}-bg)`} />
+      <rect width={width} height={height} fill={`url(#${id}-grid)`} />
+      {featureOrder.map(kind => <g key={kind}>
+        {features.filter(f => f.kind === kind).map(f => {
+          const [x, y] = project(f.x, f.z), w = f.width * scale, h = f.depth * scale
+          const radius = Math.hypot(w, h) / 2
+          if (x + radius < 0 || x - radius > width || y + radius < 0 || y - radius > height) return null
+          const color = COLORS[f.kind]
+          return <g key={f.id} transform={`translate(${x} ${y}) rotate(${f.angle - mapAngle})`}
+            fill={color.fill} stroke={color.stroke} strokeWidth={f.kind === 'road' ? .45 : .8} opacity={f.kind === 'road' ? .91 : 1}>
+            {f.round ? <ellipse rx={w / 2} ry={h / 2} /> :
+              <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={Math.min(2, w / 4, h / 4)} />}
+          </g>
+        })}
+      </g>)}
+      {placeMapLabels(projectedLabels, cx, cz, scale, width, height).map(label => <g key={label.id}>
+        {!compact && Math.abs(label.y - label.anchorY) > 20 &&
+          <line x1={label.anchorX} y1={label.anchorY} x2={label.x} y2={label.y - 5} stroke="#91aaa9" />}
+        <text x={label.x} y={label.y} textAnchor="middle" fontSize={compact ? 9 : 13}
+          fontWeight="600" fill="#f3f5e5" stroke="#1b2b30" strokeWidth="3" paintOrder="stroke">{label.name}</text>
+      </g>)}
+      {marker && <g transform={`translate(${marker[0]} ${marker[1]}) rotate(${heading - mapAngle})`}>
+        <circle r={compact ? 11 : 15} fill="#65e5e6" opacity=".23" />
+        <path d={compact ? 'M0 -9 L6 7 L0 4 L-6 7 Z' : 'M0 -12 L8 9 L0 5 L-8 9 Z'}
+          fill="#89f5ee" stroke="#12353e" strokeWidth="1.5" />
+      </g>}
+      <g transform={`translate(${width - (compact ? 14 : 25)} ${compact ? 17 : 30})`}
+        fill="#d2e6df" textAnchor="middle">
+        <text y={compact ? -3 : -7} fontSize={compact ? 9 : 15} fontWeight="700">N</text>
+        <path transform={`rotate(${-mapAngle})`} d={compact ? 'M0 0 L4 8 L0 6 L-4 8 Z' : 'M0 -2 L6 10 L0 7 L-6 10 Z'} />
+      </g>
+    </g>
+  </svg>
+}
+
+export interface GameWorldMapProps {
   entities: Entity[]
   readPose: () => MapPose | null
-}) {
-  const [open, setOpen] = useState(false)
-  const [pose, setPose] = useState<MapPose | null>(null)
-  const [follow, setFollow] = useState(true)
-  const [center, setCenter] = useState<[number, number]>([0, 0])
-  const [scale, setScale] = useState(2)
-  const drag = useRef<{ x: number; y: number; cx: number; cz: number } | null>(null)
-  const features = useMemo(() => worldMapFeatures(entities), [entities])
+  readEntityPosition?: (id: string) => Vec3 | null
+}
+
+export function GameWorldMap({ entities, readPose, readEntityPosition }: GameWorldMapProps) {
+  const baseFeatures = useMemo(() => worldMapFeatures(entities), [entities])
   const labels = useMemo(() => worldMapLabels(entities), [entities])
-  const bounds = useMemo(() => mapBounds(features), [features])
-  const close = useCallback(() => setOpen(false), [])
+  const [pose, setPose] = useState<MapPose | null>(() => readPose())
+  const [liveFeatures, setLiveFeatures] = useState<MapFeature[]>(baseFeatures)
+  const [storedOptions, setStoredOptions] = useLocalStorageState(OPTIONS_KEY, DEFAULT_OPTIONS)
+  const options = safeOptions(storedOptions)
+  const [storedPosition, setStoredPosition] = useLocalStorageState<Point | null>(POSITION_KEY, null)
+  const [optionsOpen, setOptionsOpen] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [follow, setFollow] = useState(true)
+  const [fullCenter, setFullCenter] = useState<[number, number]>([0, 0])
+  const [scale, setScale] = useState(2)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [dimensions, setDimensions] = useState({ hostW: 0, hostH: 0, panelW: 0, panelH: 0 })
+  const [dragPosition, setDragPosition] = useState<Point | null>(null)
+  const dragStart = useRef<Point>({ x: 0, y: 0 })
+  const lastDrag = useRef<Point | null>(null)
+  const mapPanStart = useRef<{ center: [number, number]; scale: number; pixelWidth: number }>({
+    center: [0, 0], scale: 1, pixelWidth: FULL_W,
+  })
+  const hasMoving = useMemo(() => baseFeatures.some(f => f.moving), [baseFeatures])
 
   useEffect(() => {
-    if (!open) return
-    const update = () => setPose(readPose())
+    const update = () => {
+      setPose(readPose())
+      setLiveFeatures(hasMoving && readEntityPosition
+        ? mapFeaturesAtLivePositions(baseFeatures, readEntityPosition) : baseFeatures)
+    }
     update()
     const timer = window.setInterval(update, 200)
     return () => window.clearInterval(timer)
-  }, [open, readPose])
+  }, [readPose, readEntityPosition, baseFeatures, hasMoving])
 
-  const showMap = () => {
-    const p = readPose()
-    setPose(p)
-    setCenter(p ? [p.position[0], p.position[2]] : [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2])
-    setScale(2)
-    setFollow(true)
-    setOpen(true)
-  }
-  const overview = () => {
-    const b = mapBounds(features, pose?.position)
-    setCenter([(b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2])
-    setScale(fitMapScale(b, W, H))
-    setFollow(false)
-  }
-  const recenter = () => {
-    if (pose) setCenter([pose.position[0], pose.position[2]])
-    setFollow(true)
-    setScale(2)
-  }
-  const [cx, cz] = follow && pose ? [pose.position[0], pose.position[2]] : center
-  const px = (x: number) => W / 2 + (x - cx) * scale
-  const pz = (z: number) => H / 2 + (z - cz) * scale
-  const heading = pose ? Math.atan2(pose.forward[0], -pose.forward[2]) * 180 / Math.PI : 0
-  const startDrag = (e: PointerEvent<SVGSVGElement>) => {
-    drag.current = { x: e.clientX, y: e.clientY, cx, cz }
-    e.currentTarget.setPointerCapture(e.pointerId)
-  }
-  const moveDrag = (e: PointerEvent<SVGSVGElement>) => {
-    if (!drag.current) return
-    const ratio = W / Math.max(1, e.currentTarget.getBoundingClientRect().width) / scale
-    const d = drag.current
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 3) return
-    setFollow(false)
-    setCenter([d.cx - (e.clientX - d.x) * ratio, d.cz - (e.clientY - d.y) * ratio])
-  }
-  const endDrag = () => { drag.current = null }
+  useEffect(() => {
+    const panel = panelRef.current
+    const host = panel?.parentElement
+    if (!panel || !host) return
+    const measure = () => {
+      const hostRect = host.getBoundingClientRect()
+      const panelRect = panel.getBoundingClientRect()
+      setDimensions(old => {
+        const next = { hostW: hostRect.width, hostH: hostRect.height, panelW: panelRect.width, panelH: panelRect.height }
+        return Object.keys(next).every(key => next[key as keyof typeof next] === old[key as keyof typeof old]) ? old : next
+      })
+    }
+    measure()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    observer?.observe(host)
+    observer?.observe(panel)
+    window.addEventListener('resize', measure)
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure) }
+  }, [])
+
+  const width = Math.min(WIDTHS[options.size], dimensions.hostW > 0 ? Math.max(1, dimensions.hostW - 24) : WIDTHS[options.size])
+  const panelW = dimensions.panelW || width
+  const panelH = dimensions.panelH || 36 + width * 164 / 256 + 29 + (optionsOpen ? 145 : 0)
+  const mirror = resolveRearViewPaneRect(dimensions.hostW, dimensions.hostH)
+  const defaultX = Math.max(0, dimensions.hostW - panelW - 12)
+  const overlapsMirror = defaultX < mirror.x + mirror.width && defaultX + panelW > mirror.x && 12 < mirror.y + mirror.height
+  const defaultPosition = { x: defaultX, y: overlapsMirror ? mirror.y + mirror.height + 8 : 12 }
+  const validStored = storedPosition && Number.isFinite(storedPosition.x) && Number.isFinite(storedPosition.y)
+    ? storedPosition : null
+  const clampPosition = (point: Point) => clampDrawerPosition(point,
+    { width: panelW, height: panelH }, { width: dimensions.hostW, height: dimensions.hostH })
+  const position = dimensions.hostW > 0 && dimensions.hostH > 0
+    ? clampPosition(dragPosition ?? validStored ?? defaultPosition) : null
+
+  const movePanel = usePointerDrag({
+    onStart: () => {
+      if (!position) return false
+      dragStart.current = position
+      lastDrag.current = position
+    },
+    onMove: ({ dx, dy }) => {
+      const next = clampPosition({ x: dragStart.current.x + dx, y: dragStart.current.y + dy })
+      lastDrag.current = next
+      setDragPosition(next)
+    },
+    onEnd: ({ cancelled }) => {
+      if (!cancelled && lastDrag.current) setStoredPosition(lastDrag.current)
+      lastDrag.current = null
+      setDragPosition(null)
+    },
+  })
+  const bounds = useMemo(() => mapBounds(liveFeatures, pose?.position), [liveFeatures, pose])
+  const overviewCenter: [number, number] = [(bounds.minX + bounds.maxX) / 2, (bounds.minZ + bounds.maxZ) / 2]
+  const playerCenter: [number, number] = pose ? [pose.position[0], pose.position[2]] : overviewCenter
+  const currentFullCenter = follow ? playerCenter : fullCenter
+  const fullScale = scale
+  const panMap = usePointerDrag({
+    onStart: e => {
+      mapPanStart.current = {
+        center: currentFullCenter, scale: fullScale, pixelWidth: e.currentTarget.getBoundingClientRect().width || FULL_W,
+      }
+      setFullCenter(currentFullCenter)
+      setFollow(false)
+    },
+    onMove: ({ dx, dy }) => {
+      const start = mapPanStart.current
+      const factor = FULL_W / start.pixelWidth / start.scale
+      setFullCenter([start.center[0] - dx * factor, start.center[1] - dy * factor])
+    },
+    onEnd: () => {},
+  })
+  const changeOptions = (patch: Partial<MapOptions>) => setStoredOptions(prev => ({ ...safeOptions(prev), ...patch }))
+  const openFullMap = useCallback(() => { setFollow(true); setScale(2); setOpen(true) }, [])
+  const closeFullMap = useCallback(() => setOpen(false), [])
   return <>
-    <button type="button" onClick={showMap} style={{
-      ...buttonStyle, position: 'absolute', top: 62, right: 16, zIndex: 53,
-      background: 'rgba(20, 28, 40, .9)', color: '#e5f3ff',
-    }}>Game Hub · Map</button>
-    <Modal isOpen={open} onClose={close} title="Game Hub · World map" width={860}
-      portalTarget={document.fullscreenElement ?? undefined}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <button type="button" style={buttonStyle} onClick={recenter}>My position</button>
-          <button type="button" style={buttonStyle} onClick={overview}>World overview</button>
-          <button type="button" style={buttonStyle} aria-label="Zoom in" onClick={() => setScale(s => Math.min(20, s * 1.5))}>+</button>
-          <button type="button" style={buttonStyle} aria-label="Zoom out" onClick={() => setScale(s => Math.max(.02, s / 1.5))}>−</button>
+    <div ref={panelRef} className="game-hub-map" style={{
+      width, ...(position ? { left: position.x, top: position.y } : { right: 12, top: 12 }),
+    }} onPointerDown={e => e.stopPropagation()}>
+      <div className="game-hub-map-header">
+        <div className="game-hub-map-handle" {...movePanel} role="button" tabIndex={0} aria-label="Move mini-map"
+          onKeyDown={e => {
+            const delta: Record<string, Point> = { ArrowLeft: { x: -10, y: 0 }, ArrowRight: { x: 10, y: 0 },
+              ArrowUp: { x: 0, y: -10 }, ArrowDown: { x: 0, y: 10 } }
+            if (!position || !delta[e.key]) return
+            e.preventDefault()
+            setStoredPosition(clampPosition({ x: position.x + delta[e.key].x, y: position.y + delta[e.key].y }))
+          }}>
+          <span className="game-hub-map-grip" aria-hidden="true">⠿</span><strong>Navigation</strong>
         </div>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Top-down world map"
-          onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
-          style={{ display: 'block', width: '100%', borderRadius: 8, touchAction: 'none', cursor: 'grab' }}>
-          <defs>
-            <pattern id="world-map-grid" width="40" height="40" patternUnits="userSpaceOnUse"
-              x={((W / 2 - cx * scale) % 40 + 40) % 40} y={((H / 2 - cz * scale) % 40 + 40) % 40}>
-              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#30434a" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width={W} height={H} fill="#192c30" />
-          <rect width={W} height={H} fill="url(#world-map-grid)" />
-          {features.map(f => {
-            const x = px(f.x), y = pz(f.z), w = f.width * scale, h = f.depth * scale
-            const r = Math.hypot(w, h) / 2
-            if (x + r < 0 || x - r > W || y + r < 0 || y - r > H) return null
-            return <g key={f.id} transform={`translate(${x} ${y}) rotate(${f.angle})`} fill={colors[f.kind]}>
-              {f.round ? <ellipse rx={w / 2} ry={h / 2} /> : <rect x={-w / 2} y={-h / 2} width={w} height={h} />}
-            </g>
-          })}
-          {placeMapLabels(labels, cx, cz, scale, W, H).map(label => <g key={label.id}>
-            {Math.abs(label.y - label.anchorY) > 20 &&
-              <line x1={label.anchorX} y1={label.anchorY} x2={label.x} y2={label.y - 5}
-                stroke="#91aaa9" strokeWidth="1" />}
-            <text x={label.x} y={label.y} textAnchor="middle"
-              fontSize="13" fontWeight="600" fill="#edf6f1" stroke="#192c30"
-              strokeWidth="3" paintOrder="stroke">{label.name}</text>
-          </g>)}
-          {pose && <g transform={`translate(${px(pose.position[0])} ${pz(pose.position[2])}) rotate(${heading})`}>
-            <circle r="13" fill="#63e6f4" opacity=".2" />
-            <path d="M0 -12 L8 9 L0 5 L-8 9 Z" fill="#77f0ff" stroke="#10252e" strokeWidth="2" />
-          </g>}
-          <g transform="translate(765 34)" fill="#e0f6ff" textAnchor="middle">
-            <text y="-10" fontSize="16" fontWeight="bold">N</text>
-            <path d="M0 -5 L6 10 L0 7 L-6 10 Z" />
-          </g>
-        </svg>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, fontSize: 12, color: theme.text.primary }}>
-          {Object.entries(colors).map(([kind, color]) => <span key={kind}>
-            <span style={{ display: 'inline-block', width: 10, height: 10, background: color, marginRight: 5 }} />
-            {kind[0]!.toUpperCase() + kind.slice(1)}
+        <button type="button" title="Map options" aria-label="Map options" aria-expanded={optionsOpen}
+          onClick={() => setOptionsOpen(v => !v)}>⚙</button>
+        <button type="button" title="Expand world map" aria-label="Expand world map" onClick={openFullMap}>⛶</button>
+      </div>
+      <MapDrawing features={liveFeatures} labels={labels} pose={pose} center={playerCenter}
+        scale={256 / options.range} width={256} height={164} compact headingUp={options.headingUp} showLabels={options.labels} />
+      <div className="game-hub-map-footer">
+        <span className="game-hub-map-live"><i />{pose?.source === 'player' ? 'Live' : pose ? 'Camera' : 'Overview'}</span>
+        <div className="game-hub-map-zoom">
+          <button type="button" aria-label="Zoom out mini-map" onClick={() => changeOptions({ range: Math.min(300, options.range * 1.25) })}>−</button>
+          <span>{Math.round(options.range)} m</span>
+          <button type="button" aria-label="Zoom in mini-map" onClick={() => changeOptions({ range: Math.max(25, options.range / 1.25) })}>+</button>
+        </div>
+      </div>
+      {optionsOpen && <div className="game-hub-map-options">
+        <label><input type="checkbox" checked={options.headingUp} onChange={e => changeOptions({ headingUp: e.target.checked })} /> Heading up</label>
+        <label><input type="checkbox" checked={options.labels} onChange={e => changeOptions({ labels: e.target.checked })} /> Place labels</label>
+        <label>Size <select value={options.size} onChange={e => changeOptions({ size: e.target.value as MapSize })}>
+          <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
+        </select></label>
+        <button type="button" onClick={() => setStoredPosition(null)}>Reset position</button>
+      </div>}
+    </div>
+    <Modal isOpen={open} onClose={closeFullMap} title="Game Hub · World map" width={860}
+      portalTarget={typeof document !== 'undefined' ? document.fullscreenElement ?? undefined : undefined}>
+      <div className="game-hub-full-map">
+        <div className="game-hub-full-map-controls">
+          <button type="button" onClick={() => { setFollow(true); setScale(2) }}>My position</button>
+          <button type="button" onClick={() => { setFollow(false); setFullCenter(overviewCenter); setScale(fitMapScale(bounds, FULL_W, FULL_H)) }}>World overview</button>
+          <button type="button" aria-label="Zoom out world map" onClick={() => setScale(v => Math.max(.0001, v / 1.5))}>−</button>
+          <button type="button" aria-label="Zoom in world map" onClick={() => setScale(v => Math.min(20, v * 1.5))}>+</button>
+        </div>
+        <div className="game-hub-full-map-pan" {...panMap}>
+          <MapDrawing features={liveFeatures} labels={labels} pose={pose} center={currentFullCenter}
+            scale={fullScale} width={FULL_W} height={FULL_H} />
+        </div>
+        <div className="game-hub-map-legend">
+          {Object.entries(COLORS).map(([kind, color]) => <span key={kind}>
+            <i style={{ background: color.fill }} />{kind[0]!.toUpperCase() + kind.slice(1)}
           </span>)}
-          <span style={{ color: '#77f0ff' }}>▲ {pose?.source === 'camera' ? 'Camera' : 'Player'}</span>
+          <span><i style={{ background: '#89f5ee' }} />{pose?.source === 'camera' ? 'Camera' : 'Player'}</span>
         </div>
-        <div style={{ fontSize: 13, color: theme.text.primary, fontVariantNumeric: 'tabular-nums' }}>
-          {pose ? `${pose.source === 'player' ? 'Player' : 'Camera'} · X ${pose.position[0].toFixed(1)} · Y ${pose.position[1].toFixed(1)} · Z ${pose.position[2].toFixed(1)}` : 'Position unavailable'}
-          <span style={{ marginLeft: 12 }}>Drag to pan</span>
-        </div>
+        <p>{pose ? `${pose.source === 'player' ? 'Player' : 'Camera'} · X ${pose.position[0].toFixed(1)} · Y ${pose.position[1].toFixed(1)} · Z ${pose.position[2].toFixed(1)}` : 'Position unavailable'} · Drag to pan</p>
       </div>
     </Modal>
   </>

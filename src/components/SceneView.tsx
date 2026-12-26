@@ -73,6 +73,7 @@ import { VariableOverlayController } from '@/runtime/variableOverlayController'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
 import { CoordinateOverlayController } from '@/runtime/coordinateOverlayController'
 import { GameHud } from '@/components/GameHud'
+import { DEFAULT_HUD_VISIBILITY, type HudVisibility } from '@/runtime/hudVisibility'
 import { GameWorldMap } from '@/components/GameWorldMap'
 import type { MapPose } from '@/utils/worldMap'
 import { FrameStatsOverlay } from '@/components/FrameStatsOverlay'
@@ -130,6 +131,7 @@ export interface SceneViewProps {
   } | null
   /** When true, show score/damage HUD; scripts update via `ctx.setScore` / `ctx.setDamage`. */
   showGameHud?: boolean
+  hudVisibility?: HudVisibility
   /**
    * Builder: persist `showFrameStats: false` when the user closes the overlay.
    * Omit on Play so close only hides for the session (world is not mutated).
@@ -237,6 +239,7 @@ function SceneViewInner({
   soundPlaybackCommand = null,
   performancePick = null,
   showGameHud = false,
+  hudVisibility = DEFAULT_HUD_VISIBILITY,
   onFrameStatsClose,
   onCurrentAvatarChange,
   onTexturePaintStrokeEnd,
@@ -263,6 +266,7 @@ function SceneViewInner({
   const scriptRunnerRef = useRef<ScriptRunner | null>(null)
   const physicsRef = useRef<PhysicsWorld | null>(null)
   const registryRef = useRef<RenderItemRegistry | null>(null)
+  const readMapEntityPosition = useCallback((id: string) => registryRef.current?.getPosition(id) ?? null, [])
   const readMapPose = useCallback((): MapPose | null => {
     const target = avatarSessionRef.current?.getCurrentAvatarId() ??
       cameraCtrlRef.current?.getConfig().target?.trim()
@@ -405,6 +409,8 @@ function SceneViewInner({
   runScriptsRef.current = runScripts
   const showGameHudRef = useRef(showGameHud)
   showGameHudRef.current = showGameHud
+  const showRearViewMirrorRef = useRef(hudVisibility.rearViewMirror)
+  showRearViewMirrorRef.current = hudVisibility.rearViewMirror
   /** Stable bridge into latest HUD setters — avoids scene reload when toggling HUD visibility. */
   const hudPatchBridgeRef = useRef<(patch: HudPatch) => void>(() => {})
   hudPatchBridgeRef.current = (patch: HudPatch) => {
@@ -730,6 +736,7 @@ function SceneViewInner({
       getPaintTargetAssetIdRef,
       prepareWorldPaintStrokeRef,
       showGameHudRef,
+      showRearViewMirrorRef,
       hudPatchBridgeRef,
       lastHudDriveRef,
       rearViewCameraRef,
@@ -785,6 +792,7 @@ function SceneViewInner({
       getPaintTargetAssetIdRef,
       prepareWorldPaintStrokeRef,
       showGameHudRef,
+      showRearViewMirrorRef,
       hudPatchBridgeRef,
       lastHudDriveRef,
       rearViewCameraRef,
@@ -990,8 +998,8 @@ function SceneViewInner({
       {scriptSnackbarMessage !== null ? <ScriptSnackbar message={scriptSnackbarMessage} /> : null}
       {showGameHud ? (
         <>
-          <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} touchDriveRef={touchDriveRef} />
-          <GameWorldMap entities={world.entities} readPose={readMapPose} />
+          <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} touchDriveRef={touchDriveRef} visibility={hudVisibility} />
+          {hudVisibility.minimap && <GameWorldMap entities={world.entities} readPose={readMapPose} readEntityPosition={readMapEntityPosition} />}
         </>
       ) : null}
       {showFrameStatsOverlay ? (

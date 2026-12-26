@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Entity } from '@/types/world'
-import { fitMapScale, mapBounds, placeMapLabels, worldMapFeatures, worldMapLabels } from './worldMap'
+import { fitMapScale, mapBounds, mapFeaturesAtLivePositions, placeMapLabels, worldMapFeatures, worldMapLabels } from './worldMap'
 
 describe('world map', () => {
   it('maps visible roads, water and model houses in world X/Z coordinates', () => {
@@ -19,6 +19,19 @@ describe('world map', () => {
     expect(f[0]).toMatchObject({ x: 10, z: 20, width: 30, depth: 6, angle: -90 })
     expect(f[1]?.round).toBe(true)
     expect(f[2]?.width).toBeGreaterThan(8)
+  })
+
+  it('uses live positions for moving features and document positions as fallback', () => {
+    const features = worldMapFeatures([
+      { id: 'moving', name: 'Moving statue', bodyType: 'dynamic', position: [1, 0, 2],
+        shape: { type: 'box', width: 3, height: 2, depth: 3 } },
+      { id: 'house', name: 'House', position: [4, 0, 5],
+        shape: { type: 'box', width: 3, height: 2, depth: 3 } },
+    ])
+    const live = mapFeaturesAtLivePositions(features, id => id === 'moving' ? [10, 0, 20] : null)
+    expect(live[0]).toMatchObject({ x: 10, z: 20, moving: true })
+    expect(live[1]).toBe(features[1])
+    expect(mapFeaturesAtLivePositions(features, () => null)[0]).toBe(features[0])
   })
 
   it('fits the overview and includes a player outside the mapped features', () => {

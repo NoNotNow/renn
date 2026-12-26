@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, act, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -149,6 +149,9 @@ describe('updateEntityPosition', () => {
 })
 
 describe('Builder', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
   beforeEach(() => {
     vi.clearAllMocks()
     builderWorldChangeCapture.onWorldChange = null
@@ -156,6 +159,7 @@ describe('Builder', () => {
     Object.keys(sceneViewProps).forEach((k) => delete sceneViewProps[k])
     if (typeof localStorage?.removeItem === 'function') {
       localStorage.removeItem('builderShowGameHud')
+      localStorage.removeItem('gameHudVisibility')
       localStorage.removeItem('builderEditNavigationMode')
       localStorage.removeItem('builderRightSidebarTab')
     }
@@ -252,7 +256,7 @@ describe('Builder', () => {
     }
   })
 
-  it('passes showGameHud true to SceneView after View → Game HUD', async () => {
+  it('passes showGameHud true to SceneView after View → HUD → Game HUD', async () => {
     const user = userEvent.setup({ delay: null })
     renderBuilder()
     await act(async () => {
@@ -260,9 +264,30 @@ describe('Builder', () => {
     })
     expect(sceneViewProps.showGameHud).toBe(false)
     await user.click(screen.getByRole('button', { name: 'View' }))
+    await user.click(screen.getByRole('menuitem', { name: 'HUD' }))
     await user.click(screen.getByRole('menuitem', { name: /game hud/i }))
     await waitFor(() => {
       expect(sceneViewProps.showGameHud).toBe(true)
+    })
+  })
+
+  it('persists individual HUD toggles and keeps the submenu open', async () => {
+    const storage = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+      removeItem: (key: string) => storage.delete(key),
+    })
+    const user = userEvent.setup({ delay: null })
+    renderBuilder()
+    await user.click(screen.getByRole('button', { name: 'View' }))
+    await user.click(screen.getByRole('menuitem', { name: 'HUD' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Rear-view mirror' }))
+    expect(sceneViewProps.hudVisibility).toMatchObject({ rearViewMirror: false, speedometer: true })
+    await user.click(screen.getByRole('menuitem', { name: 'Speedometer' }))
+    expect(sceneViewProps.hudVisibility).toMatchObject({ rearViewMirror: false, speedometer: false })
+    expect(JSON.parse(localStorage.getItem('gameHudVisibility') ?? '{}')).toMatchObject({
+      rearViewMirror: false, speedometer: false,
     })
   })
 

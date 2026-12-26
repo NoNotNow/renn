@@ -146,3 +146,5 @@ Track status here when consolidating. Update this table whenever a row is fixed 
 **Audit backlog — dismiss behaviour**: the pipe-nav tree row menu (`PipeNavTree`, "Add before / after / child") has its own outside-click / Escape / scroll dismiss effect, duplicating `useAnchoredPopover`'s. Any new popup, menu or row action must close on outside click and Escape; consider extracting a shared `useDismissOnOutside` and switching the tree to it.
 
 **Audit backlog — frame stats dragging**: `FrameStatsOverlay` still registers its own window pointer listeners for its drag handle. Consider using the shared `usePointerDrag` hook when updating the panel chrome.
+
+**Game Hub mini-map overlay** — The scene-local overlay uses the shared `usePointerDrag` and `clampDrawerPosition` utilities for positioning. It remains inside the scene so it follows fullscreen and avoids intercepting driving input outside its bounds. Its options are inline and the expanded map uses `Modal`.

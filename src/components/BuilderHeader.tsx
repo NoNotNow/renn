@@ -24,6 +24,7 @@ import { loadExampleWorldFromPublicBase } from '@/utils/loadExampleWorldFromPubl
 import { setExampleWorldUrlParam } from '@/utils/exampleWorldUrlParam'
 import { TRAINING_SET_EXAMPLE_WORLD_IDS } from './trainingSets'
 import { isWfCandidateWorldId } from '@/policyEvolution/wfCandidates'
+import { DEFAULT_HUD_VISIBILITY, type HudVisibility } from '@/runtime/hudVisibility'
 
 const BUILDER_BASE_URL = import.meta.env.BASE_URL || '/'
 
@@ -56,6 +57,8 @@ export interface BuilderHeaderProps {
   /** Score/damage HUD overlay on the canvas (same as Play). */
   showGameHud?: boolean
   onGameHudToggle?: () => void
+  hudVisibility?: HudVisibility
+  onHudElementToggle?: (key: keyof HudVisibility) => void
   /** Last-frame ms breakdown overlay (profiling). */
   showFrameStats?: boolean
   onFrameStatsToggle?: () => void
@@ -97,6 +100,8 @@ export default function BuilderHeader({
   onEditNavigationModeToggle,
   showGameHud = false,
   onGameHudToggle,
+  hudVisibility = DEFAULT_HUD_VISIBILITY,
+  onHudElementToggle,
   showFrameStats = false,
   onFrameStatsToggle,
   onOpenPerformanceBooster,
@@ -312,11 +317,24 @@ export default function BuilderHeader({
       onClick: onResetCamera,
     },
     {
-      type: 'item',
-      label: 'Game HUD',
-      checked: showGameHud,
-      onClick: onGameHudToggle,
-      disabled: !onGameHudToggle,
+      type: 'submenu',
+      label: 'HUD',
+      items: [
+        { type: 'item', label: 'Game HUD', checked: showGameHud, onClick: onGameHudToggle,
+          disabled: !onGameHudToggle, keepOpen: true },
+        { type: 'separator' },
+        ...([
+          ['rearViewMirror', 'Rear-view mirror'],
+          ['steeringWheel', 'Steering wheel'],
+          ['speedometer', 'Speedometer'],
+          ['score', 'Score'],
+          ['damage', 'Damage'],
+          ['minimap', 'Game Hub minimap'],
+        ] as const).map(([key, label]): MenuItemConfig => ({
+          type: 'item', label, checked: hudVisibility[key], keepOpen: true,
+          disabled: !onHudElementToggle, onClick: () => onHudElementToggle?.(key),
+        })),
+      ],
     },
     {
       type: 'item',

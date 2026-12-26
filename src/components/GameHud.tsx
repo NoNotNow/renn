@@ -8,9 +8,12 @@ import {
   resolveRearViewPaneRect,
 } from '@/runtime/rearViewMirror'
 
+import { DEFAULT_HUD_VISIBILITY, type HudVisibility } from '@/runtime/hudVisibility'
+
 import steeringWheelImg from '@/assets/game-hud-steering-wheel.png'
 
 export interface GameHudProps {
+  visibility?: HudVisibility
   score: number
   damage: number
   /** Signed forward speed (m/s) along entity forward; from camera target + physics. */
@@ -368,10 +371,35 @@ function RearViewMirrorFrame() {
  * Play-mode overlay: score (green), damage (red); tach bottom-left, wheel bottom-center (lower 40% clipped),
  * rear-view mirror top-center.
  */
-export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngle, touchDriveRef }: GameHudProps) {
-  /** Touch strip: touch-only analog steering wheel (offset from touch-down; lift = release). */
+function SteeringWheelStrip({ wheelAngle, touchDriveRef }: Pick<GameHudProps, 'wheelAngle' | 'touchDriveRef'>) {
   const wheelStripRef = useRef<HTMLDivElement | null>(null)
   useTouchDriveStrip(wheelStripRef, touchDriveRef)
+  return (
+    <div
+      ref={wheelStripRef}
+      aria-hidden
+      style={{
+        position: 'absolute',
+        left: '50%',
+        bottom: 0,
+        width: `${WHEEL_WIDTH_FRAC * 100}cqw`,
+        height: `calc(${WHEEL_WIDTH_FRAC * 100}cqw * ${WHEEL_IMG_H} / ${WHEEL_IMG_W} * ${1 - WHEEL_CLIP_BOTTOM_FRAC})`,
+        minWidth: 0,
+        transform: 'translateX(-50%)',
+        overflow: 'hidden',
+        pointerEvents: 'auto',
+        touchAction: 'none',
+        userSelect: 'none',
+        WebkitUserSelect: 'none',
+        filter: 'drop-shadow(0 10px 18px rgba(0,0,0,0.35))',
+      }}
+    >
+      <SteeringWheelHud wheelAngle={wheelAngle} />
+    </div>
+  )
+}
+
+export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngle, touchDriveRef, visibility = DEFAULT_HUD_VISIBILITY }: GameHudProps) {
   return (
     <>
       <style>
@@ -404,8 +432,8 @@ export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngl
           }
         `}
       </style>
-      <RearViewMirrorFrame />
-      <div
+      {visibility.rearViewMirror && <RearViewMirrorFrame />}
+      {(visibility.score || visibility.damage) && <div
         role="status"
         aria-label="Game status"
         style={{
@@ -419,7 +447,7 @@ export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngl
           pointerEvents: 'none',
         }}
       >
-        <div
+        {visibility.score && <div
           style={{
             ...cardBase,
             border: '1px solid rgba(72, 220, 130, 0.45)',
@@ -441,8 +469,8 @@ export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngl
           >
             {score}
           </div>
-        </div>
-        <div
+        </div>}
+        {visibility.damage && <div
           style={{
             ...cardBase,
             border: '1px solid rgba(255, 90, 110, 0.5)',
@@ -464,10 +492,10 @@ export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngl
           >
             {damage}
           </div>
-        </div>
-      </div>
+        </div>}
+      </div>}
 
-      <div
+      {(visibility.speedometer || visibility.steeringWheel) && <div
         role="group"
         aria-label="Speed and steering"
         style={{
@@ -478,7 +506,7 @@ export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngl
           containerType: 'inline-size',
         }}
       >
-        <div
+        {visibility.speedometer && <div
           aria-hidden
           style={{
             position: 'absolute',
@@ -501,30 +529,9 @@ export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngl
               <SpeedTachSvg speedMs={speedMs} />
             </div>
           </div>
-        </div>
-        <div
-          ref={wheelStripRef}
-          aria-hidden
-          style={{
-            position: 'absolute',
-            left: '50%',
-            bottom: 0,
-            width: `${WHEEL_WIDTH_FRAC * 100}cqw`,
-            height: `calc(${WHEEL_WIDTH_FRAC * 100}cqw * ${WHEEL_IMG_H} / ${WHEEL_IMG_W} * ${1 - WHEEL_CLIP_BOTTOM_FRAC})`,
-            minWidth: 0,
-            transform: 'translateX(-50%)',
-            overflow: 'hidden',
-            /* Touch-only: this strip converts wheel touches into drive axes. */
-            pointerEvents: 'auto',
-            touchAction: 'none',
-            userSelect: 'none',
-            WebkitUserSelect: 'none',
-            filter: 'drop-shadow(0 10px 18px rgba(0,0,0,0.35))',
-          }}
-        >
-          <SteeringWheelHud wheelAngle={wheelAngle} />
-        </div>
-      </div>
+        </div>}
+        {visibility.steeringWheel && <SteeringWheelStrip wheelAngle={wheelAngle} touchDriveRef={touchDriveRef} />}
+      </div>}
     </>
   )
 })

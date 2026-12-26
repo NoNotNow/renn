@@ -158,6 +158,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
         cam: ctx.cam,
         lastEditorPoseWriteTimeRef: handles.lastEditorPoseWriteTimeRef,
         showGameHud: handles.showGameHudRef.current,
+        showRearViewMirror: handles.showRearViewMirrorRef?.current,
         rearViewCameraRef: handles.rearViewCameraRef,
         lastHudDriveRef: handles.lastHudDriveRef,
         setHudDrive: host.setHudDrive,

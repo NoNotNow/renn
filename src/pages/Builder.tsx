@@ -46,6 +46,7 @@ import {
   setTransformerWatchEnabled,
 } from '@/runtime/transformerWatchBridge'
 import { useLocalStorageState } from '@/hooks/useLocalStorageState'
+import { useHudVisibility } from '@/hooks/useHudVisibility'
 import { useBuilderFullscreenChrome } from '@/hooks/useBuilderFullscreenChrome'
 import {
   type Vec3,
@@ -414,6 +415,7 @@ export default function Builder() {
   })
 
   const [showGameHud, setShowGameHud] = useLocalStorageState('builderShowGameHud', false)
+  const { visibility: hudVisibility, toggle: toggleHudElement } = useHudVisibility()
   const [rightPanelDocked, setRightPanelDocked] = useLocalStorageState('rightSidebarDocked', false)
   /** Active icon tab of the right sidebar (Properties / Code / Assets / Presets / Training); persisted. */
   const [rightTabStored, setRightTabStored] = useLocalStorageState<RightTab>('builderRightSidebarTab', 'properties')
@@ -876,6 +878,8 @@ export default function Builder() {
           })
         }}
         showGameHud={showGameHud}
+        hudVisibility={hudVisibility}
+        onHudElementToggle={toggleHudElement}
         onGameHudToggle={() => {
           setShowGameHud((prev) => {
             const next = !prev
@@ -1041,6 +1045,7 @@ export default function Builder() {
                     : null
                 }
                 showGameHud={showGameHud}
+                hudVisibility={hudVisibility}
                 onFrameStatsClose={() => {
                   uiLogger.click('Builder', 'Close frame stats overlay', {})
                   handleWorldChange({

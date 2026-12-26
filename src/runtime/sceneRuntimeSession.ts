@@ -151,6 +151,7 @@ export interface SceneRuntimeHandleBag {
     ((entityId: string) => Promise<{ mapAssetId: string; blob: Blob } | null>) | undefined
   >
   showGameHudRef: MutableRefObject<boolean>
+  showRearViewMirrorRef?: MutableRefObject<boolean>
   hudPatchBridgeRef: MutableRefObject<(patch: HudPatch) => void>
   lastHudDriveRef: MutableRefObject<{ speedMs: number; wheelAngle: number } | null>
   /** HUD rear-view mirror camera (created on the first HUD frame, reused afterwards). */

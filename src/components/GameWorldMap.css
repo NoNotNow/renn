@@ -1,0 +1,93 @@
+.game-hub-map {
+  position: absolute;
+  z-index: 110;
+  box-sizing: border-box;
+  overflow: auto;
+  max-height: calc(100% - 12px);
+  color: #e0eeeb;
+  background: #16272ef2;
+  border: 1px solid #607c80;
+  border-radius: 12px;
+  box-shadow: 0 5px 20px #07121880, inset 0 1px #8da6a32b;
+  font: 12px/1.3 system-ui, sans-serif;
+  user-select: none;
+  scrollbar-width: thin;
+}
+.game-hub-map-header, .game-hub-map-footer, .game-hub-map-zoom,
+.game-hub-full-map-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.game-hub-map-header {
+  min-height: 34px;
+  padding: 2px 6px 2px 9px;
+}
+.game-hub-map-handle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  cursor: grab;
+  touch-action: none;
+  letter-spacing: .035em;
+}
+.game-hub-map-handle:active { cursor: grabbing; }
+.game-hub-map-grip { color: #90b4b2; font-size: 17px; }
+.game-hub-map button, .game-hub-full-map button {
+  color: inherit;
+  background: #31484f;
+  border: 1px solid #527077;
+  border-radius: 5px;
+  cursor: pointer;
+  font: inherit;
+  padding: 3px 7px;
+}
+.game-hub-map button:hover, .game-hub-full-map button:hover { background: #42636a; color: #fff; }
+.game-hub-map button:focus-visible, .game-hub-map-handle:focus-visible,
+.game-hub-full-map button:focus-visible { outline: 2px solid #89f5ee; outline-offset: 1px; }
+.game-hub-map-drawing { display: block; width: 100%; height: auto; overflow: hidden; }
+.game-hub-map-footer {
+  justify-content: space-between;
+  padding: 4px 8px;
+  min-height: 27px;
+  color: #b7cfca;
+}
+.game-hub-map-live { display: inline-flex; align-items: center; gap: 5px; }
+.game-hub-map-live i {
+  display: block; width: 7px; height: 7px; border-radius: 50%;
+  background: #78e7c7; box-shadow: 0 0 6px #65e5b7a0;
+}
+.game-hub-map-zoom { gap: 4px; font-variant-numeric: tabular-nums; }
+.game-hub-map-zoom button { padding: 0 5px; min-width: 20px; font-size: 14px; }
+.game-hub-map-options {
+  padding: 8px 10px 10px;
+  border-top: 1px solid #496369;
+  display: grid;
+  gap: 6px;
+}
+.game-hub-map-options label { display: flex; gap: 7px; align-items: center; }
+.game-hub-map-options input { accent-color: #69d6ce; }
+.game-hub-map-options select {
+  margin-left: auto;
+  background: #31484f;
+  color: #e0eeeb;
+  border: 1px solid #527077;
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+.game-hub-map-options button { justify-self: start; }
+.game-hub-full-map { color: #dcebe7; }
+.game-hub-full-map-controls { flex-wrap: wrap; margin-bottom: 10px; }
+.game-hub-full-map-pan {
+  cursor: grab; touch-action: none;
+  border: 1px solid #607c80;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.game-hub-full-map-pan:active { cursor: grabbing; }
+.game-hub-full-map p { margin: 8px 0 0; color: #a7bdb7; font-size: 12px; }
+.game-hub-map-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; font-size: 12px; }
+.game-hub-map-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.game-hub-map-legend i { width: 10px; height: 10px; border-radius: 2px; }

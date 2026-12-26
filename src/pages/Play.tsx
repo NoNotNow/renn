@@ -8,6 +8,7 @@ import { migrateWorldScripts, migrateWorldSimplificationFields, migrateCustomTra
 import type { RennWorld } from '@/types/world'
 import { defaultPersistence } from '@/persistence/indexedDb'
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock'
+import { useHudVisibility } from '@/hooks/useHudVisibility'
 import { usePlayModeKeyboardShortcuts } from '@/hooks/usePlayModeKeyboardShortcuts'
 import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
 
@@ -37,6 +38,7 @@ function parseWorldFromSearchParams(searchParams: URLSearchParams): RennWorld {
 
 export default function Play() {
   usePlayModeKeyboardShortcuts()
+  const { visibility: hudVisibility } = useHudVisibility()
 
   const [searchParams] = useSearchParams()
   const sessionFlag = searchParams.has('session')
@@ -118,6 +120,7 @@ export default function Play() {
             runPhysics
             runScripts
             showGameHud
+            hudVisibility={hudVisibility}
             playMode
           />
         </ErrorBoundary>

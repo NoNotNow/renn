@@ -173,6 +173,7 @@ export interface SceneFrameLoopInputs {
   cam: THREE.PerspectiveCamera | null
   lastEditorPoseWriteTimeRef: MutableRefObject<number>
   showGameHud: boolean
+  showRearViewMirror?: boolean
   /** Optional: HUD rear-view mirror camera slot (created on first HUD frame); absent = no mirror pass. */
   rearViewCameraRef?: MutableRefObject<THREE.PerspectiveCamera | null>
   lastHudDriveRef: MutableRefObject<{ speedMs: number; wheelAngle: number } | null>
@@ -510,7 +511,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
 
     // HUD rear-view mirror: second pass into the pane rect, after the main pass filled the canvas.
     // `resolveRearViewPose` reads the camera world matrix, which the render above just refreshed.
-    if (showGameHud) {
+    if (showGameHud && input.showRearViewMirror !== false) {
       const rearCam = ensureRearViewCamera(input.rearViewCameraRef, cam)
       const pane = resolveRearViewPaneRect(
         rend.domElement?.clientWidth ?? 0,

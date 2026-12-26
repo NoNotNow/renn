@@ -10,6 +10,8 @@ export interface MenuItemConfig {
   shortcut?: string
   /** When true, shows a checkmark (toggle menu items). */
   checked?: boolean
+  /** Keep a toggle menu open so several settings can be changed together. */
+  keepOpen?: boolean
   items?: MenuItemConfig[]
 }
 
@@ -23,6 +25,7 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
   const [isOpen, setIsOpen] = useState(false)
   const [focusedIndex, setFocusedIndex] = useState(-1)
   const [openSubmenuIndex, setOpenSubmenuIndex] = useState<number | null>(null)
+  const [focusedSubIndex, setFocusedSubIndex] = useState<number | null>(null)
   /** Fixed position of the open menu panel, derived from the toggle button (portaled to body). */
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -41,6 +44,7 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
     if (isOpen) return
     setFocusedIndex((prev) => (prev === -1 ? prev : -1))
     setOpenSubmenuIndex((prev) => (prev === null ? prev : null))
+    setFocusedSubIndex(null)
     if (submenuCloseTimeoutRef.current) {
       clearTimeout(submenuCloseTimeoutRef.current)
       submenuCloseTimeoutRef.current = null
@@ -65,6 +69,31 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
         setIsOpen(false)
         onOpenChange?.(false)
         buttonRef.current?.focus()
+        return
+      }
+
+      const submenu = openSubmenuIndex === null ? undefined : menuItems[openSubmenuIndex]
+      const subItems = submenu?.items ?? []
+      if (focusedSubIndex !== null && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault()
+        const direction = e.key === 'ArrowDown' ? 1 : -1
+        let next = focusedSubIndex + direction
+        while (next >= 0 && next < subItems.length && (subItems[next].disabled || subItems[next].type !== 'item')) next += direction
+        if (next >= 0 && next < subItems.length) setFocusedSubIndex(next)
+        return
+      }
+      if (focusedSubIndex !== null && e.key === 'Enter') {
+        e.preventDefault()
+        const item = subItems[focusedSubIndex]
+        if (item && !item.disabled) {
+          item.onClick?.()
+          if (!item.keepOpen) {
+            setIsOpen(false)
+            onOpenChange?.(false)
+            setOpenSubmenuIndex(null)
+            setFocusedSubIndex(null)
+          }
+        }
         return
       }
 
@@ -96,10 +125,14 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
         if (item && !item.disabled) {
           if (item.type === 'submenu') {
             setOpenSubmenuIndex(focusedIndex)
+            const first = item.items?.findIndex((child) => child.type === 'item' && !child.disabled) ?? -1
+            setFocusedSubIndex(first >= 0 ? first : null)
           } else if (item.onClick) {
             item.onClick()
-            setIsOpen(false)
-            onOpenChange?.(false)
+            if (!item.keepOpen) {
+              setIsOpen(false)
+              onOpenChange?.(false)
+            }
           }
         }
       }
@@ -109,12 +142,15 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
         const item = menuItems[focusedIndex]
         if (item && item.type === 'submenu' && !item.disabled) {
           setOpenSubmenuIndex(focusedIndex)
+          const first = item.items?.findIndex((child) => child.type === 'item' && !child.disabled) ?? -1
+          setFocusedSubIndex(first >= 0 ? first : null)
         }
       }
 
       if (e.key === 'ArrowLeft' && openSubmenuIndex !== null) {
         e.preventDefault()
         setOpenSubmenuIndex(null)
+        setFocusedSubIndex(null)
       }
     }
 
@@ -129,7 +165,7 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
         submenuCloseTimeoutRef.current = null
       }
     }
-  }, [isOpen, focusedIndex, menuItems, onOpenChange, openSubmenuIndex])
+  }, [isOpen, focusedIndex, menuItems, onOpenChange, openSubmenuIndex, focusedSubIndex])
 
   // Portaled panel position: anchored below the toggle button and recomputed on resize/scroll. The
   // panel is portaled to document.body so it escapes the header's stacking context and can layer
@@ -158,12 +194,14 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
   const handleItemClick = (item: MenuItemConfig, index: number) => {
     if (item.disabled) return
     if (item.type === 'submenu') {
-      setOpenSubmenuIndex(openSubmenuIndex === index ? null : index)
+      setOpenSubmenuIndex(index)
     } else {
       item.onClick?.()
-      setIsOpen(false)
-      onOpenChange?.(false)
-      setOpenSubmenuIndex(null)
+      if (!item.keepOpen) {
+        setIsOpen(false)
+        onOpenChange?.(false)
+        setOpenSubmenuIndex(null)
+      }
     }
   }
 
@@ -240,6 +278,7 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
                     submenuCloseTimeoutRef.current = null
                   }
                   setFocusedIndex(currentItemIndex)
+                  setFocusedSubIndex(null)
                   if (isSubmenu) {
                     setOpenSubmenuIndex(currentItemIndex)
                   }
@@ -297,7 +336,7 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
                       </span>
                     )}
                     {isSubmenu && (
-                      <span style={{ color: '#9aa4b2', fontSize: '12px' }}>▶</span>
+                      <span aria-hidden style={{ color: '#9aa4b2', fontSize: '12px' }}>▶</span>
                     )}
                   </div>
                 </div>
@@ -347,17 +386,20 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
                           role="menuitem"
                           tabIndex={-1}
                           aria-disabled={subItem.disabled}
+                          aria-checked={subItem.checked}
                           onClick={() => {
                             if (subItem.disabled) return
                             subItem.onClick?.()
-                            setIsOpen(false)
-                            onOpenChange?.(false)
-                            setOpenSubmenuIndex(null)
+                            if (!subItem.keepOpen) {
+                              setIsOpen(false)
+                              onOpenChange?.(false)
+                              setOpenSubmenuIndex(null)
+                            }
                           }}
                           style={{
                             padding: '8px 16px',
                             cursor: subItem.disabled ? 'not-allowed' : 'pointer',
-                            background: 'transparent',
+                            background: focusedSubIndex === subIndex ? '#2b3550' : 'transparent',
                             color: subItem.disabled ? '#6b7280' : '#e6e9f2',
                             display: 'flex',
                             justifyContent: 'space-between',
@@ -372,7 +414,12 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
                             e.currentTarget.style.background = 'transparent'
                           }}
                         >
-                          <span>{subItem.label}</span>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <span aria-hidden style={{ width: 14, color: '#7dd3a0', textAlign: 'center' }}>
+                              {subItem.checked ? '✓' : ''}
+                            </span>
+                            {subItem.label}
+                          </span>
                           {subItem.shortcut && (
                             <span style={{ color: '#9aa4b2', fontSize: '12px' }}>
                               {subItem.shortcut}

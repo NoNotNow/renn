@@ -899,6 +899,11 @@ describe('runSceneFrame — HUD rear-view mirror', () => {
     runSceneFrame(makeBaseInput({ ...hudOff.input, showGameHud: false }))
     expect(hudOff.render).toHaveBeenCalledTimes(1)
 
+    const mirrorOff = mirrorInput()
+    runSceneFrame({ ...mirrorOff.input, showRearViewMirror: false })
+    expect(mirrorOff.render).toHaveBeenCalledTimes(1)
+    expect(mirrorOff.rearViewCameraRef.current).toBeNull()
+
     const noSlot = mirrorInput()
     runSceneFrame({ ...noSlot.input, rearViewCameraRef: undefined })
     expect(noSlot.render).toHaveBeenCalledTimes(1)

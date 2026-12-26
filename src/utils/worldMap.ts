@@ -10,6 +10,7 @@ export interface MapFeature {
   depth: number
   angle: number
   round: boolean
+  moving?: boolean
 }
 export interface MapBounds { minX: number; maxX: number; minZ: number; maxZ: number }
 export interface MapPose { position: Vec3; forward: Vec3; source: 'player' | 'camera' }
@@ -27,7 +28,7 @@ export interface PlacedMapLabel {
 export function worldMapFeatures(entities: Entity[]): MapFeature[] {
   const result: MapFeature[] = []
   for (const entity of entities) {
-    if (entity.visible === false || !entity.position || entity.bodyType === 'dynamic') continue
+    if (entity.visible === false || !entity.position) continue
     const text = `${entity.name ?? ''} ${entity.id}`.toLowerCase()
     let kind: MapFeatureKind | undefined
     if (/\b(road|street|avenue|crossway|bridge|path|roundabout|approach paving|straße|strasse|weg|brücke)\b/.test(text)) kind = 'road'
@@ -55,9 +56,23 @@ export function worldMapFeatures(entities: Entity[]): MapFeature[] {
     if (!Number.isFinite(width + depth + entity.position[0] + entity.position[2]) ||
       width < .5 || depth < .5 || width > 1500 || depth > 1500) continue
     result.push({ id: entity.id, kind, x: entity.position[0], z: entity.position[2],
-      width, depth, round, angle: -(entity.rotation?.[1] ?? 0) * 180 / Math.PI })
+      width, depth, round, angle: -(entity.rotation?.[1] ?? 0) * 180 / Math.PI,
+      ...(entity.bodyType === 'dynamic' || entity.bodyType === 'kinematic' ? { moving: true } : {}) })
   }
   return result
+}
+
+/** Runtime positions override document poses for moving features when available. */
+export function mapFeaturesAtLivePositions(
+  features: MapFeature[], readPosition?: (id: string) => Vec3 | null
+): MapFeature[] {
+  if (!readPosition) return features
+  return features.map(feature => {
+    if (!feature.moving) return feature
+    const position = readPosition(feature.id)
+    if (!position || !Number.isFinite(position[0]) || !Number.isFinite(position[2])) return feature
+    return { ...feature, x: position[0], z: position[2] }
+  })
 }
 
 /** Named settlement centers provide orientation at overview scale. */
