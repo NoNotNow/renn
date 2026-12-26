@@ -1,9 +1,19 @@
 import * as THREE from 'three'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { loadWorld } from '@/loader/loadWorld'
 import { createDefaultEntity, type AddableShapeType } from '@/data/entityDefaults'
-import type { RennWorld } from '@/types/world'
+import type { Entity, RennWorld } from '@/types/world'
 import { getSceneUserData } from '@/types/sceneUserData'
+import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
+import { disposeStaleLoadWorldEntities } from '@/runtime/sceneRuntimeSessionLoad'
+import {
+  geometryCacheKey,
+  geometryRefCount,
+  materialCacheKey,
+  primitiveGeometryKey,
+  releaseAll,
+  sharedAssetStats,
+} from '@/loader/sharedAssets'
 
 function minimalWorldWithShapes(): RennWorld {
   const types: AddableShapeType[] = ['box', 'sphere', 'cylinder', 'capsule', 'plane']
@@ -172,5 +182,180 @@ describe('loadWorld', () => {
     }
     const { scene } = await loadWorld(world)
     expect(scene.fog).toBeNull()
+  })
+})
+
+// -------------------------------------------------------------------------------------------------
+// Shared geometry/material cache through the real load path
+// -------------------------------------------------------------------------------------------------
+
+/**
+ * 200 identical boxes (variant A) plus 50 identical spheres (variant B). Same shape dimensions and
+ * same `MaterialRef` within a variant, so every entity of a variant is interchangeable.
+ */
+function twoVariantWorld(): RennWorld {
+  const entities: Entity[] = []
+  for (let i = 0; i < 250; i++) {
+    const variantA = i < 200
+    entities.push({
+      id: `e${i}`,
+      bodyType: 'static',
+      shape: variantA
+        ? { type: 'box', width: 1, height: 2, depth: 1 }
+        : { type: 'sphere', radius: 0.75 },
+      material: variantA
+        ? { color: [0.2, 0.6, 0.3], roughness: 0.8 }
+        : { color: [0.4, 0.4, 0.9] },
+      position: [(i % 20) * 2, 0, Math.floor(i / 20) * 2],
+    })
+  }
+  return { version: '1.0', world: { gravity: [0, -9.81, 0] }, entities }
+}
+
+type SceneInventory = { geometries: number; materials: number }
+
+/** Distinct geometry/material instances the scene actually draws with (mirrors the render benchmark). */
+function sceneInventory(root: THREE.Object3D): SceneInventory {
+  const geometries = new Set<string>()
+  const materials = new Set<string>()
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return
+    geometries.add(child.geometry.uuid)
+    const slots = Array.isArray(child.material) ? child.material : [child.material]
+    for (const slot of slots) materials.add(slot.uuid)
+  })
+  return { geometries: geometries.size, materials: materials.size }
+}
+
+function materialOf(mesh: THREE.Mesh): THREE.MeshStandardMaterial {
+  const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
+  return mat as THREE.MeshStandardMaterial
+}
+
+describe('shared asset cache through the load path', () => {
+  it('loads one geometry and one material per variant, isolates recolours and frees the caches on delete', async () => {
+    releaseAll() // isolate from the worlds the tests above already loaded
+    const { scene, entities } = await loadWorld(twoVariantWorld())
+    const registry = RenderItemRegistry.create(entities, null)
+
+    // 250 entities, two variants: 2 geometries and 2 materials, not 250 of each.
+    expect(sceneInventory(scene)).toEqual({ geometries: 2, materials: 2 })
+    expect(sharedAssetStats()).toMatchObject({ geometries: 2, materials: 2, geometryRefs: 250, materialRefs: 250 })
+
+    // Entity 1 and 2 are both variant A, so they start on the same material instance.
+    const first = registry.get('e0')!.mesh
+    const second = registry.get('e1')!.mesh
+    expect(materialOf(first)).toBe(materialOf(second))
+    expect(first.geometry).toBe(second.geometry)
+
+    // Recolour entity 1: clone-on-write hands it a material of its own, entity 2 keeps the base colour.
+    const baseColor = materialOf(second).color.clone()
+    registry.setColor('e0', 1, 0, 0)
+    expect(materialOf(first)).not.toBe(materialOf(second))
+    expect(materialCacheKey(materialOf(first))).toBeDefined()
+    expect(materialOf(first).color.toArray()).toEqual([1, 0, 0])
+    expect(materialOf(second).color.toArray()).toEqual(baseColor.toArray())
+
+    // Changing a shape's dimensions keys a new geometry and releases the displaced one.
+    const oldKey = geometryCacheKey(first.geometry)!
+    expect(oldKey).toBe(primitiveGeometryKey({ type: 'box', width: 1, height: 2, depth: 1 }))
+    const remodelled = registry.updateShape('e0', {
+      ...registry.get('e0')!.entity,
+      shape: { type: 'box', width: 3, height: 2, depth: 1 },
+    })
+    expect(remodelled).toBe(true)
+    const newKey = geometryCacheKey(first.geometry)!
+    expect(newKey).toBe(primitiveGeometryKey({ type: 'box', width: 3, height: 2, depth: 1 }))
+    expect(newKey).not.toBe(oldKey)
+    expect(geometryRefCount(oldKey)).toBe(199) // one box switched away from the variant
+    expect(geometryRefCount(newKey)).toBe(1)
+
+    // Every cached instance is disposed exactly once when the last holder releases it.
+    const geometries = new Set<THREE.BufferGeometry>()
+    const materials = new Set<THREE.Material>()
+    for (const { mesh } of entities) {
+      mesh.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return
+        geometries.add(child.geometry)
+        const slots = Array.isArray(child.material) ? child.material : [child.material]
+        for (const slot of slots) materials.add(slot)
+      })
+    }
+    const geometryDisposes = [...geometries].map((g) => vi.spyOn(g, 'dispose'))
+    const materialDisposes = [...materials].map((m) => vi.spyOn(m, 'dispose'))
+
+    for (const { entity } of entities) registry.removeEntity(entity.id, scene)
+
+    expect(sharedAssetStats()).toMatchObject({
+      geometries: 0,
+      materials: 0,
+      geometryRefs: 0,
+      materialRefs: 0,
+    })
+    for (const dispose of geometryDisposes) expect(dispose).toHaveBeenCalledTimes(1)
+    for (const dispose of materialDisposes) expect(dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it('shares one placeholder box and material for entities that cannot be built', async () => {
+    releaseAll()
+    const world: RennWorld = {
+      version: '1.0',
+      world: { gravity: [0, -9.81, 0] },
+      entities: [{ id: 'no-shape-a' }, { id: 'no-shape-b' }],
+    }
+    const { entities } = await loadWorld(world)
+    const [first, second] = entities.map((loaded) => loaded.mesh)
+
+    expect(first!.geometry).toBe(second!.geometry)
+    expect(first!.material).toBe(second!.material)
+    expect(sharedAssetStats()).toMatchObject({ geometries: 1, materials: 1, geometryRefs: 2, materialRefs: 2 })
+
+    const registry = RenderItemRegistry.create(entities, null)
+    const geometryDispose = vi.spyOn(first!.geometry, 'dispose')
+    const materialDispose = vi.spyOn(first!.material as THREE.Material, 'dispose')
+    registry.clear()
+
+    expect(geometryDispose).toHaveBeenCalledTimes(1)
+    expect(materialDispose).toHaveBeenCalledTimes(1)
+    expect(sharedAssetStats()).toMatchObject({ geometries: 0, materials: 0, geometryRefs: 0, materialRefs: 0 })
+  })
+
+  it('releases the meshes of a superseded load instead of leaking their cache references', async () => {
+    releaseAll()
+    const { entities } = await loadWorld(twoVariantWorld())
+    expect(sharedAssetStats()).toMatchObject({ geometryRefs: 250, materialRefs: 250 })
+
+    // A load that lost its generation is dropped before it reaches a registry (see
+    // `executeSceneRuntimeLoadPath`); the meshes must go back to the cache, not vanish with it.
+    disposeStaleLoadWorldEntities(entities)
+
+    expect(sharedAssetStats()).toMatchObject({
+      geometries: 0,
+      materials: 0,
+      geometryRefs: 0,
+      materialRefs: 0,
+    })
+  })
+
+  it('loads and tears down two worlds in sequence without leaking cache references', async () => {
+    releaseAll()
+
+    for (let pass = 0; pass < 2; pass += 1) {
+      const { entities } = await loadWorld(twoVariantWorld())
+      const registry = RenderItemRegistry.create(entities, null)
+      expect(sharedAssetStats()).toMatchObject({ geometries: 2, materials: 2, geometryRefs: 250 })
+
+      // Session teardown order: registry items first (each release), then the cache sweep.
+      registry.clear()
+      expect(sharedAssetStats()).toMatchObject({ geometries: 0, materials: 0, geometryRefs: 0, materialRefs: 0 })
+
+      releaseAll() // idempotent: a second teardown path must find nothing to do
+      expect(sharedAssetStats()).toMatchObject({
+        geometries: 0,
+        materials: 0,
+        geometryRefs: 0,
+        materialRefs: 0,
+      })
+    }
   })
 })

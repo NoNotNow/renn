@@ -3,6 +3,17 @@ import type { Entity, Vec3 } from '@/types/world'
 import { DEFAULT_SCALE } from '@/types/world'
 
 /**
+ * Scale baking is **data only**: these helpers return a new `Entity` (new shape object, never a
+ * mutated one) and never touch `mesh.geometry`, its attributes or its material.
+ *
+ * That matters for the shared asset cache: the geometry a mesh draws with is one instance shared by
+ * every entity of the same shape key, so baking a scale must not resize vertex data in place. The
+ * caller (`RenderItemRegistry.applyGizmoScaleBake`) drops `mesh.scale` to 1 and routes the new shape
+ * through `updateEntityShapeSync`, which acquires the geometry for the baked dimensions and releases
+ * the old one.
+ */
+
+/**
  * Bakes mesh scale into primitive shape dimensions and resets entity.scale to [1,1,1].
  * Axis conventions match `colliderDescBuilder.createColliderDesc` (height on Y, horizontal radius from max(sx,sz)).
  *

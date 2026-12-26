@@ -1,10 +1,13 @@
+import * as THREE from 'three'
 import { describe, it, expect } from 'vitest'
 import { DEFAULT_SCALE } from '@/types/world'
 import {
   bakeMeshScaleIntoModelScaleEntity,
   bakeScaleIntoPrimitiveShape,
 } from '@/editor/bakeScaleIntoShape'
-import type { Entity } from '@/types/world'
+import type { Entity, Shape } from '@/types/world'
+import { createShapeGeometry } from '@/loader/createPrimitive'
+import { geometryRefCount, primitiveGeometryKey, releaseAll } from '@/loader/sharedAssets'
 
 const baseEntity = (shape: Entity['shape']): Entity => ({
   id: 'e1',
@@ -66,5 +69,48 @@ describe('bakeMeshScaleIntoModelScaleEntity', () => {
     const out = bakeMeshScaleIntoModelScaleEntity(e, [2, 0.5, 1])
     expect(out.scale).toEqual(DEFAULT_SCALE)
     expect(out.modelScale).toEqual([2, 1, 1])
+  })
+})
+
+// -------------------------------------------------------------------------------------------------
+// Share safety: geometry is one instance per shape key, so baking may only produce new entity data
+// -------------------------------------------------------------------------------------------------
+
+describe('bakeScaleIntoPrimitiveShape is share-safe', () => {
+  it('returns a new shape object and leaves the input entity untouched', () => {
+    const shape: Shape = { type: 'box', width: 2, height: 3, depth: 4 }
+    const entity: Entity = { id: 'e1', shape, scale: [1, 1, 1] }
+    const snapshot = JSON.parse(JSON.stringify(entity))
+
+    const out = bakeScaleIntoPrimitiveShape(entity, [2, 0.5, 1])
+
+    expect(out).not.toBeNull()
+    expect(out!.shape).not.toBe(shape)
+    expect(entity).toEqual(snapshot) // no in-place mutation of the live entity
+    expect(shape.width).toBe(2)
+    expect(shape.height).toBe(3)
+    expect(shape.depth).toBe(4)
+  })
+
+  it('never touches the shared geometry a mesh draws with', () => {
+    releaseAll()
+    const shape: Shape = { type: 'box', width: 1, height: 1, depth: 1 }
+    const shared = createShapeGeometry(shape)
+    expect(shared).not.toBeNull()
+    const positions = shared!.getAttribute('position')
+    const before = Array.from(positions.array as Float32Array)
+    const mesh = new THREE.Mesh(shared!, new THREE.MeshStandardMaterial())
+    const entity: Entity = { id: 'e1', shape, scale: [1, 1, 1] }
+
+    const baked = bakeScaleIntoPrimitiveShape(entity, [2, 3, 4])
+    expect(baked).not.toBeNull()
+
+    // Baking is data-only: same instance, same vertices, same cache reference count. The caller
+    // (`applyGizmoScaleBake`) drops `mesh.scale` and swaps the geometry through `updateShape`.
+    expect(mesh.geometry).toBe(shared)
+    expect(Array.from(positions.array as Float32Array)).toEqual(before)
+    expect(geometryRefCount(primitiveGeometryKey(shape))).toBe(1)
+    expect(mesh.scale.toArray()).toEqual([1, 1, 1])
+    releaseAll()
   })
 })

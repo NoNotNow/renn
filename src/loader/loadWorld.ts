@@ -20,6 +20,12 @@ import {
   resolveFogSettings,
 } from '@/types/world'
 import { buildEntityMesh } from './createPrimitive'
+import {
+  FALLBACK_BOX_EDGE,
+  SHARED_ASSET_KEY_VERSION,
+  acquireGeometry,
+  acquireMaterial,
+} from './sharedAssets'
 import { syncShapeWireframeOverlay } from './shapeWireframeOverlay'
 import {
   createAssetResolver,
@@ -53,6 +59,29 @@ export interface LoadWorldResult {
 
 /** Asset map or a getter so the resolver stays aligned with live maps (e.g. SceneView `assetsRef`). */
 export type LoadWorldAssetsArg = Map<string, Blob> | (() => Map<string, Blob>)
+
+// -------------------------------------------------------------------------------------------------
+// Placeholder assets for entities that cannot be built
+//
+// These are shared like every other loader asset, so a world with many broken entities costs one
+// box and one material instead of one per failure. The geometry key mirrors the cache's
+// `default` branch so a placeholder box also shares with primitive fallbacks; the materials are
+// loader-internal, so no `MaterialRef` can collide with them.
+// -------------------------------------------------------------------------------------------------
+
+/** `BoxGeometry(1, 1, 1)` shared with `primitiveGeometryKey`'s fallback branch. */
+const PLACEHOLDER_GEOMETRY_KEY = `geo/${SHARED_ASSET_KEY_VERSION}/box-fallback/edge=${FALLBACK_BOX_EDGE}`
+/** Grey material for an entity without a shape. */
+const MISSING_SHAPE_MATERIAL_KEY = `mat/${SHARED_ASSET_KEY_VERSION}/placeholder/missing-shape`
+/** Red wireframe material for an entity whose mesh failed to build. */
+const FAILED_LOAD_MATERIAL_KEY = `mat/${SHARED_ASSET_KEY_VERSION}/placeholder/failed-load`
+
+function placeholderBox(materialKey: string, createMaterial: () => THREE.MeshStandardMaterial): THREE.Mesh {
+  return new THREE.Mesh(
+    acquireGeometry(PLACEHOLDER_GEOMETRY_KEY, () => new THREE.BoxGeometry(1, 1, 1)),
+    acquireMaterial(materialKey, createMaterial),
+  )
+}
 
 /**
  * Loads a world document: validates, builds Three.js scene and entity meshes.
@@ -191,16 +220,10 @@ export async function buildLoadedEntity(
           entity.shape?.type !== 'trimesh' ? entity.modelSimplification : undefined,
           entity.doubleSided,
         )
-      : new THREE.Mesh(
-          new THREE.BoxGeometry(1, 1, 1),
-          new THREE.MeshStandardMaterial({ color: 0x888888 }),
-        )
+      : placeholderBox(MISSING_SHAPE_MATERIAL_KEY, () => new THREE.MeshStandardMaterial({ color: 0x888888 }))
   } catch (err) {
     console.warn(`[loadWorld] Failed to build mesh for entity "${entity.id}", using placeholder:`, err)
-    mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshStandardMaterial({ color: 0xff4444, wireframe: true }),
-    )
+    mesh = placeholderBox(FAILED_LOAD_MATERIAL_KEY, () => new THREE.MeshStandardMaterial({ color: 0xff4444, wireframe: true }))
     mesh.position.set(position[0], position[1], position[2])
     mesh.quaternion.copy(eulerToQuaternion(rotation))
     mesh.scale.set(scale[0], scale[1], scale[2])

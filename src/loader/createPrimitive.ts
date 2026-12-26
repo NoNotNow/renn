@@ -3,6 +3,18 @@ import { GLTFLoader } from 'three-stdlib'
 import type { Shape, Vec3, Rotation, MaterialRef, TrimeshSimplificationConfig } from '@/types/world'
 import type { DisposableAssetResolver } from './assetResolverImpl'
 import { PLANE_GEOMETRY_MAX_EDGE } from './planeGeometryConstants'
+import {
+  SHARED_ASSET_KEY_VERSION,
+  acquireGeometry,
+  acquireMaterial,
+  ensureUniqueMaterial,
+  materialCacheKey,
+  materialKey,
+  materialRefCount,
+  primitiveGeometryKey,
+  releaseMaterial,
+} from './sharedAssets'
+import { disposeVideoAwareMaterial } from '@/utils/videoTextureLifecycle'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
 import { convertZUpToYUpIfNeeded, normalizeSceneToUnitCube } from '@/utils/normalizeModelToUnitCube'
 import { normalizeModelTextureUVs } from '@/utils/normalizeModelTextureUVs'
@@ -32,48 +44,59 @@ export type MaterialFromRefOptions = {
   forceDoubleSided?: boolean
 }
 
-export async function materialFromRef(
+/**
+ * Loads the texture clone a material for `material` owns.
+ *
+ * The resolver caches image data; each material still needs its own UV transform and sampler
+ * settings even when several surfaces share that image, so the source is cloned and the
+ * `MaterialRef`'s mapping is applied to the clone.
+ */
+async function cloneMapTexture(
   material: MaterialRef | undefined,
-  assetResolver?: DisposableAssetResolver,
-  options?: MaterialFromRefOptions
-): Promise<THREE.MeshStandardMaterial> {
+  assetResolver: DisposableAssetResolver | undefined
+): Promise<THREE.Texture | null> {
+  if (!material?.map || !assetResolver) return null
+
+  const textureLoader = new THREE.TextureLoader()
+  const sourceTexture = assetResolver.isVideoAsset(material.map)
+    ? await assetResolver.loadVideoTexture(material.map)
+    : await assetResolver.loadTexture(material.map, textureLoader)
+  if (!sourceTexture) return null
+
+  const texture = sourceTexture.clone()
+  const [repeatU, repeatV] = material.mapRepeat ?? [1, 1, 0]
+  texture.repeat.set(repeatU, repeatV)
+
+  const wrapMap: Record<string, THREE.Wrapping> = {
+    repeat: THREE.RepeatWrapping,
+    clampToEdge: THREE.ClampToEdgeWrapping,
+    mirroredRepeat: THREE.MirroredRepeatWrapping,
+  }
+  texture.wrapS = wrapMap[material.mapWrapS ?? 'repeat']
+  texture.wrapT = wrapMap[material.mapWrapT ?? 'repeat']
+
+  texture.offset.set(material.mapOffset?.[0] ?? 0, material.mapOffset?.[1] ?? 0)
+  texture.rotation = material.mapRotation ?? 0
+  texture.needsUpdate = true
+  return texture
+}
+
+/** Synchronous material construction for `acquireMaterial`; `texture` is preloaded by the caller. */
+function buildStandardMaterial(
+  material: MaterialRef | undefined,
+  forceDoubleSided: boolean,
+  texture: THREE.Texture | null
+): THREE.MeshStandardMaterial {
   const mat = new THREE.MeshStandardMaterial({
     color: colorFromRef(material),
     roughness: material?.roughness ?? 0.5,
     metalness: material?.metalness ?? 0,
-    side: options?.forceDoubleSided ? THREE.DoubleSide : THREE.FrontSide,
+    side: forceDoubleSided ? THREE.DoubleSide : THREE.FrontSide,
   })
 
-  // Load texture or video map
-  if (material?.map && assetResolver) {
-    const textureLoader = new THREE.TextureLoader()
-    const sourceTexture = assetResolver.isVideoAsset(material.map)
-      ? await assetResolver.loadVideoTexture(material.map)
-      : await assetResolver.loadTexture(material.map, textureLoader)
-
-    if (sourceTexture) {
-      // The resolver caches image data. Each material needs its own UV transform
-      // and sampler settings even when several surfaces share that image.
-      const texture = sourceTexture.clone()
-      mat.map = texture
-      mat.needsUpdate = true
-
-      // Apply advanced texture properties
-      const [repeatU, repeatV] = material.mapRepeat ?? [1, 1, 0]
-      texture.repeat.set(repeatU, repeatV)
-
-      const wrapMap: Record<string, THREE.Wrapping> = {
-        repeat: THREE.RepeatWrapping,
-        clampToEdge: THREE.ClampToEdgeWrapping,
-        mirroredRepeat: THREE.MirroredRepeatWrapping,
-      }
-      texture.wrapS = wrapMap[material.mapWrapS ?? 'repeat']
-      texture.wrapT = wrapMap[material.mapWrapT ?? 'repeat']
-
-      texture.offset.set(material.mapOffset?.[0] ?? 0, material.mapOffset?.[1] ?? 0)
-      texture.rotation = material.mapRotation ?? 0
-      texture.needsUpdate = true
-    }
+  if (texture) {
+    mat.map = texture
+    mat.needsUpdate = true
   }
 
   // Opacity / transparency (default 1 = opaque)
@@ -86,6 +109,64 @@ export async function materialFromRef(
   }
 
   return mat
+}
+
+/**
+ * `onDispose` hook for cached materials: frees the texture clone the factory attached, once, when
+ * the material's last reference is released. The cache disposes the material object itself, so this
+ * hook only owns `map` (including the video element behind a `VideoTexture`).
+ */
+function releaseMaterialMap(material: THREE.Material): void {
+  if (!(material instanceof THREE.MeshStandardMaterial) || !material.map) return
+  const map = material.map
+  if (map instanceof THREE.VideoTexture) {
+    // Pause and detach the element before the texture goes away — the same teardown the
+    // `disposeMaterialOrArray` path applies. The cache already disposed the material; a second
+    // `dispose()` on a Material only re-dispatches its 'dispose' event.
+    disposeVideoAwareMaterial(material)
+  }
+  map.dispose()
+}
+
+/**
+ * Hands a material from `materialFromRef` back to the cache. Never call `dispose()` on a shared
+ * material: the cache disposes it when the last holder releases. Materials the cache does not own
+ * (GLTF output, headless proxies) are disposed here instead.
+ */
+export function releaseSharedMaterial(material: THREE.Material): void {
+  const key = materialCacheKey(material)
+  if (key !== undefined && releaseMaterial(key, material)) return
+  disposeVideoAwareMaterial(material)
+}
+
+/**
+ * Builds (or reuses) the material for `material`.
+ *
+ * Materials are cached by `materialKey(materialRef, { forceDoubleSided })`, so every entity with the
+ * same `MaterialRef` and side draws with one shared `MeshStandardMaterial` and one texture clone
+ * instead of one per entity. The returned material is **shared**: appearance edits must go through
+ * `ensureUniqueMaterial` first (see `renderItemRegistryMeshSync`), and the caller releases it with
+ * `releaseSharedMaterial` / `disposeMeshHierarchy` — never `dispose()`.
+ */
+export async function materialFromRef(
+  material: MaterialRef | undefined,
+  assetResolver?: DisposableAssetResolver,
+  options?: MaterialFromRefOptions
+): Promise<THREE.MeshStandardMaterial> {
+  const forceDoubleSided = options?.forceDoubleSided === true
+  const key = materialKey(material, { forceDoubleSided })
+
+  // A cached material already owns its texture clone; only a first acquire decodes the source.
+  let texture = materialRefCount(key) > 0 ? null : await cloneMapTexture(material, assetResolver)
+  if (texture && materialRefCount(key) > 0) {
+    // Two entities awaited the same map and both missed the cache; keep the winner's clone only.
+    texture.dispose()
+    texture = null
+  }
+
+  return acquireMaterial(key, () => buildStandardMaterial(material, forceDoubleSided, texture), {
+    onDispose: releaseMaterialMap,
+  })
 }
 
 function applyTransform(
@@ -103,6 +184,23 @@ function applyTransform(
 const DEFAULT_MODEL_POSITION: Vec3 = [0, 0, 0]
 const DEFAULT_MODEL_ROTATION: Rotation = [0, 0, 0]
 const DEFAULT_MODEL_SCALE: Vec3 = [1, 1, 1]
+
+// -------------------------------------------------------------------------------------------------
+// Literal cache keys for the helper assets the loader builds by hand
+//
+// `primitiveGeometryKey` / `materialKey` encode entity-facing shapes and refs; these few objects (a
+// trimesh's invisible wrapper, a model-on-primitive's clickable root) have no shape or ref of their
+// own, so they are keyed by a literal string in the same `type/version/...` form. The geometry locks
+// onto the box the loader builds; the materials are loader-internal, so no `MaterialRef` can key
+// onto them by accident.
+// -------------------------------------------------------------------------------------------------
+
+/** `BoxGeometry(0.01, 0.01, 0.01)` — the trimesh source wrapper (see `TRIMESH_WRAPPER_BOX_EDGE`). */
+const TRIMESH_WRAPPER_GEOMETRY_KEY = `geo/${SHARED_ASSET_KEY_VERSION}/trimesh-wrapper/edge=0.01`
+/** Invisible material of the trimesh source wrapper. */
+const TRIMESH_WRAPPER_MATERIAL_KEY = `mat/${SHARED_ASSET_KEY_VERSION}/trimesh-wrapper/invisible`
+/** Invisible `MeshBasicMaterial` of the clickable root of a model-on-primitive entity. */
+const MODEL_ROOT_MATERIAL_KEY = `mat/${SHARED_ASSET_KEY_VERSION}/model-root/invisible`
 
 function applyModelTransform(
   modelScene: THREE.Object3D,
@@ -129,10 +227,51 @@ function applySideToMeshMaterials(mesh: THREE.Mesh, side: THREE.Side): void {
 }
 
 /**
+ * Clone-on-write for the material override a model scene carries.
+ *
+ * A model scene puts one cached material on every child mesh, and every entity sharing that
+ * `MaterialRef` holds the same instance, so writing `side` in place would change every other entity
+ * too. Each *distinct* cached material is cloned once — not once per child mesh: the entity holds a
+ * single cache reference to it, so a second clone-on-write would spend that reference twice and free
+ * the shared entry while other entities still draw with it. Every slot that used the original is
+ * remapped to the copy.
+ *
+ * GLTF materials are already per-entity clones, and `ensureUniqueMaterial` leaves materials the cache
+ * does not own untouched, so this is a no-op for unshared scenes.
+ */
+function isolateSharedModelMaterials(modelScene: THREE.Object3D, side: THREE.Side): void {
+  const copies = new Map<THREE.Material, THREE.Material>()
+
+  modelScene.traverse((child) => {
+    if (!(child instanceof THREE.Mesh) || !child.material) return
+    const slots = Array.isArray(child.material) ? child.material : [child.material]
+    for (const material of slots) {
+      if (copies.has(material)) continue
+      if (materialCacheKey(material) === undefined || material.side === side) continue
+      const holder: { material: THREE.Material } = { material }
+      ensureUniqueMaterial(holder)
+      if (holder.material !== material) copies.set(material, holder.material)
+    }
+  })
+  if (copies.size === 0) return
+
+  modelScene.traverse((child) => {
+    if (!(child instanceof THREE.Mesh) || !child.material) return
+    const current = child.material
+    child.material = Array.isArray(current)
+      ? current.map((material) => copies.get(material) ?? material)
+      : copies.get(current) ?? current
+  })
+}
+
+/**
  * Sets material.side on every mesh under a GLTF visual root.
  * When `forceDoubleSide`, all drawable materials use DoubleSide.
  * When `usingMaterialOverride` and not forced, uses FrontSide (no per-file sides on the shared override).
  * Otherwise restores each slot's side from `originalMaterialEntries` clones (file defaults).
+ *
+ * The override material is shared between entities, so it is cloned on write when needed (see
+ * `isolateSharedModelMaterials`).
  */
 export function applyModelVisualSides(
   modelScene: THREE.Object3D,
@@ -144,6 +283,12 @@ export function applyModelVisualSides(
   const entryMap = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
   for (const e of entries) {
     entryMap.set(e.mesh, e.material)
+  }
+
+  if (forceDoubleSide) {
+    isolateSharedModelMaterials(modelScene, THREE.DoubleSide)
+  } else if (usingMaterialOverride) {
+    isolateSharedModelMaterials(modelScene, THREE.FrontSide)
   }
 
   modelScene.traverse((child) => {
@@ -180,7 +325,13 @@ export function applyModelVisualSides(
   })
 }
 
-/** Collect cloned materials from every mesh in the scene for later restore. */
+/**
+ * Collect cloned materials from every mesh in the scene for later restore.
+ *
+ * Deliberately *not* cached: GLTF materials (and their textures) belong to the loaded file, are
+ * cloned per entity so "clear material override" can restore them, and are disposed as loader-owned
+ * objects by `disposeMeshHierarchy`. Only the override material that replaces them is shared.
+ */
 function collectOriginalMaterialClones(scene: THREE.Object3D): OriginalMaterialEntry[] {
   const entries: OriginalMaterialEntry[] = []
   scene.traverse((child) => {
@@ -218,6 +369,14 @@ export function resolveGltfVisualContext(root: THREE.Mesh): {
  * settings as physics. Must run before `applyModelTransform`.
  * Preserves UVs and per-vertex `color` (when present) and recomputes vertex normals so textured
  * `MeshStandardMaterial` and **Use model colors** (`vertexColors`) still render correctly.
+ *
+ * Imported-model geometry deliberately stays per entity instead of going through the shared cache:
+ * every step of the model import mutates vertex data of this entity's clone (`normalizeSceneToUnitCube`
+ * re-clones, simplification swaps geometry and disposes the original), and the wrapper's own fallback
+ * box is what `primitiveGeometryKey` keys. Sharing imported vertex data would need `modelGeometryKey`
+ * plus an import pipeline that builds the geometry once and then only clones/references it; that is a
+ * separate change. Ownership therefore follows the GLTF scene: `disposeMeshHierarchy` disposes it
+ * directly instead of releasing a cache reference.
  */
 export async function applyTrimeshVisualSimplification(
   modelScene: THREE.Object3D,
@@ -300,9 +459,9 @@ export async function applyTrimeshVisualSimplification(
  * Creates a Three.js mesh for the given shape and material.
  * Does not set position/rotation/scale; caller applies those.
  *
- * IMPORTANT: Caller is responsible for disposing geometry and material when done:
- *   mesh.geometry.dispose()
- *   mesh.material.dispose()
+ * IMPORTANT: geometry and material come from the shared asset cache. The caller owns one reference
+ * to each and releases them with `disposeMeshHierarchy` (or `releaseGeometry` / `releaseSharedMaterial`)
+ * — never with `dispose()`.
  */
 export type CreatePrimitiveMeshOptions = {
   /** Applies to loaded trimesh GLTF visuals only. */
@@ -324,27 +483,33 @@ export async function createPrimitiveMesh(
   const mat = await materialFromRef(materialRef, assetResolver)
   let geometry: THREE.BufferGeometry
 
+  // Dimensions and segment counts stay literal here on purpose: these constructor calls are the
+  // single source `sharedAssets.test.ts` parses to prove the exported SEGMENT_* constants (which
+  // `primitiveGeometryKey` encodes) still match what the loader builds, and
+  // `createPrimitive.test.ts` checks the built geometry against the same constants. The cache key
+  // comes from `primitiveGeometryKey(shape)`, so the two can only drift together — and then the
+  // build fails instead of silently forking a key.
   switch (shape.type) {
     case 'box':
-      geometry = new THREE.BoxGeometry(shape.width, shape.height, shape.depth)
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.BoxGeometry(shape.width, shape.height, shape.depth))
       break
     case 'sphere':
-      geometry = new THREE.SphereGeometry(shape.radius, 32, 32)
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.SphereGeometry(shape.radius, 32, 32))
       break
     case 'cylinder':
-      geometry = new THREE.CylinderGeometry(shape.radius, shape.radius, shape.height, 32)
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.CylinderGeometry(shape.radius, shape.radius, shape.height, 32))
       break
     case 'capsule':
-      geometry = new THREE.CapsuleGeometry(shape.radius, Math.max(0, shape.height - 2 * shape.radius), 8, 16)
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.CapsuleGeometry(shape.radius, Math.max(0, shape.height - 2 * shape.radius), 8, 16))
       break
     case 'cone':
-      geometry = new THREE.ConeGeometry(shape.radius, shape.height, 32)
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.ConeGeometry(shape.radius, shape.height, 32))
       break
     case 'pyramid':
-      geometry = new THREE.ConeGeometry(shape.baseSize / Math.SQRT2, shape.height, 4)
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.ConeGeometry(shape.baseSize / Math.SQRT2, shape.height, 4))
       break
     case 'plane':
-      geometry = new THREE.PlaneGeometry(PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_MAX_EDGE)
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.PlaneGeometry(PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_MAX_EDGE))
       break
     case 'trimesh': {
       // Load model if assetResolver is available
@@ -377,8 +542,14 @@ export async function createPrimitiveMesh(
             }
             applyModelVisualSides(modelScene, originalMaterialEntries, !!options?.doubleSided, usingMatOverride)
             const wrapperMesh = new THREE.Mesh(
-              new THREE.BoxGeometry(0.01, 0.01, 0.01),
-              new THREE.MeshStandardMaterial({ visible: false })
+              acquireGeometry(
+                TRIMESH_WRAPPER_GEOMETRY_KEY,
+                () => new THREE.BoxGeometry(0.01, 0.01, 0.01),
+              ),
+              acquireMaterial(
+                TRIMESH_WRAPPER_MATERIAL_KEY,
+                () => new THREE.MeshStandardMaterial({ visible: false }),
+              ),
             )
             wrapperMesh.layers.set(1)
             wrapperMesh.add(modelScene)
@@ -388,7 +559,9 @@ export async function createPrimitiveMesh(
             wrapperMesh.userData.trimeshScene = modelScene
             wrapperMesh.userData.trimeshGeometriesSimplified = trimeshGeometriesSimplified
             wrapperMesh.userData.originalMaterialEntries = originalMaterialEntries
-            mat.dispose()
+            // The wrapper carries its own material, so the one built above is only an outstanding
+            // reference now — hand it straight back instead of leaking it.
+            releaseSharedMaterial(mat)
             return wrapperMesh
           }
         } catch (error) {
@@ -396,11 +569,11 @@ export async function createPrimitiveMesh(
         }
       }
       console.warn('[createPrimitive] Trimesh model not loaded, using box fallback')
-      geometry = new THREE.BoxGeometry(1, 1, 1)
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.BoxGeometry(1, 1, 1))
       break
     }
     default:
-      geometry = new THREE.BoxGeometry(1, 1, 1)
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.BoxGeometry(1, 1, 1))
   }
 
   return new THREE.Mesh(geometry, mat)
@@ -410,23 +583,28 @@ export async function createPrimitiveMesh(
  * Creates only the Three.js geometry for a primitive shape (no mesh, no material).
  * Returns null for trimesh shapes — those require a full mesh rebuild.
  * Dimensions come from the shape; entity scale is applied via mesh.scale separately.
+ *
+ * The returned geometry is **shared** (cached by `primitiveGeometryKey`): the caller holds one
+ * reference and must release it with `releaseGeometry` / `disposeMeshHierarchy`, never `dispose()`.
  */
 export function createShapeGeometry(shape: Shape): THREE.BufferGeometry | null {
+  const key = primitiveGeometryKey(shape)
+  // Same literal constructor arguments as `createPrimitiveMesh` (see the drift note there).
   switch (shape.type) {
     case 'box':
-      return new THREE.BoxGeometry(shape.width, shape.height, shape.depth)
+      return acquireGeometry(key, () => new THREE.BoxGeometry(shape.width, shape.height, shape.depth))
     case 'sphere':
-      return new THREE.SphereGeometry(shape.radius, 32, 32)
+      return acquireGeometry(key, () => new THREE.SphereGeometry(shape.radius, 32, 32))
     case 'cylinder':
-      return new THREE.CylinderGeometry(shape.radius, shape.radius, shape.height, 32)
+      return acquireGeometry(key, () => new THREE.CylinderGeometry(shape.radius, shape.radius, shape.height, 32))
     case 'capsule':
-      return new THREE.CapsuleGeometry(shape.radius, Math.max(0, shape.height - 2 * shape.radius), 8, 16)
+      return acquireGeometry(key, () => new THREE.CapsuleGeometry(shape.radius, Math.max(0, shape.height - 2 * shape.radius), 8, 16))
     case 'cone':
-      return new THREE.ConeGeometry(shape.radius, shape.height, 32)
+      return acquireGeometry(key, () => new THREE.ConeGeometry(shape.radius, shape.height, 32))
     case 'pyramid':
-      return new THREE.ConeGeometry(shape.baseSize / Math.SQRT2, shape.height, 4)
+      return acquireGeometry(key, () => new THREE.ConeGeometry(shape.baseSize / Math.SQRT2, shape.height, 4))
     case 'plane':
-      return new THREE.PlaneGeometry(PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_MAX_EDGE)
+      return acquireGeometry(key, () => new THREE.PlaneGeometry(PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_MAX_EDGE))
     case 'trimesh':
       return null
     default:
@@ -488,10 +666,10 @@ export async function buildEntityMesh(
         applyModelVisualSides(modelScene, originalMaterialEntries, doubleSided === true, usingMatOverride)
         // Root mesh uses shape-sized geometry so the full shape is the clickable area (raycast hits this)
         const shapeGeometry = createShapeGeometry(s)
-        const geometry = shapeGeometry ?? new THREE.BoxGeometry(1, 1, 1)
+        const geometry = shapeGeometry ?? acquireGeometry(primitiveGeometryKey(s), () => new THREE.BoxGeometry(1, 1, 1))
         const resultMesh = new THREE.Mesh(
           geometry,
-          new THREE.MeshBasicMaterial({ visible: false })
+          acquireMaterial(MODEL_ROOT_MATERIAL_KEY, () => new THREE.MeshBasicMaterial({ visible: false }))
         )
         resultMesh.add(modelScene)
         applyModelTransform(modelScene, pos, rot, scl)

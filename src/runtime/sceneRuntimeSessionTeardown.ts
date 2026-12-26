@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { CameraController } from '@/camera/cameraController'
 import { setTransformerHudFn, setTransformerSnackbarFn } from '@/transformers/customCodeTransformer'
+import { releaseAll } from '@/loader/sharedAssets'
 import { setVariableOverlayFn } from '@/runtime/variableOverlayBridge'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
 import type { PrefetchDisposer } from '@/loader/prefetchMaterialTextures'
@@ -105,6 +106,11 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
   handles.registryRef.current?.clear()
   handles.registryRef.current = null
   handles.activeDebugForcesRef.current = []
+
+  // Registry clear above released one reference per entity. Sweep the shared caches only afterwards:
+  // `releaseAll` disposes whatever is still held (a load that never reached the registry, a mesh a
+  // second path already forgot), and it is idempotent, so a repeated teardown finds nothing to do.
+  releaseAll()
 
   if (pw) {
     try {

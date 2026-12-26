@@ -12,6 +12,8 @@ import {
   type Vec3,
 } from '@/types/world'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
+import { releaseAll } from '@/loader/sharedAssets'
+import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
 import { CameraController } from '@/camera/cameraController'
 import { createGameAPI, type HudPatch } from '@/scripts/gameApi'
 import { ScriptRunner } from '@/scripts/scriptRunner'
@@ -47,6 +49,18 @@ export function disposeAssetResolverIfStaleLoadWorld(
   if (assetResolver) {
     assetResolver.dispose()
   }
+}
+
+/**
+ * Releases the meshes of a load that lost its generation. The loader already acquired one shared
+ * geometry/material reference per entity, so dropping the result without this leak holds the whole
+ * cache alive (mirrors the registry's own teardown: release the items, then sweep).
+ */
+export function disposeStaleLoadWorldEntities(entities: readonly LoadedEntity[]): void {
+  for (const { mesh } of entities) {
+    disposeMeshHierarchy(mesh)
+  }
+  releaseAll()
 }
 
 export interface SceneRuntimeLoadWorldResult {
@@ -91,6 +105,7 @@ export function executeSceneRuntimeLoadPath(
 
   if (isStaleSceneRuntimeLoadGeneration(ctx.cancelled, handles.effectIdRef, ctx.currentEffectId)) {
     disposeAssetResolverIfStaleLoadWorld(assetResolver)
+    disposeStaleLoadWorldEntities(entities)
     return null
   }
 
