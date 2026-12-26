@@ -19,6 +19,8 @@ export interface ModalProps {
   footer?: ReactNode
   /** When 'hidden', children must manage their own scroll regions (e.g. asset picker dialogs). */
   contentOverflow?: 'auto' | 'hidden'
+  /** Optional host for dialogs that must remain visible in fullscreen. */
+  portalTarget?: Element
 }
 
 export default function Modal({
@@ -35,6 +37,7 @@ export default function Modal({
   subheader,
   footer,
   contentOverflow = 'auto',
+  portalTarget,
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ width: number; height: number | undefined }>({
@@ -269,6 +272,6 @@ export default function Modal({
         : null}
       </div>
     </div>,
-    document.body
+    portalTarget ?? document.body
   )
 }

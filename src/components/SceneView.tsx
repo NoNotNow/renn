@@ -73,6 +73,8 @@ import { VariableOverlayController } from '@/runtime/variableOverlayController'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
 import { CoordinateOverlayController } from '@/runtime/coordinateOverlayController'
 import { GameHud } from '@/components/GameHud'
+import { GameWorldMap } from '@/components/GameWorldMap'
+import type { MapPose } from '@/utils/worldMap'
 import { FrameStatsOverlay } from '@/components/FrameStatsOverlay'
 import { WarningSnackbar } from '@/components/WarningSnackbar'
 import IndeterminateLoadingBar from '@/components/IndeterminateLoadingBar'
@@ -261,6 +263,20 @@ function SceneViewInner({
   const scriptRunnerRef = useRef<ScriptRunner | null>(null)
   const physicsRef = useRef<PhysicsWorld | null>(null)
   const registryRef = useRef<RenderItemRegistry | null>(null)
+  const readMapPose = useCallback((): MapPose | null => {
+    const target = avatarSessionRef.current?.getCurrentAvatarId() ??
+      cameraCtrlRef.current?.getConfig().target?.trim()
+    const registry = registryRef.current
+    if (target && registry) {
+      const position = registry.getPosition(target)
+      const forward = registry.getForwardVector(target)
+      if (position && forward) return { position, forward, source: 'player' }
+    }
+    if (!camera) return null
+    const p = camera.getWorldPosition(new THREE.Vector3())
+    const f = camera.getWorldDirection(new THREE.Vector3())
+    return { position: [p.x, p.y, p.z], forward: [f.x, f.y, f.z], source: 'camera' }
+  }, [camera])
   const entitiesRef = useRef<LoadedEntity[]>([])
   const assetResolverRef = useRef<DisposableAssetResolver | null>(null)
   const timeRef = useRef(0)
@@ -973,7 +989,10 @@ function SceneViewInner({
       ) : null}
       {scriptSnackbarMessage !== null ? <ScriptSnackbar message={scriptSnackbarMessage} /> : null}
       {showGameHud ? (
-        <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} touchDriveRef={touchDriveRef} />
+        <>
+          <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} touchDriveRef={touchDriveRef} />
+          <GameWorldMap entities={world.entities} readPose={readMapPose} />
+        </>
       ) : null}
       {showFrameStatsOverlay ? (
         <FrameStatsOverlay frameTimingRef={frameTimingRef} onClose={handleFrameStatsClose} />

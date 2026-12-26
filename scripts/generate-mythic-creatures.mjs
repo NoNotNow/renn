@@ -1,0 +1,360 @@
+/** Stylized Y-up, +Z-forward creatures inspired by the world's creature illustrations. */
+import * as T from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import { mkdir, writeFile } from 'node:fs/promises'
+
+globalThis.FileReader ??= class {
+  readAsArrayBuffer(blob) { blob.arrayBuffer().then(r => { this.result=r; this.onloadend?.() }) }
+}
+const V=(x,y,z)=>new T.Vector3(x,y,z), Y=V(0,1,0), Z=V(0,0,1)
+const Q=()=>new T.Quaternion(), rot=(x,y,z)=>Q().setFromEuler(new T.Euler(x,y,z))
+const material=(color,metalness=.12,roughness=.48,emissive=0,intensity=0)=>
+  new T.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:intensity,side:T.DoubleSide})
+let mats, parts
+function start(palette) {
+  mats=palette; parts=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]))
+}
+function add(k,g,p=V(0,0,0),q=Q(),s=V(1,1,1)) {
+  g.applyMatrix4(new T.Matrix4().compose(p,q,s))
+  if(g.index) g=g.toNonIndexed()
+  for(const a of Object.keys(g.attributes)) if(!['position','normal'].includes(a)) g.deleteAttribute(a)
+  parts[k].push(g)
+}
+function ball(k,p,s,q=Q()) { add(k,new T.SphereGeometry(1,16,10),p,q,V(...s)) }
+function cone(k,a,b,r0,r1=0,n=12) {
+  const d=b.clone().sub(a)
+  add(k,new T.CylinderGeometry(r1,r0,d.length(),n),a.clone().lerp(b,.5),Q().setFromUnitVectors(Y,d.normalize()))
+}
+function ring(k,p,axis,r,t) {
+  add(k,new T.TorusGeometry(r,t,6,24),p,Q().setFromUnitVectors(Z,axis.clone().normalize()))
+}
+// Variable-width swept surfaces. A preferred normal controls the flattened cross-section.
+function sweep(k,points,radii,flatten=1,normal=V(0,0,1),steps=24,sides=10) {
+  const curve=new T.CatmullRomCurve3(points)
+  const pos=[], idx=[]
+  for(let i=0;i<=steps;i++) {
+    const t=i/steps,p=curve.getPoint(t),d=curve.getTangent(t).normalize()
+    let u=new T.Vector3().crossVectors(d,normal)
+    if(u.lengthSq()<.001) u.crossVectors(d,V(0,1,0))
+    u.normalize()
+    const v=new T.Vector3().crossVectors(d,u).normalize()
+    const n=t*(radii.length-1), j=Math.min(Math.floor(n),radii.length-2)
+    const r=T.MathUtils.lerp(radii[j],radii[j+1],n-j)
+    for(let s=0;s<sides;s++) {
+      const a=s/sides*Math.PI*2
+      const w=p.clone().addScaledVector(u,Math.cos(a)*r).addScaledVector(v,Math.sin(a)*r*flatten)
+      pos.push(w.x,w.y,w.z)
+      if(i<steps) { const m=i*sides+s, next=i*sides+(s+1)%sides
+        idx.push(m,next,m+sides,next,next+sides,m+sides) }
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeVertexNormals();add(k,g)
+}
+async function save(name) {
+  const group=new T.Group()
+  for(const [k,gs] of Object.entries(parts)) if(gs.length) {
+    const geo=mergeGeometries(gs,false)
+    if(!geo) throw Error('Cannot merge '+k)
+    const mesh=new T.Mesh(geo,mats[k]);mesh.name=k;group.add(mesh)
+  }
+  group.name=name
+  const glb=await new GLTFExporter().parseAsync(group,{binary:true})
+  await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/'+name+'.glb',Buffer.from(glb))
+}
+await mkdir('public/exampleWorlds/self_hunt_rebuild/assets',{recursive:true})
+
+// Nine-tailed fox. Ivory tail tips fan outward behind the russet body.
+start({
+  fur:material(0xc6472b),dark:material(0x63282c),ivory:material(0xffdfad),
+  gold:material(0xd79c42,.65,.3),eye:material(0x35202a,.4,.18),
+  ember:material(0xffa039,.2,.3,0xff651a,.55)
+})
+ball('fur',V(0,1.48,-.10),[.57,.62,1.03])
+ball('ivory',V(0,1.50,.52),[.44,.55,.49])
+for(const x of [-.40,.40]) for(const z of [-.69,.55]) {
+  const knee=V(x*1.12,.64,z-.13),paw=V(x*1.13,.19,z+.08)
+  sweep('fur',[V(x,1.48,z),knee,paw],[.23,.17,.13],1,Z,14)
+  ball('dark',paw,[.20,.17,.30])
+  for(const dx of [-.085,.085]) ball('ivory',V(paw.x+dx,.16,paw.z+.22),[.064,.07,.095])
+}
+ball('fur',V(0,2.04,.78),[.58,.58,.57])
+ball('ivory',V(0,1.91,1.15),[.43,.30,.48])
+ball('eye',V(0,2.04,1.54),[.18,.13,.15])
+for(const s of [-1,1]) {
+  cone('fur',V(s*.31,2.37,.77),V(s*.52,3.15,.66),.25,.025)
+  cone('dark',V(s*.33,2.46,.91),V(s*.49,3.02,.76),.14,.005)
+  ball('eye',V(s*.42,2.15,1.14),[.17,.18,.13])
+  ball('ember',V(s*.45,2.16,1.24),[.075,.11,.058])
+  for(let i=0;i<3;i++) cone('ivory',V(s*.35,1.99-i*.06,1.04),V(s*(.74+i*.05),2.02-i*.1,.95),.12)
+}
+ring('gold',V(0,1.70,.57),V(0,.7,.7),.45,.055)
+ball('ember',V(0,1.59,1.00),[.12,.16,.09])
+for(let i=0;i<9;i++) {
+  const a=(i-4)/4*1.19
+  const ex=Math.sin(a)*3.1,ey=1.48+Math.cos(a)*2.65
+  const end=V(ex,ey,-1.55-.32*Math.cos(a*2))
+  const mid=V(ex*.65,1.45+(ey-1.45)*.53,-1.40-.26*Math.cos(a))
+  const tipBase=mid.clone().lerp(end,.58)
+  sweep('fur',[V((i-4)*.045,1.43,-.78),mid,tipBase],[.14,.33,.23],.85,Z,20)
+  sweep('ivory',[mid.clone().lerp(tipBase,.83),tipBase,end.clone().add(V(-Math.sin(a)*.12,.16,-.02))],
+    [.24,.21,.002],.85,Z,16)
+}
+await save('myth-kitsune')
+
+// Phoenix: layered flight feathers, golden shafts, flame-shaped tail and talons.
+start({
+  red:material(0xb72d24),orange:material(0xf06423),gold:material(0xf3b548,.5,.3),
+  light:material(0xffd26d,.2,.35,0xff6913,.38),dark:material(0x742833),
+  eye:material(0x281e28,.45,.16)
+})
+ball('red',V(0,1.78,0),[.53,.81,.62])
+ball('gold',V(0,1.79,.38),[.37,.60,.28])
+sweep('orange',[V(0,2.1,0),V(0,2.65,.12),V(0,2.98,.40)],[.36,.26,.23],1,Z,18)
+ball('orange',V(0,2.98,.39),[.37,.37,.45])
+cone('gold',V(0,2.95,.72),V(0,2.84,1.13),.18)
+for(const s of [-1,1]) {
+  ball('eye',V(s*.29,3.03,.62),[.105,.12,.10])
+  ball('light',V(s*.35,3.06,.68),[.04,.047,.04])
+  for(let i=0;i<3;i++) sweep('gold',[V(s*.08,3.18,.22),V(s*(.12+i*.10),3.49,.08),V(s*(.13+i*.15),3.68-i*.09,-.10)],
+    [.08,.10,.001],.55,Z,12)
+  const hip=V(s*.27,1.32,.08),ankle=V(s*.34,.40,.25)
+  cone('gold',hip,ankle,.11,.065)
+  for(let j=-1;j<=1;j++) cone('gold',ankle,V(s*.34+j*.17,.10,.61-Math.abs(j)*.10),.063,.008)
+  // Wing spars and overlapping, splayed primary feathers.
+  sweep('red',[V(s*.33,2.1,-.05),V(s*1.5,2.74,-.08),V(s*3.13,3.37,-.34),V(s*4.55,3.62,-.69)],
+    [.27,.35,.23,.015],.65,Z,28)
+  for(let i=0;i<9;i++) {
+    const t=i/8
+    const a=V(s*(.82+2.55*t),2.28+1.12*t,-.13-.28*t)
+    const b=V(s*(1.20+3.34*t),1.54+1.76*t,-.28-.45*t)
+    const c=V(s*(1.40+3.34*t),1.40+1.98*t,-.45-.48*t)
+    sweep(i%2?'orange':'red',[a,b,c],[.15,.24,.005],.38,Z,18)
+    sweep('gold',[a.clone().add(V(0,0,.09)),b.clone().add(V(0,0,.075)),c],[.025,.035,.001],.7,Z,14,7)
+  }
+  for(let i=0;i<6;i++) {
+    const t=i/5
+    ball('gold',V(s*(.62+2.32*t),2.27+.94*t,.12-.25*t),[.24,.13,.12],rot(0,0,s*.32))
+  }
+}
+for(let i=-2;i<=2;i++) {
+  sweep(i%2?'orange':'light',[V(i*.06,1.35,-.28),V(i*.27,.79,-.79),V(i*.39,.30+Math.abs(i)*.08,-1.24),V(i*.45,.09+Math.abs(i)*.15,-1.43)],
+    [.13,.25,.18,.001],.60,Z,20)
+}
+await save('myth-phoenix')
+
+// Crown basilisk: raised cobra hood, plated coils, crown and luminous eyes.
+start({
+  green:material(0x21734c),jade:material(0x45a572),dark:material(0x174332),
+  belly:material(0xd7a440,.35,.43),gold:material(0xe4b34e,.64,.27),
+  eye:material(0x261c23,.3,.2),light:material(0xffb632,.15,.3,0xff7214,.7)
+})
+const coil=[]
+for(let i=0;i<=28;i++) {
+  const t=i/28,a=t*Math.PI*4.4
+  coil.push(V(Math.cos(a)*(1.08-.27*t),.28+t*1.28,Math.sin(a)*(1.02-.23*t)))
+}
+sweep('green',coil,[.045,.24,.31,.32,.28],1,Y,110,12)
+const neck=[coil.at(-1),V(.28,2.03,-.20),V(-.12,2.85,.02),V(0,3.65,.18)]
+sweep('green',neck,[.29,.31,.29,.26],1,Z,36,14)
+ball('jade',V(0,3.43,.03),[.77,.68,.27])
+ball('belly',V(0,3.46,.23),[.46,.54,.19])
+for(let i=0;i<5;i++) {
+  const y=3.10+i*.18
+  sweep('gold',[V(-.34,y,.31),V(0,y-.06,.43),V(.34,y,.31)],[.028,.043,.028],1,Z,12,7)
+}
+ball('green',V(0,3.99,.23),[.43,.39,.54])
+ball('jade',V(0,3.89,.59),[.37,.23,.36])
+for(const s of [-1,1]) {
+  ball('light',V(s*.31,4.06,.54),[.13,.15,.12])
+  ball('eye',V(s*.35,4.06,.61),[.045,.11,.05])
+  cone('gold',V(s*.32,4.23,.13),V(s*.56,4.69,.04),.13)
+  cone('belly',V(s*.17,3.77,.74),V(s*.17,3.59,.78),.065)
+}
+for(let i=-2;i<=2;i++) {
+  const a=V(i*.13,4.30,.18)
+  cone('gold',a,V(i*.20,4.69+(2-Math.abs(i))*.18,.12),.10,.012)
+  ball('light',V(i*.20,4.69+(2-Math.abs(i))*.18,.12),[.055,.065,.055])
+}
+for(let i=3;i<27;i++) {
+  const p=coil[i],out=V(p.x,0,p.z).normalize()
+  ball('jade',p.clone().addScaledVector(out,.21),[.12,.10,.12])
+}
+await save('myth-basilisk')
+
+// Griffin: lion body and tail, raptor head, talons and tiered wings.
+start({
+  lion:material(0xc18037),mane:material(0x754028),cream:material(0xf5dfab),
+  bronze:material(0xb87529,.5,.32),gold:material(0xf2bc55,.5,.3),
+  eye:material(0x272126,.35,.17),wing:material(0x985e31)
+})
+ball('lion',V(0,1.36,-.18),[.63,.65,1.05])
+ball('mane',V(0,1.63,.48),[.61,.69,.59])
+for(const s of [-1,1]) {
+  const x=s*.42
+  ball('lion',V(x,1.19,-.80),[.30,.42,.40])
+  sweep('lion',[V(x,1.28,-.85),V(s*.53,.66,-.61),V(s*.51,.20,-.77)],[.21,.17,.12],1,Z,16)
+  ball('mane',V(s*.51,.17,-.65),[.20,.16,.28])
+  for(let j=-1;j<=1;j++) ball('cream',V(s*.51+j*.10,.15,-.43),[.056,.075,.09])
+  sweep('cream',[V(x,1.58,.57),V(s*.47,.88,.61),V(s*.47,.33,.79)],[.23,.15,.10],1,Z,18)
+  cone('bronze',V(s*.47,.50,.75),V(s*.47,.20,.89),.12,.09)
+  for(let j=-1;j<=1;j++){
+    const toe=V(s*.47+j*.14,.12,1.06-Math.abs(j)*.04)
+    cone('gold',V(s*.47,.22,.85),toe,.065,.044)
+    cone('eye',toe,toe.clone().add(V(j*.018,-.04,.075)),.044,.004)
+  }
+  for(let i=0;i<5;i++){
+    const y=1.27+i*.15
+    sweep('mane',[V(s*.27,y,.68),V(s*.56,y-.05,.51),V(s*.69,y-.19,.37)],[.12,.16,.004],.7,Z,13)
+  }
+  // Wings rise from shoulders, with rows of long, tapered flight feathers.
+  sweep('wing',[V(s*.39,1.75,-.10),V(s*1.12,2.38,-.27),V(s*2.00,2.77,-.48),V(s*2.82,3.04,-.64)],
+    [.24,.31,.25,.03],.7,Z,24)
+  for(let i=0;i<8;i++){
+    const t=i/7
+    const a=V(s*(.63+1.79*t),1.96+.93*t,-.18-.37*t)
+    const b=V(s*(.87+2.03*t),1.47+.96*t,-.39-.47*t)
+    const c=V(s*(1.06+2.07*t),1.29+1.04*t,-.56-.55*t)
+    sweep(i%2?'bronze':'wing',[a,b,c],[.14,.20,.003],.40,Z,17)
+    sweep('gold',[a.clone().add(V(0,0,.065)),b.clone().add(V(0,0,.065)),c],[.023,.035,.001],.7,Z,13,7)
+  }
+  for(let i=0;i<5;i++){
+    const t=i/4
+    ball('gold',V(s*(.67+1.43*t),2.02+.72*t,-.03-.42*t),[.19,.13,.11],rot(0,0,s*.38))
+  }
+}
+ball('cream',V(0,1.99,.75),[.47,.47,.49])
+ball('bronze',V(0,1.93,1.10),[.26,.19,.32])
+sweep('gold',[V(0,1.97,1.18),V(0,1.91,1.36),V(0,1.76,1.38)],[.17,.12,.005],1,Z,14)
+for(const s of [-1,1]){
+  ball('eye',V(s*.34,2.07,1.04),[.115,.12,.10])
+  ball('gold',V(s*.40,2.08,1.10),[.054,.064,.045])
+  sweep('cream',[V(s*.26,2.29,.68),V(s*.38,2.49,.48),V(s*.48,2.58,.31)],[.13,.14,.003],.6,Z,13)
+}
+sweep('lion',[V(0,1.35,-.98),V(.29,1.12,-1.47),V(.70,1.42,-1.72),V(.82,1.73,-1.67)],[.13,.11,.08,.065],1,Y,22)
+ball('mane',V(.83,1.75,-1.67),[.16,.22,.16])
+await save('myth-griffin')
+
+// Basalt golem: irregular stone plates and luminous molten seams.
+start({
+  basalt:material(0x424a54,.16,.82),slate:material(0x65727a,.12,.76),
+  dark:material(0x242c35,.1,.86),lava:material(0xff7025,.1,.4,0xff3d06,1.05),
+  hot:material(0xffb03f,.05,.35,0xff6812,1.25)
+})
+function rock(k,p,scale,phase=0) {
+  let g=new T.DodecahedronGeometry(1,0)
+  if(g.index)g=g.toNonIndexed()
+  const a=g.getAttribute('position')
+  for(let i=0;i<a.count;i++){
+    const x=a.getX(i),y=a.getY(i),z=a.getZ(i)
+    const n=1+.13*Math.sin(x*17+y*23+z*13+phase)
+    a.setXYZ(i,x*n,y*n,z*n)
+  }
+  g.computeVertexNormals()
+  add(k,g,p,rot(.12*Math.sin(phase),.15*Math.cos(phase),.10*Math.sin(phase*2)),V(...scale))
+}
+function seam(points,r=.032,k='lava') {sweep(k,points,[r*.4,r,r*.75,.003],1,Z,17,7)}
+for(const s of [-1,1]){
+  const x=s*.49
+  rock('dark',V(x,.20,.14),[.43,.22,.69],s)
+  rock('slate',V(x,.37,.31),[.39,.27,.54],s+2)
+  rock('basalt',V(x,.87,-.04),[.32,.56,.35],s+5)
+  rock('slate',V(x,.95,.23),[.26,.39,.17],s+7)
+  seam([V(x-.15,1.21,.34),V(x+.02,1.01,.40),V(x-.07,.77,.39),V(x+.05,.60,.34)],.035)
+  rock('dark',V(x,1.39,0),[.34,.32,.32],s+8)
+  rock('basalt',V(x,1.77,-.03),[.40,.53,.42],s+9)
+  seam([V(x-.2,1.92,.34),V(x,1.77,.41),V(x+.09,1.57,.36),V(x+.02,1.43,.30)],.035)
+}
+rock('dark',V(0,2.13,0),[.68,.36,.45],4)
+rock('basalt',V(0,2.70,0),[.91,.73,.53],2)
+rock('slate',V(-.40,2.83,.34),[.43,.45,.28],3)
+rock('slate',V(.40,2.83,.34),[.43,.45,.28],8)
+seam([V(-.75,3.10,.36),V(-.28,2.99,.56),V(0,2.63,.57),V(.13,2.38,.49)],.05)
+seam([V(.76,3.10,.36),V(.31,2.91,.56),V(0,2.63,.57),V(-.25,2.48,.46)],.045)
+rock('hot',V(0,2.72,.59),[.19,.25,.12],4)
+for(const s of [-1,1]){
+  rock('dark',V(s*.92,2.94,0),[.46,.46,.49],s+4)
+  rock('slate',V(s*1.04,3.02,0),[.53,.47,.54],s+6)
+  seam([V(s*1.31,3.24,.32),V(s*1.11,3.07,.49),V(s*1.22,2.85,.43),V(s*1.39,2.72,.26)],.043)
+  rock('basalt',V(s*1.19,2.51,0),[.32,.52,.33],s+9)
+  rock('dark',V(s*1.31,2.15,0),[.32,.26,.31],s+3)
+  rock('slate',V(s*1.41,1.91,.02),[.39,.47,.39],s+10)
+  seam([V(s*1.57,2.16,.33),V(s*1.38,1.97,.41),V(s*1.55,1.79,.37),V(s*1.54,1.58,.27)],.036)
+  rock('basalt',V(s*1.44,1.48,.09),[.35,.31,.34],s+13)
+  for(let i=0;i<3;i++)rock('slate',V(s*(1.22+i*.19),1.32,.29),[.12,.21,.17],i+4)
+}
+rock('dark',V(0,3.35,0),[.36,.25,.31],2)
+rock('slate',V(0,3.70,.03),[.44,.45,.39],5)
+rock('basalt',V(0,3.94,0),[.48,.27,.42],3)
+for(const s of [-1,1]){
+  ball('lava',V(s*.20,3.72,.345),[.145,.08,.08],rot(0,0,s*.23))
+  ball('hot',V(s*.20,3.72,.40),[.065,.047,.05])
+}
+seam([V(-.35,3.91,.27),V(-.15,3.94,.37),V(.03,3.86,.42),V(.08,3.53,.38)],.028)
+await save('alien-stone-golem')
+
+// Vine emissary: intertwined stems, leaf armor and a luminous flower crown.
+start({
+  stem:material(0x326b3c,.08,.67),leaf:material(0x54a34d,.06,.55),
+  shade:material(0x24704f,.05,.64),vein:material(0x9aca61,.08,.52),
+  petal:material(0x9d58bd,.12,.43),pink:material(0xe38ac8,.10,.41),
+  glow:material(0xc8f07a,.1,.31,0x71c52b,.65),eye:material(0x193b30,.12,.29)
+})
+function leaf(base,tip,bend,width,k='leaf',normal=Z) {
+  const mid=base.clone().lerp(tip,.5).add(bend)
+  sweep(k,[base,mid,tip],[.015,width,.001],.24,normal,15,8)
+  sweep('vein',[base.clone().addScaledVector(normal,.025),mid.clone().addScaledVector(normal,width*.22),tip],
+    [.014,.023,.001],1,normal,12,6)
+}
+for(const s of [-1,1]){
+  const hip=V(s*.27,1.55,0),knee=V(s*.36,.84,.12),ankle=V(s*.40,.22,.05)
+  sweep('stem',[hip,knee,ankle],[.19,.15,.13],1,Z,22)
+  sweep('vein',[hip.clone().add(V(0,0,.15)),knee.clone().add(V(0,0,.12)),ankle.clone().add(V(0,0,.11))],
+    [.025,.032,.01],1,Z,17,6)
+  for(let j=-1;j<=1;j++){
+    const foot=V(s*.40+j*.16,.07,.45-Math.abs(j)*.07)
+    sweep('stem',[ankle,V(s*.40+j*.10,.12,.24),foot],[.12,.095,.025],1,Z,14)
+  }
+  leaf(V(s*.32,1.31,.10),V(s*.59,.70,.24),V(s*.10,0,.05),.16,'shade')
+  leaf(V(s*.32,1.21,.10),V(s*.19,.74,.29),V(-s*.06,0,.05),.12)
+}
+ball('shade',V(0,1.62,0),[.43,.32,.31])
+sweep('stem',[V(0,1.64,0),V(-.10,2.05,0),V(.06,2.53,0),V(0,2.86,0)],[.31,.33,.28,.18],.9,Z,30)
+for(const s of [-1,1]){
+  for(let j=0;j<4;j++){
+    const y=1.79+j*.24
+    leaf(V(s*.04,y,.24),V(s*(.48+j*.025),y+.24,.18),V(s*.05,.03,.10),.16,j%2?'leaf':'shade')
+  }
+  const shoulder=V(s*.37,2.57,0),elbow=V(s*.75,2.12,.03),hand=V(s*.98,1.68,.18)
+  sweep('stem',[shoulder,elbow,hand],[.15,.12,.085],1,Z,25)
+  leaf(shoulder,V(s*.77,2.59,.18),V(s*.09,.13,0),.18)
+  leaf(elbow,V(s*.97,2.14,.20),V(s*.06,.07,0),.13,'shade')
+  for(let j=-1;j<=1;j++){
+    sweep('leaf',[hand,V(s*(1.02+j*.07),1.53,.23),V(s*(1.02+j*.10),1.38,.24)],
+      [.055,.045,.007],1,Z,12,7)
+  }
+}
+ball('shade',V(0,3.04,.02),[.35,.43,.32])
+ball('leaf',V(0,3.09,.20),[.30,.32,.22])
+for(const s of [-1,1]){
+  ball('eye',V(s*.15,3.12,.385),[.115,.15,.074])
+  ball('glow',V(s*.15,3.13,.442),[.055,.084,.045])
+  leaf(V(s*.22,3.13,0),V(s*.60,3.40,-.10),V(s*.03,.10,0),.16)
+}
+for(let j=0;j<7;j++){
+  const a=j/7*Math.PI*2
+  const base=V(0,3.34,0),tip=V(Math.cos(a)*.47,3.64+Math.sin(a)*.10,Math.sin(a)*.37)
+  sweep(j%2?'petal':'pink',[base,base.clone().lerp(tip,.56).add(V(0,.15,0)),tip],[.035,.13,.001],.48,Z,14,8)
+}
+ball('glow',V(0,3.53,.02),[.13,.16,.13])
+// Twined creepers curl around the shoulders and waist.
+for(const s of [-1,1]){
+  const pts=[]
+  for(let i=0;i<=12;i++){
+    const t=i/12,a=t*Math.PI*3
+    pts.push(V(s*Math.cos(a)*(.31-.09*t),1.55+t*1.25,Math.sin(a)*.29))
+  }
+  sweep('vein',pts,[.037,.044,.035,.012],1,Z,42,7)
+}
+await save('alien-vine-emissary')
