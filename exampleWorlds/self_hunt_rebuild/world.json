@@ -75,6 +75,18 @@
     "fovDegrees": 75
   },
   "assets": {
+    "robot-tracked-hauler": {
+      "type": "model",
+      "path": "assets/robot-tracked-hauler.glb"
+    },
+    "robot-hover-drone": {
+      "type": "model",
+      "path": "assets/robot-hover-drone.glb"
+    },
+    "robot-surveyor": {
+      "type": "model",
+      "path": "assets/robot-surveyor.glb"
+    },
     "foundry-robot": {
       "type": "model",
       "path": "assets/foundry-robot.glb"
@@ -86387,7 +86399,7 @@
     },
     {
       "id": "nocturne_district_00145",
-      "name": "Recovered alloy fragment",
+      "name": "Foundry • surveyor",
       "bodyType": "static",
       "shape": {
         "type": "box",
@@ -86397,7 +86409,7 @@
       },
       "position": [
         418,
-        2.9,
+        3.0840511440107674,
         -131
       ],
       "rotation": [
@@ -86410,13 +86422,18 @@
         1,
         1
       ],
-      "model": "foundry-robot",
+      "model": "robot-surveyor",
       "modelScale": [
-        4,
-        4,
-        4
+        8,
+        8,
+        8
       ],
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "modelRotation": [
+        1.5707963267948966,
+        0,
+        0
+      ]
     },
     {
       "id": "nocturne_district_00146",
@@ -86453,7 +86470,7 @@
     },
     {
       "id": "nocturne_district_00147",
-      "name": "Recovered alloy fragment",
+      "name": "Foundry • tracked hauler",
       "bodyType": "static",
       "shape": {
         "type": "box",
@@ -86463,7 +86480,7 @@
       },
       "position": [
         458,
-        2.9,
+        4.15,
         -179
       ],
       "rotation": [
@@ -86476,11 +86493,11 @@
         1,
         1
       ],
-      "model": "foundry-robot",
+      "model": "robot-tracked-hauler",
       "modelScale": [
-        4,
-        4,
-        4
+        8,
+        8,
+        8
       ],
       "colliderEnabled": false
     },
@@ -132712,72 +132729,84 @@
       }
     },
     {
-      "id": "foundry-fragment-foot-nocturne_district_00145-left",
-      "name": "Foundry exhibit foot collision",
+      "id": "foundry-body-nocturne_district_00145",
+      "name": "Foundry • surveyor collision",
       "bodyType": "static",
       "visible": false,
       "position": [
-        417.5960839160839,
-        1.0734265734265733,
-        -130.97202797202797
+        418,
+        2.086473755047107,
+        -131
       ],
       "shape": {
         "type": "box",
-        "width": 0.4839160839160839,
-        "height": 0.34405594405594403,
-        "depth": 0.8419580419580418
+        "width": 6.8,
+        "height": 3.8729475100942135,
+        "depth": 7.2
       }
     },
     {
-      "id": "foundry-fragment-foot-nocturne_district_00145-right",
-      "name": "Foundry exhibit foot collision",
+      "id": "foundry-body-nocturne_district_00147",
+      "name": "Foundry • tracked hauler collision",
       "bodyType": "static",
       "visible": false,
       "position": [
-        418.4039160839161,
-        1.0734265734265733,
-        -130.97202797202797
+        458,
+        2.79,
+        -179
       ],
       "shape": {
         "type": "box",
-        "width": 0.4839160839160839,
-        "height": 0.34405594405594403,
-        "depth": 0.8419580419580418
+        "width": 7.2,
+        "height": 5.28,
+        "depth": 7.2
       }
     },
     {
-      "id": "foundry-fragment-foot-nocturne_district_00147-left",
-      "name": "Foundry exhibit foot collision",
+      "id": "foundry-maintenance-drone-west",
+      "name": "Foundry • maintenance drone",
       "bodyType": "static",
-      "visible": false,
+      "colliderEnabled": false,
       "position": [
-        457.5960839160839,
-        1.0734265734265733,
-        -178.97202797202797
+        423,
+        6.5,
+        -179
       ],
       "shape": {
         "type": "box",
-        "width": 0.4839160839160839,
-        "height": 0.34405594405594403,
-        "depth": 0.8419580419580418
-      }
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "robot-hover-drone",
+      "modelScale": [
+        8,
+        8,
+        8
+      ]
     },
     {
-      "id": "foundry-fragment-foot-nocturne_district_00147-right",
-      "name": "Foundry exhibit foot collision",
+      "id": "foundry-maintenance-drone-east",
+      "name": "Foundry • maintenance drone",
       "bodyType": "static",
-      "visible": false,
+      "colliderEnabled": false,
       "position": [
-        458.4039160839161,
-        1.0734265734265733,
-        -178.97202797202797
+        447,
+        6.5,
+        -132
       ],
       "shape": {
         "type": "box",
-        "width": 0.4839160839160839,
-        "height": 0.34405594405594403,
-        "depth": 0.8419580419580418
-      }
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "robot-hover-drone",
+      "modelScale": [
+        8,
+        8,
+        8
+      ]
     }
   ],
   "scripts": {},
