@@ -183722,18 +183722,18 @@
     },
     {
       "id": "kitsune_river_extension_0166",
-      "name": "Kitsune river • tunnel stone pier",
+      "name": "Kitsune river • tunnel pier footing",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 5,
-        "height": 6.4,
-        "depth": 3.0
+        "width": 7.2,
+        "height": 0.7,
+        "depth": 2.6
       },
       "position": [
-        -176,
-        3.2,
-        -104
+        -176.7,
+        0.35,
+        -104.4
       ],
       "rotation": [
         0,
@@ -183756,18 +183756,18 @@
     },
     {
       "id": "kitsune_river_extension_0167",
-      "name": "Kitsune river • tunnel inset trim",
+      "name": "Kitsune river • tunnel pier course",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.25,
-        "height": 5.8,
-        "depth": 2.5
+        "width": 6.8,
+        "height": 0.57,
+        "depth": 1.65
       },
       "position": [
-        -173.4,
-        3.2,
-        -104
+        -176.7,
+        0.95,
+        -104.4
       ],
       "rotation": [
         0,
@@ -183781,27 +183781,27 @@
       ],
       "material": {
         "color": [
-          0.8235294117647058,
-          0.6509803921568628,
-          0.37254901960784315
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
         ],
         "roughness": 0.8
       }
     },
     {
       "id": "kitsune_river_extension_0168",
-      "name": "Kitsune river • tunnel stone pier",
+      "name": "Kitsune river • tunnel pier course",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 5,
-        "height": 6.4,
-        "depth": 3.0
+        "width": 6.8,
+        "height": 0.57,
+        "depth": 1.65
       },
       "position": [
-        -176,
-        3.2,
-        -88
+        -176.7,
+        1.5299999999999998,
+        -104.4
       ],
       "rotation": [
         0,
@@ -183815,27 +183815,27 @@
       ],
       "material": {
         "color": [
-          0.37254901960784315,
-          0.4,
-          0.3843137254901961
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
         ],
         "roughness": 0.8
       }
     },
     {
       "id": "kitsune_river_extension_0169",
-      "name": "Kitsune river • tunnel inset trim",
+      "name": "Kitsune river • tunnel pier course",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.25,
-        "height": 5.8,
-        "depth": 2.5
+        "width": 6.8,
+        "height": 0.57,
+        "depth": 1.65
       },
       "position": [
-        -173.4,
-        3.2,
-        -88
+        -176.7,
+        2.11,
+        -104.4
       ],
       "rotation": [
         0,
@@ -183849,27 +183849,27 @@
       ],
       "material": {
         "color": [
-          0.8235294117647058,
-          0.6509803921568628,
-          0.37254901960784315
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
         ],
         "roughness": 0.8
       }
     },
     {
       "id": "kitsune_river_extension_0170",
-      "name": "Kitsune river • tunnel arch lintel",
+      "name": "Kitsune river • tunnel pier course",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 5,
-        "height": 1.0,
-        "depth": 19
+        "width": 6.8,
+        "height": 0.57,
+        "depth": 1.65
       },
       "position": [
-        -176,
-        6.8,
-        -96
+        -176.7,
+        2.6899999999999995,
+        -104.4
       ],
       "rotation": [
         0,
@@ -183883,27 +183883,27 @@
       ],
       "material": {
         "color": [
-          0.37254901960784315,
-          0.4,
-          0.3843137254901961
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
         ],
         "roughness": 0.8
       }
     },
     {
       "id": "kitsune_river_extension_0171",
-      "name": "Kitsune river • tunnel shadow inside",
+      "name": "Kitsune river • tunnel impost",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.25,
-        "height": 5.8,
-        "depth": 14
+        "width": 7.2,
+        "height": 0.38,
+        "depth": 1.95
       },
       "position": [
-        -179,
-        3,
-        -96
+        -176.4,
+        2.95,
+        -104.4
       ],
       "rotation": [
         0,
@@ -183917,25 +183917,25 @@
       ],
       "material": {
         "color": [
-          0.12549019607843137,
-          0.12941176470588237,
-          0.16470588235294117
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
         ],
         "roughness": 0.8
       }
     },
     {
       "id": "kitsune_river_extension_0172",
-      "name": "Kitsune river • tunnel hillside north",
+      "name": "Kitsune river • tunnel flank rock",
       "bodyType": "static",
       "shape": {
         "type": "sphere",
         "radius": 1
       },
       "position": [
-        -178,
-        2.6,
-        -108
+        -175.5,
+        2.5,
+        -109.1
       ],
       "rotation": [
         0,
@@ -183943,31 +183943,31 @@
         0
       ],
       "scale": [
-        10,
-        4.5,
-        6.5
+        3.4,
+        4.8,
+        4.1
       ],
       "material": {
         "color": [
-          0.2901960784313726,
-          0.38823529411764707,
-          0.27058823529411763
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
         ],
         "roughness": 0.8
       }
     },
     {
       "id": "kitsune_river_extension_0173",
-      "name": "Kitsune river • tunnel hillside south",
+      "name": "Kitsune river • tunnel moss shelf",
       "bodyType": "static",
       "shape": {
         "type": "sphere",
         "radius": 1
       },
       "position": [
-        -178,
-        2.6,
-        -84
+        -176.0,
+        6.2,
+        -109.3
       ],
       "rotation": [
         0,
@@ -183975,9 +183975,9 @@
         0
       ],
       "scale": [
-        10,
-        4.5,
-        6.5
+        2.9,
+        0.65,
+        3.5
       ],
       "material": {
         "color": [
@@ -183990,17 +183990,1629 @@
     },
     {
       "id": "kitsune_river_extension_0174",
-      "name": "Kitsune river • tunnel capstone",
+      "name": "Kitsune river • tunnel flank rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.3,
+        3.0,
+        -109.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.4,
+        5.3,
+        4.1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0175",
+      "name": "Kitsune river • tunnel moss shelf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.8,
+        6.7,
+        -109.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.9,
+        0.65,
+        3.5
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0176",
+      "name": "Kitsune river • tunnel flank rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -183.1,
+        3.5,
+        -110.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.4,
+        5.8,
+        4.1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0177",
+      "name": "Kitsune river • tunnel moss shelf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -183.6,
+        7.2,
+        -110.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.9,
+        0.65,
+        3.5
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0178",
+      "name": "Kitsune river • tunnel pier footing",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 6,
-        "height": 0.35,
-        "depth": 20
+        "width": 7.2,
+        "height": 0.7,
+        "depth": 2.6
       },
       "position": [
-        -176,
-        7.4,
+        -176.7,
+        0.35,
+        -87.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0179",
+      "name": "Kitsune river • tunnel pier course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 6.8,
+        "height": 0.57,
+        "depth": 1.65
+      },
+      "position": [
+        -176.7,
+        0.95,
+        -87.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0180",
+      "name": "Kitsune river • tunnel pier course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 6.8,
+        "height": 0.57,
+        "depth": 1.65
+      },
+      "position": [
+        -176.7,
+        1.5299999999999998,
+        -87.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0181",
+      "name": "Kitsune river • tunnel pier course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 6.8,
+        "height": 0.57,
+        "depth": 1.65
+      },
+      "position": [
+        -176.7,
+        2.11,
+        -87.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0182",
+      "name": "Kitsune river • tunnel pier course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 6.8,
+        "height": 0.57,
+        "depth": 1.65
+      },
+      "position": [
+        -176.7,
+        2.6899999999999995,
+        -87.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0183",
+      "name": "Kitsune river • tunnel impost",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 7.2,
+        "height": 0.38,
+        "depth": 1.95
+      },
+      "position": [
+        -176.4,
+        2.95,
+        -87.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0184",
+      "name": "Kitsune river • tunnel flank rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -175.5,
+        2.5,
+        -82.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.4,
+        4.8,
+        4.1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0185",
+      "name": "Kitsune river • tunnel moss shelf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -176.0,
+        6.2,
+        -82.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.9,
+        0.65,
+        3.5
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0186",
+      "name": "Kitsune river • tunnel flank rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.3,
+        3.0,
+        -82.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.4,
+        5.3,
+        4.1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0187",
+      "name": "Kitsune river • tunnel moss shelf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.8,
+        6.7,
+        -82.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.9,
+        0.65,
+        3.5
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0188",
+      "name": "Kitsune river • tunnel flank rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -183.1,
+        3.5,
+        -81.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.4,
+        5.8,
+        4.1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0189",
+      "name": "Kitsune river • tunnel moss shelf",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -183.6,
+        7.2,
+        -81.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        2.9,
+        0.65,
+        3.5
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0190",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.002297886029271
+      },
+      "position": [
+        -173.8,
+        3.3494723920509095,
+        -88.39190750043271
+      ],
+      "rotation": [
+        -1.7556493948854022,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0191",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.0882482582932191
+      },
+      "position": [
+        -173.8,
+        4.228773075812274,
+        -88.72441765034208
+      ],
+      "rotation": [
+        -2.094923345609095,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0192",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.2298706636726422
+      },
+      "position": [
+        -173.8,
+        5.049999999999999,
+        -89.37490566104904
+      ],
+      "rotation": [
+        -2.369585129597595,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0193",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.3902259354940614
+      },
+      "position": [
+        -173.8,
+        5.777261607343091,
+        -90.31494208509794
+      ],
+      "rotation": [
+        -2.583521434774292,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0194",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.5401545591805057
+      },
+      "position": [
+        -173.8,
+        6.378773075812274,
+        -91.50344281996259
+      ],
+      "rotation": [
+        -2.7538801798736703,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0195",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.6597163453244563
+      },
+      "position": [
+        -173.8,
+        6.828245467863184,
+        -92.88846468047012
+      ],
+      "rotation": [
+        -2.8963699949774475,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0196",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.736180590273331
+      },
+      "position": [
+        -173.8,
+        7.1060346831553645,
+        -94.40947556524414
+      ],
+      "rotation": [
+        -3.0226800871227777,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0197",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.7624334786638742
+      },
+      "position": [
+        -173.8,
+        7.199999999999999,
+        -96.0
+      ],
+      "rotation": [
+        -3.141592653589793,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0198",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.736180590273331
+      },
+      "position": [
+        -173.8,
+        7.1060346831553645,
+        -97.59052443475586
+      ],
+      "rotation": [
+        3.0226800871227777,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0199",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.6597163453244566
+      },
+      "position": [
+        -173.8,
+        6.828245467863184,
+        -99.11153531952986
+      ],
+      "rotation": [
+        2.896369994977448,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0200",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.5401545591805057
+      },
+      "position": [
+        -173.8,
+        6.378773075812274,
+        -100.49655718003741
+      ],
+      "rotation": [
+        2.7538801798736703,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0201",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.3902259354940616
+      },
+      "position": [
+        -173.8,
+        5.777261607343091,
+        -101.68505791490206
+      ],
+      "rotation": [
+        2.5835214347742923,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0202",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.2298706636726422
+      },
+      "position": [
+        -173.8,
+        5.049999999999999,
+        -102.62509433895096
+      ],
+      "rotation": [
+        2.369585129597595,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0203",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.0882482582932191
+      },
+      "position": [
+        -173.8,
+        4.228773075812274,
+        -103.27558234965792
+      ],
+      "rotation": [
+        2.094923345609095,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0204",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.0022978860292713
+      },
+      "position": [
+        -173.8,
+        3.349472392050909,
+        -103.60809249956729
+      ],
+      "rotation": [
+        1.755649394885402,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0205",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 0.8821210613063262
+      },
+      "position": [
+        -174.18,
+        3.438267790925908,
+        -87.52421999622683
+      ],
+      "rotation": [
+        -1.734181874475768,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0206",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 0.9423073016214609
+      },
+      "position": [
+        -174.18,
+        4.469665157848018,
+        -87.86581327316384
+      ],
+      "rotation": [
+        -2.039382861773661,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0207",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.04533448207479
+      },
+      "position": [
+        -174.18,
+        5.393572957843358,
+        -88.50077991753437
+      ],
+      "rotation": [
+        -2.2957505547426797,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0208",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.168256875353521
+      },
+      "position": [
+        -174.18,
+        6.189223905703751,
+        -89.3757044379172
+      ],
+      "rotation": [
+        -2.5017305905898746,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0209",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.2913149450169046
+      },
+      "position": [
+        -174.18,
+        6.852007262540119,
+        -90.44948200682875
+      ],
+      "rotation": [
+        -2.668063149314703,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0210",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.399949062765222
+      },
+      "position": [
+        -174.18,
+        7.377593302681264,
+        -91.68682984709264
+      ],
+      "rotation": [
+        -2.806671849147221,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0211",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.4840579990875544
+      },
+      "position": [
+        -174.18,
+        7.759709721695411,
+        -93.05139192434841
+      ],
+      "rotation": [
+        -2.927184322895788,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0212",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.5370250681291027
+      },
+      "position": [
+        -174.18,
+        7.992021176618814,
+        -94.50340306038267
+      ],
+      "rotation": [
+        -3.036903681677566,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0213",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.5550883635269477
+      },
+      "position": [
+        -174.18,
+        8.069999999999999,
+        -96.0
+      ],
+      "rotation": [
+        -3.141592653589793,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0214",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.5370250681291027
+      },
+      "position": [
+        -174.18,
+        7.992021176618814,
+        -97.49659693961733
+      ],
+      "rotation": [
+        3.036903681677566,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0215",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.4840579990875544
+      },
+      "position": [
+        -174.18,
+        7.759709721695411,
+        -98.94860807565159
+      ],
+      "rotation": [
+        2.927184322895788,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0216",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.3999490627652225
+      },
+      "position": [
+        -174.18,
+        7.377593302681266,
+        -100.31317015290736
+      ],
+      "rotation": [
+        2.8066718491472216,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0217",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.2913149450169046
+      },
+      "position": [
+        -174.18,
+        6.852007262540119,
+        -101.55051799317125
+      ],
+      "rotation": [
+        2.6680631493147025,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0218",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.168256875353521
+      },
+      "position": [
+        -174.18,
+        6.189223905703752,
+        -102.6242955620828
+      ],
+      "rotation": [
+        2.5017305905898746,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0219",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 1.04533448207479
+      },
+      "position": [
+        -174.18,
+        5.393572957843359,
+        -103.49922008246563
+      ],
+      "rotation": [
+        2.2957505547426797,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0220",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 0.9423073016214609
+      },
+      "position": [
+        -174.18,
+        4.46966515784802,
+        -104.13418672683616
+      ],
+      "rotation": [
+        2.0393828617736616,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0221",
+      "name": "Kitsune river • tunnel arch stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.55,
+        "height": 0.88,
+        "depth": 0.8821210613063261
+      },
+      "position": [
+        -174.18,
+        3.438267790925907,
+        -104.47578000377317
+      ],
+      "rotation": [
+        1.7341818744757678,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0222",
+      "name": "Kitsune river • tunnel crown stone",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 1.35,
+        "depth": 1.0
+      },
+      "position": [
+        -172.93,
+        7.55,
         -96
       ],
       "rotation": [
@@ -184023,19 +185635,869 @@
       }
     },
     {
-      "id": "kitsune_river_extension_0175",
-      "name": "Kitsune river • tunnel lantern post",
+      "id": "kitsune_river_extension_0223",
+      "name": "Kitsune river • tunnel crown inlay",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.25,
-        "height": 3,
-        "depth": 0.25
+        "width": 0.08,
+        "height": 0.5,
+        "depth": 0.5
       },
       "position": [
-        -171,
-        1.6,
-        -104
+        -172.65,
+        7.55,
+        -96
+      ],
+      "rotation": [
+        0.7853981633974483,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8235294117647058,
+          0.6509803921568628,
+          0.37254901960784315
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0224",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 1.450000000000001,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        8.175,
+        -96.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0225",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 1.5226197050383874,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        8.138690147480807,
+        -98.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0226",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 1.7483782496444071,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        8.025810875177797,
+        -99.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0227",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 2.15601927884029,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        7.821990360579855,
+        -100.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0228",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 2.820510875310193,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        7.489744562344904,
+        -102.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0229",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 4.01546722263789,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        6.892266388681056,
+        -103.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0230",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 1.450000000000001,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        8.175,
+        -95.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0231",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 1.5226197050383874,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        8.138690147480807,
+        -93.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0232",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 1.7483782496444071,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        8.025810875177797,
+        -92.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0233",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 2.15601927884029,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        7.821990360579855,
+        -91.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0234",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 2.820510875310193,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        7.489744562344904,
+        -89.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0235",
+      "name": "Kitsune river • tunnel spandrel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5.3,
+        "height": 4.01546722263789,
+        "depth": 1.4
+      },
+      "position": [
+        -176.7,
+        6.892266388681056,
+        -88.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0236",
+      "name": "Kitsune river • tunnel roof rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 10.4,
+        "height": 2.0,
+        "depth": 20.8
+      },
+      "position": [
+        -179,
+        9.5,
+        -96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0237",
+      "name": "Kitsune river • tunnel roof ledge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 10.8,
+        "height": 0.34,
+        "depth": 21.3
+      },
+      "position": [
+        -178.8,
+        10.55,
+        -96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0238",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -105.36
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0239",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -103.28
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0240",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -101.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0241",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -99.12
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0242",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -97.03999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0243",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -94.96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0244",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -92.88
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0245",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -90.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0246",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -88.72
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0247",
+      "name": "Kitsune river • tunnel upper stone course",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.35,
+        "height": 1.15,
+        "depth": 2.04
+      },
+      "position": [
+        -173.66,
+        9.35,
+        -86.64
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0248",
+      "name": "Kitsune river • tunnel cornice inlay",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.18,
+        "height": 0.16,
+        "depth": 20.8
+      },
+      "position": [
+        -173.43,
+        10.02,
+        -96
       ],
       "rotation": [
         0,
@@ -184057,19 +186519,508 @@
       }
     },
     {
-      "id": "kitsune_river_extension_0176",
+      "id": "kitsune_river_extension_0249",
+      "name": "Kitsune river • tunnel crown rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.5,
+        11.1,
+        -104.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4.4,
+        1.7,
+        3.1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0250",
+      "name": "Kitsune river • tunnel crown moss",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.7,
+        12.35,
+        -104.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.7,
+        0.55,
+        2.8
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0251",
+      "name": "Kitsune river • tunnel crown rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.5,
+        11.45,
+        -100.39999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4.4,
+        1.95,
+        3.1
+      ],
+      "material": {
+        "color": [
+          0.5137254901960784,
+          0.4588235294117647,
+          0.396078431372549
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0252",
+      "name": "Kitsune river • tunnel crown moss",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.7,
+        12.7,
+        -100.39999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.7,
+        0.55,
+        2.8
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0253",
+      "name": "Kitsune river • tunnel crown rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.5,
+        11.1,
+        -96.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4.4,
+        1.7,
+        3.1
+      ],
+      "material": {
+        "color": [
+          0.5647058823529412,
+          0.5058823529411764,
+          0.43137254901960786
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0254",
+      "name": "Kitsune river • tunnel crown moss",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.7,
+        12.35,
+        -96.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.7,
+        0.55,
+        2.8
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0255",
+      "name": "Kitsune river • tunnel crown rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.5,
+        11.45,
+        -91.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4.4,
+        1.95,
+        3.1
+      ],
+      "material": {
+        "color": [
+          0.48627450980392156,
+          0.4392156862745098,
+          0.3803921568627451
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0256",
+      "name": "Kitsune river • tunnel crown moss",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.7,
+        12.7,
+        -91.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.7,
+        0.55,
+        2.8
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0257",
+      "name": "Kitsune river • tunnel crown rock",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.5,
+        11.1,
+        -87.19999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        4.4,
+        1.7,
+        3.1
+      ],
+      "material": {
+        "color": [
+          0.4588235294117647,
+          0.40784313725490196,
+          0.3607843137254902
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0258",
+      "name": "Kitsune river • tunnel crown moss",
+      "bodyType": "static",
+      "shape": {
+        "type": "sphere",
+        "radius": 1
+      },
+      "position": [
+        -179.7,
+        12.35,
+        -87.19999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        3.7,
+        0.55,
+        2.8
+      ],
+      "material": {
+        "color": [
+          0.2901960784313726,
+          0.38823529411764707,
+          0.27058823529411763
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0259",
+      "name": "Kitsune river • tunnel riverbed",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.5,
+        "height": 0.06,
+        "depth": 18.4
+      },
+      "position": [
+        -182.7,
+        0.035,
+        -96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5450980392156862,
+          0.4549019607843137,
+          0.39215686274509803
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0260",
+      "name": "Kitsune river • tunnel water",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.5,
+        "height": 0.09,
+        "depth": 14.4
+      },
+      "position": [
+        -182.7,
+        0.128,
+        -96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.4980392156862745,
+          0.5372549019607843
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0261",
+      "name": "Kitsune river • tunnel shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.5,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -182.7,
+        0.187,
+        -102.55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0262",
+      "name": "Kitsune river • tunnel lantern foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.48,
+        "height": 0.5
+      },
+      "position": [
+        -171.5,
+        0.25,
+        -105.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0263",
+      "name": "Kitsune river • tunnel lantern post",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.24,
+        "height": 2.3,
+        "depth": 0.24
+      },
+      "position": [
+        -171.5,
+        1.35,
+        -105.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6235294117647059,
+          0.20392156862745098,
+          0.18823529411764706
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0264",
       "name": "Kitsune river • tunnel lantern",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.9,
-        "height": 0.75,
-        "depth": 0.9
+        "width": 0.72,
+        "height": 0.68,
+        "depth": 0.72
       },
       "position": [
-        -171,
-        3.3,
-        -104
+        -171.5,
+        2.75,
+        -105.5
       ],
       "rotation": [
         0,
@@ -184091,19 +187042,19 @@
       }
     },
     {
-      "id": "kitsune_river_extension_0177",
-      "name": "Kitsune river • lantern cap",
+      "id": "kitsune_river_extension_0265",
+      "name": "Kitsune river • tunnel lantern cap",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 1.1,
-        "height": 0.2,
-        "depth": 1.1
+        "width": 0.98,
+        "height": 0.18,
+        "depth": 0.98
       },
       "position": [
-        -171,
-        3.75,
-        -104
+        -171.5,
+        3.15,
+        -105.5
       ],
       "rotation": [
         0,
@@ -184125,19 +187076,86 @@
       }
     },
     {
-      "id": "kitsune_river_extension_0178",
+      "id": "kitsune_river_extension_0266",
+      "name": "Kitsune river • tunnel shallow margin",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.5,
+        "height": 0.03,
+        "depth": 1.3
+      },
+      "position": [
+        -182.7,
+        0.187,
+        -89.45
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.32941176470588235,
+          0.6509803921568628,
+          0.6431372549019608
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0267",
+      "name": "Kitsune river • tunnel lantern foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.48,
+        "height": 0.5
+      },
+      "position": [
+        -171.5,
+        0.25,
+        -86.5
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.37254901960784315,
+          0.4,
+          0.3843137254901961
+        ],
+        "roughness": 0.8
+      }
+    },
+    {
+      "id": "kitsune_river_extension_0268",
       "name": "Kitsune river • tunnel lantern post",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.25,
-        "height": 3,
-        "depth": 0.25
+        "width": 0.24,
+        "height": 2.3,
+        "depth": 0.24
       },
       "position": [
-        -171,
-        1.6,
-        -88
+        -171.5,
+        1.35,
+        -86.5
       ],
       "rotation": [
         0,
@@ -184159,19 +187177,19 @@
       }
     },
     {
-      "id": "kitsune_river_extension_0179",
+      "id": "kitsune_river_extension_0269",
       "name": "Kitsune river • tunnel lantern",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.9,
-        "height": 0.75,
-        "depth": 0.9
+        "width": 0.72,
+        "height": 0.68,
+        "depth": 0.72
       },
       "position": [
-        -171,
-        3.3,
-        -88
+        -171.5,
+        2.75,
+        -86.5
       ],
       "rotation": [
         0,
@@ -184193,19 +187211,19 @@
       }
     },
     {
-      "id": "kitsune_river_extension_0180",
-      "name": "Kitsune river • lantern cap",
+      "id": "kitsune_river_extension_0270",
+      "name": "Kitsune river • tunnel lantern cap",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 1.1,
-        "height": 0.2,
-        "depth": 1.1
+        "width": 0.98,
+        "height": 0.18,
+        "depth": 0.98
       },
       "position": [
-        -171,
-        3.75,
-        -88
+        -171.5,
+        3.15,
+        -86.5
       ],
       "rotation": [
         0,

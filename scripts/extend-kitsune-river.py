@@ -86,26 +86,99 @@ for x,z in ((174,-144),(184,-150),(200,-150),(211,-141),(213,-119),(208,-109)):
     oval('lakeside blossoms',(x,3.8,z),(2.2,1.5,2.1),'dca6ab')
     oval('lakeside blossoms',(x+.8,4.4,z+.4),(1.5,1.1,1.5),'f1c7c2')
 
-# A simple stone tunnel mouth at the western end, oriented along the river.
-# Pillars and lintel form a real opening rather than covering the water.
-for z in (-104,-88):
-    box('tunnel stone pier',(-176,3.2,z),(5,6.4,3.0),rock)
-    box('tunnel inset trim',(-173.4,3.2,z),(0.25,5.8,2.5),gold)
-box('tunnel arch lintel',(-176,6.8,-96),(5,1.0,19),rock)
-box('tunnel shadow inside',(-179,3,-96),(.25,5.8,14),'20212a')
-oval('tunnel hillside north',(-178,2.6,-108),(10,4.5,6.5),moss)
-oval('tunnel hillside south',(-178,2.6,-84),(10,4.5,6.5),moss)
-box('tunnel capstone',(-176,7.4,-96),(6,.35,20),stone)
-for z in (-104,-88):
-    box('tunnel lantern post',(-171,1.6,z),(.25,3,.25),red)
-    box('tunnel lantern',(-171,3.3,z),(.9,.75,.9),'f1d78e')
-    box('lantern cap',(-171,3.75,z),(1.1,.2,1.1),red)
+def tunnel_portal():
+    # A straight, open passage. The voussoirs follow a shallow elliptical arch
+    # in the YZ plane, with two recessed courses of contrasting stone.
+    masonry = ('75685c', '837565', '90816e', '7c7061')
+    for side in (-1, 1):
+        z = -96 + side * 8.4
+        box('tunnel pier footing', (-176.7, .35, z), (7.2, .7, 2.6), rock)
+        for course in range(4):
+            box('tunnel pier course', (-176.7, .95 + course * .58, z),
+                (6.8, .57, 1.65), masonry[(course + (side > 0)) % 4])
+        box('tunnel impost', (-176.4, 2.95, z), (7.2, .38, 1.95), stone)
+        # Rock is kept outside the opening and away from the river channel.
+        for j in range(3):
+            x = -175.5 - j * 3.8
+            oval('tunnel flank rock', (x, 2.5 + j * .5, -96 + side * (13.1 + j * .5)),
+                 (3.4, 4.8 + j * .5, 4.1), masonry[(j + 1) % 4])
+            oval('tunnel moss shelf', (x - .5, 6.2 + j * .5, -96 + side * (13.3 + j * .5)),
+                 (2.9, .65, 3.5), moss)
+    for row in range(2):
+        count = 15 if row == 0 else 17
+        for j in range(count):
+            t = math.pi * (j + .5) / count
+            dy, dz = 4.3 * math.cos(t), -7.65 * math.sin(t)
+            norm = math.hypot(dy, dz)
+            ny, nz = -dz / norm, dy / norm
+            offset = row * .87
+            y = 2.9 + 4.3 * math.sin(t) + ny * offset
+            z = -96 + 7.65 * math.cos(t) + nz * offset
+            # Local Z follows the tangent. Slight overlap closes the joints.
+            angle = math.atan2(-dy, dz)
+            length = norm * math.pi / count * 1.10
+            box('tunnel arch stone', (-173.8 - row * .38, y, z),
+                (1.55, .88, length), masonry[(j + row * 2) % 4], (angle, 0, 0))
+    box('tunnel crown stone', (-172.93, 7.55, -96), (.5, 1.35, 1.0), stone)
+    box('tunnel crown inlay', (-172.65, 7.55, -96), (.08, .5, .5), gold,
+        (math.pi / 4, 0, 0))
+    # Stepped spandrels fill the shoulders above the opening behind the arch.
+    for side in (-1, 1):
+        for j in range(6):
+            inner = j * 1.4
+            bottom = 2.9 + 4.3 * math.sqrt(1 - (inner / 7.65) ** 2) + .25
+            box('tunnel spandrel', (-176.7, (bottom + 8.9) / 2, -96 + side * (inner + .7)),
+                (5.3, 8.9 - bottom, 1.4), masonry[(j + 1) % 4])
+    # The roof starts above the arch crown; no slab closes the passage.
+    box('tunnel roof rock', (-179, 9.5, -96), (10.4, 2.0, 20.8), rock)
+    box('tunnel roof ledge', (-178.8, 10.55, -96), (10.8, .34, 21.3), stone)
+    for j in range(10):
+        box('tunnel upper stone course', (-173.66, 9.35, -105.36 + j * 2.08),
+            (.35, 1.15, 2.04), masonry[(j + 1) % 4])
+    box('tunnel cornice inlay', (-173.43, 10.02, -96), (.18, .16, 20.8), red)
+    for j in range(5):
+        z = -104.8 + j * 4.4
+        oval('tunnel crown rock', (-179.5, 11.1 + .35 * (j % 2), z),
+             (4.4, 1.7 + .25 * (j % 2), 3.1), masonry[j % 4])
+        oval('tunnel crown moss', (-179.7, 12.35 + .35 * (j % 2), z),
+             (3.7, .55, 2.8), moss)
+    # Straight water and riverbed continue under the arch.
+    box('tunnel riverbed', (-182.7, .035, -96), (15.5, .06, 18.4), stone)
+    box('tunnel water', (-182.7, .128, -96), (15.5, .09, 14.4), water)
+    for side in (-1, 1):
+        z = -96 + side * 6.55
+        box('tunnel shallow margin', (-182.7, .187, z), (15.5, .03, 1.3), shallows)
+        z = -96 + side * 9.5
+        cylinder('tunnel lantern foot', (-171.5, .25, z), .48, .5, rock)
+        box('tunnel lantern post', (-171.5, 1.35, z), (.24, 2.3, .24), red)
+        box('tunnel lantern', (-171.5, 2.75, z), (.72, .68, .72), 'f1d78e')
+        box('tunnel lantern cap', (-171.5, 3.15, z), (.98, .18, .98), red)
+
+
+tunnel_portal()
 
 
 def update(text):
     world=json.loads(text)
-    if any(e['id'].startswith(PREFIX) for e in world['entities']):
-        raise ValueError('River extension already exists')
+    existing = [e for e in world['entities'] if e['id'].startswith(PREFIX)]
+    if existing:
+        # Replace only the portal suffix. Preserve all other world edits verbatim.
+        first = 166
+        if existing[first]['id'] != f'{PREFIX}{first:04}':
+            raise ValueError('Unexpected river extension layout')
+        tail = existing[first:]
+        if any('tunnel' not in e['name'] and 'lantern cap' not in e['name'] for e in tail):
+            raise ValueError('Unexpected entities after river extension')
+        if any(e not in existing for e in world['entities'][world['entities'].index(tail[0]):]):
+            raise ValueError('River extension is not the final world block')
+        start = text.rfind('{', 0, text.index(f'"id": "{tail[0]["id"]}"'))
+        end = text.rfind('{', 0, text.index(f'"id": "{tail[-1]["id"]}"'))
+        _, consumed = json.JSONDecoder().raw_decode(text[end:])
+        end += consumed
+        addition = ',\n'.join('\n'.join('    '+line for line in json.dumps(e,ensure_ascii=False,indent=2).splitlines()) for e in entities[first:])
+        result = text[:start] + addition[4:] + text[end:]
+        json.loads(result)
+        return result
     marker='\n  ],\n  "scripts":'
     if marker not in text: raise ValueError('Unexpected world formatting')
     addition=',\n'+',\n'.join('\n'.join('    '+line for line in json.dumps(e,ensure_ascii=False,indent=2).splitlines()) for e in entities)

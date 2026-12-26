@@ -26,6 +26,24 @@ function pairKey(handle1: number, handle2: number): string {
   return `${lo},${hi}`
 }
 
+/** Chamfer the ends of vehicle chassis so a glancing post contact can slide
+ * along the body. Tire traction is handled separately by the wheel controller. */
+function createVehicleAwareColliderDesc(entity: Entity, mesh: THREE.Mesh, dynamic: boolean): RAPIER.ColliderDesc | null {
+  if (!dynamic || !entity.vehicleSuspension || entity.shape?.type !== 'box') {
+    return createColliderDesc(entity.shape, entity, mesh)
+  }
+  const scale = entity.scale ?? [1, 1, 1]
+  const x = entity.shape.width * Math.abs(scale[0]) / 2
+  const y = entity.shape.height * Math.abs(scale[1]) / 2
+  const z = entity.shape.depth * Math.abs(scale[2]) / 2
+  const cutX = x * 0.98
+  const cutZ = Math.min(z * 0.8, x * 1.8)
+  const outline = [[-x, -z + cutZ], [-x + cutX, -z], [x - cutX, -z], [x, -z + cutZ],
+    [x, z - cutZ], [x - cutX, z], [-x + cutX, z], [-x, z - cutZ]]
+  const points = new Float32Array(outline.flatMap(([px, pz]) => [px, -y, pz, px, y, pz]))
+  return RAPIER.ColliderDesc.convexHull(points) ?? createColliderDesc(entity.shape, entity, mesh)
+}
+
 export type CachedTransform = {
   position: { x: number; y: number; z: number }
   rotation: { x: number; y: number; z: number; w: number }
@@ -43,6 +61,7 @@ export class PhysicsWorld {
     controller: RAPIER.DynamicRayCastVehicleController
     entity: Entity
     control?: { throttle: number; steering: number; power: number }
+    tireFriction: number
     overturnedTime?: number
     hungUpTime?: number
     hungUpCooldown?: number
@@ -129,12 +148,12 @@ export class PhysicsWorld {
     }
 
     // Create collider for the shape (pass mesh for trimesh extraction)
-    const colliderDesc = createColliderDesc(entity.shape, entity, mesh)
+    const colliderDesc = createVehicleAwareColliderDesc(entity, mesh, bodyType === 'dynamic')
     if (colliderDesc) {
       // Set physics properties
       colliderDesc.setRestitution(entity.restitution ?? 0)
       const frictionValue = entity.friction ?? 0.5
-      colliderDesc.setFriction(frictionValue)
+      colliderDesc.setFriction(entity.vehicleSuspension ? Math.min(frictionValue, 0.05) : frictionValue)
 
       // Enable collision events for entities with onCollision scripts
       const hasCollisionScript =
@@ -150,7 +169,9 @@ export class PhysicsWorld {
         )
       }
 
-      if (bodyType === 'dynamic' && entity.mass !== undefined) {
+      if (bodyType === 'dynamic' && entity.vehicleSuspension && entity.shape?.type === 'box') {
+        colliderDesc.setMass(entity.mass ?? computeColliderVolume(entity.shape, entity.scale))
+      } else if (bodyType === 'dynamic' && entity.mass !== undefined) {
         const volume = computeColliderVolume(entity.shape, entity.scale)
         if (volume > 0) {
           colliderDesc.setDensity(entity.mass / volume)
@@ -201,7 +222,8 @@ export class PhysicsWorld {
         controller.setWheelFrictionSlip(i, suspensionValue(settings, 'grip'))
       }
     }
-    this.vehicles.set(entityId, { controller, entity, control: previous?.control })
+    this.vehicles.set(entityId, { controller, entity, control: previous?.control,
+      tireFriction: previous?.tireFriction ?? entity.friction ?? 0.5 })
     body.wakeUp()
   }
 
@@ -352,7 +374,7 @@ export class PhysicsWorld {
         const { throttle = 0, steering = 0, power = 0 } = vehicle.control ?? {}
         const tireGrip = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'grip')
         const rollingResistance = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'rollingResistance')
-        const carFriction = Math.max(0, this.colliderMap.get(id)?.friction() ?? 0.5)
+        const carFriction = Math.max(0, vehicle.tireFriction)
         const gravity = Math.hypot(this.world.gravity.x, this.world.gravity.y, this.world.gravity.z)
         const contacts = Array.from({ length: 4 }, (_, i) => vehicle.controller.wheelIsInContact(i))
         const contactCount = contacts.filter(Boolean).length
@@ -886,7 +908,9 @@ export class PhysicsWorld {
 
   setFriction(entityId: string, value: number): void {
     const collider = this.colliderMap.get(entityId)
-    if (collider) collider.setFriction(value)
+    const vehicle = this.vehicles.get(entityId)
+    if (vehicle) vehicle.tireFriction = value
+    if (collider) collider.setFriction(vehicle ? Math.min(value, 0.05) : value)
   }
 
   setMass(entityId: string, mass: number, shape?: import('@/types/world').Shape, scale?: [number, number, number]): void {
@@ -894,6 +918,10 @@ export class PhysicsWorld {
     const collider = this.colliderMap.get(entityId)
     if (!body || !collider) return
     if (!body.isDynamic()) return
+    if (this.vehicles.has(entityId)) {
+      collider.setMass(mass)
+      return
+    }
     const volume = computeColliderVolume(shape, scale)
     if (volume > 0) {
       collider.setDensity(mass / volume)
@@ -918,16 +946,18 @@ export class PhysicsWorld {
       this.world.removeCollider(oldCollider, true)
       this.colliderMap.delete(entityId)
     }
-    const colliderDesc = createColliderDesc(entity.shape, entity, mesh)
+    const colliderDesc = createVehicleAwareColliderDesc(entity, mesh, body.isDynamic())
     if (!colliderDesc) return
     colliderDesc.setRestitution(entity.restitution ?? 0)
-    colliderDesc.setFriction(entity.friction ?? 0.5)
+    colliderDesc.setFriction(entity.vehicleSuspension ? Math.min(entity.friction ?? 0.5, 0.05) : entity.friction ?? 0.5)
     if (hadActiveEvents) {
       colliderDesc.setActiveEvents(
         RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS
       )
     }
-    if (body.isDynamic() && entity.mass !== undefined) {
+    if (body.isDynamic() && entity.vehicleSuspension && entity.shape?.type === 'box') {
+      colliderDesc.setMass(entity.mass ?? computeColliderVolume(entity.shape, entity.scale))
+    } else if (body.isDynamic() && entity.mass !== undefined) {
       const volume = computeColliderVolume(entity.shape, entity.scale)
       if (volume > 0) {
         colliderDesc.setDensity(entity.mass / volume)
