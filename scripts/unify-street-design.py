@@ -221,8 +221,12 @@ def _clear(world, slabs):
                 continue
             side = 1.0 if across >= 0 else -1.0
             reach = side * (slab["shape"]["width"] / 2 + radius + 0.3)
+            # The slab says where the street is; it says nothing about how high the
+            # prop stands, so its own height is carried over.
+            height = entity["position"][1]
             entity["position"] = [round(slab["position"][k] + reach * x_unit[k]
                                         + along * z_unit[k], 6) for k in range(3)]
+            entity["position"][1] = height
             moved[entity["name"]] += 1
             break
     return moved

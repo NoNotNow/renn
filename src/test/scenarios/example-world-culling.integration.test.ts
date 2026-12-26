@@ -71,8 +71,9 @@ describe('example world culling: self_hunt_rebuild', () => {
     // One dynamic body and one transformer: freezing culled bodies would change gameplay timing.
     expect(settings.sleepCulled).toBeUndefined()
 
-    // The hard cap sits beyond the fog wall, so it almost never binds and the pixel rule culls.
-    expect(world.world.fog).toMatchObject({ far: 1000 })
+    // Fog is off, so the pixel rule is the only thing thinning the scene: the hard cap
+    // is a backstop past the world's own extent, not a wall the player can see.
+    expect(world.world.fog).toBe(false)
     expect(settings.maxDistance).toBeGreaterThan(1000)
   })
 

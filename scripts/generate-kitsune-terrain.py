@@ -130,6 +130,8 @@ def tree(x, z, height):
 
 
 # Jittered groves flank the village, leaving its streets and bridge approaches clear.
+# Grove rows, floor discs and tree sizes are placeholders: scripts/scatter-forests.py
+# scatters them and plants every tree on the ground it stands on.
 for side in (-1, 1):
     for ax in (64, 82, 100):
         for z in range(-190, -119, 17):

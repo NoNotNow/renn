@@ -234,6 +234,8 @@ for cx, cz in centers:
         if clear(x, z, radius):
             h = rng.uniform(2.5, 5)
             oval("Country • rolling hill", (x, -h*0.55, z), (radius, h, radius*0.85), "68734d")
+    # Tree spots and sizes here are placeholders: scripts/scatter-forests.py scatters
+    # them and plants them on the ground they stand on.
     for _ in range(24):
         angle = rng.uniform(0, math.tau)
         distance = rng.uniform(64, 100)
