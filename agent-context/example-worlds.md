@@ -219,3 +219,5 @@ If `giraffe-world.zip` is missing, the giraffe suite is skipped. See [`e2e/fixtu
 **Kitsune Sanctuary** extends `self_hunt_rebuild` north of the crossroads. Follow the vermilion torii along the gold-edged avenue to the nine-tail shrine. The district includes twelve lacquer-roofed houses, lanterns and heraldic panels. Regenerate its entities on a world without the district using `python3 scripts/generate-kitsune-district.py`.
 
 The Kitsune district is reached across the central arched bridge over the river. Two smaller bridges lead to forest paths and the cedar groves flanking the village. The surrounding ridges and terrain can be regenerated with `python3 scripts/generate-kitsune-terrain.py` on a world without the terrain entities.
+
+Kitsune Sanctuary also has twelve framed creature portraits on house walls and eight stationary sculpted inhabitants, including a fox keeper, marsh sage, fairy, golem and river spirit. Regenerate them with `python3 scripts/generate-kitsune-inhabitants.py` on a world without the inhabitants.
