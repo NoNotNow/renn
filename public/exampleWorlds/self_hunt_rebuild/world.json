@@ -72,6 +72,20 @@
     "showFrameStats": false
   },
   "assets": {
+    "polynesia-marae": {"type":"model","path":"assets/polynesia-marae.glb"},
+    "polynesia-dwelling": {"type":"model","path":"assets/polynesia-dwelling.glb"},
+    "polynesia-meeting": {"type":"model","path":"assets/polynesia-meeting.glb"},
+    "polynesia-canoe-house": {"type":"model","path":"assets/polynesia-canoe-house.glb"},
+    "polynesia-oven": {"type":"model","path":"assets/polynesia-oven.glb"},
+    "polynesia-palm": {"type":"model","path":"assets/polynesia-palm.glb"},
+    "polynesia-breadfruit": {"type":"model","path":"assets/polynesia-breadfruit.glb"},
+    "polynesia-garden": {"type":"model","path":"assets/polynesia-garden.glb"},
+    "polynesia-canoe": {"type":"model","path":"assets/polynesia-canoe.glb"},
+    "polynesia-lagoon": {"type":"model","path":"assets/polynesia-lagoon.glb"},
+    "polynesia-grasses": {"type":"model","path":"assets/polynesia-grasses.glb"},
+    "polynesia-tropical": {"type":"model","path":"assets/polynesia-tropical.glb"},
+    "polynesia-meadow": {"type":"model","path":"assets/polynesia-meadow.glb"},
+    "polynesia-paths": {"type":"model","path":"assets/polynesia-paths.glb"},
     "international-space-station": {"type":"model","path":"assets/international-space-station.glb"},
     "aurora-launch-vehicle": {"type":"model","path":"assets/aurora-rocket.glb"},
     "alien-vine-emissary": {
@@ -182873,6 +182887,5572 @@
         109
       ],
       "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-000",
+      "name": "Village • Village meadow",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        195,
+        0.026000000536441803,
+        365
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "model": "polynesia-meadow",
+      "modelScale": [
+        130,
+        130,
+        130
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-001",
+      "name": "Village • Marae courtyard",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        190,
+        2.049565438181162,
+        391
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "model": "polynesia-marae",
+      "modelScale": [
+        35,
+        35,
+        35
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-002",
+      "name": "Village • Foundation collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 24,
+        "height": 0.42,
+        "depth": 35
+      },
+      "position": [
+        190,
+        0.21,
+        391
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-003",
+      "name": "Village • Courtyard wall collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.53,
+        "height": 0.6,
+        "depth": 33
+      },
+      "position": [
+        178.15,
+        0.3,
+        391
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-004",
+      "name": "Village • Courtyard wall collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.53,
+        "height": 0.6,
+        "depth": 33
+      },
+      "position": [
+        201.85,
+        0.3,
+        391
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-005",
+      "name": "Village • Ahu platform collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 21,
+        "height": 1.9,
+        "depth": 5.8
+      },
+      "position": [
+        190,
+        0.95,
+        404.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-006",
+      "name": "Village • Community fare",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        168,
+        4.304999827444553,
+        364
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ],
+      "model": "polynesia-meeting",
+      "modelScale": [
+        15.547224044799805,
+        15.547224044799805,
+        15.547224044799805
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-007",
+      "name": "Village • Foundation collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 14.5,
+        "height": 0.42,
+        "depth": 8.8
+      },
+      "position": [
+        168,
+        0.21,
+        364
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-008",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.9,
+        "depth": 0.28
+      },
+      "position": [
+        164.934,
+        1.85,
+        369.39
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-009",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.9,
+        "depth": 0.28
+      },
+      "position": [
+        171.066,
+        1.85,
+        369.39
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-010",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.9,
+        "depth": 0.28
+      },
+      "position": [
+        164.934,
+        1.85,
+        365.96
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-011",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.9,
+        "depth": 0.28
+      },
+      "position": [
+        171.066,
+        1.85,
+        365.96
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-012",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.9,
+        "depth": 0.28
+      },
+      "position": [
+        164.934,
+        1.85,
+        362.04
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-013",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.9,
+        "depth": 0.28
+      },
+      "position": [
+        171.066,
+        1.85,
+        362.04
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-014",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.9,
+        "depth": 0.28
+      },
+      "position": [
+        164.934,
+        1.85,
+        358.61
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-015",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.9,
+        "depth": 0.28
+      },
+      "position": [
+        171.066,
+        1.85,
+        358.61
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-016",
+      "name": "Village • Woven screen collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 10.5,
+        "height": 1.8,
+        "depth": 0.12
+      },
+      "position": [
+        164.934,
+        1.33,
+        364
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-017",
+      "name": "Village • Family fare",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        160,
+        3.1800000658631324,
+        342
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ],
+      "model": "polynesia-dwelling",
+      "modelScale": [
+        10.547224044799805,
+        10.547224044799805,
+        10.547224044799805
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-018",
+      "name": "Village • Foundation collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 9.3,
+        "height": 0.42,
+        "depth": 5.7
+      },
+      "position": [
+        160,
+        0.21,
+        342
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-019",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        156.06922197148913,
+        1.475,
+        341.336637285811
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-020",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        157.42092512847853,
+        1.475,
+        345.0396445198553
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-021",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        158.1405388033176,
+        1.475,
+        340.5805476203717
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-022",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        159.492241960307,
+        1.475,
+        344.283554854416
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-023",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        160.507758039693,
+        1.475,
+        339.716445145584
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-024",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        161.8594611966824,
+        1.475,
+        343.4194523796283
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-025",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        162.57907487152147,
+        1.475,
+        338.9603554801447
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-026",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        163.93077802851087,
+        1.475,
+        342.663362714189
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-027",
+      "name": "Village • Woven screen collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 6.75,
+        "height": 1.8,
+        "depth": 0.12
+      },
+      "position": [
+        159.3241484215053,
+        1.33,
+        340.14849638297784
+      ],
+      "rotation": [
+        0,
+        0.35,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-028",
+      "name": "Village • Family fare",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        178,
+        3.1800000658631324,
+        334
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ],
+      "model": "polynesia-dwelling",
+      "modelScale": [
+        10.547224044799805,
+        10.547224044799805,
+        10.547224044799805
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-029",
+      "name": "Village • Foundation collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 9.3,
+        "height": 0.42,
+        "depth": 5.7
+      },
+      "position": [
+        178,
+        0.21,
+        334
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-030",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        174.86845077405707,
+        1.475,
+        331.53332907636707
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-031",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        174.27936565584616,
+        1.475,
+        335.4310646655909
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-032",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        177.04869100090605,
+        1.475,
+        331.86284015847133
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-033",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        176.45960588269512,
+        1.475,
+        335.7605757476952
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-034",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        179.54039411730488,
+        1.475,
+        332.2394242523048
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-035",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        178.95130899909395,
+        1.475,
+        336.13715984152867
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-036",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        181.72063434415384,
+        1.475,
+        332.5689353344091
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-037",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        181.13154922594293,
+        1.475,
+        336.46667092363293
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-038",
+      "name": "Village • Woven screen collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 6.75,
+        "height": 1.8,
+        "depth": 0.12
+      },
+      "position": [
+        178.29454255910548,
+        1.33,
+        332.05113220538806
+      ],
+      "rotation": [
+        0,
+        -0.15,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-039",
+      "name": "Village • Family fare",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        199,
+        3.1800000658631324,
+        332
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ],
+      "model": "polynesia-dwelling",
+      "modelScale": [
+        10.547224044799805,
+        10.547224044799805,
+        10.547224044799805
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-040",
+      "name": "Village • Foundation collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 9.3,
+        "height": 0.42,
+        "depth": 5.7
+      },
+      "position": [
+        199,
+        0.21,
+        332
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-041",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        195.44082140509894,
+        1.475,
+        330.20464105828444
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-042",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        195.63783929036396,
+        1.475,
+        334.14171458476136
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-043",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        197.64306572926984,
+        1.475,
+        330.0944369900426
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-044",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        197.84008361453485,
+        1.475,
+        334.0315105165195
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-045",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        200.15991638546515,
+        1.475,
+        329.9684894834805
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-046",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        200.35693427073016,
+        1.475,
+        333.9055630099574
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-047",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        202.36216070963604,
+        1.475,
+        329.85828541523864
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-048",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        202.55917859490106,
+        1.475,
+        333.79535894171556
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-049",
+      "name": "Village • Woven screen collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 6.75,
+        "height": 1.8,
+        "depth": 0.12
+      },
+      "position": [
+        198.90149105736748,
+        1.33,
+        330.0314632367615
+      ],
+      "rotation": [
+        0,
+        0.05,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-050",
+      "name": "Village • Family fare",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        219,
+        3.1800000658631324,
+        338
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ],
+      "model": "polynesia-dwelling",
+      "modelScale": [
+        10.547224044799805,
+        10.547224044799805,
+        10.547224044799805
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-051",
+      "name": "Village • Foundation collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 9.3,
+        "height": 0.42,
+        "depth": 5.7
+      },
+      "position": [
+        219,
+        0.21,
+        338
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-052",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        216.33090996731872,
+        1.475,
+        335.03908385842465
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-053",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        215.09088858536998,
+        1.475,
+        338.78096987650565
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-054",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        218.4239740641905,
+        1.475,
+        335.7327031245832
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-055",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        217.18395268224177,
+        1.475,
+        339.4745891426642
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-056",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        220.81604731775823,
+        1.475,
+        336.5254108573358
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-057",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        219.5760259358095,
+        1.475,
+        340.2672968754168
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-058",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        222.90911141463002,
+        1.475,
+        337.21903012349435
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-059",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        221.66909003268128,
+        1.475,
+        340.96091614157535
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-060",
+      "name": "Village • Woven screen collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 6.75,
+        "height": 1.8,
+        "depth": 0.12
+      },
+      "position": [
+        219.62001069097437,
+        1.33,
+        336.1290569909595
+      ],
+      "rotation": [
+        0,
+        -0.32,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-061",
+      "name": "Village • Family fare",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        173,
+        3.1800000658631324,
+        353
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ],
+      "model": "polynesia-dwelling",
+      "modelScale": [
+        10.547224044799805,
+        10.547224044799805,
+        10.547224044799805
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-062",
+      "name": "Village • Foundation collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 9.3,
+        "height": 0.42,
+        "depth": 5.7
+      },
+      "position": [
+        173,
+        0.21,
+        353
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-063",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        169.21249205678302,
+        1.475,
+        351.7566780062798
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-064",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        169.99564655877717,
+        1.475,
+        355.62010045613
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-065",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        171.37353886092296,
+        1.475,
+        351.3186121318767
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-066",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        172.1566933629171,
+        1.475,
+        355.18203458172684
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-067",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        173.8433066370829,
+        1.475,
+        350.81796541827316
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-068",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        174.62646113907704,
+        1.475,
+        354.6813878681233
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-069",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        176.00435344122283,
+        1.475,
+        350.37989954387
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-070",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.15,
+        "depth": 0.28
+      },
+      "position": [
+        176.78750794321698,
+        1.475,
+        354.2433219937202
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-071",
+      "name": "Village • Woven screen collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 6.75,
+        "height": 1.8,
+        "depth": 0.12
+      },
+      "position": [
+        172.60842274900293,
+        1.33,
+        351.0682887750749
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-072",
+      "name": "Village • Canoe house",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        220,
+        3.717499970495701,
+        359
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ],
+      "model": "polynesia-canoe-house",
+      "modelScale": [
+        13.547224044799805,
+        13.547224044799805,
+        13.547224044799805
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-073",
+      "name": "Village • Foundation collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 12.4,
+        "height": 0.42,
+        "depth": 6.6
+      },
+      "position": [
+        220,
+        0.21,
+        359
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-074",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.6,
+        "depth": 0.28
+      },
+      "position": [
+        217.664,
+        1.7000000000000002,
+        363.62
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-075",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.6,
+        "depth": 0.28
+      },
+      "position": [
+        222.336,
+        1.7000000000000002,
+        363.62
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-076",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.6,
+        "depth": 0.28
+      },
+      "position": [
+        217.664,
+        1.7000000000000002,
+        360.68
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-077",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.6,
+        "depth": 0.28
+      },
+      "position": [
+        222.336,
+        1.7000000000000002,
+        360.68
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-078",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.6,
+        "depth": 0.28
+      },
+      "position": [
+        217.664,
+        1.7000000000000002,
+        357.32
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-079",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.6,
+        "depth": 0.28
+      },
+      "position": [
+        222.336,
+        1.7000000000000002,
+        357.32
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-080",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.6,
+        "depth": 0.28
+      },
+      "position": [
+        217.664,
+        1.7000000000000002,
+        354.38
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-081",
+      "name": "Village • Timber post collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.28,
+        "height": 2.6,
+        "depth": 0.28
+      },
+      "position": [
+        222.336,
+        1.7000000000000002,
+        354.38
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-082",
+      "name": "Village • Woven screen collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 9,
+        "height": 1.8,
+        "depth": 0.12
+      },
+      "position": [
+        217.664,
+        1.33,
+        359
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-083",
+      "name": "Village • Earth oven shelter",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        188.0481939315796,
+        2.2950000753998756,
+        354
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "model": "polynesia-oven",
+      "modelScale": [
+        7.443612098693848,
+        7.443612098693848,
+        7.443612098693848
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-084",
+      "name": "Village • Foundation collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 6.8,
+        "height": 0.42,
+        "depth": 5.6
+      },
+      "position": [
+        188,
+        0.21,
+        354
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-085",
+      "name": "Village • Canoe landing lagoon",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        238.06036186218262,
+        0.11999999731779099,
+        380.42494201660156
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "model": "polynesia-lagoon",
+      "modelScale": [
+        41.319679260253906,
+        41.319679260253906,
+        41.319679260253906
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-086",
+      "name": "Village • Double-hulled voyaging canoe",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        237.8186271562106,
+        2.989999948143959,
+        379.7041733786332
+      ],
+      "rotation": [
+        0,
+        0.55,
+        0
+      ],
+      "model": "polynesia-canoe",
+      "modelScale": [
+        9.882858276367188,
+        9.882858276367188,
+        9.882858276367188
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-087",
+      "name": "Village • Cultivated taro beds",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        162,
+        0.6402714245021344,
+        383
+      ],
+      "rotation": [
+        0,
+        0.1,
+        0
+      ],
+      "model": "polynesia-garden",
+      "modelScale": [
+        6.800000190734863,
+        6.800000190734863,
+        6.800000190734863
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-088",
+      "name": "Village • Cultivated taro beds",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        162,
+        0.6402714245021344,
+        394
+      ],
+      "rotation": [
+        0,
+        0.1,
+        0
+      ],
+      "model": "polynesia-garden",
+      "modelScale": [
+        6.800000190734863,
+        6.800000190734863,
+        6.800000190734863
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-089",
+      "name": "Village • Cultivated taro beds",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        212,
+        0.6402714245021344,
+        324
+      ],
+      "rotation": [
+        0,
+        1.5707963267948966,
+        0
+      ],
+      "model": "polynesia-garden",
+      "modelScale": [
+        6.800000190734863,
+        6.800000190734863,
+        6.800000190734863
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-090",
+      "name": "Village • Cultivated taro beds",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        227,
+        0.6402714245021344,
+        344
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "model": "polynesia-garden",
+      "modelScale": [
+        6.800000190734863,
+        6.800000190734863,
+        6.800000190734863
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-091",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        147.79319637469808,
+        3.9530300084029046,
+        339.1605443240479
+      ],
+      "rotation": [
+        0,
+        0.1,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        7.936128520361455,
+        7.936128520361455,
+        7.936128520361455
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-092",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.368332418974489,
+        "height": 2.3020776185905563,
+        "depth": 0.368332418974489
+      },
+      "position": [
+        147,
+        1.1510388092952781,
+        339
+      ],
+      "rotation": [
+        0,
+        0.1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-093",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        150.72936604134233,
+        4.659218627703563,
+        354.3852941246728
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        9.353877343535938,
+        9.353877343535938,
+        9.353877343535938
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-094",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.434133124217391,
+        "height": 2.7133320263586933,
+        "depth": 0.434133124217391
+      },
+      "position": [
+        150,
+        1.3566660131793467,
+        355
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-095",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        151.87940456639845,
+        4.56149563601268,
+        371.07397136877165
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        9.157688035636806,
+        9.157688035636806,
+        9.157688035636806
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-096",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.4250275657363236,
+        "height": 2.6564222858520226,
+        "depth": 0.4250275657363236
+      },
+      "position": [
+        152,
+        1.3282111429260113,
+        372
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-097",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        149.86416066006615,
+        4.242418796021927,
+        388.9130362201761
+      ],
+      "rotation": [
+        0,
+        0.4,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        8.51710731536535,
+        8.51710731536535,
+        8.51710731536535
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-098",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.3952968669906259,
+        "height": 2.4706054186914117,
+        "depth": 0.3952968669906259
+      },
+      "position": [
+        149,
+        1.2353027093457059,
+        389
+      ],
+      "rotation": [
+        0,
+        0.4,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-099",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        153.87516566533952,
+        4.721831132178012,
+        403.041421680709
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        9.479578611028137,
+        9.479578611028137,
+        9.479578611028137
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-100",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.4399671844653785,
+        "height": 2.7497949029086155,
+        "depth": 0.4399671844653785
+      },
+      "position": [
+        154,
+        1.3748974514543078,
+        404
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-101",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        167.6790127499363,
+        4.337559844613839,
+        410.4277316146502
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        8.708113097659528,
+        8.708113097659528,
+        8.708113097659528
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-102",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.4041618471443653,
+        "height": 2.526011544652283,
+        "depth": 0.4041618471443653
+      },
+      "position": [
+        167,
+        1.2630057723261414,
+        411
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-103",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        179.88053099035312,
+        4.518888898758105,
+        415.0826209569176
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        9.072150475343356,
+        9.072150475343356,
+        9.072150475343356
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-104",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.4210575876273215,
+        "height": 2.631609922670759,
+        "depth": 0.4210575876273215
+      },
+      "position": [
+        180,
+        1.3158049613353795,
+        416
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-105",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        204.81711507639756,
+        4.072721914717178,
+        413.8341106282692
+      ],
+      "rotation": [
+        0,
+        0.5,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        8.17642276283823,
+        8.17642276283823,
+        8.17642276283823
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-106",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.37948498024791477,
+        "height": 2.3717811265494673,
+        "depth": 0.37948498024791477
+      },
+      "position": [
+        204,
+        1.1858905632747336,
+        414
+      ],
+      "rotation": [
+        0,
+        0.5,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-107",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        223.63033313138283,
+        4.026592548773826,
+        408.46875854192314
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        8.083813150487442,
+        8.083813150487442,
+        8.083813150487442
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-108",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.37518677332624795,
+        "height": 2.3449173332890494,
+        "depth": 0.37518677332624795
+      },
+      "position": [
+        223,
+        1.1724586666445247,
+        409
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-109",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        243.90060445878035,
+        3.7596143898001566,
+        403.23676117546916
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        7.547826077978333,
+        7.547826077978333,
+        7.547826077978333
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-110",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.3503104857951403,
+        "height": 2.1894405362196268,
+        "depth": 0.3503104857951403
+      },
+      "position": [
+        244,
+        1.0947202681098134,
+        404
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-111",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        252.74561994327854,
+        4.763049185176164,
+        390.3715954213457
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        9.562328239858946,
+        9.562328239858946,
+        9.562328239858946
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-112",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.44380776881054046,
+        "height": 2.773798555065878,
+        "depth": 0.44380776881054046
+      },
+      "position": [
+        252,
+        1.386899277532939,
+        391
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-113",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        254.91581258985775,
+        4.47339914261746,
+        369.99972878405725
+      ],
+      "rotation": [
+        0,
+        0.3,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        8.98082494775448,
+        8.98082494775448,
+        8.98082494775448
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-114",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.41681897778064014,
+        "height": 2.605118611129001,
+        "depth": 0.41681897778064014
+      },
+      "position": [
+        254,
+        1.3025593055645004,
+        370
+      ],
+      "rotation": [
+        0,
+        0.3,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-115",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        243.87645304492708,
+        4.67313628366562,
+        354.0513072155235
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        9.381818519338367,
+        9.381818519338367,
+        9.381818519338367
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-116",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.4354299329631031,
+        "height": 2.7214370810193946,
+        "depth": 0.4354299329631031
+      },
+      "position": [
+        244,
+        1.3607185405096973,
+        355
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-117",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        232.7049580803775,
+        4.5032996241506345,
+        335.4058650261946
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        9.04085334717557,
+        9.04085334717557,
+        9.04085334717557
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-118",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.4196050220727921,
+        "height": 2.6225313879549503,
+        "depth": 0.4196050220727921
+      },
+      "position": [
+        232,
+        1.3112656939774752,
+        336
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-119",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        223.88542607010908,
+        4.333733588330429,
+        322.1202093122207
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        8.700431480886463,
+        8.700431480886463,
+        8.700431480886463
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-120",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.4038053271509707,
+        "height": 2.5237832946935668,
+        "depth": 0.4038053271509707
+      },
+      "position": [
+        224,
+        1.2618916473467834,
+        323
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-121",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        199.75686808577632,
+        3.8702111069282963,
+        318.76562764934954
+      ],
+      "rotation": [
+        0,
+        0.6,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        7.769860760030642,
+        7.769860760030642,
+        7.769860760030642
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-122",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.3606155824586749,
+        "height": 2.253847390366718,
+        "depth": 0.3606155824586749
+      },
+      "position": [
+        199,
+        1.126923695183359,
+        319
+      ],
+      "rotation": [
+        0,
+        0.6,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-123",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        180.88683728234685,
+        4.28035479717804,
+        320.1310457336166
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        8.593267875766742,
+        8.593267875766742,
+        8.593267875766742
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-124",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.3988316388092935,
+        "height": 2.492697742558084,
+        "depth": 0.3988316388092935
+      },
+      "position": [
+        181,
+        1.246348871279042,
+        321
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-125",
+      "name": "Village • Coconut palm",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        164.58470608713068,
+        3.7351252162457147,
+        324.5072127755806
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-palm",
+      "modelScale": [
+        7.49866145532878,
+        7.49866145532878,
+        7.49866145532878
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-126",
+      "name": "Village • Palm trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.3480286522358656,
+        "height": 2.17517907647416,
+        "depth": 0.3480286522358656
+      },
+      "position": [
+        164,
+        1.08758953823708,
+        325
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-127",
+      "name": "Village • Breadfruit tree",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        151.94535112907198,
+        3.2890078788623214,
+        329.7660881957236
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-breadfruit",
+      "modelScale": [
+        7.744533538818359,
+        7.744533538818359,
+        7.744533538818359
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-128",
+      "name": "Village • Breadfruit trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.65,
+        "height": 2.8,
+        "depth": 0.65
+      },
+      "position": [
+        152,
+        1.4,
+        330
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-129",
+      "name": "Village • Breadfruit tree",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        154.12972382249717,
+        3.2890078788623214,
+        378.79782937614414
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ],
+      "model": "polynesia-breadfruit",
+      "modelScale": [
+        7.744533538818359,
+        7.744533538818359,
+        7.744533538818359
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-130",
+      "name": "Village • Breadfruit trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.65,
+        "height": 2.8,
+        "depth": 0.65
+      },
+      "position": [
+        154,
+        1.4,
+        379
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-131",
+      "name": "Village • Breadfruit tree",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        171.77364309272187,
+        3.2890078788623214,
+        377.9196023520181
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ],
+      "model": "polynesia-breadfruit",
+      "modelScale": [
+        7.744533538818359,
+        7.744533538818359,
+        7.744533538818359
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-132",
+      "name": "Village • Breadfruit trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.65,
+        "height": 2.8,
+        "depth": 0.65
+      },
+      "position": [
+        172,
+        1.4,
+        378
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-133",
+      "name": "Village • Breadfruit tree",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        170.94535112907198,
+        3.2890078788623214,
+        405.7660881957236
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-breadfruit",
+      "modelScale": [
+        7.744533538818359,
+        7.744533538818359,
+        7.744533538818359
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-134",
+      "name": "Village • Breadfruit trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.65,
+        "height": 2.8,
+        "depth": 0.65
+      },
+      "position": [
+        171,
+        1.4,
+        406
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-135",
+      "name": "Village • Breadfruit tree",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        210.12972382249717,
+        3.2890078788623214,
+        403.79782937614414
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ],
+      "model": "polynesia-breadfruit",
+      "modelScale": [
+        7.744533538818359,
+        7.744533538818359,
+        7.744533538818359
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-136",
+      "name": "Village • Breadfruit trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.65,
+        "height": 2.8,
+        "depth": 0.65
+      },
+      "position": [
+        210,
+        1.4,
+        404
+      ],
+      "rotation": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-137",
+      "name": "Village • Breadfruit tree",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        212.94535112907198,
+        3.2890078788623214,
+        374.7660881957236
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-breadfruit",
+      "modelScale": [
+        7.744533538818359,
+        7.744533538818359,
+        7.744533538818359
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-138",
+      "name": "Village • Breadfruit trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.65,
+        "height": 2.8,
+        "depth": 0.65
+      },
+      "position": [
+        213,
+        1.4,
+        375
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-139",
+      "name": "Village • Breadfruit tree",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        202.77364309272187,
+        3.2890078788623214,
+        347.9196023520181
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ],
+      "model": "polynesia-breadfruit",
+      "modelScale": [
+        7.744533538818359,
+        7.744533538818359,
+        7.744533538818359
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-140",
+      "name": "Village • Breadfruit trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.65,
+        "height": 2.8,
+        "depth": 0.65
+      },
+      "position": [
+        203,
+        1.4,
+        348
+      ],
+      "rotation": [
+        0,
+        2,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-141",
+      "name": "Village • Breadfruit tree",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        212.06418439659768,
+        3.2890078788623214,
+        335.76852301516794
+      ],
+      "rotation": [
+        0,
+        0.5,
+        0
+      ],
+      "model": "polynesia-breadfruit",
+      "modelScale": [
+        7.744533538818359,
+        7.744533538818359,
+        7.744533538818359
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-142",
+      "name": "Village • Breadfruit trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.65,
+        "height": 2.8,
+        "depth": 0.65
+      },
+      "position": [
+        212,
+        1.4,
+        336
+      ],
+      "rotation": [
+        0,
+        0.5,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-143",
+      "name": "Village • Breadfruit tree",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        230.94535112907198,
+        3.2890078788623214,
+        327.7660881957236
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ],
+      "model": "polynesia-breadfruit",
+      "modelScale": [
+        7.744533538818359,
+        7.744533538818359,
+        7.744533538818359
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-144",
+      "name": "Village • Breadfruit trunk collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 0.65,
+        "height": 2.8,
+        "depth": 0.65
+      },
+      "position": [
+        231,
+        1.4,
+        328
+      ],
+      "rotation": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "polynesia-145",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        149.90756215003523,
+        1.7409114155508045,
+        331.31097165482043
+      ],
+      "rotation": [
+        0,
+        4.420810873477598,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.525661568215834,
+        6.525661568215834,
+        6.525661568215834
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-146",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        146.7337844992009,
+        1.4295769053851375,
+        348.0099756910096
+      ],
+      "rotation": [
+        0,
+        3.176405722436704,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.3586500651034825,
+        5.3586500651034825,
+        5.3586500651034825
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-147",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        147.96801470315776,
+        1.5288930736852013,
+        366.2831088555662
+      ],
+      "rotation": [
+        0,
+        4.597245587628778,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.730928457208305,
+        5.730928457208305,
+        5.730928457208305
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-148",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        147.11991965757724,
+        1.6707440093481702,
+        383.2873226907561
+      ],
+      "rotation": [
+        0,
+        5.1051369601202135,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.262644885168208,
+        6.262644885168208,
+        6.262644885168208
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-149",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        150.82866595129923,
+        1.391903189976691,
+        397.80526023660036
+      ],
+      "rotation": [
+        0,
+        2.2897026091328923,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.217433277978782,
+        5.217433277978782,
+        5.217433277978782
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-150",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        160.00519476653577,
+        1.5745540077124798,
+        409.29337290505447
+      ],
+      "rotation": [
+        0,
+        4.727452526424703,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.902084668655385,
+        5.902084668655385,
+        5.902084668655385
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-151",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        174.15253791698854,
+        1.7081057863853666,
+        412.72062372245705
+      ],
+      "rotation": [
+        0,
+        1.068391893347925,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.402692397266772,
+        6.402692397266772,
+        6.402692397266772
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-152",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        191.21535023270636,
+        1.7387619107872756,
+        418.24210052464554
+      ],
+      "rotation": [
+        0,
+        5.436735138229621,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.51760432848453,
+        6.51760432848453,
+        6.51760432848453
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-153",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        208.2300034316826,
+        1.6070048679644184,
+        414.80822309184833
+      ],
+      "rotation": [
+        0,
+        0.692372096579796,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.023724017854907,
+        6.023724017854907,
+        6.023724017854907
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-154",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        228.75041105812306,
+        1.6767502158079306,
+        411.81201432224873
+      ],
+      "rotation": [
+        0,
+        2.4934170910930424,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.285158650265686,
+        6.285158650265686,
+        6.285158650265686
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-155",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        245.9034327979762,
+        1.7471287521432557,
+        402.310927630979
+      ],
+      "rotation": [
+        0,
+        4.408614660039212,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.5489667370461415,
+        6.5489667370461415,
+        6.5489667370461415
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-156",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        253.7403313096461,
+        1.500717373437237,
+        383.10383425237814
+      ],
+      "rotation": [
+        0,
+        3.519347080600806,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.625314189518792,
+        5.625314189518792,
+        5.625314189518792
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-157",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        254.89911424654696,
+        1.598473080440356,
+        363.28027184950514
+      ],
+      "rotation": [
+        0,
+        4.364230012246189,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.991743322308522,
+        5.991743322308522,
+        5.991743322308522
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-158",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        244.24099114706104,
+        1.6242976947551147,
+        350.81685064047906
+      ],
+      "rotation": [
+        0,
+        0.6472185127117857,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.088544740027124,
+        6.088544740027124,
+        6.088544740027124
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-159",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        234.7177886988961,
+        1.8044357796738972,
+        331.81717257092737
+      ],
+      "rotation": [
+        0,
+        2.56409658832066,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.763777360840618,
+        6.763777360840618,
+        6.763777360840618
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-160",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        219.2787511137244,
+        1.581576730590296,
+        324.09571919199476
+      ],
+      "rotation": [
+        0,
+        5.94977327596163,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.92840876095476,
+        5.92840876095476,
+        5.92840876095476
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-161",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        202.21899448629836,
+        1.5575020163821616,
+        320.8095232396262
+      ],
+      "rotation": [
+        0,
+        0.7132235478007208,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.838166698164853,
+        5.838166698164853,
+        5.838166698164853
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-162",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        184.230239364197,
+        1.4464598883608117,
+        322.14016499284514
+      ],
+      "rotation": [
+        0,
+        5.73369368081917,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.4219345218409565,
+        5.4219345218409565,
+        5.4219345218409565
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-163",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        166.1872283625289,
+        1.282589619367249,
+        325.85143388970357
+      ],
+      "rotation": [
+        0,
+        0.6681246214779881,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        4.807680455268507,
+        4.807680455268507,
+        4.807680455268507
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-164",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        157.08984740938592,
+        1.6137252673412237,
+        350.2869826564199
+      ],
+      "rotation": [
+        0,
+        5.013156957263895,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.048914875669119,
+        6.048914875669119,
+        6.048914875669119
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-165",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        157.83632047663812,
+        1.4047813905376128,
+        373.79569957370285
+      ],
+      "rotation": [
+        0,
+        2.2436090799181,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.265706141099502,
+        5.265706141099502,
+        5.265706141099502
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-166",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        167.88678115064099,
+        1.336667763823882,
+        381.77812917805176
+      ],
+      "rotation": [
+        0,
+        2.0400017479297476,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.010387879557192,
+        5.010387879557192,
+        5.010387879557192
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-167",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        208.22015929193455,
+        1.5980761437183673,
+        386.20053944524915
+      ],
+      "rotation": [
+        0,
+        5.541748064668091,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.990255438037927,
+        5.990255438037927,
+        5.990255438037927
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-168",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        208.9419519287419,
+        1.6114631524997989,
+        399.2946331069842
+      ],
+      "rotation": [
+        0,
+        4.51522056967754,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.0404355264318665,
+        6.0404355264318665,
+        6.0404355264318665
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-169",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        227.05004728519103,
+        1.6823282013215262,
+        350.69051786667546
+      ],
+      "rotation": [
+        0,
+        1.4078296212289052,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        6.306067264781616,
+        6.306067264781616,
+        6.306067264781616
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-170",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        225.22296543458236,
+        1.2894247171917472,
+        331.0895726223634
+      ],
+      "rotation": [
+        0,
+        5.8985440206860895,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        4.833301250669065,
+        4.833301250669065,
+        4.833301250669065
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-171",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        184.886388030816,
+        1.5444373846825272,
+        361.2644333301859
+      ],
+      "rotation": [
+        0,
+        4.303950478641658,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        5.78919501343486,
+        5.78919501343486,
+        5.78919501343486
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-172",
+      "name": "Village • Flowering tropical understory",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        202.10474151219756,
+        1.2744332783638133,
+        355.21314621810734
+      ],
+      "rotation": [
+        0,
+        5.166496823616249,
+        0
+      ],
+      "model": "polynesia-tropical",
+      "modelScale": [
+        4.7771070897612535,
+        4.7771070897612535,
+        4.7771070897612535
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-173",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        246.97115332043813,
+        0.41497915983200073,
+        365.0973115150476
+      ],
+      "rotation": [
+        0,
+        1.5867822982747748,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-174",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        248.50431121678824,
+        0.41497915983200073,
+        374.02213178139056
+      ],
+      "rotation": [
+        0,
+        1.2656526112600408,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-175",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        247.8874676630409,
+        0.41497915983200073,
+        383.2611996350047
+      ],
+      "rotation": [
+        0,
+        1.6127551243300897,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-176",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        244.1698660230801,
+        0.41497915983200073,
+        391.64219474663633
+      ],
+      "rotation": [
+        0,
+        2.6012490123939633,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-177",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        236.81528932559092,
+        0.41497915983200073,
+        397.62140633451963
+      ],
+      "rotation": [
+        0,
+        2.092550932745651,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-178",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        231.1612528977307,
+        0.41497915983200073,
+        404.3173705929182
+      ],
+      "rotation": [
+        0,
+        2.3183685839858073,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-179",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        224.27671828370788,
+        0.41497915983200073,
+        409.91353543125615
+      ],
+      "rotation": [
+        0,
+        1.8047292820128948,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-180",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        216.66526453976203,
+        0.41497915983200073,
+        414.2762118179577
+      ],
+      "rotation": [
+        0,
+        2.71543960514193,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-181",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        208.08455820621404,
+        0.41497915983200073,
+        417.0747323183778
+      ],
+      "rotation": [
+        0,
+        0.6040930482488035,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-182",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        199.42882629515154,
+        0.41497915983200073,
+        419.5316396451792
+      ],
+      "rotation": [
+        0,
+        0.7935393727286378,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-183",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        190.28505437737286,
+        0.41497915983200073,
+        420.7377526448181
+      ],
+      "rotation": [
+        0,
+        0.4473463294959438,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-184",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        181.42318727417313,
+        0.41497915983200073,
+        418.76824455649836
+      ],
+      "rotation": [
+        0,
+        1.9604033175470499,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-185",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        174.39284279992012,
+        0.41497915983200073,
+        412.0962605363883
+      ],
+      "rotation": [
+        0,
+        1.893509025759861,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-186",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        166.64007871212698,
+        0.41497915983200073,
+        408.35739743856686
+      ],
+      "rotation": [
+        0,
+        0.959400606543349,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-187",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        160.2592662142765,
+        0.41497915983200073,
+        402.630195545165
+      ],
+      "rotation": [
+        0,
+        0.25151583783277803,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-188",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        154.38065623050525,
+        0.41497915983200073,
+        396.57213745612523
+      ],
+      "rotation": [
+        0,
+        0.5620487811877473,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-189",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        149.20575345458616,
+        0.41497915983200073,
+        389.89205668860575
+      ],
+      "rotation": [
+        0,
+        2.0407888592989525,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-190",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        146.13945916248807,
+        0.41497915983200073,
+        381.82811082482436
+      ],
+      "rotation": [
+        0,
+        1.1179613876020424,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-191",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        144.45422111770588,
+        0.41497915983200073,
+        373.5258922889164
+      ],
+      "rotation": [
+        0,
+        1.5345621061798815,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-192",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        141.05190769022357,
+        0.41497915983200073,
+        365.09866526588695
+      ],
+      "rotation": [
+        0,
+        1.65567093946605,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-193",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        143.49048551738937,
+        0.41497915983200073,
+        356.4751655074161
+      ],
+      "rotation": [
+        0,
+        2.454396557205467,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-194",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        142.62629078082477,
+        0.41497915983200073,
+        347.08725980348845
+      ],
+      "rotation": [
+        0,
+        0.6060926071041702,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-195",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        149.33187438555652,
+        0.41497915983200073,
+        340.3942923693153
+      ],
+      "rotation": [
+        0,
+        1.0237191472458806,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-196",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        153.764323986038,
+        0.41497915983200073,
+        333.0194192708877
+      ],
+      "rotation": [
+        0,
+        0.713755457499752,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-197",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        158.07360903906698,
+        0.41497915983200073,
+        325.0274278793426
+      ],
+      "rotation": [
+        0,
+        1.311657345736176,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-198",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        164.62519498932937,
+        0.41497915983200073,
+        318.6514096838955
+      ],
+      "rotation": [
+        0,
+        1.4951776582538256,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-199",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        173.91020551750893,
+        0.41497915983200073,
+        316.82213772679444
+      ],
+      "rotation": [
+        0,
+        2.636947664551831,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-200",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        181.45886316541487,
+        0.41497915983200073,
+        311.8652908776068
+      ],
+      "rotation": [
+        0,
+        1.088272064979728,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-201",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        190.43825217830098,
+        0.41497915983200073,
+        311.1314769452855
+      ],
+      "rotation": [
+        0,
+        0.11805951806423573,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-202",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        199.32708220114793,
+        0.41497915983200073,
+        312.9144228188335
+      ],
+      "rotation": [
+        0,
+        1.8477328927144643,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-203",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        208.02278083374816,
+        0.41497915983200073,
+        313.9104240068086
+      ],
+      "rotation": [
+        0,
+        2.541962178425071,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-204",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        215.8609613662868,
+        0.41497915983200073,
+        317.6295870339322
+      ],
+      "rotation": [
+        0,
+        2.260381720965923,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-205",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        222.93154469953836,
+        0.41497915983200073,
+        322.0949778786657
+      ],
+      "rotation": [
+        0,
+        0.25272969996072225,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-206",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        230.34027477068338,
+        0.41497915983200073,
+        326.75674551305633
+      ],
+      "rotation": [
+        0,
+        2.522146395669609,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-207",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        235.54875476459682,
+        0.41497915983200073,
+        333.54563690695227
+      ],
+      "rotation": [
+        0,
+        1.9005434117531301,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-208",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        240.73565347421402,
+        0.41497915983200073,
+        340.3377377722198
+      ],
+      "rotation": [
+        0,
+        1.6382620972893247,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-209",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        245.3732163853023,
+        0.41497915983200073,
+        347.81221202332546
+      ],
+      "rotation": [
+        0,
+        2.066452146517875,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-210",
+      "name": "Village • Groundcover",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        247.43000664060204,
+        0.41497915983200073,
+        356.3440225095748
+      ],
+      "rotation": [
+        0,
+        2.3927938507711906,
+        0
+      ],
+      "model": "polynesia-grasses",
+      "modelScale": [
+        5.7449562549591064,
+        5.7449562549591064,
+        5.7449562549591064
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-paths",
+      "name": "Village • Stone footpaths",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        187.298246383667,
+        0.8625000265310518,
+        325.7725353240967
+      ],
+      "model": "polynesia-paths",
+      "modelScale": [
+        96.90383529663086,
+        96.90383529663086,
+        96.90383529663086
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "polynesia-approach-ramp",
+      "name": "Village • Approach ramp collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 2.6,
+        "height": 0.12,
+        "depth": 21.241591865959574
+      },
+      "position": [
+        148.5,
+        0.7375,
+        288
+      ],
+      "rotation": [
+        0.07411400128213805,
+        0.335818603189884,
+        -0.01256830331871378
+      ]
     }
   ],
   "scripts": {},
