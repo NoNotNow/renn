@@ -44,7 +44,7 @@ def install(text):
         rotation=[0, yaw(ROUTE[0], ROUTE[1]), 0], modelRotation=[0, math.pi, 0],
         bodyType="kinematic", colliderEnabled=True,
         shape={"type": "box", "width": 5.46, "height": 12.48, "depth": 3.9},
-        transformers=[shared["CONTROLS"], PATH, CHASE, shared["MOVEMENT"], shared["WALKER"]],
+        transformers=[shared["CONTROLS"], PATH, CHASE, shared["WAKE"], shared["MOVEMENT"], shared["WALKER"]],
         avatar={"enabled": True, "preferredCamera": {
             "control": "follow", "mode": "thirdPerson", "distance": 30, "height": 12
         }},
@@ -53,6 +53,7 @@ def install(text):
     patch = runpy.run_path("scripts/convert-world-models.py")["patch_document"]
     result = patch(text, world)
     world["transformers"].update({
+        shared["WAKE"]: shared["wake_config"](),
         PATH: {"type": "targetPoseInput", "priority": 5, "enabled": True,
                "params": {"speed": 4.55, "mode": "cycle", "positionEpsilon": .05,
                           "rotationEpsilon": .04, "poses": poses()}},

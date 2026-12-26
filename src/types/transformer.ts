@@ -193,8 +193,14 @@ export interface TransformInput {
   /** True while this entity is the active play avatar. */
   isControlled?: boolean
 
+  /** Current play avatar, when one is selected. */
+  controlledEntityId?: string | null
+
   /** Optional world-space visual aim published by a transformer for a named model pivot. */
   modelLookAt?: { nodeName: string; position: Vec3; yawOnly?: boolean }
+
+  /** Freeze the model's procedural joints for this update. */
+  modelFrozen?: boolean
 
   /**
    * Optional movement intent from target sources (waypoints, AI, etc.).

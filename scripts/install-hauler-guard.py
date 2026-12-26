@@ -25,7 +25,7 @@ def install(text):
         position=[458, 4.15, -155], rotation=[0, -math.pi / 2, 0],
         bodyType="kinematic", colliderEnabled=True,
         shape={"type": "box", "width": 7.2, "height": 7.5, "depth": 7.2},
-        transformers=[shared["CONTROLS"], PATH, DETECTION, MOVER, DRIVE],
+        transformers=[shared["CONTROLS"], PATH, DETECTION, shared["WAKE"], MOVER, DRIVE],
         avatar={"enabled": True, "preferredCamera": {
             "control": "follow", "mode": "thirdPerson", "distance": 18, "height": 7
         }},
@@ -35,6 +35,7 @@ def install(text):
     patch = runpy.run_path("scripts/convert-world-models.py")["patch_document"]
     result = patch(text, world)
     world["transformers"].update({
+        shared["WAKE"]: shared["wake_config"](),
         PATH: {"type": "targetPoseInput", "priority": 5, "enabled": True,
                "params": {"speed": 3.2, "mode": "cycle", "positionEpsilon": .05,
                           "rotationEpsilon": .04, "poses": [
@@ -51,7 +52,7 @@ def install(text):
                     "code": shared["CHASE_CODE"].replace('nodeName: "Head"', 'nodeName: "Turret", yawOnly: true')},
         DRIVE: {"type": "custom", "priority": 10, "enabled": True, "name": "Tracked drive",
                 "params": {"speed": 3.2, "turnRate": .6}, "code": shared["WALKER_CODE"]},
-        MOVER: {"type": "kinematicMovement", "priority": 7, "enabled": True,
+        MOVER: {"type": "kinematicMovement", "priority": 8, "enabled": True,
                 "params": {"maxRotationRate": .6}},
     })
     result = shared["replace_section"](result, "transformers", world["transformers"])

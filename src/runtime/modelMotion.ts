@@ -92,6 +92,7 @@ export class ModelMotion {
   private readonly lookEuler = new THREE.Euler(0, 0, 0, 'YXZ')
   private lookNode: MotionNode | undefined
   private looking = false
+  private frozen = false
   private lookYawOnly = false
   private lookYaw = 0
   private lookPitch = 0
@@ -131,6 +132,22 @@ export class ModelMotion {
     this.lookYawOnly = target.yawOnly === true
   }
 
+  /** Hold all joints at their authored pose while a model is dormant. */
+  setFrozen(frozen: boolean): void {
+    if (frozen && !this.frozen) {
+      for (const motion of this.nodes) {
+        motion.node.position.copy(motion.restPosition)
+        motion.node.quaternion.copy(motion.rest)
+      }
+      this.looking = false
+      this.lookNode = undefined
+      this.lookYaw = 0
+      this.lookPitch = 0
+      this.movement = 0
+    }
+    this.frozen = frozen
+  }
+
   /** Advance the visual pose using horizontal world displacement from one physics step. */
   advance(position: THREE.Vector3, dt: number): void {
     if (!(dt > 0)) return
@@ -138,6 +155,7 @@ export class ModelMotion {
     const dz = position.z - this.previousPosition.z
     const step = Math.hypot(dx, dz)
     this.previousPosition.copy(position)
+    if (this.frozen) return
     // Ignore discontinuous moves such as reset or teleport.
     const speed = step > 2 ? 0 : step / dt
     const authoredUnitScale = this.coordinateSpace?.getWorldScale(this.worldScale).y || 1

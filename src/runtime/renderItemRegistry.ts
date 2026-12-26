@@ -1379,8 +1379,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       }
       input.target = undefined
       input.modelLookAt = undefined
+      input.modelFrozen = false
       input.entityId = item.entity.id
       input.isControlled = isControlled
+      input.controlledEntityId = controlledId
       input.forceTransformerUpdate = isControlled ||
         (rawKeyboardHeld && this.chainWantsWakeOnKeyboardInput(item.transformerChain))
       input.deltaTime = stepDt
@@ -1461,6 +1463,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       try {
         output = item.transformerChain.execute(input, stepDt, traceSteps)
         item.modelMotion?.setLookAt(input.modelLookAt)
+        item.modelMotion?.setFrozen(Boolean(input.modelFrozen))
       } finally {
         const chainDt = profilerNow() - chainT0
         noteChainMs(item.entity.id, chainDt)

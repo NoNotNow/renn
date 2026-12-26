@@ -3,6 +3,21 @@ import * as THREE from 'three'
 import { ModelMotion, sampleTrackPath } from './modelMotion'
 
 describe('model look direction', () => {
+  it('holds every joint at its authored pose while frozen', () => {
+    const root = new THREE.Group()
+    const joint = new THREE.Group()
+    joint.userData.rennMotion = { axis: [0, 1, 0], amplitude: 0.5, idleAmplitude: 0.2, idleHz: 1 }
+    root.add(joint)
+    const motion = new ModelMotion(root)
+    motion.advance(root.position, 0.125)
+    expect(joint.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.1)
+    motion.setFrozen(true)
+    for (let i = 0; i < 60; i++) motion.advance(root.position, 1 / 60)
+    expect(joint.quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0)
+    motion.setFrozen(false)
+    motion.advance(root.position, 0.25)
+    expect(joint.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.1)
+  })
   function makeModel() {
     const root = new THREE.Group()
     root.position.set(10, 0, 0)

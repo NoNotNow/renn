@@ -13,6 +13,29 @@ MOVEMENT = "foundry-patrol-movement"
 CONTROLS = "foundry-walker-input"
 WALKER = "foundry-walker-movement"
 CHASE = "foundry-car-detection"
+WAKE = "guard-wake"
+WAKE_CODE = """function transform(input, dt, params, state, api) {
+  if (!state.awake) {
+    const playerId = input.controlledEntityId || params.fallbackId;
+    const player = playerId && playerId !== input.entityId ? api.getWorldPosition(playerId) : null;
+    if (input.isControlled || (player && Math.hypot(
+      player[0] - input.position[0],
+      player[1] - input.position[1],
+      player[2] - input.position[2]
+    ) < params.radius)) state.awake = true;
+  }
+  if (!state.awake) {
+    input.target = undefined;
+    input.modelLookAt = undefined;
+    input.modelFrozen = true;
+  }
+  return {};
+}"""
+
+
+def wake_config():
+    return {"type": "custom", "priority": 7, "enabled": True, "name": "Guard proximity activation",
+            "params": {"radius": 20, "fallbackId": "plaza-coupe"}, "code": WAKE_CODE}
 CHASE_CODE = """function transform(input, dt, params, state, api) {
   const car = api.getWorldPosition(params.carId);
   const dx = car ? car[0] - input.position[0] : 0;
@@ -122,7 +145,7 @@ def install(text):
                   rotation=[0, math.pi, 0], modelRotation=[0, math.pi, 0],
                   bodyType="kinematic",
                   colliderEnabled=True, shape={"type": "box", "width": 3.5,
-                  "height": 13.8, "depth": 3}, transformers=[CONTROLS, INPUT, CHASE, MOVEMENT, WALKER],
+                  "height": 13.8, "depth": 3}, transformers=[CONTROLS, INPUT, CHASE, WAKE, MOVEMENT, WALKER],
                   avatar={"enabled": True, "preferredCamera": {
                       "control": "follow", "mode": "thirdPerson", "distance": 24, "height": 9
                   }})
@@ -160,8 +183,9 @@ def install(text):
                        "memorySeconds": 3, "stopDistance": 8, "speed": 5.46},
             "code": CHASE_CODE,
         },
+        WAKE: wake_config(),
         MOVEMENT: {
-            "type": "kinematicMovement", "priority": 7, "enabled": True,
+            "type": "kinematicMovement", "priority": 8, "enabled": True,
             "params": {"maxRotationRate": 1.3},
         },
     })
