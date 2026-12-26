@@ -313,6 +313,9 @@ export class PhysicsWorld {
         const rollingResistance = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'rollingResistance')
         const carFriction = Math.max(0, this.colliderMap.get(id)?.friction() ?? 0.5)
         const gravity = Math.hypot(this.world.gravity.x, this.world.gravity.y, this.world.gravity.z)
+        const contacts = Array.from({ length: 4 }, (_, i) => vehicle.controller.wheelIsInContact(i))
+        const contactCount = contacts.filter(Boolean).length
+        const frontContact = contacts[0] || contacts[1]
         for (let i = 0; i < 4; i++) {
           // Ray-cast tires do not automatically inherit collider friction.
           // Normalize the geometric mean so two default (0.5) surfaces retain
@@ -323,17 +326,40 @@ export class PhysicsWorld {
           vehicle.controller.setWheelSideFrictionStiffness(i, grip > 0 ? 1 : 0)
           // Rapier can apply straight-line engine force even at zero slip
           // friction. Bound it by the approximate per-wheel traction load.
-          const maxForce = body.mass() * gravity * grip / 4
-          const requestedForce = -throttle * power / 4
+          // Share drive and coasting forces among the tires actually on the
+          // ground. A single contact can propel the car across an uneven edge.
+          const share = contacts[i] ? 1 / contactCount : 0
+          const maxForce = body.mass() * gravity * grip * share
+          const requestedForce = -throttle * power * share
           vehicle.controller.setWheelEngineForce(i, Math.max(-maxForce, Math.min(maxForce, requestedForce)))
           // Wheel brakes take an impulse limit. Apply a small rolling
           // resistance only while coasting, and cap it by available traction.
           const coastImpulse = throttle === 0
-            ? body.mass() * gravity * Math.min(rollingResistance, grip) * dt / 4 : 0
+            ? body.mass() * gravity * Math.min(rollingResistance, grip) * dt * share : 0
           vehicle.controller.setWheelBrake(i, coastImpulse)
-          vehicle.controller.setWheelSteering(i, i < 2 ? steering * 0.5 : 0)
+          // Use the rear contact to steer if both front tires are airborne.
+          const wheelSteering = i < 2 ? steering * 0.5 : !frontContact ? -steering * 0.5 : 0
+          vehicle.controller.setWheelSteering(i, wheelSteering)
         }
         vehicle.controller.updateVehicle(dt, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS)
+        // Damp pitch and roll during partial contact. Keep yaw responsive
+        // and leave airborne vehicles entirely to rigid-body physics.
+        if (contactCount > 0 && contactCount < 4) {
+          const q = body.rotation()
+          const up = {
+            x: 2 * (q.x * q.y - q.w * q.z),
+            y: 1 - 2 * (q.x * q.x + q.z * q.z),
+            z: 2 * (q.y * q.z + q.w * q.x),
+          }
+          const angular = body.angvel()
+          const yaw = angular.x * up.x + angular.y * up.y + angular.z * up.z
+          const damping = Math.exp(-(4 - contactCount) * 1.5 * dt)
+          body.setAngvel({
+            x: yaw * up.x + (angular.x - yaw * up.x) * damping,
+            y: yaw * up.y + (angular.y - yaw * up.y) * damping,
+            z: yaw * up.z + (angular.z - yaw * up.z) * damping,
+          }, false)
+        }
       }
       this.world.step(this.eventQueue)
 
