@@ -29158,19 +29158,19 @@
       }
     },
     {
-      "id": "kitsune_district_0287",
-      "name": "Kitsune Sanctuary • shrine stair lower",
+      "id": "kitsune_palace_0000",
+      "name": "Kitsune Palace • terrace foundation",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 22,
-        "height": 0.4,
-        "depth": 15
+        "width": 46,
+        "height": 0.5,
+        "depth": 34
       },
       "position": [
         0,
-        0.22,
-        -182
+        0.26,
+        -198
       ],
       "rotation": [
         0,
@@ -29184,27 +29184,27 @@
       ],
       "material": {
         "color": [
-          0.40784313725490196,
-          0.2627450980392157,
-          0.2901960784313726
+          0.5019607843137255,
+          0.3764705882352941,
+          0.3568627450980392
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0288",
-      "name": "Kitsune Sanctuary • shrine stair upper",
+      "id": "kitsune_palace_0001",
+      "name": "Kitsune Palace • terrace dark border",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 20,
-        "height": 0.3,
-        "depth": 13
+        "width": 44,
+        "height": 0.16,
+        "depth": 32
       },
       "position": [
         0,
-        0.55,
-        -182
+        0.56,
+        -198
       ],
       "rotation": [
         0,
@@ -29218,27 +29218,27 @@
       ],
       "material": {
         "color": [
-          0.1411764705882353,
-          0.08235294117647059,
-          0.10980392156862745
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0289",
-      "name": "Kitsune Sanctuary • shrine floor",
+      "id": "kitsune_palace_0002",
+      "name": "Kitsune Palace • terrace paving",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 18,
-        "height": 0.3,
-        "depth": 11
+        "width": 43,
+        "height": 0.1,
+        "depth": 31
       },
       "position": [
         0,
-        0.85,
-        -183
+        0.68,
+        -198
       ],
       "rotation": [
         0,
@@ -29252,61 +29252,27 @@
       ],
       "material": {
         "color": [
-          0.9098039215686274,
-          0.6745098039215687,
-          0.2823529411764706
-        ],
-        "roughness": 0.72
-      }
-    },
-    {
-      "id": "kitsune_district_0290",
-      "name": "Kitsune Sanctuary • shrine sanctuary",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 16,
-        "height": 5.9,
-        "depth": 8
-      },
-      "position": [
-        0,
-        3.9,
-        -184
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": {
-        "color": [
-          0.9607843137254902,
-          0.8941176470588236,
+          0.9686274509803922,
+          0.9019607843137255,
           0.8274509803921568
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0291",
-      "name": "Kitsune Sanctuary • shrine pillar",
+      "id": "kitsune_palace_0003",
+      "name": "Kitsune Palace • ceremonial step",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.55,
-        "height": 6.1,
-        "depth": 0.55
+        "width": 13.0,
+        "height": 0.22,
+        "depth": 1.5
       },
       "position": [
-        -7.7,
-        3.9,
-        -179.9
+        0,
+        0.12,
+        -178.2
       ],
       "rotation": [
         0,
@@ -29320,27 +29286,27 @@
       ],
       "material": {
         "color": [
-          0.7176470588235294,
-          0.15294117647058825,
-          0.1411764705882353
+          0.5019607843137255,
+          0.3764705882352941,
+          0.3568627450980392
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0292",
-      "name": "Kitsune Sanctuary • shrine pillar",
+      "id": "kitsune_palace_0004",
+      "name": "Kitsune Palace • step golden edge",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.55,
-        "height": 6.1,
-        "depth": 0.55
+        "width": 13.0,
+        "height": 0.035,
+        "depth": 0.07
       },
       "position": [
-        -4.5,
-        3.9,
-        -179.9
+        0,
+        0.24,
+        -177.48
       ],
       "rotation": [
         0,
@@ -29354,27 +29320,27 @@
       ],
       "material": {
         "color": [
-          0.7176470588235294,
-          0.15294117647058825,
-          0.1411764705882353
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0293",
-      "name": "Kitsune Sanctuary • shrine pillar",
+      "id": "kitsune_palace_0005",
+      "name": "Kitsune Palace • ceremonial step",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.55,
-        "height": 6.1,
-        "depth": 0.55
+        "width": 13.5,
+        "height": 0.22,
+        "depth": 1.5
       },
       "position": [
-        4.5,
-        3.9,
-        -179.9
+        0,
+        0.22999999999999998,
+        -178.95
       ],
       "rotation": [
         0,
@@ -29388,27 +29354,27 @@
       ],
       "material": {
         "color": [
-          0.7176470588235294,
-          0.15294117647058825,
-          0.1411764705882353
+          0.5019607843137255,
+          0.3764705882352941,
+          0.3568627450980392
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0294",
-      "name": "Kitsune Sanctuary • shrine pillar",
+      "id": "kitsune_palace_0006",
+      "name": "Kitsune Palace • step golden edge",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 0.55,
-        "height": 6.1,
-        "depth": 0.55
+        "width": 13.5,
+        "height": 0.035,
+        "depth": 0.07
       },
       "position": [
-        7.7,
-        3.9,
-        -179.9
+        0,
+        0.35,
+        -178.23
       ],
       "rotation": [
         0,
@@ -29422,27 +29388,1487 @@
       ],
       "material": {
         "color": [
-          0.7176470588235294,
-          0.15294117647058825,
-          0.1411764705882353
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0295",
-      "name": "Kitsune Sanctuary • shrine crest frame",
+      "id": "kitsune_palace_0007",
+      "name": "Kitsune Palace • ceremonial step",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.0,
+        "height": 0.22,
+        "depth": 1.5
+      },
+      "position": [
+        0,
+        0.33999999999999997,
+        -179.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5019607843137255,
+          0.3764705882352941,
+          0.3568627450980392
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0008",
+      "name": "Kitsune Palace • step golden edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.0,
+        "height": 0.035,
+        "depth": 0.07
+      },
+      "position": [
+        0,
+        0.45999999999999996,
+        -178.98
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0009",
+      "name": "Kitsune Palace • ceremonial step",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.5,
+        "height": 0.22,
+        "depth": 1.5
+      },
+      "position": [
+        0,
+        0.45,
+        -180.45
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5019607843137255,
+          0.3764705882352941,
+          0.3568627450980392
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0010",
+      "name": "Kitsune Palace • step golden edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 14.5,
+        "height": 0.035,
+        "depth": 0.07
+      },
+      "position": [
+        0,
+        0.5700000000000001,
+        -179.73
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0011",
+      "name": "Kitsune Palace • ceremonial step",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.0,
+        "height": 0.22,
+        "depth": 1.5
+      },
+      "position": [
+        0,
+        0.56,
+        -181.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.5019607843137255,
+          0.3764705882352941,
+          0.3568627450980392
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0012",
+      "name": "Kitsune Palace • step golden edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 15.0,
+        "height": 0.035,
+        "depth": 0.07
+      },
+      "position": [
+        0,
+        0.6799999999999999,
+        -180.48
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0013",
+      "name": "Kitsune Palace • central hall",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 25,
+        "height": 10,
+        "depth": 19
+      },
+      "position": [
+        0,
+        5.75,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9686274509803922,
+          0.9019607843137255,
+          0.8274509803921568
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0014",
+      "name": "Kitsune Palace • wing",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 9,
+        "height": 6.6,
+        "depth": 17
+      },
+      "position": [
+        -17,
+        4.05,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9686274509803922,
+          0.9019607843137255,
+          0.8274509803921568
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0015",
+      "name": "Kitsune Palace • wing base",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 10,
+        "height": 0.45,
+        "depth": 18
+      },
+      "position": [
+        -17,
+        0.92,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0016",
+      "name": "Kitsune Palace • wing column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.38,
+        "height": 6.1,
+        "depth": 0.4
+      },
+      "position": [
+        -20.8,
+        4.0,
+        -189.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0017",
+      "name": "Kitsune Palace • wing column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.38,
+        "height": 6.1,
+        "depth": 0.4
+      },
+      "position": [
+        -17,
+        4.0,
+        -189.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0018",
+      "name": "Kitsune Palace • wing column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.38,
+        "height": 6.1,
+        "depth": 0.4
+      },
+      "position": [
+        -13.2,
+        4.0,
+        -189.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0019",
+      "name": "Kitsune Palace • wing lintel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 8.8,
+        "height": 0.35,
+        "depth": 0.4
+      },
+      "position": [
+        -17,
+        6.7,
+        -189.38
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0020",
+      "name": "Kitsune Palace • wing window surround",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5,
+        "height": 3.6,
+        "depth": 0.18
+      },
+      "position": [
+        -17,
+        3.9,
+        -189.34
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0021",
+      "name": "Kitsune Palace • wing golden screen",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 4.7,
+        "height": 3.3,
+        "depth": 0.09
+      },
+      "position": [
+        -17,
+        3.9,
+        -189.22
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0022",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.12,
+        "height": 3.25,
+        "depth": 0.1
+      },
+      "position": [
+        -18.5,
+        3.9,
+        -189.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0023",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.12,
+        "height": 3.25,
+        "depth": 0.1
+      },
+      "position": [
+        -17.5,
+        3.9,
+        -189.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0024",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.12,
+        "height": 3.25,
+        "depth": 0.1
+      },
+      "position": [
+        -16.5,
+        3.9,
+        -189.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0025",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.12,
+        "height": 3.25,
+        "depth": 0.1
+      },
+      "position": [
+        -15.5,
+        3.9,
+        -189.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0026",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 4.65,
+        "height": 0.1,
+        "depth": 0.1
+      },
+      "position": [
+        -17,
+        3.0,
+        -189.14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0027",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 4.65,
+        "height": 0.1,
+        "depth": 0.1
+      },
+      "position": [
+        -17,
+        4.0,
+        -189.14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0028",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 4.65,
+        "height": 0.1,
+        "depth": 0.1
+      },
+      "position": [
+        -17,
+        5.0,
+        -189.14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0029",
+      "name": "Kitsune Palace • wing",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 9,
+        "height": 6.6,
+        "depth": 17
+      },
+      "position": [
+        17,
+        4.05,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9686274509803922,
+          0.9019607843137255,
+          0.8274509803921568
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0030",
+      "name": "Kitsune Palace • wing base",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 10,
+        "height": 0.45,
+        "depth": 18
+      },
+      "position": [
+        17,
+        0.92,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0031",
+      "name": "Kitsune Palace • wing column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.38,
+        "height": 6.1,
+        "depth": 0.4
+      },
+      "position": [
+        13.2,
+        4.0,
+        -189.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0032",
+      "name": "Kitsune Palace • wing column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.38,
+        "height": 6.1,
+        "depth": 0.4
+      },
+      "position": [
+        17,
+        4.0,
+        -189.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0033",
+      "name": "Kitsune Palace • wing column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.38,
+        "height": 6.1,
+        "depth": 0.4
+      },
+      "position": [
+        20.8,
+        4.0,
+        -189.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0034",
+      "name": "Kitsune Palace • wing lintel",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 8.8,
+        "height": 0.35,
+        "depth": 0.4
+      },
+      "position": [
+        17,
+        6.7,
+        -189.38
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0035",
+      "name": "Kitsune Palace • wing window surround",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 5,
+        "height": 3.6,
+        "depth": 0.18
+      },
+      "position": [
+        17,
+        3.9,
+        -189.34
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0036",
+      "name": "Kitsune Palace • wing golden screen",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 4.7,
+        "height": 3.3,
+        "depth": 0.09
+      },
+      "position": [
+        17,
+        3.9,
+        -189.22
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0037",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.12,
+        "height": 3.25,
+        "depth": 0.1
+      },
+      "position": [
+        15.5,
+        3.9,
+        -189.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0038",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.12,
+        "height": 3.25,
+        "depth": 0.1
+      },
+      "position": [
+        16.5,
+        3.9,
+        -189.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0039",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.12,
+        "height": 3.25,
+        "depth": 0.1
+      },
+      "position": [
+        17.5,
+        3.9,
+        -189.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0040",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.12,
+        "height": 3.25,
+        "depth": 0.1
+      },
+      "position": [
+        18.5,
+        3.9,
+        -189.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0041",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 4.65,
+        "height": 0.1,
+        "depth": 0.1
+      },
+      "position": [
+        17,
+        3.0,
+        -189.14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0042",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 4.65,
+        "height": 0.1,
+        "depth": 0.1
+      },
+      "position": [
+        17,
+        4.0,
+        -189.14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0043",
+      "name": "Kitsune Palace • wing window lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 4.65,
+        "height": 0.1,
+        "depth": 0.1
+      },
+      "position": [
+        17,
+        5.0,
+        -189.14
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0044",
+      "name": "Kitsune Palace • entry surround",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 7.4,
+        "height": 6.5,
+        "depth": 0.28
+      },
+      "position": [
+        0,
+        4.0,
+        -188.42
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0045",
+      "name": "Kitsune Palace • entry shadow",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 6.6,
+        "height": 6,
+        "depth": 0.18
+      },
+      "position": [
+        0,
+        3.9,
+        -188.23
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0046",
+      "name": "Kitsune Palace • lacquer door",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.5,
+        "height": 4.8,
+        "depth": 0.14
+      },
+      "position": [
+        -2.0,
+        3.55,
+        -188.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0047",
+      "name": "Kitsune Palace • door handle",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.18,
+        "height": 0.16
+      },
+      "position": [
+        -1.5,
+        3.3,
+        -187.96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0048",
+      "name": "Kitsune Palace • lacquer door",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.5,
+        "height": 4.8,
+        "depth": 0.14
+      },
+      "position": [
+        2.0,
+        3.55,
+        -188.1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0049",
+      "name": "Kitsune Palace • door handle",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.18,
+        "height": 0.16
+      },
+      "position": [
+        1.5,
+        3.3,
+        -187.96
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0050",
+      "name": "Kitsune Palace • crest frame",
       "bodyType": "static",
       "shape": {
         "type": "box",
         "width": 5.4,
         "height": 5.4,
-        "depth": 0.35
+        "depth": 0.28
       },
       "position": [
         0,
-        4.15,
-        -179.85
+        8.35,
+        -188.34
       ],
       "rotation": [
         0,
@@ -29456,27 +30882,27 @@
       ],
       "material": {
         "color": [
-          0.9098039215686274,
-          0.6745098039215687,
-          0.2823529411764706
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0296",
-      "name": "Kitsune Sanctuary • nine tails crest",
+      "id": "kitsune_palace_0051",
+      "name": "Kitsune Palace • nine tails crest",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 4.9,
-        "height": 4.9,
-        "depth": 0.16
+        "width": 4.95,
+        "height": 4.95,
+        "depth": 0.14
       },
       "position": [
         0,
-        4.15,
-        -179.62
+        8.35,
+        -188.13
       ],
       "rotation": [
         0,
@@ -29494,24 +30920,1824 @@
           1,
           1
         ],
-        "roughness": 0.72,
+        "roughness": 0.65,
         "map": "kitsune-nine-tails"
       }
     },
     {
-      "id": "kitsune_district_0297",
-      "name": "Kitsune Sanctuary • shrine roof",
+      "id": "kitsune_palace_0052",
+      "name": "Kitsune Palace • vermilion column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.48,
+        "height": 9.7,
+        "depth": 0.55
+      },
+      "position": [
+        -11.6,
+        5.7,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0053",
+      "name": "Kitsune Palace • column foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.82,
+        "height": 0.45,
+        "depth": 0.85
+      },
+      "position": [
+        -11.6,
+        1.05,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0054",
+      "name": "Kitsune Palace • column capital",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.36,
+        "depth": 0.85
+      },
+      "position": [
+        -11.6,
+        10.45,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0055",
+      "name": "Kitsune Palace • vermilion column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.48,
+        "height": 9.7,
+        "depth": 0.55
+      },
+      "position": [
+        -8,
+        5.7,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0056",
+      "name": "Kitsune Palace • column foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.82,
+        "height": 0.45,
+        "depth": 0.85
+      },
+      "position": [
+        -8,
+        1.05,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0057",
+      "name": "Kitsune Palace • column capital",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.36,
+        "depth": 0.85
+      },
+      "position": [
+        -8,
+        10.45,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0058",
+      "name": "Kitsune Palace • vermilion column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.48,
+        "height": 9.7,
+        "depth": 0.55
+      },
+      "position": [
+        -4,
+        5.7,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0059",
+      "name": "Kitsune Palace • column foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.82,
+        "height": 0.45,
+        "depth": 0.85
+      },
+      "position": [
+        -4,
+        1.05,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0060",
+      "name": "Kitsune Palace • column capital",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.36,
+        "depth": 0.85
+      },
+      "position": [
+        -4,
+        10.45,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0061",
+      "name": "Kitsune Palace • vermilion column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.48,
+        "height": 9.7,
+        "depth": 0.55
+      },
+      "position": [
+        4,
+        5.7,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0062",
+      "name": "Kitsune Palace • column foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.82,
+        "height": 0.45,
+        "depth": 0.85
+      },
+      "position": [
+        4,
+        1.05,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0063",
+      "name": "Kitsune Palace • column capital",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.36,
+        "depth": 0.85
+      },
+      "position": [
+        4,
+        10.45,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0064",
+      "name": "Kitsune Palace • vermilion column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.48,
+        "height": 9.7,
+        "depth": 0.55
+      },
+      "position": [
+        8,
+        5.7,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0065",
+      "name": "Kitsune Palace • column foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.82,
+        "height": 0.45,
+        "depth": 0.85
+      },
+      "position": [
+        8,
+        1.05,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0066",
+      "name": "Kitsune Palace • column capital",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.36,
+        "depth": 0.85
+      },
+      "position": [
+        8,
+        10.45,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0067",
+      "name": "Kitsune Palace • vermilion column",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.48,
+        "height": 9.7,
+        "depth": 0.55
+      },
+      "position": [
+        11.6,
+        5.7,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0068",
+      "name": "Kitsune Palace • column foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.82,
+        "height": 0.45,
+        "depth": 0.85
+      },
+      "position": [
+        11.6,
+        1.05,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0069",
+      "name": "Kitsune Palace • column capital",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.36,
+        "depth": 0.85
+      },
+      "position": [
+        11.6,
+        10.45,
+        -188.27
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0070",
+      "name": "Kitsune Palace • facade beam",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 24,
+        "height": 0.26,
+        "depth": 0.45
+      },
+      "position": [
+        0,
+        2,
+        -188.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0071",
+      "name": "Kitsune Palace • facade beam",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 24,
+        "height": 0.26,
+        "depth": 0.45
+      },
+      "position": [
+        0,
+        7.0,
+        -188.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0072",
+      "name": "Kitsune Palace • facade beam",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 24,
+        "height": 0.26,
+        "depth": 0.45
+      },
+      "position": [
+        0,
+        10.6,
+        -188.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0073",
+      "name": "Kitsune Palace • facade screen surround",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 3.05,
+        "height": 3.8,
+        "depth": 0.15
+      },
+      "position": [
+        -5.8,
+        4.4,
+        -188.12
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0074",
+      "name": "Kitsune Palace • facade screen",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.78,
+        "height": 3.5,
+        "depth": 0.08
+      },
+      "position": [
+        -5.8,
+        4.4,
+        -188.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0075",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        -5.8,
+        3.3,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0076",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        -5.8,
+        4.4,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0077",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        -5.8,
+        5.5,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0078",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.11,
+        "height": 3.45,
+        "depth": 0.08
+      },
+      "position": [
+        -5.8,
+        4.4,
+        -187.92
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0079",
+      "name": "Kitsune Palace • facade screen surround",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 3.05,
+        "height": 3.8,
+        "depth": 0.15
+      },
+      "position": [
+        -9.7,
+        4.4,
+        -188.12
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0080",
+      "name": "Kitsune Palace • facade screen",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.78,
+        "height": 3.5,
+        "depth": 0.08
+      },
+      "position": [
+        -9.7,
+        4.4,
+        -188.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0081",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        -9.7,
+        3.3,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0082",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        -9.7,
+        4.4,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0083",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        -9.7,
+        5.5,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0084",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.11,
+        "height": 3.45,
+        "depth": 0.08
+      },
+      "position": [
+        -9.7,
+        4.4,
+        -187.92
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0085",
+      "name": "Kitsune Palace • facade screen surround",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 3.05,
+        "height": 3.8,
+        "depth": 0.15
+      },
+      "position": [
+        5.8,
+        4.4,
+        -188.12
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0086",
+      "name": "Kitsune Palace • facade screen",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.78,
+        "height": 3.5,
+        "depth": 0.08
+      },
+      "position": [
+        5.8,
+        4.4,
+        -188.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0087",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        5.8,
+        3.3,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0088",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        5.8,
+        4.4,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0089",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        5.8,
+        5.5,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0090",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.11,
+        "height": 3.45,
+        "depth": 0.08
+      },
+      "position": [
+        5.8,
+        4.4,
+        -187.92
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0091",
+      "name": "Kitsune Palace • facade screen surround",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 3.05,
+        "height": 3.8,
+        "depth": 0.15
+      },
+      "position": [
+        9.7,
+        4.4,
+        -188.12
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0092",
+      "name": "Kitsune Palace • facade screen",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.78,
+        "height": 3.5,
+        "depth": 0.08
+      },
+      "position": [
+        9.7,
+        4.4,
+        -188.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0093",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        9.7,
+        3.3,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0094",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        9.7,
+        4.4,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0095",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.11,
+        "depth": 0.08
+      },
+      "position": [
+        9.7,
+        5.5,
+        -187.93
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0096",
+      "name": "Kitsune Palace • screen lattice",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.11,
+        "height": 3.45,
+        "depth": 0.08
+      },
+      "position": [
+        9.7,
+        4.4,
+        -187.92
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0097",
+      "name": "Kitsune Palace • deep roof eave",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 29,
+        "height": 0.5,
+        "depth": 23
+      },
+      "position": [
+        0,
+        11.2,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0098",
+      "name": "Kitsune Palace • gold eave edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 29,
+        "height": 0.14,
+        "depth": 0.18
+      },
+      "position": [
+        0,
+        11.469999999999999,
+        -186.58
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0099",
+      "name": "Kitsune Palace • upper roof tier",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 23.779999999999998,
+        "height": 0.55,
+        "depth": 18.17
+      },
+      "position": [
+        0,
+        11.75,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0100",
+      "name": "Kitsune Palace • roof ridge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 20.299999999999997,
+        "height": 0.2,
+        "depth": 0.6
+      },
+      "position": [
+        0,
+        12.129999999999999,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0101",
+      "name": "Kitsune Palace • upturned roof tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.24,
+        "depth": 0.8
+      },
+      "position": [
+        -14.4,
+        11.58,
+        -186.75
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.24
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0102",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        -8.7,
+        12.549999999999999,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0103",
+      "name": "Kitsune Palace • upturned roof tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.24,
+        "depth": 0.8
+      },
+      "position": [
+        14.4,
+        11.58,
+        -186.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0.24
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0104",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        8.7,
+        12.549999999999999,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0105",
+      "name": "Kitsune Palace • deep roof eave",
       "bodyType": "static",
       "shape": {
         "type": "box",
         "width": 21,
-        "height": 0.55,
-        "depth": 12
+        "height": 0.5,
+        "depth": 17
       },
       "position": [
         0,
-        7.1,
-        -184
+        14.0,
+        -198
       ],
       "rotation": [
         0,
@@ -29525,27 +32751,27 @@
       ],
       "material": {
         "color": [
-          0.2196078431372549,
-          0.12549019607843137,
-          0.16470588235294117
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0298",
-      "name": "Kitsune Sanctuary • shrine roof",
+      "id": "kitsune_palace_0106",
+      "name": "Kitsune Palace • gold eave edge",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 19,
-        "height": 0.55,
-        "depth": 10.5
+        "width": 21,
+        "height": 0.14,
+        "depth": 0.18
       },
       "position": [
         0,
-        7.65,
-        -184
+        14.27,
+        -189.58
       ],
       "rotation": [
         0,
@@ -29559,27 +32785,27 @@
       ],
       "material": {
         "color": [
-          0.2196078431372549,
-          0.12549019607843137,
-          0.16470588235294117
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0299",
-      "name": "Kitsune Sanctuary • shrine roof",
+      "id": "kitsune_palace_0107",
+      "name": "Kitsune Palace • upper roof tier",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 16,
+        "width": 17.22,
         "height": 0.55,
-        "depth": 8.5
+        "depth": 13.43
       },
       "position": [
         0,
-        8.2,
-        -184
+        14.55,
+        -198
       ],
       "rotation": [
         0,
@@ -29593,27 +32819,27 @@
       ],
       "material": {
         "color": [
-          0.2196078431372549,
-          0.12549019607843137,
-          0.16470588235294117
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0300",
-      "name": "Kitsune Sanctuary • shrine roof",
+      "id": "kitsune_palace_0108",
+      "name": "Kitsune Palace • roof ridge",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 12,
-        "height": 0.55,
-        "depth": 6.5
+        "width": 14.7,
+        "height": 0.2,
+        "depth": 0.6
       },
       "position": [
         0,
-        8.75,
-        -184
+        14.93,
+        -198
       ],
       "rotation": [
         0,
@@ -29627,61 +32853,60 @@
       ],
       "material": {
         "color": [
-          0.2196078431372549,
-          0.12549019607843137,
-          0.16470588235294117
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0301",
-      "name": "Kitsune Sanctuary • shrine roof",
+      "id": "kitsune_palace_0109",
+      "name": "Kitsune Palace • upturned roof tip",
       "bodyType": "static",
       "shape": {
         "type": "box",
-        "width": 8,
-        "height": 0.55,
-        "depth": 4.5
-      },
-      "position": [
-        0,
-        9.3,
-        -184
-      ],
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ],
-      "material": {
-        "color": [
-          0.2196078431372549,
-          0.12549019607843137,
-          0.16470588235294117
-        ],
-        "roughness": 0.72
-      }
-    },
-    {
-      "id": "kitsune_district_0302",
-      "name": "Kitsune Sanctuary • shrine ridge",
-      "bodyType": "static",
-      "shape": {
-        "type": "box",
-        "width": 9,
-        "height": 0.3,
+        "width": 2,
+        "height": 0.24,
         "depth": 0.8
       },
       "position": [
+        -10.4,
+        14.38,
+        -189.75
+      ],
+      "rotation": [
         0,
-        9.7,
-        -184
+        0,
+        -0.24
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0110",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        -6.3,
+        15.35,
+        -198
       ],
       "rotation": [
         0,
@@ -29695,31 +32920,32 @@
       ],
       "material": {
         "color": [
-          0.7176470588235294,
-          0.15294117647058825,
-          0.1411764705882353
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0303",
-      "name": "Kitsune Sanctuary • nine-tail crown",
+      "id": "kitsune_palace_0111",
+      "name": "Kitsune Palace • upturned roof tip",
       "bodyType": "static",
       "shape": {
-        "type": "cone",
-        "radius": 0.65,
-        "height": 2.6
+        "type": "box",
+        "width": 2,
+        "height": 0.24,
+        "depth": 0.8
       },
       "position": [
-        -6.350096209571622,
-        12.461117928938593,
-        -184
+        10.4,
+        14.38,
+        -189.75
       ],
       "rotation": [
         0,
         0,
-        1.08
+        0.24
       ],
       "scale": [
         1,
@@ -29728,31 +32954,907 @@
       ],
       "material": {
         "color": [
-          0.9607843137254902,
-          0.8941176470588236,
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0112",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        6.3,
+        15.35,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0113",
+      "name": "Kitsune Palace • deep roof eave",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 13,
+        "height": 0.5,
+        "depth": 11
+      },
+      "position": [
+        0,
+        16.8,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0114",
+      "name": "Kitsune Palace • gold eave edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 13,
+        "height": 0.14,
+        "depth": 0.18
+      },
+      "position": [
+        0,
+        17.07,
+        -192.58
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0115",
+      "name": "Kitsune Palace • upper roof tier",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 10.66,
+        "height": 0.55,
+        "depth": 8.690000000000001
+      },
+      "position": [
+        0,
+        17.35,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0116",
+      "name": "Kitsune Palace • roof ridge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 9.1,
+        "height": 0.2,
+        "depth": 0.6
+      },
+      "position": [
+        0,
+        17.73,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0117",
+      "name": "Kitsune Palace • upturned roof tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.24,
+        "depth": 0.8
+      },
+      "position": [
+        -6.4,
+        17.18,
+        -192.75
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.24
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0118",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        -3.9,
+        18.150000000000002,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0119",
+      "name": "Kitsune Palace • upturned roof tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.24,
+        "depth": 0.8
+      },
+      "position": [
+        6.4,
+        17.18,
+        -192.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0.24
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0120",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        3.9,
+        18.150000000000002,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0121",
+      "name": "Kitsune Palace • deep roof eave",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 11.5,
+        "height": 0.5,
+        "depth": 20
+      },
+      "position": [
+        -17,
+        7.2,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0122",
+      "name": "Kitsune Palace • gold eave edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 11.5,
+        "height": 0.14,
+        "depth": 0.18
+      },
+      "position": [
+        -17,
+        7.470000000000001,
+        -188.08
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0123",
+      "name": "Kitsune Palace • upper roof tier",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 9.43,
+        "height": 0.55,
+        "depth": 15.8
+      },
+      "position": [
+        -17,
+        7.75,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0124",
+      "name": "Kitsune Palace • roof ridge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 8.049999999999999,
+        "height": 0.2,
+        "depth": 0.6
+      },
+      "position": [
+        -17,
+        8.13,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0125",
+      "name": "Kitsune Palace • upturned roof tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.24,
+        "depth": 0.8
+      },
+      "position": [
+        -22.65,
+        7.58,
+        -188.25
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.24
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0126",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        -20.45,
+        8.55,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0127",
+      "name": "Kitsune Palace • upturned roof tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.24,
+        "depth": 0.8
+      },
+      "position": [
+        -11.35,
+        7.58,
+        -188.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0.24
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0128",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        -13.55,
+        8.55,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0129",
+      "name": "Kitsune Palace • deep roof eave",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 11.5,
+        "height": 0.5,
+        "depth": 20
+      },
+      "position": [
+        17,
+        7.2,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0130",
+      "name": "Kitsune Palace • gold eave edge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 11.5,
+        "height": 0.14,
+        "depth": 0.18
+      },
+      "position": [
+        17,
+        7.470000000000001,
+        -188.08
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0131",
+      "name": "Kitsune Palace • upper roof tier",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 9.43,
+        "height": 0.55,
+        "depth": 15.8
+      },
+      "position": [
+        17,
+        7.75,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0132",
+      "name": "Kitsune Palace • roof ridge",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 8.049999999999999,
+        "height": 0.2,
+        "depth": 0.6
+      },
+      "position": [
+        17,
+        8.13,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0133",
+      "name": "Kitsune Palace • upturned roof tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.24,
+        "depth": 0.8
+      },
+      "position": [
+        11.35,
+        7.58,
+        -188.25
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.24
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0134",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        13.55,
+        8.55,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0135",
+      "name": "Kitsune Palace • upturned roof tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.24,
+        "depth": 0.8
+      },
+      "position": [
+        22.65,
+        7.58,
+        -188.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0.24
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0136",
+      "name": "Kitsune Palace • ridge finial",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.25,
+        "height": 0.75
+      },
+      "position": [
+        20.45,
+        8.55,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0137",
+      "name": "Kitsune Palace • nine-tail crest plume",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.42,
+        "height": 3.2
+      },
+      "position": [
+        -5.738848727196182,
+        20.105718722151316,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9686274509803922,
+          0.9019607843137255,
           0.8274509803921568
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0304",
-      "name": "Kitsune Sanctuary • nine-tail crown",
+      "id": "kitsune_palace_0138",
+      "name": "Kitsune Palace • golden tail tip",
       "bodyType": "static",
       "shape": {
         "type": "cone",
-        "radius": 0.65,
-        "height": 2.6
+        "radius": 0.23,
+        "height": 0.85
       },
       "position": [
-        -5.214867655465026,
-        13.137445142150415,
-        -184
+        -6.563808231730634,
+        20.906931437900557,
+        -198
       ],
       "rotation": [
         0,
         0,
-        0.81
+        0.8
       ],
       "scale": [
         1,
@@ -29761,31 +33863,31 @@
       ],
       "material": {
         "color": [
-          0.9137254901960784,
-          0.2901960784313726,
-          0.19607843137254902
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0305",
-      "name": "Kitsune Sanctuary • nine-tail crown",
+      "id": "kitsune_palace_0139",
+      "name": "Kitsune Palace • nine-tail crest plume",
       "bodyType": "static",
       "shape": {
         "type": "cone",
-        "radius": 0.65,
-        "height": 2.6
+        "radius": 0.42,
+        "height": 3.2
       },
       "position": [
-        -3.701779139902415,
-        13.658896912227855,
-        -184
+        -4.517139787160284,
+        20.272936299382582,
+        -198
       ],
       "rotation": [
         0,
         0,
-        0.54
+        0.6000000000000001
       ],
       "scale": [
         1,
@@ -29794,31 +33896,97 @@
       ],
       "material": {
         "color": [
-          0.9607843137254902,
-          0.8941176470588236,
+          0.8470588235294118,
+          0.22745098039215686,
+          0.1803921568627451
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0140",
+      "name": "Kitsune Palace • golden tail tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.23,
+        "height": 0.85
+      },
+      "position": [
+        -5.1664786315645745,
+        21.222072256528712,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0.6000000000000001
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0141",
+      "name": "Kitsune Palace • nine-tail crest plume",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.42,
+        "height": 3.2
+      },
+      "position": [
+        -3.115346738469204,
+        20.397379292203752,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0.4
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9686274509803922,
+          0.9019607843137255,
           0.8274509803921568
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0306",
-      "name": "Kitsune Sanctuary • nine-tail crown",
+      "id": "kitsune_palace_0142",
+      "name": "Kitsune Palace • golden tail tip",
       "bodyType": "static",
       "shape": {
         "type": "cone",
-        "radius": 0.65,
-        "height": 2.6
+        "radius": 0.23,
+        "height": 0.85
       },
       "position": [
-        -1.9204663441595844,
-        13.98768977873426,
-        -184
+        -3.5631778321241523,
+        21.45659943530707,
+        -198
       ],
       "rotation": [
         0,
         0,
-        0.27
+        0.4
       ],
       "scale": [
         1,
@@ -29827,26 +33995,92 @@
       ],
       "material": {
         "color": [
-          0.9137254901960784,
-          0.2901960784313726,
-          0.19607843137254902
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0307",
-      "name": "Kitsune Sanctuary • nine-tail crown",
+      "id": "kitsune_palace_0143",
+      "name": "Kitsune Palace • nine-tail crest plume",
       "bodyType": "static",
       "shape": {
         "type": "cone",
-        "radius": 0.65,
-        "height": 2.6
+        "radius": 0.42,
+        "height": 3.2
+      },
+      "position": [
+        -1.5893546463604897,
+        20.474086551193615,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0.2
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8470588235294118,
+          0.22745098039215686,
+          0.1803921568627451
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0144",
+      "name": "Kitsune Palace • golden tail tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.23,
+        "height": 0.85
+      },
+      "position": [
+        -1.8178243767748101,
+        21.601163115711042,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        0.2
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0145",
+      "name": "Kitsune Palace • nine-tail crest plume",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.42,
+        "height": 3.2
       },
       "position": [
         0.0,
-        14.1,
-        -184
+        20.5,
+        -198
       ],
       "rotation": [
         0,
@@ -29860,31 +34094,31 @@
       ],
       "material": {
         "color": [
-          0.9607843137254902,
-          0.8941176470588236,
+          0.9686274509803922,
+          0.9019607843137255,
           0.8274509803921568
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0308",
-      "name": "Kitsune Sanctuary • nine-tail crown",
+      "id": "kitsune_palace_0146",
+      "name": "Kitsune Palace • golden tail tip",
       "bodyType": "static",
       "shape": {
         "type": "cone",
-        "radius": 0.65,
-        "height": 2.6
+        "radius": 0.23,
+        "height": 0.85
       },
       "position": [
-        1.9204663441595844,
-        13.98768977873426,
-        -184
+        0.0,
+        21.65,
+        -198
       ],
       "rotation": [
         0,
         0,
-        -0.27
+        -0.0
       ],
       "scale": [
         1,
@@ -29893,31 +34127,31 @@
       ],
       "material": {
         "color": [
-          0.9137254901960784,
-          0.2901960784313726,
-          0.19607843137254902
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0309",
-      "name": "Kitsune Sanctuary • nine-tail crown",
+      "id": "kitsune_palace_0147",
+      "name": "Kitsune Palace • nine-tail crest plume",
       "bodyType": "static",
       "shape": {
         "type": "cone",
-        "radius": 0.65,
-        "height": 2.6
+        "radius": 0.42,
+        "height": 3.2
       },
       "position": [
-        3.701779139902415,
-        13.658896912227855,
-        -184
+        1.5893546463604897,
+        20.474086551193615,
+        -198
       ],
       "rotation": [
         0,
         0,
-        -0.54
+        -0.2
       ],
       "scale": [
         1,
@@ -29926,31 +34160,97 @@
       ],
       "material": {
         "color": [
-          0.9607843137254902,
-          0.8941176470588236,
+          0.8470588235294118,
+          0.22745098039215686,
+          0.1803921568627451
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0148",
+      "name": "Kitsune Palace • golden tail tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.23,
+        "height": 0.85
+      },
+      "position": [
+        1.8178243767748101,
+        21.601163115711042,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.2
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0149",
+      "name": "Kitsune Palace • nine-tail crest plume",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.42,
+        "height": 3.2
+      },
+      "position": [
+        3.115346738469204,
+        20.397379292203752,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.4
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9686274509803922,
+          0.9019607843137255,
           0.8274509803921568
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0310",
-      "name": "Kitsune Sanctuary • nine-tail crown",
+      "id": "kitsune_palace_0150",
+      "name": "Kitsune Palace • golden tail tip",
       "bodyType": "static",
       "shape": {
         "type": "cone",
-        "radius": 0.65,
-        "height": 2.6
+        "radius": 0.23,
+        "height": 0.85
       },
       "position": [
-        5.214867655465026,
-        13.137445142150415,
-        -184
+        3.5631778321241523,
+        21.45659943530707,
+        -198
       ],
       "rotation": [
         0,
         0,
-        -0.81
+        -0.4
       ],
       "scale": [
         1,
@@ -29959,31 +34259,31 @@
       ],
       "material": {
         "color": [
-          0.9137254901960784,
-          0.2901960784313726,
-          0.19607843137254902
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
         ],
-        "roughness": 0.72
+        "roughness": 0.65
       }
     },
     {
-      "id": "kitsune_district_0311",
-      "name": "Kitsune Sanctuary • nine-tail crown",
+      "id": "kitsune_palace_0151",
+      "name": "Kitsune Palace • nine-tail crest plume",
       "bodyType": "static",
       "shape": {
         "type": "cone",
-        "radius": 0.65,
-        "height": 2.6
+        "radius": 0.42,
+        "height": 3.2
       },
       "position": [
-        6.350096209571622,
-        12.461117928938593,
-        -184
+        4.517139787160284,
+        20.272936299382582,
+        -198
       ],
       "rotation": [
         0,
         0,
-        -1.08
+        -0.6000000000000001
       ],
       "scale": [
         1,
@@ -29992,11 +34292,718 @@
       ],
       "material": {
         "color": [
-          0.9607843137254902,
-          0.8941176470588236,
+          0.8470588235294118,
+          0.22745098039215686,
+          0.1803921568627451
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0152",
+      "name": "Kitsune Palace • golden tail tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.23,
+        "height": 0.85
+      },
+      "position": [
+        5.1664786315645745,
+        21.222072256528712,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.6000000000000001
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0153",
+      "name": "Kitsune Palace • nine-tail crest plume",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.42,
+        "height": 3.2
+      },
+      "position": [
+        5.738848727196182,
+        20.105718722151316,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9686274509803922,
+          0.9019607843137255,
           0.8274509803921568
         ],
-        "roughness": 0.72
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0154",
+      "name": "Kitsune Palace • golden tail tip",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.23,
+        "height": 0.85
+      },
+      "position": [
+        6.563808231730634,
+        20.906931437900557,
+        -198
+      ],
+      "rotation": [
+        0,
+        0,
+        -0.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0155",
+      "name": "Kitsune Palace • lantern stone foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.75,
+        "height": 0.7
+      },
+      "position": [
+        -8.6,
+        1.05,
+        -180.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0156",
+      "name": "Kitsune Palace • lantern pedestal",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.3,
+        "height": 1.1
+      },
+      "position": [
+        -8.6,
+        1.9,
+        -180.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0157",
+      "name": "Kitsune Palace • lantern body",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.2,
+        "height": 1.2,
+        "depth": 1.2
+      },
+      "position": [
+        -8.6,
+        2.9,
+        -180.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0158",
+      "name": "Kitsune Palace • lantern paper",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.9,
+        "depth": 0.09
+      },
+      "position": [
+        -8.6,
+        2.9,
+        -180.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9686274509803922,
+          0.9019607843137255,
+          0.8274509803921568
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0159",
+      "name": "Kitsune Palace • lantern cap",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.9,
+        "height": 0.55
+      },
+      "position": [
+        -8.6,
+        3.7,
+        -180.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0160",
+      "name": "Kitsune Palace • banner post",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.24,
+        "height": 7.5,
+        "depth": 0.24
+      },
+      "position": [
+        -13.4,
+        4.5,
+        -185
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0161",
+      "name": "Kitsune Palace • banner hanging",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.2,
+        "height": 3.3,
+        "depth": 0.1
+      },
+      "position": [
+        -13.4,
+        5.7,
+        -184.84
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0162",
+      "name": "Kitsune Palace • banner gold border",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.8,
+        "height": 2.9,
+        "depth": 0.07
+      },
+      "position": [
+        -13.4,
+        5.7,
+        -184.76
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0163",
+      "name": "Kitsune Palace • banner kitsune emblem",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 1.5,
+        "depth": 0.06
+      },
+      "position": [
+        -13.4,
+        5.7,
+        -184.69
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "roughness": 0.65,
+        "map": "kitsune-nine-tails"
+      }
+    },
+    {
+      "id": "kitsune_palace_0164",
+      "name": "Kitsune Palace • lantern stone foot",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.75,
+        "height": 0.7
+      },
+      "position": [
+        8.6,
+        1.05,
+        -180.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0165",
+      "name": "Kitsune Palace • lantern pedestal",
+      "bodyType": "static",
+      "shape": {
+        "type": "cylinder",
+        "radius": 0.3,
+        "height": 1.1
+      },
+      "position": [
+        8.6,
+        1.9,
+        -180.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0166",
+      "name": "Kitsune Palace • lantern body",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.2,
+        "height": 1.2,
+        "depth": 1.2
+      },
+      "position": [
+        8.6,
+        2.9,
+        -180.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0167",
+      "name": "Kitsune Palace • lantern paper",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 0.9,
+        "depth": 0.09
+      },
+      "position": [
+        8.6,
+        2.9,
+        -180.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.9686274509803922,
+          0.9019607843137255,
+          0.8274509803921568
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0168",
+      "name": "Kitsune Palace • lantern cap",
+      "bodyType": "static",
+      "shape": {
+        "type": "cone",
+        "radius": 0.9,
+        "height": 0.55
+      },
+      "position": [
+        8.6,
+        3.7,
+        -180.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.23137254901960785,
+          0.13725490196078433,
+          0.20392156862745098
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0169",
+      "name": "Kitsune Palace • banner post",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.24,
+        "height": 7.5,
+        "depth": 0.24
+      },
+      "position": [
+        13.4,
+        4.5,
+        -185
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.1568627450980392,
+          0.09019607843137255,
+          0.13725490196078433
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0170",
+      "name": "Kitsune Palace • banner hanging",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 2.2,
+        "height": 3.3,
+        "depth": 0.1
+      },
+      "position": [
+        13.4,
+        5.7,
+        -184.84
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.6627450980392157,
+          0.12156862745098039,
+          0.1450980392156863
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0171",
+      "name": "Kitsune Palace • banner gold border",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.8,
+        "height": 2.9,
+        "depth": 0.07
+      },
+      "position": [
+        13.4,
+        5.7,
+        -184.76
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          0.8901960784313725,
+          0.7058823529411765,
+          0.3254901960784314
+        ],
+        "roughness": 0.65
+      }
+    },
+    {
+      "id": "kitsune_palace_0172",
+      "name": "Kitsune Palace • banner kitsune emblem",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 1.5,
+        "depth": 0.06
+      },
+      "position": [
+        13.4,
+        5.7,
+        -184.69
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "material": {
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "roughness": 0.65,
+        "map": "kitsune-nine-tails"
       }
     },
     {
