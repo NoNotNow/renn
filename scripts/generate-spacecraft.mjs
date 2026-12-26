@@ -289,8 +289,7 @@ const world={
   },assets,entities
 }
 await writeFile(dir+'/world.json',JSON.stringify(world,null,2)+'\n')
-// Replace only the visual rocket assemblies in the existing launch basin.
-// Retain the launch pad and support collision proxies.
+// Update the launch basin visuals while retaining its collision proxies.
 const basin='public/exampleWorlds/self_hunt_rebuild/world.json'
 let text=await readFile(basin,'utf8')
 const doc=JSON.parse(text)
@@ -319,6 +318,33 @@ for(const [suffix,x,z] of [['west',20,411],['east',70,411],['south',20,459]]) {
   if(at<0 || start<0 || end<6) throw new Error('Cannot locate '+id)
   text=text.slice(0,start)+'    '+JSON.stringify(next,null,2).replaceAll('\n','\n    ')+text.slice(end)
 }
+const issId='international-space-station'
+const issAsset={type:'model',path:'assets/international-space-station.glb'}
+await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/international-space-station.glb',
+  await readFile(dir+'/assets/international-space-station.glb'))
+if(!doc.assets[issId]) {
+  text=text.replace('"assets": {','"assets": {\n    "'+issId+'": '+JSON.stringify(issAsset)+',')
+} else if(JSON.stringify(doc.assets[issId])!==JSON.stringify(issAsset)) {
+  throw new Error('ISS asset collision')
+}
+const issEntity={
+  id:'nocturne-orbital-iss',name:'International Space Station',
+  bodyType:'static',shape:{type:'box',width:.01,height:.01,depth:.01},
+  position:[45,105,455],rotation:[.35,.12,0],model:issId,modelScale:[109,109,109],
+  colliderEnabled:false
+}
+const existingIss=doc.entities.find(e=>e.id===issEntity.id)
+if(existingIss) {
+  const at=text.indexOf('"id": "'+issEntity.id+'"')
+  const start=text.lastIndexOf('    {',at), end=text.indexOf('\n    }',at)+6
+  if(at<0 || start<0 || end<6) throw new Error('Cannot locate ISS')
+  text=text.slice(0,start)+'    '+JSON.stringify(issEntity,null,2).replaceAll('\n','\n    ')+text.slice(end)
+} else {
+  const marker='\n  ],\n  "scripts":'
+  if(!text.includes(marker)) throw new Error('Missing entities end')
+  const entry='    '+JSON.stringify(issEntity,null,2).replaceAll('\n','\n    ')
+  text=text.replace(marker,',\n'+entry+marker)
+}
 JSON.parse(text)
 await writeFile(basin,text)
-console.log('Generated spacecraft gallery and updated three launch vehicles',models)
+console.log('Generated spacecraft gallery, launch vehicles and orbital station',models)

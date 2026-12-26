@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Box3, Vector3 } from 'three'
+import { Box3, Euler, Matrix4, Quaternion, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 const gallery='public/exampleWorlds/spacecraft_gallery'
@@ -55,4 +55,26 @@ test('Plaza Coupe keeps the requested visual alignment',async()=>{
   assert.deepEqual(coupe.modelPosition,[0,-0.07109473744927784,0])
   assert.deepEqual(coupe.modelRotation,[0,-1.5883495320882408,0])
   assert.deepEqual(coupe.modelScale,[4.1,4.1,4.1])
+})
+
+test('launch basin contains the orbital ISS above the rocket tips',async()=>{
+  const world=await readWorld(basin)
+  const iss=world.entities.find(e=>e.id==='nocturne-orbital-iss')
+  assert(iss)
+  assert.equal(iss.model,'international-space-station')
+  assert.equal(iss.colliderEnabled,false)
+  const asset=world.assets[iss.model]
+  const bytes=await readFile(basin+'/'+asset.path)
+  assert.deepEqual(bytes,await readFile(gallery+'/assets/international-space-station.glb'))
+  const {scene}=await load(basin+'/'+asset.path)
+  const bounds=new Box3().setFromObject(scene)
+  const center=bounds.getCenter(new Vector3())
+  const size=bounds.getSize(new Vector3())
+  const maxDimension=Math.max(...size.toArray())
+  bounds.translate(center.negate())
+  const scale=iss.modelScale.map(v=>v/maxDimension)
+  const transform=new Matrix4().compose(new Vector3(...iss.position),
+    new Quaternion().setFromEuler(new Euler(...iss.rotation)),new Vector3(...scale))
+  bounds.applyMatrix4(transform)
+  assert(bounds.min.y>75,'Station should clear the launch vehicles')
 })
