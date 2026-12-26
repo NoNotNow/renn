@@ -69,6 +69,16 @@ function fin(points,z,thickness,m) {
   add(new T.ExtrudeGeometry(shape,{depth:thickness,bevelEnabled:false}),m,[0,0,z-thickness/2])
 }
 function rocket() {
+  const mark=()=>Object.fromEntries(Object.entries(parts).map(([m,gs])=>[m,gs.length]))
+  function resizeSince(start,sx,sy,sz,pivotY) {
+    for(const [m,gs] of Object.entries(parts)) {
+      for(const g of gs.slice(start[m] ?? 0)) {
+        g.translate(0,-pivotY,0)
+        g.scale(sx,sy,sz)
+        g.translate(0,pivotY,0)
+      }
+    }
+  }
   // Launch platform and service gantry share the dimensions of the original site.
   cyl([0,.35,0],8,8,.7,'dark')
   cyl([0,.72,0],6.7,6.7,.08,'copper')
@@ -79,6 +89,7 @@ function rocket() {
   }
   cyl([0,1.25,0],2.35,2.7,.8,'alloy')
   cyl([0,2.05,0],1.7,2.05,.8,'engine')
+  const vehicleStart=mark()
   loft([[2.35,1.35,1.35],[3.1,1.72,1.72],[5,1.72,1.72],[11,1.72,1.72],
     [16.4,1.72,1.72],[17.7,1.63,1.63],[19.1,1.28,1.28],[20.6,.72,.72],[22.1,.025,.025]],'ceramic')
   for(const y of [3.2,5.1,11.1,16.3,17.6]){
@@ -104,6 +115,9 @@ function rocket() {
     loft([[8.2,.65,.65],[8.65,.51,.51],[9.3,.04,.04]],'alloy',[x,0,z])
     ring([x,3.55,z],.65,.08,'copper')
   }
+  // A full-size launch vehicle, approximately 68 m tall. Keep the pad fixed.
+  resizeSince(vehicleStart,1.45,3.3,1.45,2.35)
+  const towerStart=mark()
   for(const z of [-1,1]){
     rod([5.25,.9,z],[5.25,15.9,z],.19,'alloy')
     for(let y=1.5;y<15;y+=2.4){
@@ -116,6 +130,7 @@ function rocket() {
     rod([3.3,16.65,z],[5.85,16.65,z],.06,'copper')
     for(const x of [3.3,5.85]) rod([x,15.9,z],[x,16.65,z],.06,'alloy')
   }
+  resizeSince(towerStart,1,3.3,1,1.2)
 }
 function spaceship() {
   const turn=[0,0,-Math.PI/2]
@@ -259,6 +274,9 @@ for(const [id,name,x,z,base] of placements) {
     ...(m.zUp?{modelRotation:[-Math.PI/2,0,0]}:{})
   })
 }
+entity('gallery-overview','Gallery overview',boxShape(.01,.01,.01),[0,25,0],color(0xffffff),{
+  visible:false,colliderEnabled:false
+})
 const assets=Object.fromEntries(Object.keys(models).map(id=>[id,{type:'model',path:'assets/'+id+'.glb'}]))
 const world={
   version:'1.0',
@@ -266,7 +284,7 @@ const world={
     distanceCulling:false,gravity:[0,-9.81,0],ambientLight:[.55,.59,.65],
     directionalLight:{direction:[1,3,2],color:[1,.94,.84],intensity:1.6},
     skyColor:[.055,.085,.14],
-    camera:{mode:'thirdPerson',control:'follow',target:'atlas-spaceship',distance:65,height:32},
+    camera:{mode:'thirdPerson',control:'follow',target:'gallery-overview',distance:105,height:55},
     showFrameStats:false
   },assets,entities
 }

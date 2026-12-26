@@ -33,9 +33,9 @@
     "camera": {
       "mode": "thirdPerson",
       "control": "follow",
-      "target": "atlas-spaceship",
-      "distance": 65,
-      "height": 32
+      "target": "gallery-overview",
+      "distance": 105,
+      "height": 55
     },
     "showFrameStats": false
   },
@@ -1495,7 +1495,7 @@
       },
       "position": [
         -34,
-        11.050000193715096,
+        33.76250076591968,
         0
       ],
       "material": {
@@ -1509,9 +1509,9 @@
       },
       "model": "aurora-rocket",
       "modelScale": [
-        22.10000037550926,
-        22.10000037550926,
-        22.10000037550926
+        67.52500151991845,
+        67.52500151991845,
+        67.52500151991845
       ],
       "colliderEnabled": false
     },
@@ -1677,6 +1677,33 @@
         25,
         25
       ],
+      "colliderEnabled": false
+    },
+    {
+      "id": "gallery-overview",
+      "name": "Gallery overview",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        0,
+        25,
+        0
+      ],
+      "material": {
+        "color": [
+          1,
+          1,
+          1
+        ],
+        "metalness": 0.1,
+        "roughness": 0.6
+      },
+      "visible": false,
       "colliderEnabled": false
     }
   ]

@@ -24,6 +24,7 @@ test('gallery references three valid, detailed Y-up models',async()=>{
     const {scene}=await load(gallery+'/'+asset.path)
     const size=new Box3().setFromObject(scene).getSize(new Vector3())
     assert(size.x>0 && size.y>0 && size.z>0)
+    if(id==='aurora-rocket') assert(size.y>=65,'Launch vehicle should be full-sized')
     assert(size.z<Math.max(size.x,size.y),'Unexpected Z-up model '+id)
     let meshes=0
     scene.traverse(o=>{if(o.isMesh) meshes++})
