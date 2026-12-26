@@ -14,7 +14,12 @@ export interface RenderStats {
   visibleEntities: number
   /** Distance culling: entities dropped beyond the cull distance. */
   culledDistance: number
-  /** Frustum culling: entities dropped outside the camera frustum. */
+  /**
+   * Frustum culling: entities dropped outside the camera frustum.
+   *
+   * Stays 0: Three.js frustum-culls every mesh at draw time (`Object3D.frustumCulled`), so the render
+   * path does not duplicate that test and cannot count it per entity.
+   */
   culledFrustum: number
   /** Occlusion culling: entities dropped behind an occluder query. */
   culledOcclusion: number
@@ -32,19 +37,31 @@ export interface RenderStats {
   instancedBatches: number
   /** Batching: entities drawn as their own mesh, outside any batch. */
   detailMeshes: number
-  /** Shadow pass: entities counted as shadow casters. */
+  /** Shadow pass: visible entities whose mesh casts a shadow (counted by the culling pass). */
   shadowCasters: number
-  /** Main pass: draw calls reported by `WebGLRenderer.info.render`. */
+  /**
+   * Main pass: draw calls reported by `WebGLRenderer.info.render` between the reset before the main
+   * `render()` and the read right after it (the renderer runs with `info.autoReset = false`).
+   */
   drawCalls: number
   /** Main pass: triangles reported by `WebGLRenderer.info.render`. */
   triangles: number
-  /** Shadow pass: draw calls for the shadow map render. */
+  /**
+   * Shadow pass: draw calls for the shadow map render.
+   *
+   * Stays 0: Three.js renders the shadow map inside `renderer.render()`, so its draw calls cannot be
+   * split out; they are part of `mainRenderMs` / `drawCalls`.
+   */
   shadowDrawCalls: number
   /** Rear-view pass: draw calls for the rear-view mirror render. */
   rearViewDrawCalls: number
   /** Main pass: wall-clock ms around the main `render()`. */
   mainRenderMs: number
-  /** Shadow pass: wall-clock ms around the shadow map render. */
+  /**
+   * Shadow pass: wall-clock ms around the shadow map render.
+   *
+   * Stays 0 for the reason above (shadow map included in `mainRenderMs`).
+   */
   shadowRenderMs: number
   /** Rear-view pass: wall-clock ms around the rear-view render. */
   rearViewRenderMs: number

@@ -1,7 +1,13 @@
 import * as THREE from 'three'
 import type { LoadedEntity } from '@/loader/loadWorld'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
-import type { Vec3, Rotation, Entity, DistanceCullingSettings } from '@/types/world'
+import type {
+  Vec3,
+  Rotation,
+  Entity,
+  DistanceCullingSettings,
+  ResolvedDistanceCullingSettings,
+} from '@/types/world'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { RenderItem } from './renderItem'
 import { isTransformerSnapshotArmed, setTransformerSnapshotPhysicsProbe } from './transformerSnapshotBridge'
@@ -34,8 +40,11 @@ import { computeMeshWorldMaxExtent } from '@/utils/meshWorldExtent'
 import {
   applyDistanceCullingPass,
   clearDistanceCullingPass,
+  type CullingViewContext,
   type DistanceCullingSleepToggleState,
 } from '@/runtime/renderItemRegistryDistanceCulling'
+import type { CullingCamera } from '@/utils/screenSpaceCulling'
+import type { RenderStats } from '@/runtime/renderStats'
 import { applyVisualBase, stripVisualBase } from '@/utils/visualBaseQuaternion'
 import {
   getTransformerTraceTargetEntityId,
@@ -69,6 +78,35 @@ import {
  */
 /** Sleeping chain entities still tick at this interval (s) so autonomous behaviours can wake their body. */
 const SLEEP_TICK_INTERVAL = 0.25
+
+const _cullingBounds = new THREE.Box3()
+const _cullingSphere = new THREE.Sphere()
+
+/**
+ * World-space bounding-sphere radius of the mesh hierarchy: half-diagonal of its world AABB
+ * (`Box3.getBoundingSphere`), which is the largest distance from the box centre to a corner.
+ *
+ * Culling measures the distance to the sphere *surface* and projects the sphere diameter, so it needs
+ * this radius rather than the max AABB edge (`worldSize`): an elongated or rotated object's max edge
+ * would either hide it too early or keep it too long, and a radius makes "the camera is inside the
+ * object" exact (surface distance 0).
+ *
+ * Falls back to `worldSize / 2` for empty or non-finite boxes, so a degenerate mesh never reads as a
+ * zero-radius point that culling would hide at any distance.
+ *
+ * Walks the AABB a second time (after `computeMeshWorldMaxExtent`) on purpose: that helper is shared
+ * with other readers, and this only runs on load / scale / shape / model changes, never per frame.
+ */
+function computeMeshCullingRadius(root: THREE.Mesh, fallbackDiameter: number): number {
+  const fallbackRadius = Number.isFinite(fallbackDiameter) && fallbackDiameter > 0 ? fallbackDiameter * 0.5 : 0
+  root.updateMatrixWorld(true)
+  _cullingBounds.setFromObject(root)
+  if (_cullingBounds.isEmpty()) return fallbackRadius
+  _cullingBounds.getBoundingSphere(_cullingSphere)
+  const radius = _cullingSphere.radius
+  if (!Number.isFinite(radius) || radius <= 0) return fallbackRadius
+  return radius
+}
 
 function isZeroVec(v: readonly number[] | null | undefined): boolean {
   return !v || (v[0] === 0 && v[1] === 0 && v[2] === 0)
@@ -769,18 +807,49 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     await updateEntityMaterialSync(item, newEntity, assetResolver)
   }
 
+  /**
+   * Refresh the cached culling bounds after load, scale, shape or model change: the world AABB's max
+   * edge ({@link RenderItem.worldSize}) and its bounding-sphere radius
+   * ({@link RenderItem.cullingRadius}, half-diagonal of the same box).
+   */
   private refreshCullingWorldSize(item: RenderItem): void {
     item.worldSize = computeMeshWorldMaxExtent(item.mesh, item.entity)
+    item.cullingRadius = computeMeshCullingRadius(item.mesh, item.worldSize)
   }
 
   /**
-   * Cached {@link RenderItem.worldSize}: max edge of world AABB from the mesh hierarchy
-   * (see {@link refreshCullingWorldSize}). Refreshed on load and when scale/shape/model changes.
+   * Per-frame culling driven by real camera descriptors (main view, plus the rear-view mirror when it
+   * renders). The frame loop builds the descriptors once per frame and passes the CSS viewport height
+   * and main-camera FOV in `view`, so pixel sizes are measured at the resolution the user sees.
    *
-   * Per-frame: hide when beyond `maxDistance` **unless** `worldSize > cameraDistance`
-   * (large objects still count as near for the hard cap), or when `worldSize/dist`
-   * falls below `minSizeDistanceRatio` (squared math, no `sqrt`).
-   * Optional `sleepCulled` freezes physics and registers ids for script skipping.
+   * `stats` is filled in place (counters only, no allocation); pass the frame's `RenderStats` bundle.
+   */
+  applyScreenSpaceCulling(
+    cameras: readonly CullingCamera[],
+    settings: ResolvedDistanceCullingSettings,
+    view: CullingViewContext,
+    stats?: RenderStats,
+  ): void {
+    applyDistanceCullingPass(
+      this.items.values(),
+      cameras,
+      settings,
+      view,
+      this.physicsWorld,
+      this._culledSleepingForScripts,
+      this._distanceCullingSleepToggle,
+      stats,
+    )
+  }
+
+  /**
+   * View-less adapter kept for {@link SimulationFramePort} (the port only carries a camera position,
+   * and it is not ours to extend). Culling then assumes the reference view (1080 CSS px, 55 deg
+   * vertical FOV) and the engine pixel default because it cannot tell an authored legacy ratio from
+   * the default constant.
+   *
+   * The scene frame loop calls {@link applyScreenSpaceCulling} with the real camera descriptors
+   * instead; this path stays correct for the hard cap and for the `sleepCulled` bookkeeping.
    */
   applyDistanceCulling(camPos: THREE.Vector3, settings: DistanceCullingSettings): void {
     applyDistanceCullingPass(

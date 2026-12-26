@@ -17,10 +17,21 @@ export class RenderItem {
   transformerChain: TransformerChain | null = null
   entity: Entity
   /**
-   * Max edge of world-space AABB of the mesh hierarchy, for distance culling.
-   * Cached in `RenderItemRegistry` until scale, shape, or model transform changes.
+   * Max edge of world-space AABB of the mesh hierarchy. Cached in `RenderItemRegistry` until scale,
+   * shape, or model transform changes. Semantics unchanged: readers outside culling (rear-view
+   * mirror placement, HUD) use it as "how big is this object in metres".
    */
   worldSize = 0
+  /**
+   * World-space bounding-sphere radius (half-diagonal of the same world AABB), cached by the same
+   * `RenderItemRegistry.refreshCullingWorldSize` call as {@link worldSize}.
+   *
+   * Culling needs the radius, not the max edge: it measures the distance to the sphere *surface*
+   * (so an object that surrounds the camera reads as distance 0) and projects the sphere diameter.
+   * The max edge would over- or under-estimate a diagonal/elongated object, so it is only a
+   * fallback (`cullingRadius <= 0` → `worldSize / 2`).
+   */
+  cullingRadius = 0
   /** True when the entity is hidden by distance culling this frame. */
   distanceCulled = false
   /** True when this entity's physics body was disabled for distance-culling sleep. */

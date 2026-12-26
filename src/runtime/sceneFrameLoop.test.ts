@@ -20,10 +20,12 @@ import {
   SCENE_FIXED_DT,
   type SceneFrameLoopInputs,
 } from '@/runtime/sceneFrameLoop'
-import type { RennWorld, Vec3, EditorFreePose } from '@/types/world'
+import type { RennWorld, Vec3, EditorFreePose, Entity } from '@/types/world'
+import { resolveDistanceCullingSettings } from '@/types/world'
+import { minPixelsForLegacyRatio } from '@/utils/screenSpaceCulling'
 import type { RawWheelState, RawKeyboardState } from '@/types/transformer'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
-import type { RenderItemRegistry } from '@/runtime/renderItemRegistry'
+import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import type { ScriptRunner } from '@/scripts/scriptRunner'
 import type { CameraController } from '@/camera/cameraController'
 import { resolveRearViewPaneRect } from '@/runtime/rearViewMirror'
@@ -400,22 +402,65 @@ describe('runSceneFrame — debug forces', () => {
   })
 })
 
-describe('runSceneFrame — distance culling', () => {
-  it('clears culling when world.distanceCulling === false', () => {
+describe('runSceneFrame — screen-space culling', () => {
+  const VIEWPORT_HEIGHT_PX = 900
+  const TAN_HALF_FOV = Math.tan((55 * Math.PI) / 360)
+
+  /** Camera at `distance` on +X looking at the origin, 55 deg vertical FOV, 900 px viewport. */
+  function cullingCamera(distance: number): THREE.PerspectiveCamera {
+    const cam = new THREE.PerspectiveCamera(55, VIEWPORT_HEIGHT_PX / 600, 0.1, 20000)
+    cam.position.set(distance, 0, 0)
+    cam.updateMatrixWorld()
+    return cam
+  }
+
+  /** Renderer stub with a CSS canvas box; `info` is absent so the frame loop takes its guarded path. */
+  function canvasRenderer(): THREE.WebGLRenderer {
+    return {
+      shadowMap: { enabled: false },
+      domElement: { clientWidth: 600, clientHeight: VIEWPORT_HEIGHT_PX },
+      render: vi.fn(),
+    } as unknown as THREE.WebGLRenderer
+  }
+
+  /** Registry stub exposing the descriptor-shaped entry point. */
+  function screenSpaceRegistry() {
     const apply = vi.fn()
     const clear = vi.fn()
     const reg = {
       get culledSleepingEntityIds() {
         return new Set<string>()
       },
-      applyDistanceCulling: apply,
+      applyScreenSpaceCulling: apply,
+      applyDistanceCulling: vi.fn(),
       clearDistanceCulling: clear,
     } as unknown as RenderItemRegistry
-    const cam = new THREE.PerspectiveCamera()
-    cam.position.set(1, 2, 3)
+    return { reg, apply, clear }
+  }
+
+  /** Real registry with one 1 m box per entry, positioned on +X (no physics). */
+  function realRegistry(positions: number[]): RenderItemRegistry {
+    const loaded = positions.map((distance, index) => {
+      const entity: Entity = {
+        id: `box${index}`,
+        bodyType: 'static',
+        shape: { type: 'box', width: 1, height: 1, depth: 1 },
+        position: [distance, 0, 0],
+      }
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial())
+      mesh.position.set(distance, 0, 0)
+      return { entity, mesh }
+    })
+    return RenderItemRegistry.create(loaded, null)
+  }
+
+  it('clears culling when world.distanceCulling === false', () => {
+    const { reg, apply, clear } = screenSpaceRegistry()
+    const cam = cullingCamera(0)
     const input = makeBaseInput({
       registryRef: { current: reg },
       cam,
+      rend: canvasRenderer(),
       worldRef: { current: makeWorld(false) },
     })
     runSceneFrame(input)
@@ -423,30 +468,244 @@ describe('runSceneFrame — distance culling', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 
-  it('applies culling with merged defaults when world.distanceCulling is omitted', () => {
-    const apply = vi.fn()
-    const clear = vi.fn()
-    const reg = {
-      get culledSleepingEntityIds() {
-        return new Set<string>()
-      },
-      applyDistanceCulling: apply,
-      clearDistanceCulling: clear,
-    } as unknown as RenderItemRegistry
-    const cam = new THREE.PerspectiveCamera()
-    cam.position.set(10, 20, 30)
+  it('passes the main camera descriptor, the CSS viewport height and the default pixel rule', () => {
+    const { reg, apply } = screenSpaceRegistry()
+    const cam = cullingCamera(10)
     const input = makeBaseInput({
       registryRef: { current: reg },
       cam,
+      rend: canvasRenderer(),
       worldRef: { current: makeWorld() },
     })
     runSceneFrame(input)
-    expect(clear).not.toHaveBeenCalled()
+
     expect(apply).toHaveBeenCalledTimes(1)
-    const [pos, settings] = apply.mock.calls[0]!
-    expect(pos).toBe(cam.position)
+    const [cameras, settings, view] = apply.mock.calls[0]!
+    expect(cameras).toHaveLength(1)
+    expect(cameras[0].positionX).toBeCloseTo(10)
+    expect(cameras[0].fovRadians).toBeCloseTo(THREE.MathUtils.degToRad(55))
+    // CSS pixels of the element, not the drawing buffer.
+    expect(cameras[0].viewportHeightPx).toBe(VIEWPORT_HEIGHT_PX)
+    expect(view.viewportHeightPx).toBe(VIEWPORT_HEIGHT_PX)
+    expect(view.fovRadians).toBeCloseTo(THREE.MathUtils.degToRad(55))
+    // Engine defaults: 2000 m cap, 2 px size rule, 0.2 hysteresis, no legacy ratio.
     expect(settings.maxDistance).toBe(2000)
-    expect(settings.minSizeDistanceRatio).toBeCloseTo(0.02)
+    expect(settings.minScreenPixels).toBe(2)
+    expect(settings.legacyMinSizeDistanceRatio).toBeNull()
+    expect(settings.hysteresisFraction).toBeCloseTo(0.2)
+  })
+
+  it('adds the rear-view camera descriptor once a mirror camera exists', () => {
+    const { reg, apply } = screenSpaceRegistry()
+    const cam = cullingCamera(0)
+    const rearCam = new THREE.PerspectiveCamera(68, 5.2, 0.1, 20000)
+    rearCam.position.set(-3, 0.4, 0)
+    const input = makeBaseInput({
+      registryRef: { current: reg },
+      cam,
+      rend: canvasRenderer(),
+      showGameHud: true,
+      rearViewCameraRef: { current: rearCam },
+      worldRef: { current: makeWorld() },
+    })
+    runSceneFrame(input)
+
+    const cameras = apply.mock.calls[0]![0]
+    expect(cameras).toHaveLength(2)
+    expect(cameras[1].positionX).toBeCloseTo(-3)
+    expect(cameras[1].positionY).toBeCloseTo(0.4)
+    expect(cameras[1].fovRadians).toBeCloseTo(THREE.MathUtils.degToRad(68))
+    // Pane height in CSS px (32% of width / 5.2 aspect), far smaller than the canvas.
+    expect(cameras[1].viewportHeightPx).toBeGreaterThan(0)
+    expect(cameras[1].viewportHeightPx).toBeLessThan(VIEWPORT_HEIGHT_PX)
+  })
+
+  it('skips the rear-view descriptor on the first frame, without the HUD, or with the mirror off', () => {
+    const rearCam = new THREE.PerspectiveCamera(68, 5.2, 0.1, 20000)
+    const firstFrame = screenSpaceRegistry()
+    runSceneFrame(
+      makeBaseInput({
+        registryRef: { current: firstFrame.reg },
+        cam: cullingCamera(0),
+        rend: canvasRenderer(),
+        showGameHud: true,
+        rearViewCameraRef: { current: null },
+        worldRef: { current: makeWorld() },
+      }),
+    )
+    expect(firstFrame.apply.mock.calls[0]![0]).toHaveLength(1)
+
+    const hudOff = screenSpaceRegistry()
+    runSceneFrame(
+      makeBaseInput({
+        registryRef: { current: hudOff.reg },
+        cam: cullingCamera(0),
+        rend: canvasRenderer(),
+        showGameHud: false,
+        rearViewCameraRef: { current: rearCam },
+        worldRef: { current: makeWorld() },
+      }),
+    )
+    expect(hudOff.apply.mock.calls[0]![0]).toHaveLength(1)
+
+    const mirrorOff = screenSpaceRegistry()
+    runSceneFrame({
+      ...makeBaseInput({
+        registryRef: { current: mirrorOff.reg },
+        cam: cullingCamera(0),
+        rend: canvasRenderer(),
+        showGameHud: true,
+        rearViewCameraRef: { current: rearCam },
+        worldRef: { current: makeWorld() },
+      }),
+      showRearViewMirror: false,
+    })
+    expect(mirrorOff.apply.mock.calls[0]![0]).toHaveLength(1)
+  })
+
+  it('keeps a 1 m box at 60 m visible and culls one at 1200 m (end to end)', () => {
+    const registry = realRegistry([0, 60, 1200])
+    const input = makeBaseInput({
+      registryRef: { current: registry },
+      cam: cullingCamera(0),
+      rend: canvasRenderer(),
+      worldRef: { current: makeWorld() },
+    })
+    runSceneFrame(input)
+
+    expect(registry.get('box0')!.distanceCulled).toBe(false)
+    // Regression: the old 0.02 ratio rule hid this one (~25 px tall).
+    expect(registry.get('box1')!.distanceCulled).toBe(false)
+    expect(registry.get('box1')!.mesh.visible).toBe(true)
+    expect(registry.get('box2')!.distanceCulled).toBe(true)
+    expect(registry.get('box2')!.mesh.visible).toBe(false)
+  })
+
+  it('does not cull against a zero-height viewport', () => {
+    const registry = realRegistry([1200])
+    const input = makeBaseInput({
+      registryRef: { current: registry },
+      cam: cullingCamera(0),
+      rend: {
+        shadowMap: { enabled: false },
+        domElement: { clientWidth: 600, clientHeight: 0 },
+        render: vi.fn(),
+      } as unknown as THREE.WebGLRenderer,
+      worldRef: { current: makeWorld() },
+    })
+    runSceneFrame(input)
+    expect(registry.get('box0')!.distanceCulled).toBe(false)
+    expect(registry.get('box0')!.mesh.visible).toBe(true)
+  })
+
+  it('respects minScreenPixels: 0 (hard cap only) from the world document', () => {
+    const registry = realRegistry([1200, 5000])
+    const world = makeWorld()
+    world.world.distanceCulling = {
+      maxDistance: 2000,
+      minSizeDistanceRatio: 0.02,
+      minScreenPixels: 0,
+    }
+    runSceneFrame(
+      makeBaseInput({
+        registryRef: { current: registry },
+        cam: cullingCamera(0),
+        rend: canvasRenderer(),
+        worldRef: { current: world },
+      }),
+    )
+    expect(registry.get('box0')!.distanceCulled).toBe(false)
+    expect(registry.get('box1')!.distanceCulled).toBe(true)
+  })
+
+  it('converts an authored legacy ratio with the real viewport and FOV', () => {
+    const registry = realRegistry([200])
+    const world = makeWorld()
+    world.world.distanceCulling = { maxDistance: 2000, minSizeDistanceRatio: 0.02 }
+    runSceneFrame(
+      makeBaseInput({
+        registryRef: { current: registry },
+        cam: cullingCamera(0),
+        rend: canvasRenderer(),
+        worldRef: { current: world },
+      }),
+    )
+
+    const resolved = resolveDistanceCullingSettings(world.world.distanceCulling)!
+    expect(resolved.minScreenPixels).toBeNull()
+    expect(resolved.legacyMinSizeDistanceRatio).toBeCloseTo(0.02)
+    // The authored ratio, converted at this frame's viewport and FOV: 0.02 * 450 / tan(27.5 deg).
+    const thresholdPx = minPixelsForLegacyRatio(
+      0.02,
+      VIEWPORT_HEIGHT_PX,
+      THREE.MathUtils.degToRad(55),
+    )
+    expect(thresholdPx).toBeCloseTo(17.3, 1)
+    expect(TAN_HALF_FOV).toBeCloseTo(0.5206, 3)
+    // The 1 m box at 200 m covers ~7.5 px (sphere diameter 1.73 m), below the authored cut-off and
+    // its 20% hysteresis band; the 2 px engine default would have kept it.
+    expect(registry.get('box0')!.distanceCulled).toBe(true)
+  })
+
+  it('fills the render diagnostics for one frame and resets them per frame', () => {
+    const registry = realRegistry([5, 1200])
+    registry.get('box0')!.mesh.castShadow = true
+    registry.get('box1')!.mesh.castShadow = true
+
+    const info = {
+      render: { calls: 0, triangles: 0 },
+      memory: { geometries: 4 },
+      autoReset: true,
+      reset: vi.fn(() => {
+        info.render.calls = 0
+        info.render.triangles = 0
+      }),
+    }
+    const rend = {
+      shadowMap: { enabled: false },
+      domElement: { clientWidth: 600, clientHeight: VIEWPORT_HEIGHT_PX },
+      render: vi.fn(() => {
+        // A real main pass adds one draw call per visible mesh.
+        info.render.calls = 1
+        info.render.triangles = 12
+      }),
+      info,
+    } as unknown as THREE.WebGLRenderer
+
+    const input = makeBaseInput({
+      registryRef: { current: registry },
+      cam: cullingCamera(0),
+      rend,
+      loadedScene: new THREE.Scene(),
+      recordFrameTiming: true,
+      worldRef: { current: makeWorld() },
+    })
+    runSceneFrame(input)
+
+    const stats = input.frameTimingRef.current!.renderStats
+    expect(stats.totalEntities).toBe(2)
+    expect(stats.visibleEntities).toBe(1)
+    expect(stats.culledDistance).toBe(1)
+    expect(stats.shadowCasters).toBe(1)
+    expect(stats.drawCalls).toBe(1)
+    expect(stats.triangles).toBe(12)
+    expect(stats.mainRenderMs).toBeGreaterThanOrEqual(0)
+    expect(stats.rearViewDrawCalls).toBe(0)
+    // Fields that stay 0 until their phases land.
+    expect(stats.culledFrustum).toBe(0)
+    expect(stats.lodNear).toBe(0)
+    expect(stats.instancedEntities).toBe(0)
+    // Counters describe one pass, not an accumulation across frames.
+    expect(info.reset).toHaveBeenCalled()
+    expect(stats.drawCalls).toBe(1)
+
+    // Second frame: the bundle is reset, then re-filled with the new frame's numbers.
+    registry.removeEntity('box1')
+    runSceneFrame(input)
+    const second = input.frameTimingRef.current!.renderStats
+    expect(second.totalEntities).toBe(1)
+    expect(second.culledDistance).toBe(0)
+    expect(second.visibleEntities).toBe(1)
   })
 })
 

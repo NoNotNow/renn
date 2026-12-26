@@ -814,7 +814,13 @@ function SceneViewInner({
       setSceneBootstrapPending,
       setScene,
       setCamera,
-      setRenderer,
+      // Render diagnostics read draw calls per pass (`RenderStats.drawCalls` / `rearViewDrawCalls`), so
+      // the renderer stops resetting `info.render` on its own; `runSceneFrame` resets it before each
+      // pass and reads it right after. Set once here, at renderer creation.
+      setRenderer: (next: THREE.WebGLRenderer | null) => {
+        if (next) next.info.autoReset = false
+        setRenderer(next)
+      },
       setWorldLoadError,
       setSchemaLoadWarnings,
       setRegistryEpoch,

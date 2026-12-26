@@ -90,7 +90,18 @@
         "minSizeDistanceRatio": {
           "type": "number",
           "minimum": 0.0001,
-          "description": "Cull when worldSize/distance is below this ratio (squared test in engine)"
+          "description": "Legacy worldSize/distance ratio. Only used when the world states it and omits minScreenPixels; the engine converts it to a pixel threshold"
+        },
+        "minScreenPixels": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Objects larger than this many CSS pixels stay visible (default 2). 0 disables the size rule, leaving only maxDistance"
+        },
+        "hysteresisFraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Hysteresis band around the pixel threshold as a fraction of it (default 0.2). 0 disables hysteresis"
         },
         "sleepCulled": {
           "type": "boolean",

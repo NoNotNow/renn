@@ -3,10 +3,16 @@
  * Keeps the hot path in one module for easier testing and LLM edits.
  */
 
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { RefObject, MutableRefObject } from 'react'
-import type { RennWorld, Vec3, EditorFreePose } from '@/types/world'
-import { resolveDistanceCullingSettings } from '@/types/world'
+import type {
+  RennWorld,
+  Vec3,
+  EditorFreePose,
+  DistanceCullingSettings,
+  ResolvedDistanceCullingSettings,
+} from '@/types/world'
+import { DEFAULT_DISTANCE_CULLING, resolveDistanceCullingSettings } from '@/types/world'
 import type { RawDriveTouchState, RawInput, RawKeyboardState, RawWheelState } from '@/types/transformer'
 import { wheelZoomLog } from '@/input/wheelZoom'
 import type { FreeFlyKeys } from '@/types/camera'
@@ -31,6 +37,9 @@ import {
   resolveRearViewPaneRect,
 } from '@/runtime/rearViewMirror'
 import { tdLoop } from '@/input/touchDiagnostics'
+import type { CullingCamera } from '@/utils/screenSpaceCulling'
+import type { CullingViewContext } from '@/runtime/renderItemRegistryDistanceCulling'
+import { resetRenderStats, type RenderStats } from '@/runtime/renderStats'
 
 export type { ActiveDebugForce }
 
@@ -98,6 +107,87 @@ const hudVelScratch: Vec3 = [0, 0, 0]
 const hudFwdScratch: Vec3 = [0, 0, 0]
 const rearViewEyeScratch: Vec3 = [0, 0, 0]
 const rearViewFwdScratch: Vec3 = [0, 0, 0]
+
+/**
+ * Culling entry point the frame loop needs from the registry. It is not part of
+ * `SimulationFramePort` (adding it there would touch a port other consumers implement), so it is
+ * declared structurally here and probed at run time; registries that only implement the view-less
+ * `applyDistanceCulling` still work through the fallback below.
+ */
+interface ScreenSpaceCullingPort {
+  applyScreenSpaceCulling(
+    cameras: readonly CullingCamera[],
+    settings: ResolvedDistanceCullingSettings,
+    view: CullingViewContext,
+    stats?: RenderStats,
+  ): void
+}
+
+/** Mutable camera descriptor so the two descriptors are re-filled instead of re-allocated. */
+type MutableCullingCamera = { -readonly [K in keyof CullingCamera]: CullingCamera[K] }
+
+const _mainCullingCamera: MutableCullingCamera = {
+  positionX: 0,
+  positionY: 0,
+  positionZ: 0,
+  fovRadians: 0,
+  viewportHeightPx: 0,
+}
+const _rearCullingCamera: MutableCullingCamera = {
+  positionX: 0,
+  positionY: 0,
+  positionZ: 0,
+  fovRadians: 0,
+  viewportHeightPx: 0,
+}
+/**
+ * Active-camera scratch for the culling pass: two fixed-length arrays that are re-filled once per
+ * frame (one camera, or main + rear-view mirror). Fixed lengths keep the arrays dense, so nothing is
+ * allocated and no hole is left behind when the mirror appears or disappears.
+ *
+ * No orthographic shadow camera is added here: the pixel rule assumes a perspective projection, so an
+ * orthographic descriptor would produce meaningless pixel sizes. Directional shadow coverage follows
+ * the main camera (`syncDirectionalLightShadowFocusToCamera`), so anything that can cast a visible
+ * shadow is already inside the main camera's distance range.
+ */
+const _frameCullingCamerasMainOnly: MutableCullingCamera[] = [_mainCullingCamera]
+const _frameCullingCamerasWithRear: MutableCullingCamera[] = [_mainCullingCamera, _rearCullingCamera]
+const _frameCullingView: CullingViewContext = { viewportHeightPx: 0, fovRadians: 0 }
+const _frameCullingSettings: ResolvedDistanceCullingSettings = {
+  maxDistance: 0,
+  sleepCulled: false,
+  minScreenPixels: null,
+  legacyMinSizeDistanceRatio: null,
+  hysteresisFraction: 0,
+}
+/** View-less fallback settings for a registry that only exposes `applyDistanceCulling`. */
+const _fallbackCullingSettings: DistanceCullingSettings = {
+  maxDistance: 0,
+  minSizeDistanceRatio: 0,
+}
+const _viewportSizeScratch = new THREE.Vector2()
+
+/**
+ * Canvas height in **CSS** pixels (`domElement.clientHeight`, else `getSize`, which three.js also
+ * keeps in CSS units). The drawing buffer would double-count the device pixel ratio and cull objects
+ * that are still large on screen, so `getDrawingBufferSize` is deliberately never used.
+ */
+function resolveViewportHeightPx(rend: THREE.WebGLRenderer): number {
+  const cssHeight = rend.domElement?.clientHeight ?? 0
+  if (cssHeight > 0) return cssHeight
+  if (typeof rend.getSize === 'function') {
+    rend.getSize(_viewportSizeScratch)
+    const bufferHeight = _viewportSizeScratch.y
+    if (bufferHeight > 0) return bufferHeight
+  }
+  return 0
+}
+
+/** Clear `renderer.info.render` before a pass; `autoReset` is off so counters describe one pass. */
+function resetRendererInfo(rend: THREE.WebGLRenderer): void {
+  const info = rend.info
+  if (info && typeof info.reset === 'function') info.reset()
+}
 
 /** What the HUD rear-view mirror looks at: a world position plus the heading it belongs to. */
 interface RearViewPose {
@@ -257,6 +347,19 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   const record = recordFrameTiming
   const timing = record ? emptySceneFrameTiming() : null
   if (timing) timing.simulationSteps = simAdvance ? 1 : 0
+  /**
+   * Render diagnostics describe exactly one frame: zero the bundle at the start of every animation
+   * callback that renders, then let each phase fill its own counters.
+   *
+   * Left at 0 here on purpose:
+   * - `culledFrustum` — Three.js frustum-culls per mesh at draw time, this path does not duplicate it;
+   * - `culledOcclusion` — no occlusion queries yet;
+   * - `lod*`, `instanced*`, `detailMeshes` — those passes have not landed;
+   * - `shadowDrawCalls`, `shadowRenderMs` — the shadow map is drawn inside `renderer.render()`, so it is
+   *   part of `drawCalls` / `mainRenderMs`.
+   */
+  const renderStats = timing?.renderStats ?? null
+  if (renderStats) resetRenderStats(renderStats)
   let prev = record ? performance.now() : 0
   const frameStart = prev
 
@@ -420,12 +523,65 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     prev = n
   }
 
-  // Distance culling after camera update so visibility + script/physics sleep match current view.
+  // Screen-space culling after the camera update (and before physics/scripts) so visibility, the
+  // physics freeze and the script-skip set all describe the current view. The camera descriptors are
+  // built once per frame into the module scratch array: no per-item, per-frame allocation.
   const registry = registryRef.current
-  const resolvedCulling = resolveDistanceCullingSettings(worldRef.current.world.distanceCulling)
+  const resolvedCulling = resolveDistanceCullingSettings(
+    worldRef.current.world.distanceCulling,
+    _frameCullingSettings,
+  )
   if (registry && cam && !isCancelled()) {
     if (resolvedCulling) {
-      registry.applyDistanceCulling(cam.position, resolvedCulling)
+      const viewportHeightPx = rend ? resolveViewportHeightPx(rend) : 0
+      const fovRadians = THREE.MathUtils.degToRad(cam.fov)
+
+      _mainCullingCamera.positionX = cam.position.x
+      _mainCullingCamera.positionY = cam.position.y
+      _mainCullingCamera.positionZ = cam.position.z
+      _mainCullingCamera.fovRadians = fovRadians
+      _mainCullingCamera.viewportHeightPx = viewportHeightPx
+      let withRearView = false
+
+      // Rear-view mirror: a real extra rendering camera while the HUD pane is drawn. Its aimed eye is
+      // one frame behind (it is re-aimed after the main pass), which is conservative: last frame's
+      // position is used, and on the very first frame there is none, so the descriptor is skipped.
+      const rearCam = input.rearViewCameraRef?.current ?? null
+      if (showGameHud && input.showRearViewMirror !== false && rearCam && rend) {
+        const paneHeightPx = resolveRearViewPaneRect(
+          rend.domElement?.clientWidth ?? 0,
+          rend.domElement?.clientHeight ?? 0,
+        ).height
+        if (paneHeightPx > 0) {
+          _rearCullingCamera.positionX = rearCam.position.x
+          _rearCullingCamera.positionY = rearCam.position.y
+          _rearCullingCamera.positionZ = rearCam.position.z
+          _rearCullingCamera.fovRadians = THREE.MathUtils.degToRad(rearCam.fov)
+          _rearCullingCamera.viewportHeightPx = paneHeightPx
+          withRearView = true
+        }
+      }
+      _frameCullingView.viewportHeightPx = viewportHeightPx
+      _frameCullingView.fovRadians = fovRadians
+
+      const screenSpacePort = registry as Partial<ScreenSpaceCullingPort>
+      if (typeof screenSpacePort.applyScreenSpaceCulling === 'function') {
+        screenSpacePort.applyScreenSpaceCulling(
+          withRearView ? _frameCullingCamerasWithRear : _frameCullingCamerasMainOnly,
+          resolvedCulling,
+          _frameCullingView,
+          timing?.renderStats,
+        )
+      } else {
+        // Registry mock / third-party port without the descriptor-shaped entry point: keep the
+        // view-less path working (hard cap + sleep bookkeeping; see `RenderItemRegistry`).
+        _fallbackCullingSettings.maxDistance = resolvedCulling.maxDistance
+        _fallbackCullingSettings.minSizeDistanceRatio =
+          resolvedCulling.legacyMinSizeDistanceRatio ?? DEFAULT_DISTANCE_CULLING.minSizeDistanceRatio
+        _fallbackCullingSettings.sleepCulled = resolvedCulling.sleepCulled
+        _fallbackCullingSettings.hysteresisFraction = resolvedCulling.hysteresisFraction
+        registry.applyDistanceCulling(cam.position, _fallbackCullingSettings)
+      }
     } else {
       registry.clearDistanceCulling()
     }
@@ -507,7 +663,22 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   if (!skipRender && rend && loadedScene && cam && !isCancelled()) {
     input.beforeWebGlRender?.()
     syncDirectionalLightShadowFocusToCamera(loadedScene, cam)
+    // `info.autoReset` is off (see `SceneView`), so each pass is read as a delta: reset, render, read.
+    resetRendererInfo(rend)
+    // Wall clock of the main pass *including* the shadow map, which three.js draws inside `render()`.
+    const mainStart = record ? performance.now() : 0
     rend.render(loadedScene, cam)
+    if (timing) {
+      // Read straight after the main pass, before the mirror pass resets `info.render`, so
+      // `renderCalls` / `renderTriangles` keep meaning "main pass" for existing consumers.
+      timing.renderCalls = rend.info?.render?.calls ?? 0
+      timing.renderTriangles = rend.info?.render?.triangles ?? 0
+    }
+    if (renderStats) {
+      renderStats.mainRenderMs = record ? performance.now() - mainStart : 0
+      renderStats.drawCalls = rend.info?.render?.calls ?? 0
+      renderStats.triangles = rend.info?.render?.triangles ?? 0
+    }
 
     // HUD rear-view mirror: second pass into the pane rect, after the main pass filled the canvas.
     // `resolveRearViewPose` reads the camera world matrix, which the render above just refreshed.
@@ -528,15 +699,19 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
           aspect: pane.width / pane.height,
         })
       ) {
-        renderRearViewMirror({ renderer: rend, scene: loadedScene, camera: rearCam, pane })
+        resetRendererInfo(rend)
+        const rearStart = record ? performance.now() : 0
+        const drew = renderRearViewMirror({ renderer: rend, scene: loadedScene, camera: rearCam, pane })
+        if (renderStats) {
+          renderStats.rearViewDrawCalls = drew ? (rend.info?.render?.calls ?? 0) : 0
+          renderStats.rearViewRenderMs = drew && record ? performance.now() - rearStart : 0
+        }
       }
     }
 
     input.css2dRenderer?.render(loadedScene, cam)
     if (timing) {
-      timing.renderCalls = rend.info.render.calls
-      timing.renderTriangles = rend.info.render.triangles
-      timing.geometries = rend.info.memory.geometries
+      timing.geometries = rend.info?.memory?.geometries ?? 0
     }
   }
   if (timing) {

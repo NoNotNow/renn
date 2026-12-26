@@ -149,29 +149,146 @@ export const RECOMMENDED_SLEEPING_SETTINGS: WorldSleepingSettings = {
   timeUntilSleep: 2.0,
 }
 
-/** Distance-based hide + optional physics/script sleep; see `applyDistanceCulling`. */
+/**
+ * Hide-entity culling: a hard distance cap, a projected-size rule and optional physics/script sleep.
+ *
+ * Size-rule precedence (resolved by {@link resolveDistanceCullingSettings}; the pass never reads the
+ * ratio of its own accord):
+ * 1. World states `minScreenPixels` → that many CSS pixels is the threshold. `0` disables the size
+ *    rule, leaving only the hard cap.
+ * 2. World states only `minSizeDistanceRatio` → the legacy ratio is converted to pixels per frame
+ *    with `minPixelsForLegacyRatio(ratio, viewportHeightPx, fovRadians)`, so worlds authored against
+ *    the ratio keep the cut-off they were tuned for.
+ * 3. Neither → {@link DEFAULT_MIN_SCREEN_PIXELS}.
+ *
+ * `minSizeDistanceRatio` stays required for schema and type compatibility, but the engine default
+ * ({@link DEFAULT_DISTANCE_CULLING}) is ignored by the default path: an omitted culling block runs
+ * the pixel rule, not the historical 0.02 ratio.
+ */
 export interface DistanceCullingSettings {
   maxDistance: number
+  /**
+   * Legacy `worldSize / distance` ratio. Honoured only when the world states it and omits
+   * `minScreenPixels`; see the precedence list above.
+   */
   minSizeDistanceRatio: number
   /** When true, freeze Rapier bodies and skip scripts for culled entities. */
   sleepCulled?: boolean
+  /**
+   * Objects whose bounding sphere projects to at least this many CSS pixels stay visible.
+   * Default {@link DEFAULT_MIN_SCREEN_PIXELS} (2). `0` disables the size rule.
+   */
+  minScreenPixels?: number
+  /**
+   * Hysteresis band around the pixel threshold, as a fraction of it (0–1). A culled object is kept
+   * hidden until it grows past `minScreenPixels * (1 + fraction)`, a visible one until it shrinks
+   * below `minScreenPixels * (1 - fraction)`, so objects on the boundary do not flicker.
+   * Default {@link DEFAULT_HYSTERESIS_FRACTION} (0.2). `0` disables hysteresis.
+   */
+  hysteresisFraction?: number
 }
 
-/** Engine defaults when `distanceCulling` is omitted. */
+/** Engine default projected-size threshold: objects larger than 2 CSS pixels stay visible. */
+export const DEFAULT_MIN_SCREEN_PIXELS = 2
+
+/** Engine default hysteresis band (fraction of the pixel threshold); 0 would flicker. */
+export const DEFAULT_HYSTERESIS_FRACTION = 0.2
+
+/**
+ * Engine defaults when `distanceCulling` is omitted.
+ *
+ * `minSizeDistanceRatio` is kept at its historical 0.02 purely for schema/type compatibility: the
+ * engine default path runs the {@link DEFAULT_MIN_SCREEN_PIXELS} pixel rule and only a world that
+ * states the ratio itself gets it converted to pixels (see {@link DistanceCullingSettings}).
+ */
 export const DEFAULT_DISTANCE_CULLING: DistanceCullingSettings = {
   maxDistance: 2000,
   minSizeDistanceRatio: 0.02,
 }
 
 /**
- * `undefined` → defaults (culling on). `false` → off. Object is merged over defaults.
+ * World settings after defaulting, clamping and size-rule precedence.
+ *
+ * `minScreenPixels` is either an absolute pixel threshold or `null`, in which case
+ * `legacyMinSizeDistanceRatio` has to be converted with the frame's viewport height and main-camera
+ * vertical FOV (the conversion is view dependent, the world settings are not).
+ */
+export interface ResolvedDistanceCullingSettings {
+  maxDistance: number
+  /** Freeze bodies and skip scripts for culled entities (`sleepCulled`). */
+  sleepCulled: boolean
+  /** Absolute pixel threshold, or `null` when it still has to be derived from the legacy ratio. */
+  minScreenPixels: number | null
+  /** Legacy ratio the world authored; `null` unless rule 2 above applies. */
+  legacyMinSizeDistanceRatio: number | null
+  /** Hysteresis band as a fraction of the pixel threshold (0–1); 0 disables it. */
+  hysteresisFraction: number
+}
+
+function hasOwn(source: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(source, key)
+}
+
+function clampFraction(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_HYSTERESIS_FRACTION
+  return Math.min(1, Math.max(0, value))
+}
+
+function clampPixels(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_MIN_SCREEN_PIXELS
+  return Math.max(0, value)
+}
+
+/**
+ * `undefined` → engine defaults (culling on). `false` → off.
+ *
+ * Pass `out` to fill a per-frame scratch object instead of allocating; the returned object is then
+ * the same instance on every call that resolves to a non-null result.
  */
 export function resolveDistanceCullingSettings(
   raw: false | DistanceCullingSettings | undefined,
-): DistanceCullingSettings | null {
+  out?: ResolvedDistanceCullingSettings,
+): ResolvedDistanceCullingSettings | null {
   if (raw === false) return null
-  if (raw == null) return { ...DEFAULT_DISTANCE_CULLING }
-  return { ...DEFAULT_DISTANCE_CULLING, ...raw }
+  const authored: DistanceCullingSettings | null = raw ?? null
+  const target: ResolvedDistanceCullingSettings = out ?? {
+    maxDistance: 0,
+    sleepCulled: false,
+    minScreenPixels: null,
+    legacyMinSizeDistanceRatio: null,
+    hysteresisFraction: 0,
+  }
+
+  const maxDistance = authored && Number.isFinite(authored.maxDistance)
+    ? Math.max(0, authored.maxDistance)
+    : DEFAULT_DISTANCE_CULLING.maxDistance
+  target.maxDistance = maxDistance
+  target.sleepCulled = authored?.sleepCulled === true
+  target.hysteresisFraction = clampFraction(
+    authored && Number.isFinite(authored.hysteresisFraction)
+      ? (authored.hysteresisFraction as number)
+      : DEFAULT_HYSTERESIS_FRACTION,
+  )
+
+  // Precedence: explicit pixels > authored legacy ratio > engine pixel default. "Authored" means the
+  // document states the field; `{ ...DEFAULT_DISTANCE_CULLING }` carries the ratio too, so worlds and
+  // UIs that write the ratio keep the legacy cut-off on purpose.
+  if (authored && hasOwn(authored, 'minScreenPixels') && authored.minScreenPixels != null) {
+    target.minScreenPixels = clampPixels(authored.minScreenPixels)
+    target.legacyMinSizeDistanceRatio = null
+  } else if (
+    authored &&
+    hasOwn(authored, 'minSizeDistanceRatio') &&
+    Number.isFinite(authored.minSizeDistanceRatio) &&
+    authored.minSizeDistanceRatio > 0
+  ) {
+    target.minScreenPixels = null
+    target.legacyMinSizeDistanceRatio = authored.minSizeDistanceRatio
+  } else {
+    target.minScreenPixels = DEFAULT_MIN_SCREEN_PIXELS
+    target.legacyMinSizeDistanceRatio = null
+  }
+  return target
 }
 
 /** Linear distance fog (`THREE.Fog`); color defaults to sky color when omitted. */
@@ -256,7 +373,8 @@ export interface WorldSettings {
   /** Optional custom sleep timer applied in PhysicsWorld when set. */
   sleeping?: WorldSleepingSettings
   /**
-   * Omitted = enabled with {@link DEFAULT_DISTANCE_CULLING}. `false` = disabled.
+   * Omitted = enabled with {@link DEFAULT_DISTANCE_CULLING} and the
+   * {@link DEFAULT_MIN_SCREEN_PIXELS} projected-size rule. `false` = disabled.
    * Legacy `radius` / `minSize` are migrated to `maxDistance` / `minSizeDistanceRatio`.
    */
   distanceCulling?: false | DistanceCullingSettings
