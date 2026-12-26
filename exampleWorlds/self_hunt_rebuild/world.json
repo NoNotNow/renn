@@ -19370,6 +19370,7 @@
       "id": "plaza-coupe",
       "name": "Plaza Coupe",
       "bodyType": "dynamic",
+      "vehicleSuspension": true,
       "shape": {
         "type": "box",
         "width": 1.9,
