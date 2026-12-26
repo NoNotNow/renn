@@ -83,6 +83,18 @@ for side in (-1,1):
             box('screen lattice', (x,yy,-187.93), (2.7,.11,.08), red)
         box('screen lattice', (x,4.4,-187.92), (.11,3.45,.08), red)
 
+# Supported upper storeys bridge every roof tier to the floor below.
+box('central roof support beam', (0,10.87,-198), (24,.45,18.5), red)
+box('middle storey wall', (0,12.85,-198), (16,2.2,12), ivory)
+box('upper storey wall', (0,15.65,-198), (9.5,2.2,7.0), ivory)
+for width, depth, y in ((16,12,12.85),(9.5,7,15.65)):
+    for side in (-1,1):
+        box('upper storey corner post', (side*(width/2-.2),y,-198+depth/2), (.4,2.25,.4), red)
+    box('upper storey lintel', (0,y+.95,-198+depth/2+.03), (width,.23,.25), gold)
+    box('cloud pattern frieze', (0,y,-198+depth/2+.09), (width-.8,1.35,.1), ivory, texture='chinese-cloud-pattern')
+for side in (-1,1):
+    box('wing wave frieze', (side*17,6.15,-189.14), (7.5,.75,.1), ivory, texture='japanese-seigaiha')
+
 # Stacked sweeping eaves with gold bands and upturned ends.
 def roof_tier(x,z,y,width,depth):
     box('deep roof eave', (x,y,z), (width,.5,depth), roof)
@@ -99,6 +111,14 @@ roof_tier(0,-198,14.0,21,17)
 roof_tier(0,-198,16.8,13,11)
 for x in (-17,17):
     roof_tier(x,-198,7.2,11.5,20)
+
+# A continuous rail and uprights anchor the tail ornaments to the roof.
+box('crest supporting base', (0,18.0,-198), (12.5,.4,1.2), red)
+box('crest supporting rail', (0,18.5,-198), (12.5,.35,.65), gold)
+for i in range(9):
+    a=(i-4)*.2
+    x=math.sin(a)*8
+    box('crest upright', (x,18.45,-198), (.24,1.0,.3), gold)
 
 # Nine gold-tipped tails fan out above the ridge.
 for i in range(9):
@@ -124,11 +144,12 @@ for side in (-1,1):
 
 def update(text):
     world=json.loads(text)
-    if any(e['id'].startswith(PREFIX) for e in world['entities']):
-        raise ValueError('Palace already exists')
-    if 'kitsune-nine-tails' not in world['assets']:
-        raise ValueError('Missing kitsune texture')
-    old=[f'kitsune_district_{i:04d}' for i in range(287,312)]
+    for texture in ('kitsune-nine-tails', 'chinese-cloud-pattern', 'japanese-seigaiha'):
+        if texture not in world['assets']:
+            raise ValueError(f'Missing texture: {texture}')
+    old=[e['id'] for e in world['entities'] if e['id'].startswith(PREFIX)]
+    if not old:
+        old=[f'kitsune_district_{i:04d}' for i in range(287,312)]
     ids={e['id'] for e in world['entities']}
     if not all(i in ids for i in old):
         raise ValueError('Original shrine is missing or changed')
