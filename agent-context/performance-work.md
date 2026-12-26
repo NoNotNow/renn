@@ -71,8 +71,9 @@ Nursery promotion + `GCMajor` → JIT discard cascades on Firefox. **Fixed in `r
 | [~] | Instancing | `instanceBatches.ts` module (batches, picking map, promotion); registry wiring follows |
 | [x] | Screen-space culling | `WorldSettings.distanceCulling`; projected-pixel rule with hysteresis, `minScreenPixels` default 2, optional `sleepCulled`. See [perf-render-baseline.md](perf-render-baseline.md) |
 | [~] | Shared geometry/material | `sharedAssets.ts` ref-counts by signature with clone-on-write; loader wiring in progress |
-| [~] | Multi-res LOD | `utils/lodSelection.ts` + `loader/lodGeometryCache.ts` (pixel bands 200/60/18/2, LRU, in-flight dedupe); registry wiring follows. See [feature-lod.md](feature-lod.md) |
-| [~] | Spatial index | `utils/spatialIndex.ts` (XZ grid with subdivision; 8.5x fewer items tested on a 5%-area query at 10k items); cull wiring follows |
+| [x] | Multi-res LOD | **Delegated upstream**: `MeshletDrawingPipeline` cluster LOD on WebGPU. The custom selection/geometry-cache modules were removed unwired rather than maintained twice |
+| [~] | WebGPU backend + meshlet pipeline | `renderBackend` / `meshletPipeline` world settings, WebGL stays default; not benchmarked yet. See [plan-webgpu-meshlet.md](plan-webgpu-meshlet.md) |
+| [–] | Custom spatial index | Dropped unwired: the CPU cull pass costs 20-33 ns/entity, and GPU-driven cluster culling replaces the need. Code remains in git history if a CPU-side query ever needs it |
 
 ---
 

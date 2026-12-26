@@ -1,5 +1,17 @@
 # Multi-Resolution LOD (Level of Detail)
 
+**Superseded (r188):** LOD is now delegated to Three.js. Set
+`world.renderBackend: 'webgpu'` and leave `meshletPipeline` on (the default) to get
+`MeshletDrawingPipeline` cluster LOD, GPU frustum/occlusion culling and dithered
+transitions. See [plan-webgpu-meshlet.md](plan-webgpu-meshlet.md).
+
+Renn's own LOD modules (`utils/lodSelection.ts`, `loader/lodGeometryCache.ts`) were
+built and tested but never wired; they were removed when the upstream pipeline landed,
+because maintaining a second LOD system is exactly the duplication this direction
+removes. They remain in git history for the WebGL fallback if a future benchmark shows
+the fallback needs LOD. The rest of this file is kept as the original design study.
+
+
 Separate project from the current performance backlog. The existing `meshSimplifier.ts` can generate reduced geometries, but full LOD requires swap-distance logic, `THREE.LOD` integration, and asset pipeline changes for multi-resolution storage.
 
 **Prerequisite:** Distance culling (max distance and/or minimum size/distance ratio from camera; optional physics/script sleep) is implemented as a simpler alternative. LOD is the next step for scenes where distant objects should still be visible but at lower detail.
