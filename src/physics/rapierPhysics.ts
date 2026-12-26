@@ -8,6 +8,7 @@ import { ensureMeshoptSimplifierReady } from '@/utils/meshSimplifier'
 import { eulerToRapierQuaternion } from '@/utils/rotationUtils'
 import { computeColliderVolume, createColliderDesc } from '@/physics/colliderDescBuilder'
 import type { CollisionImpact } from '@/scripts/scriptCtx'
+import { suspensionValue } from './vehicleSuspensionSettings'
 
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
 
@@ -40,6 +41,7 @@ export class PhysicsWorld {
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
   private readonly vehicles = new Map<string, {
     controller: RAPIER.DynamicRayCastVehicleController
+    entity: Entity
     control?: { throttle: number; steering: number; power: number }
   }>()
   private readonly colliderHandleToEntityId: Map<number, string> = new Map()
@@ -74,7 +76,10 @@ export class PhysicsWorld {
   }
 
   setGravity(gravity: [number, number, number]): void {
+    const current = this.world.gravity
+    if (current.x === gravity[0] && current.y === gravity[1] && current.z === gravity[2]) return
     this.world.gravity = { x: gravity[0], y: gravity[1], z: gravity[2] }
+    for (const [id, vehicle] of Array.from(this.vehicles)) this.configureVehicle(id, vehicle.entity)
   }
 
   addEntity(entity: Entity, mesh: THREE.Mesh, scriptDefs?: Record<string, ScriptDef>): void {
@@ -172,7 +177,8 @@ export class PhysicsWorld {
     const width = Math.max(0.01, (shape?.type === 'box' ? shape.width : 2) * Math.abs(scale[0]))
     const height = Math.max(0.01, (shape?.type === 'box' ? shape.height : 1) * Math.abs(scale[1]))
     const length = Math.max(0.01, (shape?.type === 'box' ? shape.depth : 4) * Math.abs(scale[2]))
-    const radius = Math.min(width * 0.18, length * 0.15)
+    const settings = entity.vehicleSuspensionSettings
+    const radius = Math.min(width * 0.18, length * 0.15) * suspensionValue(settings, 'scale')
     const controller = this.world.createVehicleController(body)
     controller.indexUpAxis = 1
     controller.setIndexForwardAxis = 2
@@ -184,15 +190,16 @@ export class PhysicsWorld {
           { x, y: -height / 2 + radius * 0.5, z },
           { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, radius * 0.85, radius,
         )
-        controller.setWheelSuspensionStiffness(i, gravity / (0.72 * radius))
-        controller.setWheelSuspensionCompression(i, 4.4)
-        controller.setWheelSuspensionRelaxation(i, 5.2)
-        controller.setWheelMaxSuspensionTravel(i, radius * 0.6)
+        controller.setWheelSuspensionStiffness(i, gravity / (0.72 * radius) * suspensionValue(settings, 'stiffness'))
+        controller.setWheelSuspensionCompression(i, suspensionValue(settings, 'compression'))
+        controller.setWheelSuspensionRelaxation(i, suspensionValue(settings, 'rebound'))
+        controller.setWheelMaxSuspensionTravel(i, radius * suspensionValue(settings, 'travel'))
         controller.setWheelMaxSuspensionForce(i, Math.max(1, body.mass()) * gravity * 2)
-        controller.setWheelFrictionSlip(i, 1.2)
+        controller.setWheelFrictionSlip(i, suspensionValue(settings, 'grip'))
       }
     }
-    this.vehicles.set(entityId, { controller })
+    this.vehicles.set(entityId, { controller, entity, control: previous?.control })
+    body.wakeUp()
   }
 
   setVehicleControl(entityId: string, control: { throttle: number; steering: number; power: number }): void {

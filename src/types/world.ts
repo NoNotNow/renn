@@ -413,6 +413,15 @@ export interface EntityScriptsLegacy {
   [key: string]: string | undefined
 }
 
+export interface VehicleSuspensionSettings {
+  scale?: number
+  stiffness?: number
+  compression?: number
+  rebound?: number
+  travel?: number
+  grip?: number
+}
+
 export interface Entity {
   id: string
   name?: string
@@ -448,6 +457,7 @@ export interface Entity {
   angularDamping?: number
   /** Use four ray-cast wheels and suspension on a dynamic body. */
   vehicleSuspension?: boolean
+  vehicleSuspensionSettings?: VehicleSuspensionSettings
   /** Script IDs from world.scripts. Each script declares its own event type. */
   scripts?: string[]
   locked?: boolean

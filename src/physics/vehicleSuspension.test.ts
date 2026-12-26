@@ -12,6 +12,25 @@ function addBox(world: PhysicsWorld, entity: Entity) {
 }
 
 describe('ray-cast vehicle suspension', () => {
+  it('updates suspension scale on a live vehicle', () => {
+    const world = new PhysicsWorld([0, -9.81, 0])
+    const car: Entity = {
+      id: 'car', bodyType: 'dynamic', vehicleSuspension: true, mass: 12,
+      shape: { type: 'box', width: 2, height: 1, depth: 4 }, position: [0, 0.6, 0],
+    }
+    try {
+      addBox(world, { id: 'ground', bodyType: 'static', shape: { type: 'box', width: 40, height: 1, depth: 80 }, position: [0, -0.5, 0] })
+      addBox(world, car)
+      for (let i = 0; i < 120; i++) world.step(1 / 60)
+      const initialHeight = world.getBody('car')!.translation().y
+      world.configureVehicle('car', { ...car, vehicleSuspensionSettings: { scale: 2 } })
+      for (let i = 0; i < 120; i++) world.step(1 / 60)
+      expect(world.getBody('car')!.translation().y).toBeGreaterThan(initialHeight + 0.15)
+    } finally {
+      world.dispose()
+    }
+  })
+
   it('drives car2 models through the runtime and respects an explicit opt-out', async () => {
     const world: RennWorld = {
       version: '1.0',

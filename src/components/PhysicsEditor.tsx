@@ -2,6 +2,7 @@ import type { Entity } from '@/types/world'
 import SelectInput from './form/SelectInput'
 import NumberInput from './form/NumberInput'
 import { useEditorUndo } from '@/contexts/useEditorUndo'
+import { SUSPENSION_FIELDS, SUSPENSION_KEYS, type SuspensionSetting } from '@/physics/vehicleSuspensionSettings'
 
 export interface PhysicsEditorProps {
   entityId: string
@@ -13,6 +14,9 @@ export interface PhysicsEditorProps {
   angularDamping: number | null
   vehicleSuspension: boolean | null
   onVehicleSuspensionChange: (enabled: boolean) => void
+  suspensionValues: Record<SuspensionSetting, number | null>
+  onSuspensionSettingChange: (key: SuspensionSetting, value: number) => void
+  onResetSuspensionSettings: () => void
   onBodyTypeChange: (bodyType: Entity['bodyType']) => void
   onMassChange: (mass: number) => void
   onRestitutionChange: (restitution: number) => void
@@ -32,6 +36,9 @@ export default function PhysicsEditor({
   angularDamping,
   vehicleSuspension,
   onVehicleSuspensionChange,
+  suspensionValues,
+  onSuspensionSettingChange,
+  onResetSuspensionSettings,
   onBodyTypeChange,
   onMassChange,
   onRestitutionChange,
@@ -75,6 +82,38 @@ export default function PhysicsEditor({
             onChange={(value) => onVehicleSuspensionChange(value === 'on')}
             disabled={disabled}
           />
+          {vehicleSuspension === true && (
+            <div style={{ paddingLeft: 8 }}>
+              <strong>Suspension tuning</strong>
+              {SUSPENSION_KEYS.map((key) => {
+                const field = SUSPENSION_FIELDS[key]
+                return (
+                  <NumberInput
+                    key={key}
+                    id={`${entityId}-suspension-${key}`}
+                    label={field.label}
+                    labelTitle={field.description}
+                    value={suspensionValues[key]}
+                    onChange={(value) => onSuspensionSettingChange(key, value)}
+                    onBeforeCommit={pushUndo}
+                    onScrubStart={() => undo?.notifyScrubStart()}
+                    onScrubEnd={(hadScrub) => undo?.notifyScrubEnd(hadScrub)}
+                    min={field.min}
+                    max={field.max}
+                    step={field.step}
+                    defaultValue={field.defaultValue}
+                    disabled={disabled}
+                    entityId={entityId}
+                    propertyName={field.label}
+                  />
+                )
+              })}
+              <button type="button" disabled={disabled} onClick={() => {
+                pushUndo()
+                onResetSuspensionSettings()
+              }}>Reset suspension defaults</button>
+            </div>
+          )}
           <NumberInput onBeforeCommit={pushUndo}
             id={`${entityId}-mass`}
             label="Mass"

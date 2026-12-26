@@ -44,7 +44,7 @@ export interface SceneEditPort {
   updatePhysics(
     id: string,
     patch: Partial<
-      Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension'>
+      Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension' | 'vehicleSuspensionSettings'>
     >,
   ): void
   updateShape(id: string, newEntity: Entity): boolean

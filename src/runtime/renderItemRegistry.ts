@@ -712,7 +712,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * Apply incremental physics property changes to an entity's body/collider directly.
    * Only the properties present in the patch are updated; others are left unchanged.
    */
-  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension'>>): void {
+  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'vehicleSuspension' | 'vehicleSuspensionSettings'>>): void {
     if (!this.physicsWorld) return
     const item = this.items.get(id)
     if (!item) return
@@ -727,12 +727,13 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       const entity = item.entity
       pw.setMass(id, patch.mass, entity.shape, entity.scale)
     }
-    if (patch.bodyType !== undefined) {
+    if (patch.bodyType !== undefined && previous.bodyType !== item.entity.bodyType) {
       const entity = item.entity
       pw.setBodyType(id, patch.bodyType, entity.linearDamping, entity.angularDamping)
       pw.syncBodyToCache(id)
     }
-    if (previous.vehicleSuspension !== item.entity.vehicleSuspension || previous.bodyType !== item.entity.bodyType) {
+    if (previous.vehicleSuspension !== item.entity.vehicleSuspension || previous.bodyType !== item.entity.bodyType ||
+      JSON.stringify(previous.vehicleSuspensionSettings) !== JSON.stringify(item.entity.vehicleSuspensionSettings)) {
       pw.configureVehicle(id, item.entity)
     }
   }

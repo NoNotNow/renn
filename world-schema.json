@@ -600,6 +600,18 @@
         "linearDamping": { "type": "number" },
         "angularDamping": { "type": "number" },
         "vehicleSuspension": { "type": "boolean" },
+        "vehicleSuspensionSettings": {
+          "type": "object",
+          "properties": {
+            "scale": { "type": "number", "minimum": 0.25, "maximum": 4 },
+            "stiffness": { "type": "number", "minimum": 0.1, "maximum": 5 },
+            "compression": { "type": "number", "minimum": 0, "maximum": 20 },
+            "rebound": { "type": "number", "minimum": 0, "maximum": 20 },
+            "travel": { "type": "number", "minimum": 0.1, "maximum": 2 },
+            "grip": { "type": "number", "minimum": 0.1, "maximum": 5 }
+          },
+          "additionalProperties": false
+        },
         "scripts": { "$ref": "#/$defs/EntityScripts" },
         "locked": { "type": "boolean" },
         "transformers": {

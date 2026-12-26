@@ -41,6 +41,7 @@ import PropertyPanelHeader from './propertyPanel/PropertyPanelHeader'
 import MaterialSection from './propertyPanel/MaterialSection'
 import ModelTransformSection from './propertyPanel/ModelTransformSection'
 import AvatarSection from './propertyPanel/AvatarSection'
+import { SUSPENSION_KEYS, suspensionValue, type SuspensionSetting } from '@/physics/vehicleSuspensionSettings'
 
 export interface PropertyPanelProps {
   world: RennWorld
@@ -202,6 +203,9 @@ export default function PropertyPanel({
   const mergedAngularDamping = mergeNumber(entities, (e) => e.angularDamping, 0.3)
   const suspension = entities.every((e) => !!e.vehicleSuspension === !!primaryEntity?.vehicleSuspension)
     ? !!primaryEntity?.vehicleSuspension : null
+  const suspensionValues = Object.fromEntries(SUSPENSION_KEYS.map((key) => [
+    key, mergeNumber(entities, (e) => suspensionValue(e.vehicleSuspensionSettings, key), 0),
+  ])) as Record<SuspensionSetting, number | null>
 
   const shapeLayout = allTrimeshOrAllPrimitiveModelLayout(entities)
   const showShapeMaterialWarning = shapeLayout === 'mixed'
@@ -436,6 +440,7 @@ export default function PropertyPanel({
               linearDamping: mergedLinearDamping ?? 0.3,
               angularDamping: mergedAngularDamping ?? 0.3,
               vehicleSuspension: suspension,
+              vehicleSuspensionSettings: primaryEntity?.vehicleSuspensionSettings ?? {},
             }}
           >
             <PhysicsEditor
@@ -447,6 +452,11 @@ export default function PropertyPanel({
               linearDamping={mergedLinearDamping}
               angularDamping={mergedAngularDamping}
               vehicleSuspension={suspension}
+              suspensionValues={suspensionValues}
+              onSuspensionSettingChange={(key, value) => updateEach((entity) => ({
+                vehicleSuspensionSettings: { ...entity.vehicleSuspensionSettings, [key]: value },
+              }))}
+              onResetSuspensionSettings={() => updateEach(() => ({ vehicleSuspensionSettings: {} }))}
               onVehicleSuspensionChange={(vehicleSuspension) =>
                 onEntityPhysicsChange ? onEntityPhysicsChange(ids, { vehicleSuspension }) : updateAll({ vehicleSuspension })
               }
