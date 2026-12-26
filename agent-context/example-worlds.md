@@ -237,6 +237,9 @@ Follow the outer roads in `self_hunt_rebuild` to Obsidian Foundry (beyond Boreal
 Beyond Nocturne Launch Basin, a graded winding road climbs a mountain based on
 Chiapas elevation data to a fictional Classic Maya-inspired stone complex.
 The summit includes stepped temples, vaulted rooms, roof combs and a ballcourt.
+The courtyard has carved monument studies, seated sculptures, ceramic censers
+and interpretive plaques. Painted stucco panels and weathered limestone
+materials decorate the terraces.
 Terrain attribution and architectural references are in
 [`meso-mountain-credits.txt`](../public/exampleWorlds/self_hunt_rebuild/assets/meso-mountain-credits.txt).
 Regenerate with `node scripts/generate-maya-mountain.mjs` and check the exported

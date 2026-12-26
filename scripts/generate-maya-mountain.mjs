@@ -142,21 +142,80 @@ function grain(base,kind){
   return c
 }
 const stoneMap=texture(grain('#c0b49a','rock'))
+// Periodic, multiscale limestone with pores, mineral flecks and weathering.
+// The same height field supplies a tangent-space normal map for glTF.
+function limestoneMaps(){
+  const n=512,canvas=createCanvas(n,n),ctx=canvas.getContext('2d')
+  const image=ctx.createImageData(n,n),normalCanvas=createCanvas(n,n)
+  const nc=normalCanvas.getContext('2d'),norm=nc.createImageData(n,n),height=new Float32Array(n*n)
+  function periodic(x,y,f){
+    const u=x*f/n,v=y*f/n,i=Math.floor(u),j=Math.floor(v)
+    const a=smooth(0,1,u-i),b=smooth(0,1,v-j)
+    const h=(dx,dy)=>hash((i+dx)%f,(j+dy)%f)
+    return T.MathUtils.lerp(T.MathUtils.lerp(h(0,0),h(1,0),a),
+      T.MathUtils.lerp(h(0,1),h(1,1),a),b)
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const broad=periodic(x,y,4),mottle=periodic(x,y,16),fine=periodic(x,y,64)
+    const speck=hash(x+230,y+74),pore=Math.max(0,(speck-.965)/.035)
+    const lichen=smooth(.66,.88,broad)*smooth(.40,.75,mottle)
+    const vein=Math.sin(y/n*Math.PI*16+3*broad+1.5*mottle)*.5
+    const value=(broad-.5)*24+(mottle-.5)*17+(fine-.5)*12+(speck-.5)*9+vein*4-pore*30
+    const k=(y*n+x)*4
+    image.data.set([207+value-lichen*23,195+value-lichen*14,170+value-lichen*21,255],k)
+    height[y*n+x]=fine*.20+mottle*.16+speck*.05+vein*.04-pore*.25
+  }
+  const H=(x,y)=>height[((y+n)%n)*n+(x+n)%n]
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const v=V((H(x-1,y)-H(x+1,y))*2,(H(x,y-1)-H(x,y+1))*2,1).normalize()
+    norm.data.set([(v.x*.5+.5)*255,(v.y*.5+.5)*255,(v.z*.5+.5)*255,255],(y*n+x)*4)
+  }
+  ctx.putImageData(image,0,0);nc.putImageData(norm,0,0)
+  const normal=new T.CanvasTexture(normalCanvas)
+  normal.wrapS=normal.wrapT=T.RepeatWrapping
+  return {map:texture(canvas),normalMap:normal,normalScale:new T.Vector2(.65,.65)}
+}
+const masonry=limestoneMaps()
 const groundMap=texture(grain('#dedcc9','soil'),90)
 const roadMap=texture(grain('#ad9b7c','rock'))
 roadMap.repeat.set(2,1200)
 const pattern=await loadImage(root+'/assets/cultures/mesoamerican-stone-pattern.png')
 const pc=createCanvas(768,768);pc.getContext('2d').drawImage(pattern,0,0,768,768)
+function labelMap(title,lines){
+  const c=createCanvas(768,384),g=c.getContext('2d')
+  g.fillStyle='#302b23';g.fillRect(0,0,768,384)
+  g.strokeStyle='#bba47c';g.lineWidth=5;g.strokeRect(17,17,734,350)
+  g.fillStyle='#f0d7a7';g.font='bold 43px Georgia';g.fillText(title,42,82)
+  g.fillStyle='#e3d3b6';g.font='27px Georgia'
+  lines.forEach((line,i)=>g.fillText(line,42,145+i*43))
+  return texture(c)
+}
 const mats={
   terrain:new T.MeshStandardMaterial({map:groundMap,vertexColors:true,roughness:1}),
   road:new T.MeshStandardMaterial({map:roadMap,vertexColors:true,roughness:.98}),
-  limestone:new T.MeshStandardMaterial({map:stoneMap,color:0xe9d9ba,roughness:.93}),
-  light:new T.MeshStandardMaterial({map:stoneMap,color:0xffe6c1,roughness:.88}),
-  shade:new T.MeshStandardMaterial({map:stoneMap,color:0xb5ab96,roughness:.95}),
-  red:new T.MeshStandardMaterial({map:stoneMap,color:0xb87b55,roughness:.95}),
-  pavingA:new T.MeshStandardMaterial({map:stoneMap,color:0xe8d8ba,roughness:.97}),
-  pavingB:new T.MeshStandardMaterial({map:stoneMap,color:0xe0d0b4,roughness:.98}),
-  pavingC:new T.MeshStandardMaterial({map:stoneMap,color:0xeadcbe,roughness:.96}),
+  limestone:new T.MeshStandardMaterial({...masonry,color:0xe9d9ba,roughness:.93}),
+  light:new T.MeshStandardMaterial({...masonry,color:0xffe6c1,roughness:.88}),
+  shade:new T.MeshStandardMaterial({...masonry,color:0xb5ab96,roughness:.95}),
+  red:new T.MeshStandardMaterial({...masonry,color:0xc57955,roughness:.92}),
+  pavingA:new T.MeshStandardMaterial({...masonry,color:0xe8d8ba,roughness:.97}),
+  pavingB:new T.MeshStandardMaterial({...masonry,color:0xe0d0b4,roughness:.98}),
+  pavingC:new T.MeshStandardMaterial({...masonry,color:0xeadcbe,roughness:.96}),
+  ceramic:new T.MeshStandardMaterial({...masonry,color:0xb75f40,roughness:.86}),
+  pigment:new T.MeshStandardMaterial({...masonry,color:0x983f2c,roughness:.92}),
+  jade:new T.MeshStandardMaterial({color:0x39765d,roughness:.43,metalness:.05}),
+  darkStone:new T.MeshStandardMaterial({...masonry,color:0x514b42,roughness:.84}),
+  labelStela:new T.MeshStandardMaterial({map:labelMap('Stone monuments',[
+    'Maya stelae could commemorate rulers',
+    'and important events. These carved',
+    'figures are original interpretations.']),roughness:.85}),
+  labelVessel:new T.MeshStandardMaterial({map:labelMap('Ceramic censers',[
+    'Incense burners held burning resin',
+    'in Maya ceremonial settings.',
+    'These vessels are interpretive designs.']),roughness:.85}),
+  labelCourt:new T.MeshStandardMaterial({map:labelMap('The ballcourt',[
+    'Ballcourts were important spaces',
+    'in many Mesoamerican cities.',
+    'This court is a fictional example.']),roughness:.85}),
   pattern:new T.MeshStandardMaterial({map:texture(pc),roughness:.88}),
   foliage:new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1}),
   bark:new T.MeshStandardMaterial({color:0x68513a,roughness:1}),
@@ -221,6 +280,10 @@ function roadScene(){
   const scene=new T.Scene()
   scene.add(new T.Mesh(gridGeometry(p,uv,col,idx),mats.road));return scene
 }
+const stelaPositions=[-28,28].flatMap(x=>[-33,-15,3].map(z=>[x,z]))
+const vesselPositions=[-18,18].flatMap(x=>[-46,-35].map(z=>[x,z]))
+const seatedPositions=[[-13,6],[13,6]]
+const labelPositions=[[-13,-28,'labelStela'],[13,-28,'labelVessel'],[-23,-53,'labelCourt']]
 function complexScene(){
   const parts=new Map()
   function add(key,g,x,y,z){
@@ -228,10 +291,36 @@ function complexScene(){
     if(g.index)g=g.toNonIndexed()
     for(const a of Object.keys(g.attributes))if(!['position','normal','uv'].includes(a))g.deleteAttribute(a)
     if(!g.getAttribute('uv'))g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count*2),2))
+    // World-space projection keeps stone grain at a consistent scale on each course.
+    if(key!=='pattern'&&!key.startsWith('label')){
+      const p=g.getAttribute('position'),n=g.getAttribute('normal'),uv=g.getAttribute('uv')
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+        const nx=Math.abs(n.getX(i)),ny=Math.abs(n.getY(i)),nz=Math.abs(n.getZ(i))
+        if(ny>=nx&&ny>=nz)uv.setXY(i,x/3.6,z/3.6)
+        else if(nx>=nz)uv.setXY(i,z/3.6,y/3.6)
+        else uv.setXY(i,x/3.6,y/3.6)
+      }
+    }
     if(!parts.has(key))parts.set(key,[])
     parts.get(key).push(g)
   }
   function box(x,y,z,w,h,d,key='limestone'){add(key,new T.BoxGeometry(w,h,d),x,y,z)}
+  function oval(x,y,z,rx,ry,rz,key){
+    const g=new T.SphereGeometry(1,14,10)
+    g.scale(rx,ry,rz);add(key,g,x,y,z)
+  }
+  function rod(a,b,r,key){
+    const start=V(...a),end=V(...b),delta=end.clone().sub(start)
+    const g=new T.CylinderGeometry(r*.88,r,delta.length(),9)
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,delta.normalize()))
+    const p=start.add(end).multiplyScalar(.5);add(key,g,p.x,p.y,p.z)
+  }
+  function ring(x,y,z,r,t,key,front=false){
+    const g=new T.TorusGeometry(r,t,7,24)
+    if(!front)g.rotateX(Math.PI/2)
+    add(key,g,x,y,z)
+  }
   function stoneKey(){const t=rand();return t<.16?'shade':t<.39?'light':'limestone'}
   // A low limestone terrace, with individually laid paving.
   box(0,.01,0,176,.38,176,'shade')
@@ -246,7 +335,7 @@ function complexScene(){
     }
   }
   // Retaining courses and projecting moldings around a stepped platform.
-  function platform(x,z,w,d,levels,levelHeight,shrink){
+  function platform(x,z,w,d,levels,levelHeight,shrink,decorated=false){
     for(let k=0;k<levels;k++){
       const W=w-k*shrink*2,D=d-k*shrink*2,y=.30+k*levelHeight
       box(x,y+levelHeight/2,z,W,levelHeight,D,'limestone')
@@ -263,6 +352,28 @@ function complexScene(){
           for(let v=-D/2;v<D/2-.1;){
             const bw=Math.min(1.3+rand()*1.1,D/2-v)
             box(x+s*(W/2+.025),cy,z+v+bw/2,.10,ch-.045,bw-.045,stoneKey());v+=bw
+          }
+        }
+      }
+      if(decorated&&[0,2,5,6].includes(k)){
+        // Framed remnants of painted stucco along the front of the terraces.
+        const face=z-D/2-.16,cy=y+levelHeight*.51
+        for(const s of [-1,1]){
+          const available=W/2-7.5,n=Math.max(1,Math.floor(available/4.5))
+          for(let j=0;j<n;j++){
+            if((j+2*k+(s>0?1:0))%4===0)continue
+            const xx=x+s*(7.1+available*(j+.5)/n),pw=Math.min(3.4,available/n-.45)
+            if(pw<.8)continue
+            box(xx,cy,face,pw,levelHeight*.48,.18,'red')
+            box(xx,cy-levelHeight*.24,face-.04,pw+.20,.14,.24,'light')
+            box(xx,cy+levelHeight*.24,face-.04,pw+.20,.14,.24,'light')
+            for(const e of [-1,1])box(xx+e*pw/2,cy,face-.04,.13,levelHeight*.48,.24,'light')
+            if((j+k)%2===0)fret(xx,cy,face-.17,pw*.88,levelHeight*.32)
+            else for(const offset of [-.25,0,.25]){
+              const diamond=new T.BoxGeometry(.37,.37,.13)
+              diamond.rotateZ(Math.PI/4)
+              add('light',diamond,xx+offset*pw,cy,face-.19)
+            }
           }
         }
       }
@@ -296,6 +407,21 @@ function complexScene(){
       box(x,y+h-.45,zz,door,.9,wall,'light')
     }
     box(x,y+.10,z,w,.20,d,'shade')
+    // Narrow surviving bands of red stucco below the cornice.
+    for(const s of [-1,1]){
+      box(x,y+h-.42,z+s*(d/2+.035),w,.22,.11,'red')
+      box(x+s*(w/2+.035),y+h-.42,z,.11,.22,d,'red')
+      box(x+s*(w/2+.06),y+.40,z,.14,.18,d,'light')
+      // Recessed side panels and their projecting frames.
+      for(const zz of [z-d*.26,z+d*.26]){
+        const xx=x+s*(w/2+.07)
+        box(xx,y+h*.54,zz,.12,h*.43,d*.30,'pattern')
+        for(const sy of [-1,1])
+          box(xx+s*.04,y+h*.54+sy*h*.215,zz,.19,.15,d*.32,'light')
+        for(const sz of [-1,1])
+          box(xx+s*.04,y+h*.54,zz+sz*d*.15,.19,h*.43,.14,'light')
+      }
+    }
     // Corbel courses narrow the span towards the vault crown.
     for(let k=0;k<5;k++){
       const yy=y+h+k*.36,depth=d+.25-k*(d-.7)/5
@@ -351,7 +477,7 @@ function complexScene(){
       box(x+s*(width/2+.38),base+h/2,zStart+(i+.5)*step,.72,h,Math.abs(step)+.04,'shade')
     }
   }
-  const mainTop=platform(0,47,70,70,7,3.1,3)
+  const mainTop=platform(0,47,70,70,7,3.1,3,true)
   stairs(0,-3,30,.30,mainTop,11,48)
   sanctuary(0,47,mainTop,19,10.5,5.4,6.1)
   for(const x of [-57,57]){
@@ -366,8 +492,117 @@ function complexScene(){
     box(x+Math.sign(x)*.8,2.2,-61,2.4,.8,37,'limestone')
   }
   box(0,.35,-61,13,.10,38,'light')
+  // Freestanding carved monuments. Figures are original relief studies,
+  // with textile bands and ear ornaments, without invented inscriptions.
+  function stela(x,z,variant){
+    box(x,.49,z,3.8,.38,1.9,'shade')
+    box(x,.75,z,3.35,.20,1.58,'light')
+    const outline=new T.Shape()
+    outline.moveTo(-1.36,0);outline.lineTo(1.36,0);outline.lineTo(1.36,4.30)
+    outline.quadraticCurveTo(1.34,4.92,0,5.08)
+    outline.quadraticCurveTo(-1.34,4.92,-1.36,4.30);outline.closePath()
+    const slab=new T.ExtrudeGeometry(outline,{depth:.65,bevelEnabled:true,
+      bevelThickness:.07,bevelSize:.06,bevelSegments:2,steps:1,curveSegments:12})
+    add('limestone',slab,x,.85,z-.30)
+    const face=z-.40
+    for(const s of [-1,1]){
+      box(x+s*1.17,3.02,face,.12,3.95,.14,'light')
+      box(x+s*1.04,3.02,face-.015,.035,3.95,.12,'pigment')
+    }
+    box(x,1.22,face-.02,2.18,.20,.18,'red')
+    // Garment, belt, legs and feet.
+    oval(x,2.75,face-.10,.54,.72,.24,'red')
+    box(x,2.34,face-.26,.92,.17,.22,'light')
+    for(let i=-2;i<=2;i++)box(x+i*.17,2.02,face-.18,.12,.52,.13,i%2?'light':'red')
+    for(const s of [-1,1]){
+      rod([x+s*.24,1.92,face-.14],[x+s*.30,1.48,face-.19],.13,'limestone')
+      oval(x+s*.30,1.42,face-.25,.20,.10,.26,'light')
+      const hy=variant%3===1&&s===1?2.36:2.94
+      rod([x+s*.43,3.13,face-.13],[x+s*.66,2.72,face-.22],.15,'limestone')
+      rod([x+s*.66,2.72,face-.22],[x+s*.20,hy,face-.40],.13,'limestone')
+      oval(x+s*.18,hy,face-.43,.15,.13,.12,'light')
+    }
+    oval(x,3.59,face-.20,.35,.45,.25,'limestone')
+    oval(x,3.54,face-.43,.085,.19,.14,'limestone')
+    oval(x,3.39,face-.40,.16,.048,.075,'shade')
+    for(const s of [-1,1]){
+      oval(x+s*.15,3.68,face-.41,.10,.028,.045,'shade')
+      oval(x+s*.15,3.75,face-.40,.13,.048,.060,'light')
+      oval(x+s*.22,3.53,face-.38,.11,.08,.07,'limestone')
+      oval(x+s*.36,3.54,face-.23,.11,.16,.11,'limestone')
+      ring(x+s*.43,3.43,face-.25,.12,.044,'jade',true)
+    }
+    box(x,3.19,face-.29,.59,.12,.16,'red')
+    for(let i=-2;i<=2;i++)oval(x+i*.11,3.16,face-.38,.06,.085,.05,'jade')
+    box(x,3.99,face-.24,.86,.20,.27,'red')
+    const feathers=variant%2?3:2
+    for(let i=-feathers;i<=feathers;i++){
+      const a=i*.19,g=new T.SphereGeometry(1,10,8)
+      g.scale(.11,.52-Math.abs(i)*.045,.13);g.rotateZ(-a)
+      add(i%2?'light':'red',g,x+i*.16,4.38-Math.abs(i)*.055,face-.18)
+      rod([x+i*.16,4.17,face-.29],[x+i*.22,4.64-Math.abs(i)*.055,face-.28],.022,'light')
+    }
+    for(let i=-3;i<=3;i++)oval(x+i*.13,3.10-Math.cos(i*.38)*.13,face-.36,.065,.075,.065,'jade')
+    // Narrow incised bands continue around the reverse of each monument.
+    for(let i=0;i<5;i++){
+      const yy=1.48+i*.79
+      box(x,yy,z+.39,2.1,.07,.09,'shade')
+      for(const s of [-1,1])box(x+s*.91,yy+.28,z+.39,.08,.48,.09,'light')
+    }
+  }
+  stelaPositions.forEach(([x,z],i)=>stela(x,z,i))
+  // Ceramic incense vessels on low display plinths.
+  for(const [x,z] of vesselPositions){
+    box(x,.48,z,1.95,.32,1.95,'shade')
+    box(x,.71,z,2.10,.18,2.10,'light')
+    const profile=[[.31,0],[.37,.07],[.32,.17],[.48,.29],[.57,.53],
+      [.56,.69],[.45,.78],[.51,.83],[.51,.92],[.42,.92],[.40,.82],[.43,.68],[.40,.42],[.25,.25],[0,.25]]
+    const g=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),32)
+    add('ceramic',g,x,.81,z)
+    for(const [r,y] of [[.35,.12],[.54,.50],[.51,.88]])ring(x,.81+y,z,r,.032,'light')
+    for(const s of [-1,1]){
+      ring(x+s*.57,1.35,z,.18,.065,'red',true)
+      oval(x+s*.51,1.30,z-.09,.10,.13,.10,'light')
+    }
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI*2/16
+      oval(x+Math.sin(a)*.56,1.48,z+Math.cos(a)*.56,.055,.095,.055,'pigment')
+    }
+  }
+  // Seated stone figures beside the main stair.
+  for(const [x,z] of seatedPositions){
+    box(x,.52,z,3.0,.44,2.55,'shade')
+    box(x,.83,z,2.78,.22,2.32,'light')
+    box(x,1.30,z+.30,1.72,.80,1.35,'limestone')
+    oval(x,2.20,z+.08,.65,.85,.39,'limestone')
+    oval(x,3.14,z-.05,.43,.54,.39,'limestone')
+    oval(x,3.12,z-.42,.11,.18,.16,'light')
+    for(const s of [-1,1]){
+      oval(x+s*.18,3.24,z-.38,.11,.046,.048,'darkStone')
+      ring(x+s*.48,3.05,z-.15,.19,.064,'light',true)
+      rod([x+s*.48,2.54,z],[x+s*.70,2.02,z-.30],.18,'limestone')
+      rod([x+s*.70,2.02,z-.30],[x+s*.42,1.87,z-.75],.16,'limestone')
+      oval(x+s*.39,1.87,z-.79,.18,.13,.16,'light')
+      oval(x+s*.40,1.56,z-.46,.36,.33,.51,'limestone')
+      oval(x+s*.40,1.06,z-.74,.25,.16,.41,'light')
+    }
+    box(x,2.57,z-.26,.83,.14,.21,'red')
+    box(x,3.57,z-.04,1.01,.22,.82,'red')
+    for(let i=-2;i<=2;i++){
+      const g=new T.SphereGeometry(1,12,8)
+      g.scale(.13,.41-Math.abs(i)*.04,.17);g.rotateZ(-i*.19)
+      add(i%2?'light':'limestone',g,x+i*.20,3.87-Math.abs(i)*.035,z)
+    }
+  }
+  for(const [x,z,key] of labelPositions){
+    box(x,.49,z,2.05,.38,1.12,'shade')
+    box(x,1.05,z,.63,.88,.62,'limestone')
+    box(x,1.57,z,2.15,1.02,.30,'shade')
+    box(x,1.57,z-.17,1.96,.89,.06,key)
+  }
   const scene=new T.Scene()
-  for(const [key,gs] of parts)scene.add(new T.Mesh(mergeGeometries(gs,false),mats[key]))
+  for(const [key,gs] of parts)
+    scene.add(new T.Mesh(mergeVertices(mergeGeometries(gs,false)),mats[key]))
   return scene
 }
 function forestTile(x0,z0,x1,z1){
@@ -476,6 +711,16 @@ function room(id,x,z,y,w,d,h){
 room('main-room',0,47,.30+7*3.1,19,10.5,5.4)
 for(const x of [-57,57])room('side-room-'+x,x,-7,.30+4*1.7,13,7.5,4)
 for(const x of [-9,9])collider('ballcourt-'+x,x,1,-61,5,1.5,38)
+for(const [i,[x,z]] of stelaPositions.entries()){
+  collider('stela-base-'+i,x,.60,z,3.8,.60,1.9)
+  collider('stela-'+i,x,3.25,z,2.72,4.9,.75)
+}
+for(const [i,[x,z]] of vesselPositions.entries())
+  collider('vessel-'+i,x,1.26,z,2.1,1.58,2.1)
+for(const [i,[x,z]] of seatedPositions.entries())
+  collider('seated-figure-'+i,x,2.35,z,2.9,3.5,2.5)
+for(const [i,[x,z]] of labelPositions.entries())
+  collider('label-'+i,x,1.1,z,2.15,1.8,1.12)
 const assetMarker='  "assets": {'
 if(!text.includes(assetMarker))throw new Error('Missing assets')
 const lines=Object.entries(assets).map(([id,a])=>'    "'+id+'": '+JSON.stringify(a)+',').join('\n')
