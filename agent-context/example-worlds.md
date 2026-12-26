@@ -217,3 +217,5 @@ If `giraffe-world.zip` is missing, the giraffe suite is skipped. See [`e2e/fixtu
 [`self_hunt_rebuild`](../public/exampleWorlds/self_hunt_rebuild/) contains four villages connected by boulevards and a central beacon plaza. Koi Harbor uses Japanese wave and koi imagery, Saffron Court uses mosaic tiles and domed architecture, Wolfwood uses timber and Nordic patterns, and Prism Reach uses alien crystal imagery and spires. Open it through **File → Example Worlds → self_hunt_rebuild**.
 
 **Kitsune Sanctuary** extends `self_hunt_rebuild` north of the crossroads. Follow the vermilion torii along the gold-edged avenue to the nine-tail shrine. The district includes twelve lacquer-roofed houses, lanterns and heraldic panels. Regenerate its entities on a world without the district using `python3 scripts/generate-kitsune-district.py`.
+
+The Kitsune district is reached across the central arched bridge over the river. Two smaller bridges lead to forest paths and the cedar groves flanking the village. The surrounding ridges and terrain can be regenerated with `python3 scripts/generate-kitsune-terrain.py` on a world without the terrain entities.
