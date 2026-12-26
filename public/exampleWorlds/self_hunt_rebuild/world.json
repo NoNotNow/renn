@@ -1,7 +1,11 @@
 {
   "version": "1.0",
   "world": {
-    "distanceCulling": false,
+    "distanceCulling": {
+      "maxDistance": 1200,
+      "minScreenPixels": 2,
+      "hysteresisFraction": 0.2
+    },
     "gravity": [
       0,
       -100,

@@ -14,7 +14,7 @@
  */
 
 import { describe, it, expect } from 'vitest'
-import { DEFAULT_DISTANCE_CULLING } from '@/types/world'
+import { DEFAULT_DISTANCE_CULLING, DEFAULT_MIN_SCREEN_PIXELS } from '@/types/world'
 import {
   RENDER_BENCH_ENTITY_COUNTS,
   buildRenderBenchWorld,
@@ -124,7 +124,7 @@ async function measureWorld(
 function markdownTable(measurements: readonly WorldMeasurement[]): string {
   const view = DEFAULT_RENDER_BENCH_VIEW
   const lines = [
-    `view ${view.viewportHeightPx}p, ${view.fovDegrees} deg vertical FOV, culling=default (maxDistance ${DEFAULT_DISTANCE_CULLING.maxDistance}, minSizeDistanceRatio ${DEFAULT_DISTANCE_CULLING.minSizeDistanceRatio}), camera ${BENCH_CAMERA_SPEED_MPS} m/s`,
+    `view ${view.viewportHeightPx}p, ${view.fovDegrees} deg vertical FOV, culling=default (maxDistance ${DEFAULT_DISTANCE_CULLING.maxDistance}, minScreenPixels ${DEFAULT_MIN_SCREEN_PIXELS}), camera ${BENCH_CAMERA_SPEED_MPS} m/s`,
     '',
     '| entities | visible meshes | draw calls (naive) | draw calls (batched) | triangles | cull ms/frame | culled >4px | culled >2px | moving >4px (max) | moving >2px (max) |',
     '|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',

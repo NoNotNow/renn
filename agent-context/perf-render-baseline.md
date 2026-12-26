@@ -123,6 +123,15 @@ that are still ~21 px tall by construction — that is the defect, not an edge c
 1. **Batched draw calls per world** must fall below the naive count without raising triangles,
    and the `(geometry, material)` grouping floor (4–5 today) must stop being the story: an
    instancing pass should make instanced draw calls independent of entity count.
+1b. **Size-rule precedence**: `minScreenPixels` (pixels) > an authored `minSizeDistanceRatio`
+   (converted per frame with `minPixelsForLegacyRatio`) > the engine default of 2 px with 0.2
+   hysteresis. `DEFAULT_DISTANCE_CULLING.minSizeDistanceRatio` is compatibility-only and no
+   longer describes engine behaviour.
+   **After wiring** (same harness): culled-but-above-4px is 0 in all three fixtures, stationary
+   and moving, and `cull ns/entity` stays at 20–33 (baseline 21.8–48.1). `visible meshes` rises
+   to 100% because every fixture object is above 2 px inside the 2000 m cap — the remaining wins
+   must come from frustum coverage, instancing and LOD, which is why claims 1 and 5 matter more
+   than they did against the old baseline.
 2. **Culled-but->4px count** must approach 0 at the reference view (baseline 9024 of 9125
    culled in forest 10000, 475 of 475 in dynamic 1500). This is the primary visual-quality
    claim; any new culling rule that keeps more objects visible raises `visible meshes` and

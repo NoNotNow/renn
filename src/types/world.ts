@@ -161,17 +161,17 @@ export const RECOMMENDED_SLEEPING_SETTINGS: WorldSleepingSettings = {
  *    the ratio keep the cut-off they were tuned for.
  * 3. Neither → {@link DEFAULT_MIN_SCREEN_PIXELS}.
  *
- * `minSizeDistanceRatio` stays required for schema and type compatibility, but the engine default
- * ({@link DEFAULT_DISTANCE_CULLING}) is ignored by the default path: an omitted culling block runs
- * the pixel rule, not the historical 0.02 ratio.
+ * `minSizeDistanceRatio` is optional and deprecated: only worlds that already state it keep the
+ * legacy cut-off, and {@link DEFAULT_DISTANCE_CULLING} deliberately does not state it, so anything
+ * built from the defaults runs the pixel rule rather than the historical 0.02 ratio.
  */
 export interface DistanceCullingSettings {
   maxDistance: number
   /**
-   * Legacy `worldSize / distance` ratio. Honoured only when the world states it and omits
-   * `minScreenPixels`; see the precedence list above.
+   * Deprecated legacy `worldSize / distance` ratio. Honoured only when the world states it and omits
+   * `minScreenPixels`; see the precedence list above. New worlds should not write it.
    */
-  minSizeDistanceRatio: number
+  minSizeDistanceRatio?: number
   /** When true, freeze Rapier bodies and skip scripts for culled entities. */
   sleepCulled?: boolean
   /**
@@ -197,13 +197,12 @@ export const DEFAULT_HYSTERESIS_FRACTION = 0.2
 /**
  * Engine defaults when `distanceCulling` is omitted.
  *
- * `minSizeDistanceRatio` is kept at its historical 0.02 purely for schema/type compatibility: the
- * engine default path runs the {@link DEFAULT_MIN_SCREEN_PIXELS} pixel rule and only a world that
- * states the ratio itself gets it converted to pixels (see {@link DistanceCullingSettings}).
+ * States no `minSizeDistanceRatio` on purpose: spreading these defaults must not opt a world into the
+ * deprecated ratio, so the {@link DEFAULT_MIN_SCREEN_PIXELS} pixel rule applies (see
+ * {@link DistanceCullingSettings}).
  */
 export const DEFAULT_DISTANCE_CULLING: DistanceCullingSettings = {
   maxDistance: 2000,
-  minSizeDistanceRatio: 0.02,
 }
 
 /**
@@ -271,8 +270,8 @@ export function resolveDistanceCullingSettings(
   )
 
   // Precedence: explicit pixels > authored legacy ratio > engine pixel default. "Authored" means the
-  // document states the field; `{ ...DEFAULT_DISTANCE_CULLING }` carries the ratio too, so worlds and
-  // UIs that write the ratio keep the legacy cut-off on purpose.
+  // document states the field, so a world that still carries `minSizeDistanceRatio` keeps the legacy
+  // cut-off it was tuned for, while the defaults (which omit it) resolve to the pixel rule.
   if (authored && hasOwn(authored, 'minScreenPixels') && authored.minScreenPixels != null) {
     target.minScreenPixels = clampPixels(authored.minScreenPixels)
     target.legacyMinSizeDistanceRatio = null
@@ -280,10 +279,10 @@ export function resolveDistanceCullingSettings(
     authored &&
     hasOwn(authored, 'minSizeDistanceRatio') &&
     Number.isFinite(authored.minSizeDistanceRatio) &&
-    authored.minSizeDistanceRatio > 0
+    (authored.minSizeDistanceRatio as number) > 0
   ) {
     target.minScreenPixels = null
-    target.legacyMinSizeDistanceRatio = authored.minSizeDistanceRatio
+    target.legacyMinSizeDistanceRatio = authored.minSizeDistanceRatio as number
   } else {
     target.minScreenPixels = DEFAULT_MIN_SCREEN_PIXELS
     target.legacyMinSizeDistanceRatio = null

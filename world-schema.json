@@ -80,7 +80,7 @@
     },
     "DistanceCullingSettings": {
       "type": "object",
-      "required": ["maxDistance", "minSizeDistanceRatio"],
+      "required": ["maxDistance"],
       "properties": {
         "maxDistance": {
           "type": "number",

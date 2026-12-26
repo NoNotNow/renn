@@ -23,12 +23,12 @@ describe('resolveDistanceCullingSettings', () => {
     expect(resolveDistanceCullingSettings(false)).toBeNull()
   })
 
-  it('keeps the balanced defaults for the DEFAULT_DISTANCE_CULLING constant shape', () => {
-    // `{ ...DEFAULT_DISTANCE_CULLING }` states the legacy ratio, so it is honoured as authored.
+  it('spreading DEFAULT_DISTANCE_CULLING does not opt into the legacy ratio', () => {
+    // The defaults deliberately omit `minSizeDistanceRatio`, so the pixel rule is resolved.
     const resolved = resolveDistanceCullingSettings({ ...DEFAULT_DISTANCE_CULLING })!
     expect(resolved.maxDistance).toBe(2000)
-    expect(resolved.minScreenPixels).toBeNull()
-    expect(resolved.legacyMinSizeDistanceRatio).toBeCloseTo(0.02)
+    expect(resolved.minScreenPixels).toBe(DEFAULT_MIN_SCREEN_PIXELS)
+    expect(resolved.legacyMinSizeDistanceRatio).toBeNull()
   })
 
   it('resolves explicit settings and keeps sleepCulled', () => {

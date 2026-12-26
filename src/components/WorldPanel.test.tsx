@@ -3,7 +3,13 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import WorldPanel from './WorldPanel'
 import { EditorUndoProvider, type EditorUndoApi } from '@/contexts/EditorUndoContext'
 import { CopyProvider } from '@/contexts/CopyContext'
-import type { RennWorld } from '@/types/world'
+import type { DistanceCullingSettings, RennWorld } from '@/types/world'
+import {
+  DEFAULT_DISTANCE_CULLING,
+  DEFAULT_HYSTERESIS_FRACTION,
+  DEFAULT_MIN_SCREEN_PIXELS,
+  resolveDistanceCullingSettings,
+} from '@/types/world'
 
 vi.mock('@/utils/uiLogger', () => ({
   uiLogger: {
@@ -111,6 +117,84 @@ describe('WorldPanel composition', () => {
     expect(undo.pushBeforeEdit).toHaveBeenCalledTimes(1)
     const next = onWorldChange.mock.calls[0][0] as RennWorld
     expect(next.world.distanceCulling).toBe(false)
+  })
+
+  it('offers the pixel size controls and no legacy ratio input', () => {
+    renderPanel(makeWorld(), vi.fn())
+    expect(screen.getByLabelText('Min screen size (px)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Flicker hysteresis')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Min size/distance ratio')).toBeNull()
+    const pixels = document.getElementById('culling-min-screen-pixels') as HTMLInputElement
+    expect(pixels.value).toBe(String(DEFAULT_MIN_SCREEN_PIXELS))
+    const hysteresis = document.getElementById('culling-hysteresis-fraction') as HTMLInputElement
+    expect(hysteresis.value).toBe(String(DEFAULT_HYSTERESIS_FRACTION))
+  })
+
+  it('enabling culling writes the pixel rule, not an authored ratio cut-off', () => {
+    const world = makeWorld()
+    world.world.distanceCulling = false
+    const onWorldChange = vi.fn()
+    const undo = makeUndo()
+    renderPanel(world, onWorldChange, undo)
+    const checkbox = document.getElementById('culling-enabled') as HTMLInputElement
+    expect(checkbox.checked).toBe(false)
+    fireEvent.click(checkbox)
+    expect(undo.pushBeforeEdit).toHaveBeenCalledTimes(1)
+
+    const next = onWorldChange.mock.calls[0][0] as RennWorld
+    const culling = next.world.distanceCulling as DistanceCullingSettings
+    expect(culling).toMatchObject({
+      maxDistance: DEFAULT_DISTANCE_CULLING.maxDistance,
+      minScreenPixels: DEFAULT_MIN_SCREEN_PIXELS,
+      hysteresisFraction: DEFAULT_HYSTERESIS_FRACTION,
+    })
+    expect(culling.sleepCulled).toBeUndefined()
+
+    // The resolver must run the pixel rule: a stated ratio would otherwise be honoured as an
+    // authored legacy cut-off (~20 px at 1080p), which is the popping this setting removed.
+    const resolved = resolveDistanceCullingSettings(culling)!
+    expect(resolved.minScreenPixels).toBe(DEFAULT_MIN_SCREEN_PIXELS)
+    expect(resolved.legacyMinSizeDistanceRatio).toBeNull()
+  })
+
+  it('keeps an authored legacy ratio in place while the pixel input takes over', () => {
+    const world = makeWorld()
+    world.world.distanceCulling = { maxDistance: 900, minSizeDistanceRatio: 0.02 }
+    const onWorldChange = vi.fn()
+    renderPanel(world, onWorldChange, makeUndo())
+    const input = document.getElementById('culling-min-screen-pixels') as HTMLInputElement
+    expect(input.value).toBe(String(DEFAULT_MIN_SCREEN_PIXELS))
+
+    fireEvent.change(input, { target: { value: '4' } })
+
+    const next = onWorldChange.mock.calls.at(-1)![0] as RennWorld
+    const culling = next.world.distanceCulling as DistanceCullingSettings
+    expect(culling.maxDistance).toBe(900)
+    expect(culling.minScreenPixels).toBe(4)
+    // Not silently deleted: the world's own value survives, it just stops deciding the cut-off.
+    expect(culling.minSizeDistanceRatio).toBe(0.02)
+    expect(resolveDistanceCullingSettings(culling)!.minScreenPixels).toBe(4)
+    expect(resolveDistanceCullingSettings(culling)!.legacyMinSizeDistanceRatio).toBeNull()
+  })
+
+  it('changing flicker hysteresis makes the displayed pixel threshold effective', () => {
+    const world = makeWorld()
+    world.world.distanceCulling = { maxDistance: 900, minSizeDistanceRatio: 0.02 }
+    const onWorldChange = vi.fn()
+    renderPanel(world, onWorldChange, makeUndo())
+    const hysteresis = document.getElementById('culling-hysteresis-fraction') as HTMLInputElement
+
+    fireEvent.change(hysteresis, { target: { value: '0.5' } })
+
+    const next = onWorldChange.mock.calls.at(-1)![0] as RennWorld
+    const culling = next.world.distanceCulling as DistanceCullingSettings
+    expect(culling).toMatchObject({
+      maxDistance: 900,
+      minScreenPixels: DEFAULT_MIN_SCREEN_PIXELS,
+      hysteresisFraction: 0.5,
+      minSizeDistanceRatio: 0.02,
+    })
+    expect(resolveDistanceCullingSettings(culling)!.hysteresisFraction).toBe(0.5)
   })
 
   it('toggling fog on writes default fog settings', () => {

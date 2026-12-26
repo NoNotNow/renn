@@ -2,7 +2,7 @@
 
 Ordered by typical impact. **Legend:** `[ ]` not started · `[~]` in progress · `[x]` done
 
-**Status (2026-04-29):** JS alloc reuse (§2, §6, §7) **benchmark-validated** ([§10](#10-automated-performance-benchmarks); `npm run test:perf` with `RUN_PERF_BENCHMARKS=1`). **Tier 1 GPU**, **Tier 2** hot-path alloc, **Tier 3** React (`LivePosesPoll` subtree, `FrameStatsOverlay` ~10 Hz, `GameHud` memo) **in code**. **Touching cache**, velocity/sleep in `CachedTransform`, distance culling, timestep sync **done**. **Next:** optional idle material prefetch if rAF-aligned decodes return; instancing/LOD when Frame Stats justify it.
+**Status (2026-04-29):** JS alloc reuse (§2, §6, §7) **benchmark-validated** ([§10](#10-automated-performance-benchmarks); `npm run test:perf` with `RUN_PERF_BENCHMARKS=1`). **Tier 1 GPU**, **Tier 2** hot-path alloc, **Tier 3** React (`LivePosesPoll` subtree, `FrameStatsOverlay` ~10 Hz, `GameHud` memo) **in code**. **Touching cache**, velocity/sleep in `CachedTransform`, distance culling, timestep sync **done**. **Rendering rework:** screen-space culling wired (projected-pixel rule, hysteresis, main + rear-view cameras, `RenderStats` counters in Frame Stats); shared-asset, instancing, LOD and spatial-index modules landed and are being wired — measure with [perf-render-baseline.md](perf-render-baseline.md), not by eye.
 
 **Smoothing note:** [`physics-render-smoothing-work.md`](physics-render-smoothing-work.md) — prefer visual interpolation before raising physics FPS.
 
@@ -68,9 +68,11 @@ Nursery promotion + `GCMajor` → JIT discard cascades on Firefox. **Fixed in `r
 | [ ] | Mesh simplify / triangle audit | `countVisualModelTriangles`, meshoptimizer path |
 | [x] | Shadows 1024², selective `castShadow` | AABB half-extent &lt; 0.3 skips cast |
 | [x] | **`renderPixelRatio`** low/medium/high | `resolvedPixelRatio`, reactive in `SceneView` |
-| [~] | Instancing | Revisit when Frame Stats show draw-call pressure |
-| [x] | Distance culling | `WorldSettings.distanceCulling`; optional `sleepCulled` |
-| [ ] | Multi-res LOD | [feature-lod.md](feature-lod.md) — separate from culling |
+| [~] | Instancing | `instanceBatches.ts` module (batches, picking map, promotion); registry wiring follows |
+| [x] | Screen-space culling | `WorldSettings.distanceCulling`; projected-pixel rule with hysteresis, `minScreenPixels` default 2, optional `sleepCulled`. See [perf-render-baseline.md](perf-render-baseline.md) |
+| [~] | Shared geometry/material | `sharedAssets.ts` ref-counts by signature with clone-on-write; loader wiring in progress |
+| [~] | Multi-res LOD | `utils/lodSelection.ts` + `loader/lodGeometryCache.ts` (pixel bands 200/60/18/2, LRU, in-flight dedupe); registry wiring follows. See [feature-lod.md](feature-lod.md) |
+| [~] | Spatial index | `utils/spatialIndex.ts` (XZ grid with subdivision; 8.5x fewer items tested on a 5%-area query at 10k items); cull wiring follows |
 
 ---
 
@@ -157,7 +159,7 @@ Benchmarks prove **near-zero heap growth** and linear scaling, but **steady-stat
 | React Builder | `LivePosesPoll` isolation done |
 | Mid-rAF texture decode | §9 open |
 
-**Defer:** instancing until draw calls justify; LOD per feature-lod; deep Rapier WASM deopt (library code — reduce call count instead).
+**Defer:** deep Rapier WASM deopt (library code — reduce call count instead). Rendering draw-call work is tracked in [perf-render-baseline.md](perf-render-baseline.md).
 
 ---
 
@@ -165,5 +167,6 @@ Benchmarks prove **near-zero heap growth** and linear scaling, but **steady-stat
 
 - Loop: `sceneFrameLoop.ts`, `frameTiming.ts`, `SceneView.tsx`, `FrameStatsOverlay.tsx`
 - Semi-fixed timestep: `advanceSemiFixedAccumulator`, `world.world.simulation`, `timeScale`
-- Culling: `renderItemRegistry.ts`, `distanceCullingMath.ts`, `rapierPhysics.ts`
+- Culling: `screenSpaceCulling.ts`, `renderItemRegistry.ts`, `renderItemRegistryDistanceCulling.ts`, `rapierPhysics.ts`
+- Render baselines: [perf-render-baseline.md](perf-render-baseline.md)
 - Physics cache: `rapierPhysics.ts` (`step()`, `CachedTransform`, `contactForceByPair`)
