@@ -142617,7 +142617,7 @@
       "colliderEnabled": false,
       "position": [
         -421,
-        3.61,
+        6.61,
         -257
       ],
       "rotation": [
@@ -142633,9 +142633,9 @@
       },
       "model": "alien-vine-emissary",
       "modelScale": [
-        7,
-        7,
-        7
+        13,
+        13,
+        13
       ]
     },
     {
@@ -142645,7 +142645,7 @@
       "visible": false,
       "position": [
         -421,
-        2.35,
+        4.2700000000000005,
         -257
       ],
       "rotation": [
@@ -142655,9 +142655,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 2.94,
-        "height": 4.48,
-        "depth": 2.24
+        "width": 3.6400000000000006,
+        "height": 8.32,
+        "depth": 2.6
       }
     }
   ],
