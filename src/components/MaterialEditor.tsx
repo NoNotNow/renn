@@ -301,9 +301,23 @@ export default function MaterialEditor({
           
           {showAdvanced && (
             <div style={{ marginTop: 8, paddingLeft: 8, borderLeft: `2px solid ${theme.border.default}` }}>
+              <button
+                type="button"
+                disabled={disabled}
+                title="Stretch one copy across each face and reset UV offset and rotation."
+                onClick={() => {
+                  pushUndo()
+                  update((m) => ({
+                    ...m, mapRepeat: [1, 1, 0], mapOffset: [0, 0, 0], mapRotation: 0,
+                    mapWrapS: 'clampToEdge', mapWrapT: 'clampToEdge',
+                  }))
+                }}
+              >
+                Fit image to surface
+              </button>
               <Vec3Field
                 label="UV Repeat"
-                labelTitle="How many times the texture repeats along U and V on the surface. The third value is reserved for advanced mapping."
+                labelTitle="Copies along U and V. Set both to 1 for one image across the surface. The third value is unused."
                 value={mapRepeat}
                 mixed={mix?.mixedVec.mapRepeat}
                 onComponentChange={vecComponentUpdate('mapRepeat', [1, 1, 0])}
@@ -311,7 +325,7 @@ export default function MaterialEditor({
                   uiLogger.change('PropertyPanel', 'Change texture repeat', { entityId, oldValue: mapRepeat, newValue: v })
                   update((m) => ({ ...m, mapRepeat: v }))
                 }}
-                min={0.1}
+                min={0.0001}
                 step={0.1}
                 axisLabels={['U', 'V', '']}
                 idPrefix={`${entityId}-mapRepeat`}

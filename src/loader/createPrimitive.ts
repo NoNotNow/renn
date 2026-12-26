@@ -47,46 +47,32 @@ export async function materialFromRef(
   // Load texture or video map
   if (material?.map && assetResolver) {
     const textureLoader = new THREE.TextureLoader()
-    const texture = assetResolver.isVideoAsset(material.map)
+    const sourceTexture = assetResolver.isVideoAsset(material.map)
       ? await assetResolver.loadVideoTexture(material.map)
       : await assetResolver.loadTexture(material.map, textureLoader)
 
-    if (texture) {
+    if (sourceTexture) {
+      // The resolver caches image data. Each material needs its own UV transform
+      // and sampler settings even when several surfaces share that image.
+      const texture = sourceTexture.clone()
       mat.map = texture
       mat.needsUpdate = true
 
       // Apply advanced texture properties
-      if (material.mapRepeat) {
-        const [x, y] = material.mapRepeat
-        texture.repeat.set(x, y)
-      }
+      const [repeatU, repeatV] = material.mapRepeat ?? [1, 1, 0]
+      texture.repeat.set(repeatU, repeatV)
 
-      if (material.mapWrapS) {
-        const wrapMap: Record<string, THREE.Wrapping> = {
-          repeat: THREE.RepeatWrapping,
-          clampToEdge: THREE.ClampToEdgeWrapping,
-          mirroredRepeat: THREE.MirroredRepeatWrapping,
-        }
-        texture.wrapS = wrapMap[material.mapWrapS] ?? THREE.RepeatWrapping
+      const wrapMap: Record<string, THREE.Wrapping> = {
+        repeat: THREE.RepeatWrapping,
+        clampToEdge: THREE.ClampToEdgeWrapping,
+        mirroredRepeat: THREE.MirroredRepeatWrapping,
       }
+      texture.wrapS = wrapMap[material.mapWrapS ?? 'repeat']
+      texture.wrapT = wrapMap[material.mapWrapT ?? 'repeat']
 
-      if (material.mapWrapT) {
-        const wrapMap: Record<string, THREE.Wrapping> = {
-          repeat: THREE.RepeatWrapping,
-          clampToEdge: THREE.ClampToEdgeWrapping,
-          mirroredRepeat: THREE.MirroredRepeatWrapping,
-        }
-        texture.wrapT = wrapMap[material.mapWrapT] ?? THREE.RepeatWrapping
-      }
-
-      if (material.mapOffset) {
-        const [x, y] = material.mapOffset
-        texture.offset.set(x, y)
-      }
-
-      if (material.mapRotation !== undefined) {
-        texture.rotation = material.mapRotation
-      }
+      texture.offset.set(material.mapOffset?.[0] ?? 0, material.mapOffset?.[1] ?? 0)
+      texture.rotation = material.mapRotation ?? 0
+      texture.needsUpdate = true
     }
   }
 
