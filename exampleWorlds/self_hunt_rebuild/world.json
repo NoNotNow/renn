@@ -72,6 +72,25 @@
     "showFrameStats": false
   },
   "assets": {
+    "maya-mountain-terrain": {"type":"model","path":"assets/meso-terrain.glb"},
+    "maya-mountain-road": {"type":"model","path":"assets/meso-road.glb"},
+    "maya-mountain-complex": {"type":"model","path":"assets/meso-complex.glb"},
+    "maya-mountain-forest-0-0": {"type":"model","path":"assets/meso-forest-0-0.glb"},
+    "maya-mountain-forest-1-0": {"type":"model","path":"assets/meso-forest-1-0.glb"},
+    "maya-mountain-forest-2-0": {"type":"model","path":"assets/meso-forest-2-0.glb"},
+    "maya-mountain-forest-3-0": {"type":"model","path":"assets/meso-forest-3-0.glb"},
+    "maya-mountain-forest-0-1": {"type":"model","path":"assets/meso-forest-0-1.glb"},
+    "maya-mountain-forest-1-1": {"type":"model","path":"assets/meso-forest-1-1.glb"},
+    "maya-mountain-forest-2-1": {"type":"model","path":"assets/meso-forest-2-1.glb"},
+    "maya-mountain-forest-3-1": {"type":"model","path":"assets/meso-forest-3-1.glb"},
+    "maya-mountain-forest-0-2": {"type":"model","path":"assets/meso-forest-0-2.glb"},
+    "maya-mountain-forest-1-2": {"type":"model","path":"assets/meso-forest-1-2.glb"},
+    "maya-mountain-forest-2-2": {"type":"model","path":"assets/meso-forest-2-2.glb"},
+    "maya-mountain-forest-3-2": {"type":"model","path":"assets/meso-forest-3-2.glb"},
+    "maya-mountain-forest-0-3": {"type":"model","path":"assets/meso-forest-0-3.glb"},
+    "maya-mountain-forest-1-3": {"type":"model","path":"assets/meso-forest-1-3.glb"},
+    "maya-mountain-forest-2-3": {"type":"model","path":"assets/meso-forest-2-3.glb"},
+    "maya-mountain-forest-3-3": {"type":"model","path":"assets/meso-forest-3-3.glb"},
     "polynesia-marae": {"type":"model","path":"assets/polynesia-marae.glb"},
     "polynesia-dwelling": {"type":"model","path":"assets/polynesia-dwelling.glb"},
     "polynesia-meeting": {"type":"model","path":"assets/polynesia-meeting.glb"},
@@ -188452,6 +188471,1292 @@
         0.07411400128213805,
         0.335818603189884,
         -0.01256830331871378
+      ]
+    },
+    {
+      "id": "maya-mountain-terrain",
+      "name": "Chiapas mountain • terrain",
+      "bodyType": "static",
+      "position": [
+        45,
+        286.5826721191406,
+        1750
+      ],
+      "shape": {
+        "type": "trimesh",
+        "model": "maya-mountain-terrain"
+      },
+      "modelScale": [
+        2005.6351318359375,
+        2005.6351318359375,
+        2005.6351318359375
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-road",
+      "name": "Mountain access road",
+      "bodyType": "static",
+      "position": [
+        116.80172729492188,
+        275.7150061056018,
+        1556.0718994140625
+      ],
+      "shape": {
+        "type": "trimesh",
+        "model": "maya-mountain-road"
+      },
+      "modelScale": [
+        2124.31787109375,
+        2124.31787109375,
+        2124.31787109375
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-complex",
+      "name": "Maya summit complex",
+      "bodyType": "static",
+      "position": [
+        45,
+        568.8349996224046,
+        1750
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-complex",
+      "colliderEnabled": false,
+      "modelScale": [
+        176,
+        176,
+        176
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-0-0",
+      "name": "Mountain forest • forest-0-0",
+      "bodyType": "static",
+      "position": [
+        -592.8922576904297,
+        71.86049544811249,
+        1107.063247680664
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-0-0",
+      "colliderEnabled": false,
+      "modelScale": [
+        298.9883117675781,
+        298.9883117675781,
+        298.9883117675781
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-1-0",
+      "name": "Mountain forest • forest-1-0",
+      "bodyType": "static",
+      "position": [
+        -204.0493664741516,
+        219.21868032217026,
+        1028.2324981689453
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-1-0",
+      "colliderEnabled": false,
+      "modelScale": [
+        518.4198217391968,
+        518.4198217391968,
+        518.4198217391968
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-2-0",
+      "name": "Mountain forest • forest-2-0",
+      "bodyType": "static",
+      "position": [
+        297.75248551368713,
+        219.9818652868271,
+        1023.3914794921875
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-2-0",
+      "colliderEnabled": false,
+      "modelScale": [
+        517.823947429657,
+        517.823947429657,
+        517.823947429657
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-3-0",
+      "name": "Mountain forest • forest-3-0",
+      "bodyType": "static",
+      "position": [
+        683.2145080566406,
+        58.23005360364914,
+        1111.9992980957031
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-3-0",
+      "colliderEnabled": false,
+      "modelScale": [
+        287.31036376953125,
+        287.31036376953125,
+        287.31036376953125
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-0-1",
+      "name": "Mountain forest • forest-0-1",
+      "bodyType": "static",
+      "position": [
+        -663.0319213867188,
+        187.1087298989296,
+        1500.8263154029846
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-0-1",
+      "colliderEnabled": false,
+      "modelScale": [
+        515.2237977981567,
+        515.2237977981567,
+        515.2237977981567
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-1-1",
+      "name": "Mountain forest • forest-1-1",
+      "bodyType": "static",
+      "position": [
+        -204.42253398895264,
+        383.1826629638672,
+        1498.9097180366516
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-1-1",
+      "colliderEnabled": false,
+      "modelScale": [
+        517.9250736236572,
+        517.9250736236572,
+        517.9250736236572
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-2-1",
+      "name": "Mountain forest • forest-2-1",
+      "bodyType": "static",
+      "position": [
+        296.9098677635193,
+        364.2960433959961,
+        1500.071282863617
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-2-1",
+      "colliderEnabled": false,
+      "modelScale": [
+        519.9501829147339,
+        519.9501829147339,
+        519.9501829147339
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-3-1",
+      "name": "Mountain forest • forest-3-1",
+      "bodyType": "static",
+      "position": [
+        774.3849487304688,
+        134.86519175767899,
+        1500.0728874206543
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-3-1",
+      "colliderEnabled": false,
+      "modelScale": [
+        518.1976547241211,
+        518.1976547241211,
+        518.1976547241211
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-0-2",
+      "name": "Mountain forest • forest-0-2",
+      "bodyType": "static",
+      "position": [
+        -661.8874053955078,
+        174.7324174642563,
+        2002.6600196361542
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-0-2",
+      "colliderEnabled": false,
+      "modelScale": [
+        517.8976120948792,
+        517.8976120948792,
+        517.8976120948792
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-1-2",
+      "name": "Mountain forest • forest-1-2",
+      "bodyType": "static",
+      "position": [
+        -203.4601674079895,
+        322.81099700927734,
+        2000.287359237671
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-1-2",
+      "colliderEnabled": false,
+      "modelScale": [
+        519.5423727035522,
+        519.5423727035522,
+        519.5423727035522
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-2-2",
+      "name": "Mountain forest • forest-2-2",
+      "bodyType": "static",
+      "position": [
+        298.9523208141327,
+        307.5268135070801,
+        2001.6094744205475
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-2-2",
+      "colliderEnabled": false,
+      "modelScale": [
+        518.917769908905,
+        518.917769908905,
+        518.917769908905
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-3-2",
+      "name": "Mountain forest • forest-3-2",
+      "bodyType": "static",
+      "position": [
+        773.6287384033203,
+        137.75931051373482,
+        2001.56667470932
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-3-2",
+      "colliderEnabled": false,
+      "modelScale": [
+        516.6137819290161,
+        516.6137819290161,
+        516.6137819290161
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-0-3",
+      "name": "Mountain forest • forest-0-3",
+      "bodyType": "static",
+      "position": [
+        -586.0920715332031,
+        46.22631239891052,
+        2393.5565185546875
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-0-3",
+      "colliderEnabled": false,
+      "modelScale": [
+        296.8092041015625,
+        296.8092041015625,
+        296.8092041015625
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-1-3",
+      "name": "Mountain forest • forest-1-3",
+      "bodyType": "static",
+      "position": [
+        -202.5387134552002,
+        135.33833396434784,
+        2457.8404998779297
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-1-3",
+      "colliderEnabled": false,
+      "modelScale": [
+        515.4115867614746,
+        515.4115867614746,
+        515.4115867614746
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-2-3",
+      "name": "Mountain forest • forest-2-3",
+      "bodyType": "static",
+      "position": [
+        296.7998638153076,
+        127.2464128434658,
+        2454.6802673339844
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-2-3",
+      "colliderEnabled": false,
+      "modelScale": [
+        517.436710357666,
+        517.436710357666,
+        517.436710357666
+      ]
+    },
+    {
+      "id": "maya-mountain-forest-3-3",
+      "name": "Mountain forest • forest-3-3",
+      "bodyType": "static",
+      "position": [
+        657.4499053955078,
+        38.58759918808937,
+        2378.9746856689453
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "model": "maya-mountain-forest-3-3",
+      "colliderEnabled": false,
+      "modelScale": [
+        271.9580993652344,
+        271.9580993652344,
+        271.9580993652344
+      ],
+      "modelRotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-terrace",
+      "name": "Summit • terrace collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 176,
+        "height": 0.36,
+        "depth": 176
+      },
+      "position": [
+        45,
+        551.02,
+        1750
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-tier-0",
+      "name": "Summit • main-tier-0 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 70,
+        "height": 3.1,
+        "depth": 70
+      },
+      "position": [
+        45,
+        552.75,
+        1797
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-tier-1",
+      "name": "Summit • main-tier-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 64,
+        "height": 3.1,
+        "depth": 64
+      },
+      "position": [
+        45,
+        555.85,
+        1797
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-tier-2",
+      "name": "Summit • main-tier-2 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 58,
+        "height": 3.1,
+        "depth": 58
+      },
+      "position": [
+        45,
+        558.9499999999999,
+        1797
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-tier-3",
+      "name": "Summit • main-tier-3 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 52,
+        "height": 3.1,
+        "depth": 52
+      },
+      "position": [
+        45,
+        562.05,
+        1797
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-tier-4",
+      "name": "Summit • main-tier-4 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 46,
+        "height": 3.1,
+        "depth": 46
+      },
+      "position": [
+        45,
+        565.15,
+        1797
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-tier-5",
+      "name": "Summit • main-tier-5 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 40,
+        "height": 3.1,
+        "depth": 40
+      },
+      "position": [
+        45,
+        568.25,
+        1797
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-tier-6",
+      "name": "Summit • main-tier-6 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 34,
+        "height": 3.1,
+        "depth": 34
+      },
+      "position": [
+        45,
+        571.35,
+        1797
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side--57-tier-0",
+      "name": "Summit • side--57-tier-0 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 31,
+        "height": 1.7,
+        "depth": 34
+      },
+      "position": [
+        -12,
+        552.05,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side--57-tier-1",
+      "name": "Summit • side--57-tier-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 27.4,
+        "height": 1.7,
+        "depth": 30.4
+      },
+      "position": [
+        -12,
+        553.75,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side--57-tier-2",
+      "name": "Summit • side--57-tier-2 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 23.8,
+        "height": 1.7,
+        "depth": 26.8
+      },
+      "position": [
+        -12,
+        555.4499999999999,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side--57-tier-3",
+      "name": "Summit • side--57-tier-3 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 20.2,
+        "height": 1.7,
+        "depth": 23.2
+      },
+      "position": [
+        -12,
+        557.15,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-57-tier-0",
+      "name": "Summit • side-57-tier-0 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 31,
+        "height": 1.7,
+        "depth": 34
+      },
+      "position": [
+        102,
+        552.05,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-57-tier-1",
+      "name": "Summit • side-57-tier-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 27.4,
+        "height": 1.7,
+        "depth": 30.4
+      },
+      "position": [
+        102,
+        553.75,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-57-tier-2",
+      "name": "Summit • side-57-tier-2 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 23.8,
+        "height": 1.7,
+        "depth": 26.8
+      },
+      "position": [
+        102,
+        555.4499999999999,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-57-tier-3",
+      "name": "Summit • side-57-tier-3 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 20.2,
+        "height": 1.7,
+        "depth": 23.2
+      },
+      "position": [
+        102,
+        557.15,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-stair",
+      "name": "Summit • main-stair collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 11,
+        "height": 0.24,
+        "depth": 39.495442775084825
+      },
+      "position": [
+        45,
+        561.9497352676218,
+        1763.5659316573517
+      ],
+      "rotation": [
+        -0.5816824629807483,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-stair--57",
+      "name": "Summit • side-stair--57 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 6.2,
+        "height": 0.24,
+        "depth": 17.385051049680584
+      },
+      "position": [
+        -12,
+        554.489560289785,
+        1725.0469368768413
+      ],
+      "rotation": [
+        -0.4018706474404565,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-stair-57",
+      "name": "Summit • side-stair-57 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 6.2,
+        "height": 0.24,
+        "depth": 17.385051049680584
+      },
+      "position": [
+        102,
+        554.489560289785,
+        1725.0469368768413
+      ],
+      "rotation": [
+        -0.4018706474404565,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-room-back",
+      "name": "Summit • main-room-back collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 19,
+        "height": 5.4,
+        "depth": 1
+      },
+      "position": [
+        45,
+        575.6,
+        1801.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-room-side--1",
+      "name": "Summit • main-room-side--1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 1,
+        "height": 5.4,
+        "depth": 10.5
+      },
+      "position": [
+        36,
+        575.6,
+        1797
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-room-front--1",
+      "name": "Summit • main-room-front--1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 7.220000000000001,
+        "height": 5.4,
+        "depth": 1
+      },
+      "position": [
+        39.11,
+        575.6,
+        1792.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-room-side-1",
+      "name": "Summit • main-room-side-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 1,
+        "height": 5.4,
+        "depth": 10.5
+      },
+      "position": [
+        54,
+        575.6,
+        1797
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-main-room-front-1",
+      "name": "Summit • main-room-front-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 7.220000000000001,
+        "height": 5.4,
+        "depth": 1
+      },
+      "position": [
+        50.89,
+        575.6,
+        1792.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room--57-back",
+      "name": "Summit • side-room--57-back collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 13,
+        "height": 4,
+        "depth": 1
+      },
+      "position": [
+        -12,
+        560,
+        1746.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room--57-side--1",
+      "name": "Summit • side-room--57-side--1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 1,
+        "height": 4,
+        "depth": 7.5
+      },
+      "position": [
+        -18,
+        560,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room--57-front--1",
+      "name": "Summit • side-room--57-front--1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 4.9399999999999995,
+        "height": 4,
+        "depth": 1
+      },
+      "position": [
+        -16.03,
+        560,
+        1739.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room--57-side-1",
+      "name": "Summit • side-room--57-side-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 1,
+        "height": 4,
+        "depth": 7.5
+      },
+      "position": [
+        -6,
+        560,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room--57-front-1",
+      "name": "Summit • side-room--57-front-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 4.9399999999999995,
+        "height": 4,
+        "depth": 1
+      },
+      "position": [
+        -7.969999999999999,
+        560,
+        1739.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room-57-back",
+      "name": "Summit • side-room-57-back collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 13,
+        "height": 4,
+        "depth": 1
+      },
+      "position": [
+        102,
+        560,
+        1746.25
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room-57-side--1",
+      "name": "Summit • side-room-57-side--1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 1,
+        "height": 4,
+        "depth": 7.5
+      },
+      "position": [
+        96,
+        560,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room-57-front--1",
+      "name": "Summit • side-room-57-front--1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 4.9399999999999995,
+        "height": 4,
+        "depth": 1
+      },
+      "position": [
+        97.97,
+        560,
+        1739.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room-57-side-1",
+      "name": "Summit • side-room-57-side-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 1,
+        "height": 4,
+        "depth": 7.5
+      },
+      "position": [
+        108,
+        560,
+        1743
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-side-room-57-front-1",
+      "name": "Summit • side-room-57-front-1 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 4.9399999999999995,
+        "height": 4,
+        "depth": 1
+      },
+      "position": [
+        106.03,
+        560,
+        1739.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-ballcourt--9",
+      "name": "Summit • ballcourt--9 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 5,
+        "height": 1.5,
+        "depth": 38
+      },
+      "position": [
+        36,
+        551.9,
+        1689
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "maya-mountain-proxy-ballcourt-9",
+      "name": "Summit • ballcourt-9 collision",
+      "bodyType": "static",
+      "visible": false,
+      "shape": {
+        "type": "box",
+        "width": 5,
+        "height": 1.5,
+        "depth": 38
+      },
+      "position": [
+        54,
+        551.9,
+        1689
+      ],
+      "rotation": [
+        0,
+        0,
+        0
       ]
     }
   ],
