@@ -399,6 +399,7 @@ for(const s of [-1,1]){
 loft('stem',[[.04,1.61,.04],[.25,1.75,.16],[.27,1.92,.17],[.17,2.13,.13],
   [.22,2.39,.16],[.37,2.72,.19],[.37,2.85,.17],[.15,2.99,.12],[.095,3.21,.09]],
   t=>-.025*Math.sin(t*Math.PI))
+const guardArmParts=new Map()
 for(const s of [-1,1]){
   const pts=[]
   for(let i=0;i<=24;i++){
@@ -418,6 +419,7 @@ for(const s of [-1,1]){
   vine('stem',trail,[.063,.055,.036,.004],28)
   blade(trail[1],V(s*.82,3.34,-.16),V(s*.04,.07,.03),.12,'leaf')
   blade(trail[2],V(s*.76,3.60,-.20),V(s*.03,.04,.03),.10,'lightLeaf')
+  const beforeArm=Object.fromEntries(Object.entries(parts).map(([key,items])=>[key,items.length]))
   const sh=V(s*.34,2.81,0),el=V(s*.58,2.38,.025),wrist=V(s*.72,1.99,.12)
   vine('stem',[sh,V(s*.48,2.62,-.02),el,wrist],[.115,.102,.083,.061],30)
   vine('lightLeaf',[sh.clone().add(V(0,0,.08)),V(s*.51,2.57,.09),el.clone().add(V(0,0,.07)),wrist],
@@ -431,6 +433,9 @@ for(const s of [-1,1]){
   for(let j=-1;j<=1;j++){
     vine('leaf',[wrist,V(s*(.74+j*.04),1.87,.15),V(s*(.76+j*.075),1.75+Math.abs(j)*.025,.18)],
       [.040,.028,.004],16)
+  }
+  for(const [key,items] of Object.entries(parts)) {
+    for(const geometry of items.slice(beforeArm[key])) guardArmParts.set(geometry,s>0?'L':'R')
   }
 }
 // Two soft stems cross the chest and curl around the waist.
@@ -491,7 +496,9 @@ async function saveVineGuard() {
     Body:V(0,1.77,0), Head:V(0,3.20,0),
     L_Hip:V(.20,1.77,0), R_Hip:V(-.20,1.77,0),
     L_Knee:V(.30,1.02,.08), R_Knee:V(-.30,1.02,.08),
-    L_Ankle:V(.33,.19,.015), R_Ankle:V(-.33,.19,.015)
+    L_Ankle:V(.33,.19,.015), R_Ankle:V(-.33,.19,.015),
+    L_Shoulder:V(.34,2.81,0), R_Shoulder:V(-.34,2.81,0),
+    L_Elbow:V(.58,2.38,.025), R_Elbow:V(-.58,2.38,.025)
   }
   const groups={}
   for(const [name,pivot] of Object.entries(pivots)) {
@@ -513,6 +520,14 @@ async function saveVineGuard() {
       mode:'runLeg',axis:[1,0,0],phase:name[0]==='L'?0:Math.PI,
       cyclesPerMeter:.8,knee:name[0]+'_Knee',ankle:name[0]+'_Ankle'
     }
+    if(name.endsWith('_Shoulder') || name.endsWith('_Elbow')) {
+      const shoulder=name.endsWith('_Shoulder')
+      node.userData.rennMotion={
+        axis:[1,0,0], amplitude:shoulder?.65:.12, cyclesPerMeter:.8,
+        phase:(name[0]==='L'?0:Math.PI)+Math.PI/2,
+        offset:shoulder?0:.50
+      }
+    }
     if(name.endsWith('_Knee') || name.endsWith('_Ankle')) {
       const side=name[0]
       const knee=name.endsWith('_Knee')
@@ -528,6 +543,10 @@ async function saveVineGuard() {
   groups.Body.add(groups.Head)
   groups.Head.position.sub(pivots.Body)
   for(const side of ['L','R']) {
+    groups.Body.add(groups[side+'_Shoulder'])
+    groups[side+'_Shoulder'].position.sub(pivots.Body)
+    groups[side+'_Shoulder'].add(groups[side+'_Elbow'])
+    groups[side+'_Elbow'].position.sub(pivots[side+'_Shoulder'])
     groups[side+'_Hip'].add(groups[side+'_Knee'])
     groups[side+'_Knee'].position.sub(pivots[side+'_Hip'])
     groups[side+'_Knee'].add(groups[side+'_Ankle'])
@@ -539,10 +558,11 @@ async function saveVineGuard() {
     for(const geometry of geometries) {
       geometry.computeBoundingBox()
       geometry.boundingBox.getCenter(center)
-      const name=center.y>3.20 && Math.abs(center.x)<.49 ? 'Head'
+      const armSide=guardArmParts.get(geometry)
+      const name=armSide ? armSide+'_Shoulder' : center.y>3.20 && Math.abs(center.x)<.49 ? 'Head'
         : center.y<1.72 && Math.abs(center.x)>.10 ? (center.x>0?'L_Hip':'R_Hip') : 'Body'
       const leg=name.endsWith('_Hip')
-      const pieces=leg?splitLegGeometry(geometry,name[0]):[[name,geometry]]
+      const pieces=armSide?splitLegGeometry(geometry,armSide,true):leg?splitLegGeometry(geometry,name[0]):[[name,geometry]]
       for(const [part, piece] of pieces) {
         const p=pivots[part]
         const g=piece.clone().translate(-p.x,-p.y,-p.z)
@@ -560,12 +580,12 @@ async function saveVineGuard() {
   await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/alien-vine-guard.glb',Buffer.from(glb))
 }
 // Assign rigid vine sections to the nearest joint. Geometry is non-indexed.
-function splitLegGeometry(geometry, side) {
+function splitLegGeometry(geometry, side, arm=false) {
   const positions=geometry.getAttribute('position'), normals=geometry.getAttribute('normal')
-  const buckets={Hip:[],Knee:[],Ankle:[]}
+  const buckets=arm?{Shoulder:[],Elbow:[]}:{Hip:[],Knee:[],Ankle:[]}
   for(let i=0;i<positions.count;i+=3) {
     const y=(positions.getY(i)+positions.getY(i+1)+positions.getY(i+2))/3
-    const bucket=y<.19?'Ankle':y<1.02?'Knee':'Hip'
+    const bucket=arm?(y<2.38?'Elbow':'Shoulder'):y<.19?'Ankle':y<1.02?'Knee':'Hip'
     buckets[bucket].push(i,i+1,i+2)
   }
   return Object.entries(buckets).filter(([,indices])=>indices.length).map(([joint,indices])=>{
