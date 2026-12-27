@@ -72,6 +72,8 @@
     "showFrameStats": false
   },
   "assets": {
+    "aurora-launch-installation": {"type":"model","path":"assets/aurora-launch-installation.glb"},
+    "aurora-vehicle": {"type":"model","path":"assets/aurora-vehicle.glb"},
     "robot-hauler-guard": {
       "type": "model",
       "path": "assets/robot-hauler-guard.glb"
@@ -177064,7 +177066,40 @@
       ]
     },
     {
-      "id": "baked-visual-nocturne-rocket-west",
+      "id": "aurora-installation-west",
+      "name": "Aurora launch installation • west",
+      "bodyType": "static",
+      "colliderEnabled": false,
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        20,
+        26.191499713063237,
+        411
+      ],
+      "model": "aurora-launch-installation",
+      "modelScale": [
+        52.38299941420555,
+        52.38299941420555,
+        52.38299941420555
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "aurora-vehicle-west",
       "name": "Aurora launch vehicle • west",
       "bodyType": "static",
       "colliderEnabled": false,
@@ -177075,15 +177110,15 @@
         "depth": 0.01
       },
       "position": [
-        20,
-        33.76250076591968,
-        411
+        20.19485092163086,
+        34.93750059604645,
+        410.38452434539795
       ],
-      "model": "aurora-launch-vehicle",
+      "model": "aurora-vehicle",
       "modelScale": [
-        67.52500151991845,
-        67.52500151991845,
-        67.52500151991845
+        65.17500185966492,
+        65.17500185966492,
+        65.17500185966492
       ],
       "rotation": [
         0,
@@ -177097,8 +177132,8 @@
       ]
     },
     {
-      "id": "baked-visual-nocturne-rocket-east",
-      "name": "Aurora launch vehicle • east",
+      "id": "aurora-installation-east",
+      "name": "Aurora launch installation • east",
       "bodyType": "static",
       "colliderEnabled": false,
       "shape": {
@@ -177109,14 +177144,14 @@
       },
       "position": [
         70,
-        33.76250076591968,
+        26.191499713063237,
         411
       ],
-      "model": "aurora-launch-vehicle",
+      "model": "aurora-launch-installation",
       "modelScale": [
-        67.52500151991845,
-        67.52500151991845,
-        67.52500151991845
+        52.38299941420555,
+        52.38299941420555,
+        52.38299941420555
       ],
       "rotation": [
         0,
@@ -177130,8 +177165,41 @@
       ]
     },
     {
-      "id": "baked-visual-nocturne-rocket-south",
-      "name": "Aurora launch vehicle • south",
+      "id": "aurora-vehicle-east",
+      "name": "Aurora launch vehicle • east",
+      "bodyType": "static",
+      "colliderEnabled": false,
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        70.19485092163086,
+        34.93750059604645,
+        410.38452434539795
+      ],
+      "model": "aurora-vehicle",
+      "modelScale": [
+        65.17500185966492,
+        65.17500185966492,
+        65.17500185966492
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "aurora-installation-south",
+      "name": "Aurora launch installation • south",
       "bodyType": "static",
       "colliderEnabled": false,
       "shape": {
@@ -177142,14 +177210,47 @@
       },
       "position": [
         20,
-        33.76250076591968,
+        26.191499713063237,
         459
       ],
-      "model": "aurora-launch-vehicle",
+      "model": "aurora-launch-installation",
       "modelScale": [
-        67.52500151991845,
-        67.52500151991845,
-        67.52500151991845
+        52.38299941420555,
+        52.38299941420555,
+        52.38299941420555
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "aurora-vehicle-south",
+      "name": "Aurora launch vehicle • south",
+      "bodyType": "static",
+      "colliderEnabled": false,
+      "shape": {
+        "type": "box",
+        "width": 0.01,
+        "height": 0.01,
+        "depth": 0.01
+      },
+      "position": [
+        20.19485092163086,
+        34.93750059604645,
+        458.38452434539795
+      ],
+      "model": "aurora-vehicle",
+      "modelScale": [
+        65.17500185966492,
+        65.17500185966492,
+        65.17500185966492
       ],
       "rotation": [
         0,
