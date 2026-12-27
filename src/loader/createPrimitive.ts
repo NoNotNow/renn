@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
+import { registerCharacterClips } from '@/runtime/characterAnimation'
 import type { Shape, Vec3, Rotation, MaterialRef, TrimeshSimplificationConfig } from '@/types/world'
 import type { DisposableAssetResolver } from './assetResolverImpl'
 import { PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_SEGMENTS } from './planeGeometryConstants'
@@ -650,12 +652,14 @@ export async function buildEntityMesh(
     try {
       const gltf = await assetResolver.loadModel(modelId, gltfLoader)
       if (gltf) {
-        let modelScene = gltf.scene.clone(true)
+        let skinned = false
+        gltf.scene.traverse((node) => { if (node instanceof THREE.SkinnedMesh) skinned = true })
+        const hasClips = !!gltf.animations?.length
+        let modelScene = skinned ? cloneSkeleton(gltf.scene) : gltf.scene.clone(true)
         convertZUpToYUpIfNeeded(modelScene)
         const articulated = hasModelMotion(modelScene)
-        if (articulated) {
-          // Articulated models keep their authored local pivots. A separate parent
-          // centers and scales the model beneath its editable model transform.
+        if (articulated || hasClips || skinned) {
+          // Preserve authored pivots and skinning beneath a separate normalization transform.
           const box = new THREE.Box3().setFromObject(modelScene)
           const size = box.getSize(new THREE.Vector3())
           const maxDimension = Math.max(size.x, size.y, size.z)
@@ -704,6 +708,7 @@ export async function buildEntityMesh(
         initVisualBaseFromShape(resultMesh, s.type)
         resultMesh.userData.usesModel = true
         if (articulated) resultMesh.userData.hasModelMotion = true
+        if (hasClips) registerCharacterClips(resultMesh, modelScene, gltf.animations)
         resultMesh.userData.modelId = modelId
         resultMesh.userData.originalMaterialEntries = originalMaterialEntries
         return resultMesh

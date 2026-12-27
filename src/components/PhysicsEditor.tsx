@@ -13,6 +13,8 @@ export interface PhysicsEditorProps {
   linearDamping: number | null
   angularDamping: number | null
   vehicleSuspension: boolean | null
+  characterController?: Entity['characterController']
+  onCharacterControllerChange?: (settings: Entity['characterController']) => void
   onVehicleSuspensionChange: (enabled: boolean) => void
   suspensionValues: Record<SuspensionSetting, number | null>
   onSuspensionSettingChange: (key: SuspensionSetting, value: number) => void
@@ -35,6 +37,8 @@ export default function PhysicsEditor({
   linearDamping,
   angularDamping,
   vehicleSuspension,
+  characterController,
+  onCharacterControllerChange,
   onVehicleSuspensionChange,
   suspensionValues,
   onSuspensionSettingChange,
@@ -69,6 +73,55 @@ export default function PhysicsEditor({
         entityId={entityId}
         propertyName="body type"
       />
+      {bodyType === 'kinematic' && onCharacterControllerChange && (
+        <>
+          <SelectInput
+            id={`${entityId}-character-controller`}
+            label="Movement"
+            labelTitle="Character controller resolves kinematic movement against colliders."
+            value={characterController ? 'character' : 'direct'}
+            options={[{ value: 'direct', label: 'Direct kinematic' }, { value: 'character', label: 'Character controller' }]}
+            onBeforeCommit={pushUndo}
+            onChange={(value) => onCharacterControllerChange(value === 'character' ? {} : undefined)}
+            disabled={disabled}
+          />
+          {characterController && (
+            <div style={{ paddingLeft: 8 }}>
+              {([
+                ['maxStepHeight', 'Maximum step height', 0.3, 0, 0.05],
+                ['maxSlopeAngle', 'Maximum slope (degrees)', Math.PI / 4, 0, Math.PI / 180],
+                ['snapToGroundDistance', 'Ground snap distance', 0.2, 0, 0.05],
+                ['gravityScale', 'Gravity scale', 1, 0, 0.1],
+              ] as const).map(([key, label, fallback, min, step]) => {
+                const degrees = key === 'maxSlopeAngle'
+                const value = characterController[key] ?? fallback
+                return (
+                  <NumberInput key={key} id={`${entityId}-character-${key}`}
+                    label={label} value={degrees ? value * 180 / Math.PI : value}
+                    defaultValue={degrees ? 45 : fallback} min={min} max={degrees ? 90 : undefined}
+                    step={degrees ? 1 : step} disabled={disabled} onBeforeCommit={pushUndo}
+                    onChange={(next) => onCharacterControllerChange({
+                      ...characterController, [key]: degrees ? next * Math.PI / 180 : next,
+                    })}
+                    entityId={entityId} propertyName={label}
+                  />
+                )
+              })}
+              {([
+                ['slide', 'Slide along walls'],
+                ['collideWithDynamicBodies', 'Collide with dynamic bodies'],
+              ] as const).map(([key, label]) => (
+                <SelectInput key={key} id={`${entityId}-character-${key}`} label={label}
+                  value={characterController[key] === false ? 'off' : 'on'}
+                  options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]}
+                  onBeforeCommit={pushUndo} disabled={disabled}
+                  onChange={(value) => onCharacterControllerChange({ ...characterController, [key]: value === 'on' })}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
       {(bodyType ?? 'static') === 'dynamic' && (
         <>
           <SelectInput

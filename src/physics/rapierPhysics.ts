@@ -11,6 +11,8 @@ import type { CollisionImpact } from '@/scripts/scriptCtx'
 import { suspensionValue } from './vehicleSuspensionSettings'
 import { updateVehicleRecoveryTime, updateVehicleInstabilityTime, VEHICLE_RECOVERY_SECONDS, VEHICLE_INSTABILITY_SECONDS } from './vehicleRecoveryState'
 import { findVehicleRecoveryTarget } from './vehicleRecoveryTarget'
+import { CharacterController } from './characterController'
+import type { CharacterControllerSettings } from './characterController'
 
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
 
@@ -64,6 +66,15 @@ export class PhysicsWorld {
   private readonly movingBodyIds = new Set<string>()
   private readonly grabs = new Map<string, { targetId: string; joint: RAPIER.ImpulseJoint }>()
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
+  private readonly characters = new Map<string, {
+    controller: CharacterController
+    key: string
+    gravityScale: number
+    velocity: { x: number; y: number; z: number }
+    target?: { x: number; y: number; z: number }
+    grounded: boolean
+  }>()
+  private readonly characterControllers = new Map<string, { controller: CharacterController; users: number }>()
   private readonly vehicles = new Map<string, {
     controller: RAPIER.DynamicRayCastVehicleController
     entity: Entity
@@ -194,7 +205,42 @@ export class PhysicsWorld {
       this.colliderMap.set(entity.id, collider)
       this.colliderHandleToEntityId.set(collider.handle, entity.id)
     }
+    this.configureCharacter(entity.id, entity)
     this.configureVehicle(entity.id, entity)
+  }
+
+  /** Reconfigure an opt-in controller after body or collider edits. */
+  configureCharacter(id: string, entity: Entity): void {
+    const previous = this.characters.get(id)
+    if (previous) {
+      const shared = this.characterControllers.get(previous.key)
+      if (shared && --shared.users === 0) {
+        shared.controller.dispose()
+        this.characterControllers.delete(previous.key)
+      }
+      this.characters.delete(id)
+    }
+    if (this.bodyMap.get(id)?.isKinematic() && this.colliderMap.has(id) && entity.characterController) {
+        const settings = entity.characterController
+        const controllerSettings: CharacterControllerSettings = {
+          offset: settings.offset, maxStepHeight: settings.maxStepHeight,
+          minStepWidth: settings.minStepWidth, maxSlopeAngle: settings.maxSlopeAngle,
+          snapToGroundDistance: settings.snapToGroundDistance, slide: settings.slide,
+          collideWithDynamicBodies: settings.collideWithDynamicBodies,
+        }
+        const key = JSON.stringify(controllerSettings)
+        let shared = this.characterControllers.get(key)
+        if (!shared) {
+          shared = { controller: new CharacterController(this.world, controllerSettings), users: 0 }
+          this.characterControllers.set(key, shared)
+        }
+        shared.users++
+        this.characters.set(id, {
+          controller: shared.controller, key,
+          gravityScale: Number.isFinite(settings.gravityScale) ? settings.gravityScale! : 1,
+          velocity: { x: 0, y: 0, z: 0 }, grounded: false,
+        })
+    }
   }
 
   /** Recreate wheel geometry when the body or its dimensions change. */
@@ -310,6 +356,15 @@ export class PhysicsWorld {
 
   /** Remove rigid body, collider, and cached state for an entity. */
   removeEntity(entityId: string): void {
+    const character = this.characters.get(entityId)
+    if (character) {
+      const shared = this.characterControllers.get(character.key)
+      if (shared && --shared.users === 0) {
+        shared.controller.dispose()
+        this.characterControllers.delete(character.key)
+      }
+      this.characters.delete(entityId)
+    }
     for (const [ownerId, grab] of this.grabs) {
       if (ownerId === entityId || grab.targetId === entityId) this.updateGrab(ownerId)
     }
@@ -396,6 +451,7 @@ export class PhysicsWorld {
     this.stepping = true
     try {
       this.world.timestep = dt
+      this.moveCharacters(dt)
       for (const [id, vehicle] of this.vehicles) {
         const body = this.bodyMap.get(id)
         if (!body || this.culledForDistance.has(id) || this.isGrabbed(id)) continue
@@ -920,8 +976,45 @@ export class PhysicsWorld {
     const body = this.bodyMap.get(entityId)
     if (!body || !body.isKinematic()) return
     const quat = eulerToRapierQuaternion(rotation)
-    body.setNextKinematicTranslation({ x, y, z })
+    const character = this.characters.get(entityId)
+    if (character) character.target = { x, y, z }
+    else body.setNextKinematicTranslation({ x, y, z })
     body.setNextKinematicRotation(quat)
+  }
+
+  /** Resolve movement before each fixed physics step, including gravity when no transformer runs. */
+  private moveCharacters(dt: number): void {
+    const gravity = this.world.gravity
+    for (const [id, character] of this.characters) {
+      if (this.culledForDistance.has(id) || this.isGrabbed(id)) continue
+      const body = this.bodyMap.get(id)
+      const collider = this.colliderMap.get(id)
+      if (!body || !collider) continue
+      const position = body.translation()
+      const velocity = character.velocity
+      velocity.x += gravity.x * character.gravityScale * dt
+      velocity.y += gravity.y * character.gravityScale * dt
+      velocity.z += gravity.z * character.gravityScale * dt
+      const target = character.target
+      const delta = {
+        x: (target ? target.x - position.x : 0) + velocity.x * dt,
+        y: (target ? target.y - position.y : 0) + velocity.y * dt,
+        z: (target ? target.z - position.z : 0) + velocity.z * dt,
+      }
+      const result = character.controller.computeMovement(collider, delta, { filterGroups: collider.collisionGroups() })
+      character.grounded = result.grounded
+      if (result.grounded && velocity.y < 0) velocity.x = velocity.y = velocity.z = 0
+      body.setNextKinematicTranslation({
+        x: position.x + result.movement.x,
+        y: position.y + result.movement.y,
+        z: position.z + result.movement.z,
+      })
+      character.target = undefined
+    }
+  }
+
+  isCharacterGrounded(entityId: string): boolean {
+    return this.characters.get(entityId)?.grounded ?? false
   }
 
   setRotation(entityId: string, rotation: [number, number, number]): void {
@@ -1212,6 +1305,9 @@ export class PhysicsWorld {
     }
     
     this.disposed = true
+    for (const shared of this.characterControllers.values()) shared.controller.dispose()
+    this.characterControllers.clear()
+    this.characters.clear()
     this.grabs.clear()
     for (const vehicle of this.vehicles.values()) this.world.removeVehicleController(vehicle.controller)
     this.vehicles.clear()

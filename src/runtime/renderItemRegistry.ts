@@ -404,6 +404,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     this._instanceBatches.unregisterEntity(id)
     if (scene) scene.remove(item.mesh)
     this.physicsWorld?.removeEntity(id)
+    item.characterAnimation?.dispose()
     disposeMeshHierarchy(item.mesh)
     this.items.delete(id)
     this._visualPoseStates.delete(id)
@@ -889,7 +890,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * Apply incremental physics property changes to an entity's body/collider directly.
    * Only the properties present in the patch are updated; others are left unchanged.
    */
-  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings'>>): void {
+  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings' | 'characterController'>>): void {
     if (!this.physicsWorld) return
     const item = this.items.get(id)
     if (!item) return
@@ -915,6 +916,13 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     if (previous.colliderEnabled !== item.entity.colliderEnabled || previous.vehicleSuspension !== item.entity.vehicleSuspension || previous.bodyType !== item.entity.bodyType ||
       JSON.stringify(previous.vehicleSuspensionSettings) !== JSON.stringify(item.entity.vehicleSuspensionSettings)) {
       pw.configureVehicle(id, item.entity)
+    }
+    if (previous.colliderEnabled !== item.entity.colliderEnabled || previous.bodyType !== item.entity.bodyType ||
+      JSON.stringify(previous.characterController) !== JSON.stringify(item.entity.characterController)) {
+      pw.configureCharacter(id, item.entity)
+    }
+    if (!!previous.characterController !== !!item.entity.characterController) {
+      item.configureCharacterAnimation(!!item.entity.characterController)
     }
   }
 
@@ -1566,6 +1574,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       item.mesh.quaternion.copy(state.currentRotation)
       applyVisualBase(item.mesh.quaternion, item.mesh)
       if ((item.entity.bodyType ?? 'static') !== 'static') item.modelMotion?.advance(state.currentPosition, dt)
+      item.characterAnimation?.advance(state.currentPosition, dt)
     }
   }
 
@@ -1630,6 +1639,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     this._mustDrawAlone.clear()
     for (const item of this.items.values()) {
       item.instanceBatch = null
+      item.characterAnimation?.dispose()
       disposeMeshHierarchy(item.mesh)
     }
     this.items.clear()

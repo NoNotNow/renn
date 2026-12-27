@@ -596,6 +596,21 @@
         "id": { "type": "string" },
         "name": { "type": "string" },
         "bodyType": { "enum": ["static", "dynamic", "kinematic"] },
+        "characterController": {
+          "type": "object",
+          "description": "Collision-aware movement for a kinematic body using its shape collider.",
+          "properties": {
+            "offset": { "type": "number", "exclusiveMinimum": 0 },
+            "maxStepHeight": { "type": "number", "minimum": 0 },
+            "minStepWidth": { "type": "number", "exclusiveMinimum": 0 },
+            "maxSlopeAngle": { "type": "number", "minimum": 0, "maximum": 1.5707963267948966 },
+            "snapToGroundDistance": { "type": "number", "minimum": 0 },
+            "slide": { "type": "boolean" },
+            "collideWithDynamicBodies": { "type": "boolean" },
+            "gravityScale": { "type": "number" }
+          },
+          "additionalProperties": false
+        },
         "shape": { "$ref": "#/$defs/Shape" },
         "colliderEnabled": { "type": "boolean", "description": "Set false to omit the physics collider while retaining the body and visual. Defaults to true." },
         "visible": { "type": "boolean", "description": "Set false to hide the visual while retaining physics. Defaults to true." },

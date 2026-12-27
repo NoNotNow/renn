@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest'
+import * as THREE from 'three'
+import { CharacterAnimation, registerCharacterClips } from './characterAnimation'
+
+function createAnimatedCharacter(withIdle = false) {
+  const entity = new THREE.Group()
+  const model = new THREE.Group()
+  const limb = new THREE.Object3D()
+  limb.name = 'limb'
+  model.add(limb)
+  entity.add(model)
+  const walk = new THREE.AnimationClip('Walk', 1, [
+    new THREE.NumberKeyframeTrack('limb.rotation[x]', [0, 0.5, 1], [0, 1, 0]),
+  ])
+  const clips = [walk]
+  if (withIdle) clips.push(new THREE.AnimationClip('Idle', 1, [
+    new THREE.NumberKeyframeTrack('limb.rotation[x]', [0, 1], [0, 0]),
+  ]))
+  registerCharacterClips(entity, model, clips)
+  return { entity, limb, animation: CharacterAnimation.create(entity)! }
+}
+
+describe('character animation', () => {
+  it('only advances locomotion while the character actually moves', () => {
+    const { entity, limb, animation } = createAnimatedCharacter()
+    animation.advance(entity.position, 0.1)
+    expect(limb.rotation.x).toBeCloseTo(0)
+    entity.position.x += 0.15
+    animation.advance(entity.position, 0.1)
+    expect(limb.rotation.x).toBeGreaterThan(0.1)
+    const stopped = limb.rotation.x
+    animation.advance(entity.position, 0.1)
+    expect(limb.rotation.x).toBeCloseTo(stopped)
+    animation.dispose()
+  })
+
+  it('blends toward idle when blocked and ignores teleports', () => {
+    const { entity, limb, animation } = createAnimatedCharacter(true)
+    entity.position.x += 0.15
+    animation.advance(entity.position, 0.1)
+    expect(limb.rotation.x).toBeGreaterThan(0)
+    for (let i = 0; i < 10; i++) animation.advance(entity.position, 0.1)
+    expect(limb.rotation.x).toBeLessThan(0.001)
+    entity.position.x += 20
+    animation.advance(entity.position, 0.1)
+    expect(limb.rotation.x).toBeLessThan(0.001)
+    animation.dispose()
+  })
+
+  it('keeps independently animated instances separate', () => {
+    const a = createAnimatedCharacter()
+    const b = createAnimatedCharacter()
+    a.entity.position.z += 0.15
+    a.animation.advance(a.entity.position, 0.1)
+    expect(a.limb.rotation.x).toBeGreaterThan(0)
+    expect(b.limb.rotation.x).toBe(0)
+    a.animation.dispose()
+    b.animation.dispose()
+  })
+
+  it('returns no player for models without clips', () => {
+    expect(CharacterAnimation.create(new THREE.Group())).toBeNull()
+  })
+})

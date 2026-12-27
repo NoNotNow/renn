@@ -608,6 +608,11 @@ export interface Entity {
   id: string
   name?: string
   bodyType?: 'static' | 'dynamic' | 'kinematic'
+  /** Opt in on a kinematic body to collision-aware movement using its shape collider. */
+  characterController?: import('@/physics/characterController').CharacterControllerSettings & {
+    /** Multiplier for world gravity. Zero disables gravity. Defaults to 1. */
+    gravityScale?: number
+  }
   shape?: Shape
   /** Set false for visual-only entities. Defaults to true. The body and visual remain available. */
   colliderEnabled?: boolean

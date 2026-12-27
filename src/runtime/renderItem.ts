@@ -6,6 +6,7 @@ import { quaternionToEuler, eulerToRapierQuaternion } from '@/utils/rotationUtil
 import { applyVisualBase, stripVisualBase } from '@/utils/visualBaseQuaternion'
 import type { TransformerChain } from '@/transformers/transformer'
 import { ModelMotion } from './modelMotion'
+import { CharacterAnimation } from './characterAnimation'
 import type { InstanceBatch } from './instanceBatches'
 
 const _scratchReadQuat = new THREE.Quaternion()
@@ -16,7 +17,8 @@ const _scratchReadQuat = new THREE.Quaternion()
  * body (via mesh after sync) or from entity; no owned copy of pose.
  */
 export class RenderItem {
-  readonly modelMotion: ModelMotion | null
+  modelMotion: ModelMotion | null
+  characterAnimation: CharacterAnimation | null
   transformerChain: TransformerChain | null = null
   entity: Entity
   /**
@@ -94,9 +96,17 @@ export class RenderItem {
   ) {
     this.entity = entity
     const motion = mesh.userData.hasModelMotion === true ? new ModelMotion(mesh) : null
-    this.modelMotion = motion?.enabled ? motion : null
+    this.characterAnimation = entity.characterController ? CharacterAnimation.create(mesh) : null
+    this.modelMotion = !this.characterAnimation && motion?.enabled ? motion : null
     // `loadWorld` already ran the size rule on the loaded mesh, so its flag is the size verdict.
     this.shadowCastsBySize = mesh.castShadow
+  }
+
+  configureCharacterAnimation(enabled: boolean): void {
+    this.characterAnimation?.dispose()
+    this.characterAnimation = enabled ? CharacterAnimation.create(this.mesh) : null
+    const motion = this.mesh.userData.hasModelMotion === true ? new ModelMotion(this.mesh) : null
+    this.modelMotion = !this.characterAnimation && motion?.enabled ? motion : null
   }
 
   /** Returns position from mesh (physics-driven) or entity (static). No copy from body in getter. */

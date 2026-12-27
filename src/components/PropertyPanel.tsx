@@ -452,6 +452,10 @@ export default function PropertyPanel({
               linearDamping={mergedLinearDamping}
               angularDamping={mergedAngularDamping}
               vehicleSuspension={suspension}
+              characterController={primaryEntity?.characterController}
+              onCharacterControllerChange={(characterController) =>
+                onEntityPhysicsChange ? onEntityPhysicsChange(ids, { characterController }) : updateAll({ characterController })
+              }
               suspensionValues={suspensionValues}
               onSuspensionSettingChange={(key, value) => updateEach((entity) => ({
                 vehicleSuspensionSettings: { ...entity.vehicleSuspensionSettings, [key]: value },

@@ -1,0 +1,76 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+
+/** Angles are in radians and distances are in world units. */
+export interface CharacterControllerSettings {
+  offset?: number
+  maxStepHeight?: number
+  minStepWidth?: number
+  maxSlopeAngle?: number
+  snapToGroundDistance?: number
+  slide?: boolean
+  collideWithDynamicBodies?: boolean
+}
+
+export interface CharacterMovementFilter {
+  filterGroups?: number
+  filterPredicate?: (collider: RAPIER.Collider) => boolean
+}
+
+export interface CharacterMovementResult {
+  movement: { x: number; y: number; z: number }
+  grounded: boolean
+}
+
+function positive(value: number | undefined, fallback: number): number {
+  return value !== undefined && Number.isFinite(value) && value > 0 ? value : fallback
+}
+
+/**
+ * Resolves a requested translation against the world's colliders. The caller
+ * supplies gravity in the requested translation and applies the result to the
+ * kinematic body. A controller can be reused for sequential movement queries.
+ */
+export class CharacterController {
+  private readonly controller: RAPIER.KinematicCharacterController
+  private readonly collideWithDynamicBodies: boolean
+
+  constructor(private readonly world: RAPIER.World, settings: CharacterControllerSettings = {}) {
+    this.collideWithDynamicBodies = settings.collideWithDynamicBodies ?? true
+    this.controller = world.createCharacterController(positive(settings.offset, 0.01))
+    this.controller.setSlideEnabled(settings.slide ?? true)
+    const slope = settings.maxSlopeAngle
+    const maxSlope = slope !== undefined && Number.isFinite(slope)
+      ? Math.max(0, Math.min(Math.PI / 2, slope)) : Math.PI / 4
+    this.controller.setMaxSlopeClimbAngle(maxSlope)
+    this.controller.setMinSlopeSlideAngle(maxSlope)
+    const step = settings.maxStepHeight ?? 0.3
+    if (Number.isFinite(step) && step > 0) {
+      this.controller.enableAutostep(step, positive(settings.minStepWidth, 0.1), this.collideWithDynamicBodies)
+    } else {
+      this.controller.disableAutostep()
+    }
+    const snap = settings.snapToGroundDistance ?? 0.2
+    if (Number.isFinite(snap) && snap > 0) this.controller.enableSnapToGround(snap)
+    else this.controller.disableSnapToGround()
+  }
+
+  computeMovement(
+    collider: RAPIER.Collider,
+    desiredDelta: RAPIER.Vector,
+    filter: CharacterMovementFilter = {},
+  ): CharacterMovementResult {
+    // Sensors are triggers and must not obstruct physical movement.
+    this.controller.computeColliderMovement(
+      collider, desiredDelta, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      filter.filterGroups, this.collideWithDynamicBodies
+        ? filter.filterPredicate
+        : (other) => !other.parent()?.isDynamic() && (filter.filterPredicate?.(other) ?? true),
+    )
+    const movement = this.controller.computedMovement()
+    return { movement: { x: movement.x, y: movement.y, z: movement.z }, grounded: this.controller.computedGrounded() }
+  }
+
+  dispose(): void {
+    this.world.removeCharacterController(this.controller)
+  }
+}
