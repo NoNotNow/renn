@@ -247,6 +247,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   private readonly _tfActions: Record<string, number> = {}
   private readonly _tfEnvironment: EnvironmentState = {}
   private readonly _tfInput: TransformInput
+  private readonly _grabPoint = new THREE.Vector3()
   private readonly _visualPoseStates = new VisualPoseStateRegistry()
   /** Valid until the next `getEntityWorldPoseForTransformers` call (follow copies values immediately). */
   private readonly _leadPosePosition: Vec3 = [0, 0, 0]
@@ -561,6 +562,24 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
 
   get(id: string): RenderItem | undefined {
     return this.items.get(id)
+  }
+
+  private applyModelGrab(item: RenderItem, input: TransformInput): void {
+    const physics = this.physicsWorld
+    if (!physics) return
+    const request = input.modelGrab
+    if (!request) {
+      if (physics.getGrabbedEntityId(item.entity.id)) physics.updateGrab(item.entity.id)
+      return
+    }
+    const socket = item.mesh.getObjectByName(request.socketName)
+    if (!socket) {
+      physics.updateGrab(item.entity.id)
+      return
+    }
+    socket.getWorldPosition(this._grabPoint)
+    item.mesh.worldToLocal(this._grabPoint)
+    physics.updateGrab(item.entity.id, { targetId: request.targetId, localPoint: this._grabPoint, reach: request.reach })
   }
 
   /**
@@ -1380,6 +1399,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       input.target = undefined
       input.modelLookAt = undefined
       input.modelFrozen = false
+      input.modelGrab = undefined
+      input.grabbedEntityId = this.physicsWorld.getGrabbedEntityId(item.entity.id)
       input.entityId = item.entity.id
       input.isControlled = isControlled
       input.controlledEntityId = controlledId
@@ -1464,6 +1485,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         output = item.transformerChain.execute(input, stepDt, traceSteps)
         item.modelMotion?.setLookAt(input.modelLookAt)
         item.modelMotion?.setFrozen(Boolean(input.modelFrozen))
+        this.applyModelGrab(item, input)
       } finally {
         const chainDt = profilerNow() - chainT0
         noteChainMs(item.entity.id, chainDt)

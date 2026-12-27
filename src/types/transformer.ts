@@ -197,10 +197,15 @@ export interface TransformInput {
   controlledEntityId?: string | null
 
   /** Optional world-space visual aim published by a transformer for a named model pivot. */
-  modelLookAt?: { nodeName: string; position: Vec3; yawOnly?: boolean }
+  modelLookAt?: { nodeName: string; position: Vec3; yawOnly?: boolean; yawOffset?: number }
 
   /** Freeze the model's procedural joints for this update. */
   modelFrozen?: boolean
+
+  /** Request a physical grab at a named model socket. Cleared each update. */
+  modelGrab?: { targetId: string; socketName: string; reach: number }
+  /** Entity currently held by this guard's socket, if any. */
+  grabbedEntityId?: string
 
   /**
    * Optional movement intent from target sources (waypoints, AI, etc.).

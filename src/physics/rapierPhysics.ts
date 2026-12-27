@@ -59,6 +59,7 @@ export type CachedTransform = {
 export class PhysicsWorld {
   private readonly world: RAPIER.World
   private readonly bodyMap: Map<string, RAPIER.RigidBody> = new Map()
+  private readonly grabs = new Map<string, { targetId: string; joint: RAPIER.ImpulseJoint }>()
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
   private readonly vehicles = new Map<string, {
     controller: RAPIER.DynamicRayCastVehicleController
@@ -234,8 +235,57 @@ export class PhysicsWorld {
   setVehicleControl(entityId: string, control: { throttle: number; steering: number; power: number }): void {
     const vehicle = this.vehicles.get(entityId)
     if (!vehicle) return
+    if (this.isGrabbed(entityId)) {
+      vehicle.control = undefined
+      return
+    }
     vehicle.control = control
     if (control.throttle !== 0 || control.steering !== 0) this.bodyMap.get(entityId)?.wakeUp()
+  }
+
+  getGrabbedEntityId(ownerId: string): string | undefined {
+    return this.grabs.get(ownerId)?.targetId
+  }
+
+  private isGrabbed(entityId: string): boolean {
+    for (const grab of this.grabs.values()) if (grab.targetId === entityId) return true
+    return false
+  }
+
+  /** Attach a dynamic body to a moving socket in the owner's local coordinates. */
+  updateGrab(ownerId: string, request?: { targetId: string; localPoint: THREE.Vector3; reach: number }): void {
+    const existing = this.grabs.get(ownerId)
+    if (existing && (!request || request.targetId !== existing.targetId)) {
+      this.world.removeImpulseJoint(existing.joint, true)
+      this.grabs.delete(ownerId)
+    }
+    if (!request) return
+    const owner = this.bodyMap.get(ownerId)
+    const target = this.bodyMap.get(request.targetId)
+    if (!owner || !target || owner === target || !target.isDynamic()) return
+    const anchor = { x: request.localPoint.x, y: request.localPoint.y, z: request.localPoint.z }
+    const active = this.grabs.get(ownerId)
+    if (active) {
+      active.joint.setAnchor1(anchor)
+      return
+    }
+    for (const grab of this.grabs.values()) if (grab.targetId === request.targetId) return
+    const oq = owner.rotation()
+    const ownerQ = new THREE.Quaternion(oq.x, oq.y, oq.z, oq.w)
+    const point = request.localPoint.clone().applyQuaternion(ownerQ)
+    const op = owner.translation()
+    point.add(new THREE.Vector3(op.x, op.y, op.z))
+    const tp = target.translation()
+    if (point.distanceTo(new THREE.Vector3(tp.x, tp.y, tp.z)) > request.reach) return
+    const tq = target.rotation()
+    const frame = ownerQ.invert().multiply(new THREE.Quaternion(tq.x, tq.y, tq.z, tq.w))
+    const joint = this.world.createImpulseJoint(
+      RAPIER.JointData.fixed(anchor, frame, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }),
+      owner, target, true
+    )
+    joint.setContactsEnabled(false)
+    this.grabs.set(ownerId, { targetId: request.targetId, joint })
+    target.wakeUp()
   }
 
   clearVehicleControl(entityId: string): void {
@@ -252,6 +302,9 @@ export class PhysicsWorld {
 
   /** Remove rigid body, collider, and cached state for an entity. */
   removeEntity(entityId: string): void {
+    for (const [ownerId, grab] of this.grabs) {
+      if (ownerId === entityId || grab.targetId === entityId) this.updateGrab(ownerId)
+    }
     const vehicle = this.vehicles.get(entityId)
     if (vehicle) {
       this.world.removeVehicleController(vehicle.controller)
@@ -336,7 +389,7 @@ export class PhysicsWorld {
       this.world.timestep = dt
       for (const [id, vehicle] of this.vehicles) {
         const body = this.bodyMap.get(id)
-        if (!body || this.culledForDistance.has(id)) continue
+        if (!body || this.culledForDistance.has(id) || this.isGrabbed(id)) continue
         const rotation = body.rotation()
         const upY = 1 - 2 * (rotation.x * rotation.x + rotation.z * rotation.z)
         const velocity = body.linvel()
@@ -1133,6 +1186,7 @@ export class PhysicsWorld {
     }
     
     this.disposed = true
+    this.grabs.clear()
     for (const vehicle of this.vehicles.values()) this.world.removeVehicleController(vehicle.controller)
     this.vehicles.clear()
     

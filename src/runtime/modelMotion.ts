@@ -94,6 +94,7 @@ export class ModelMotion {
   private looking = false
   private frozen = false
   private lookYawOnly = false
+  private lookYawOffset = 0
   private lookYaw = 0
   private lookPitch = 0
   private distance = 0
@@ -130,6 +131,7 @@ export class ModelMotion {
     }
     this.lookPosition.set(...target.position)
     this.lookYawOnly = target.yawOnly === true
+    this.lookYawOffset = target.yawOffset ?? 0
   }
 
   /** Hold all joints at their authored pose while a model is dormant. */
@@ -209,7 +211,7 @@ export class ModelMotion {
         this.lookDirection.copy(this.lookPosition)
         node.parent.worldToLocal(this.lookDirection)
         this.lookDirection.sub(node.position).applyQuaternion(this.inverseRest.copy(rest).invert())
-        yaw = Math.atan2(this.lookDirection.x, this.lookDirection.z)
+        yaw = Math.atan2(this.lookDirection.x, this.lookDirection.z) + this.lookYawOffset
         pitch = this.lookYawOnly ? 0 : -Math.atan2(this.lookDirection.y, Math.hypot(this.lookDirection.x, this.lookDirection.z))
       }
       const blend = this.looking ? 1 : 1 - Math.exp(-7 * dt)

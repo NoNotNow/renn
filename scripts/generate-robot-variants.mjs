@@ -218,7 +218,9 @@ async function saveHaulerGuard() {
   function collect(node,key,g,p) {
     let b=buckets.get(node)
     if(!b) { b={};buckets.set(node,b) }
-    ;(b[key]??=[]).push(g.clone().translate(-p.x,-p.y,-p.z))
+    const local=g.clone().translate(-p.x,-p.y,-p.z)
+    if(node===arm) local.scale(1.7,1.7,1.7).rotateX(.55)
+    ;(b[key]??=[]).push(local)
   }
   for(const [key,gs] of Object.entries(parts)) for(const g of gs) {
     if(fixedTreads.has(g)) continue
@@ -241,6 +243,7 @@ async function saveHaulerGuard() {
   for(const [node,b] of buckets) for(const [key,gs] of Object.entries(b)) {
     node.add(new T.Mesh(mergeVertices(mergeGeometries(gs,false),1e-4),palette[key]))
   }
+  pivot('GrabSocket',V(.72,1.83,1.30).sub(armPivot).multiplyScalar(1.7).applyAxisAngle(X,.55),arm)
   function sample(d) {
     const straight=2*h,arc=Math.PI*r
     d=((d%length)+length)%length
