@@ -542,14 +542,17 @@ async function saveVineGuard() {
   }
   groups.Body.add(groups.Head)
   groups.Head.position.sub(pivots.Body)
+  const armLengthScale=1.7
   for(const side of ['L','R']) {
     groups.Body.add(groups[side+'_Shoulder'])
     groups[side+'_Shoulder'].position.sub(pivots.Body)
     groups[side+'_Shoulder'].add(groups[side+'_Elbow'])
     groups[side+'_Elbow'].position.sub(pivots[side+'_Shoulder'])
+    groups[side+'_Elbow'].position.multiplyScalar(armLengthScale)
     const hand=new T.Group()
     hand.name=side+'_Hand'
     hand.position.copy(V((side==='L'?1:-1)*.76,1.77,.18)).sub(pivots[side+'_Elbow'])
+    hand.position.multiplyScalar(armLengthScale)
     groups[side+'_Elbow'].add(hand)
     groups[side+'_Hip'].add(groups[side+'_Knee'])
     groups[side+'_Knee'].position.sub(pivots[side+'_Hip'])
@@ -574,6 +577,7 @@ async function saveVineGuard() {
       for(const [part, piece] of pieces) {
         const p=pivots[part]
         const g=piece.clone().translate(-p.x,-p.y,-p.z)
+        if(armSide) g.scale(armLengthScale,armLengthScale,armLengthScale)
         ;(grouped[part][materialName]??=[]).push(g)
       }
     }
