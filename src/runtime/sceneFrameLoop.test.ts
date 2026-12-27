@@ -48,7 +48,7 @@ function makeWheel(over?: Partial<RawWheelState>): RawWheelState {
 }
 
 function makeKeyboard(): RawKeyboardState {
-  return { w: false, a: false, s: false, d: false, space: false, shift: false }
+  return { w: false, a: false, s: false, d: false, space: false, shift: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false }
 }
 
 function makeRenderer(): THREE.WebGLRenderer {

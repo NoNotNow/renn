@@ -19,7 +19,7 @@ export const MAX_TIMED_MACRO_INPUT_STEPS = 64
 export const MAX_TIMED_MACRO_SAMPLES = 32
 
 export type TimedMacroInputKeys = Partial<
-  Pick<RawKeyboardState, 'w' | 'a' | 's' | 'd' | 'space' | 'shift'>
+  Pick<RawKeyboardState, 'w' | 'a' | 's' | 'd' | 'space' | 'shift' | 'arrowUp' | 'arrowDown' | 'arrowLeft' | 'arrowRight'>
 >
 
 export type TimedMacroInputStep = {

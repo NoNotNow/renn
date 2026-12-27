@@ -152,6 +152,10 @@ describe('Transformer Integration', () => {
         d: frameIndex < STEER_FRAMES,
         space: false,
         shift: false,
+        arrowUp: false,
+        arrowDown: false,
+        arrowLeft: false,
+        arrowRight: false,
       },
       wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 },
     })
@@ -256,7 +260,7 @@ describe('Transformer Integration', () => {
     }))
 
     const rawInputGetter = (): RawInput => ({
-      keys: { w: false, a: false, s: false, d: false, space: false, shift: false },
+      keys: { w: false, a: false, s: false, d: false, space: false, shift: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false },
       wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 },
     })
 

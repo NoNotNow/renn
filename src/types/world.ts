@@ -604,6 +604,23 @@ export interface VehicleSuspensionSettings {
   rollingResistance?: number
 }
 
+/**
+ * Extra collider attached to the entity body that follows a named model node every frame,
+ * so a swinging or raised part (crane arm, bucket, tail) is confined by physics instead of
+ * passing through other entities. `shape` dimensions are body units (metres) and ignore
+ * `Entity.scale`; `offset` and `rotation` are relative to the node.
+ */
+export interface ModelColliderSpec {
+  /** Model node the collider follows, e.g. `Arm`. */
+  nodeName: string
+  /** Primitive shape in body units. Sizing follows the node's animated pose, not the entity scale. */
+  shape: Shape
+  /** Offset from the node origin in the node's frame, body units. */
+  offset?: Vec3
+  /** Euler rotation relative to the node, radians. */
+  rotation?: Rotation
+}
+
 export interface Entity {
   id: string
   name?: string
@@ -622,6 +639,8 @@ export interface Entity {
   shape?: Shape
   /** Set false for visual-only entities. Defaults to true. The body and visual remain available. */
   colliderEnabled?: boolean
+  /** Extra colliders that follow named model nodes (see {@link ModelColliderSpec}). */
+  modelColliders?: ModelColliderSpec[]
   /** Optional Rapier membership and filter bit masks (16 bits each). */
   collisionGroups?: import('@/physics/collisionGroups').CollisionGroups
   /** Trigger collider that reports overlaps without blocking movement. */

@@ -37,6 +37,10 @@ const EMPTY_KEYS: RawKeyboardState = {
   d: false,
   space: false,
   shift: false,
+  arrowUp: false,
+  arrowDown: false,
+  arrowLeft: false,
+  arrowRight: false,
 }
 
 function buildRawInput(keys: Partial<RawKeyboardState>): RawInput {

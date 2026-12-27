@@ -116,7 +116,7 @@ describe('validateWorldDocument', () => {
     expect(invalid.entities[0].material).not.toHaveProperty('bogus')
   })
 
-  it('tolerates extra inputMapping.keyboard keys (e.g. arrow keys)', () => {
+  it('keeps arrow-key bindings and strips unknown inputMapping.keyboard keys', () => {
     const w = structuredClone(sampleWorld) as unknown as MutableValidationWorld
     if (!w.transformers) w.transformers = {}
     w.transformers['test_tf_input'] = {
@@ -131,6 +131,9 @@ describe('validateWorldDocument', () => {
           d: 'roll_right',
           arrowUp: 'pitch_forward',
           arrowDown: 'pitch_back',
+          arrowLeft: 'roll_left',
+          arrowRight: 'roll_right',
+          tab: 'cycle',
         },
       },
     }
@@ -138,9 +141,12 @@ describe('validateWorldDocument', () => {
     expect(() =>
       validateWorldDocument(w, { tolerateAdditionalProperties: true, logAdditionalProperties: false })
     ).not.toThrow()
-    expect(
-      (w.transformers!['test_tf_input'].inputMapping as { keyboard: Record<string, unknown> }).keyboard,
-    ).not.toHaveProperty('arrowUp')
+    const keyboard = (w.transformers!['test_tf_input'].inputMapping as {
+      keyboard: Record<string, unknown>
+    }).keyboard
+    expect(keyboard).toHaveProperty('arrowUp')
+    expect(keyboard).toHaveProperty('arrowLeft')
+    expect(keyboard).not.toHaveProperty('tab')
   })
 
   it('appends warningsOut when stripping unknown fields', () => {

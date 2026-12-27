@@ -27,6 +27,10 @@ export interface RawKeyboardState {
   d: boolean
   space: boolean
   shift: boolean
+  arrowUp: boolean
+  arrowDown: boolean
+  arrowLeft: boolean
+  arrowRight: boolean
 }
 
 /** Accumulated wheel deltas from trackpad / mouse. */
@@ -82,6 +86,10 @@ export interface KeyboardMapping {
   d?: string
   space?: string
   shift?: string
+  arrowUp?: string
+  arrowDown?: string
+  arrowLeft?: string
+  arrowRight?: string
 }
 
 /** Maps wheel axes to semantic action names. */
@@ -205,12 +213,17 @@ export interface TransformInput {
   /** Request a physical grab at a named model socket. Cleared each update.
    * reach is the maximum initial distance from the socket to the target body origin, in meters.
    * preserveContact keeps the actual contact offset instead of centering the body on the socket.
+   * Without targetId, set nearest to grab the closest free dynamic body within reach of the socket.
    */
-  modelGrab?: { targetId: string; socketName: string; reach: number; preserveContact?: boolean; minForwardDistance?: number }
+  modelGrab?: { targetId?: string; socketName: string; reach: number; preserveContact?: boolean; minForwardDistance?: number; nearest?: boolean }
   /** Release an owned grab and give the target a world-space velocity. */
   modelThrow?: { targetId: string; velocity: Vec3 }
   /** World-space point for articulated arms to reach toward. */
   modelReach?: { position: Vec3; bend?: number }
+  /** Drive one named model joint away from its authored pose. Offsets are radians about the node's
+   * local axes (`yaw` = +Y, `pitch` = +X) and ease toward zero when the request is dropped.
+   * Cleared each update. */
+  modelJoint?: { nodeName: string; yaw?: number; pitch?: number }
   /** Entity currently held by this guard's socket, if any. */
   grabbedEntityId?: string
 

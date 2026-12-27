@@ -85,4 +85,58 @@ describe('animated socket grab', () => {
       material.dispose()
     }
   })
+
+  it('grabs the closest body in socket reach when the request names no target', async () => {
+    const physics = new PhysicsWorld([0, 0, 0])
+    const owner: Entity = {
+      id: 'owner', bodyType: 'kinematic', position: [0, 0, 0], scale: [2, 1, 1],
+      shape: { type: 'box', width: 1, height: 1, depth: 1 },
+    }
+    const near: Entity = {
+      id: 'near', bodyType: 'dynamic', position: [4.15, 0, 0],
+      shape: { type: 'box', width: 1, height: 1, depth: 1 },
+    }
+    const far: Entity = {
+      id: 'far', bodyType: 'dynamic', position: [4.45, 0, 0],
+      shape: { type: 'box', width: 1, height: 1, depth: 1 },
+    }
+    const outOfReach: Entity = {
+      id: 'outOfReach', bodyType: 'dynamic', position: [9, 0, 0],
+      shape: { type: 'box', width: 1, height: 1, depth: 1 },
+    }
+    const geometry = new THREE.BoxGeometry(1, 1, 1)
+    const material = new THREE.MeshBasicMaterial()
+    const ownerMesh = new THREE.Mesh(geometry, material)
+    ownerMesh.scale.set(...owner.scale!)
+    const socket = new THREE.Object3D()
+    socket.name = 'Socket'
+    socket.position.set(2, 0, 0)
+    ownerMesh.add(socket)
+    const entities = [{ entity: owner, mesh: ownerMesh }]
+    for (const entity of [near, far, outOfReach]) {
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.position.set(...entity.position!)
+      entities.push({ entity, mesh })
+    }
+    try {
+      for (const { entity, mesh } of entities) {
+        physics.addEntity(entity, mesh)
+        physics.syncBodyToCache(entity.id)
+      }
+      const registry = RenderItemRegistry.create(entities, physics)
+      registry.get('owner')!.transformerChain = await createTransformerChain([{
+        type: 'custom',
+        code: `function transform(input) {
+          input.modelGrab = {socketName: "Socket", reach: 0.5, nearest: true};
+          return {};
+        }`,
+      }])
+      registry.executeTransformers(1 / 60)
+      expect(physics.getGrabbedEntityId('owner')).toBe('near')
+    } finally {
+      physics.dispose()
+      geometry.dispose()
+      material.dispose()
+    }
+  })
 })

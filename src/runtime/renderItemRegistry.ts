@@ -248,6 +248,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   private readonly _tfEnvironment: EnvironmentState = {}
   private readonly _tfInput: TransformInput
   private readonly _grabPoint = new THREE.Vector3()
+  private readonly _grabSocketWorld = new THREE.Vector3()
   private readonly _grabRootPosition = new THREE.Vector3()
   private readonly _grabRootRotation = new THREE.Quaternion()
   private readonly _grabRequests: {
@@ -255,6 +256,14 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     grab: TransformInput['modelGrab']
     release: TransformInput['modelThrow']
   }[] = []
+  private readonly _modelColliderPoint = new THREE.Vector3()
+  private readonly _modelColliderOffset = new THREE.Vector3()
+  private readonly _modelColliderRootPosition = new THREE.Vector3()
+  private readonly _modelColliderRootRotation = new THREE.Quaternion()
+  private readonly _modelColliderNodeRotation = new THREE.Quaternion()
+  private readonly _modelColliderRotation = new THREE.Quaternion()
+  private readonly _modelColliderEuler = new THREE.Euler()
+  private readonly _modelColliderEulerRotation = new THREE.Quaternion()
   private readonly _visualPoseStates = new VisualPoseStateRegistry()
   /** Valid until the next `getEntityWorldPoseForTransformers` call (follow copies values immediately). */
   private readonly _leadPosePosition: Vec3 = [0, 0, 0]
@@ -589,19 +598,23 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       physics.updateGrab(item.entity.id)
       return
     }
-    socket.getWorldPosition(this._grabPoint)
+    socket.getWorldPosition(this._grabSocketWorld)
     item.mesh.getWorldPosition(this._grabRootPosition)
     item.mesh.getWorldQuaternion(this._grabRootRotation)
     stripVisualBase(this._grabRootRotation, item.mesh, this._grabRootRotation)
     // Physics anchors are in unscaled body coordinates (meters). Subtracting
     // the displayed root also cancels render interpolation while retaining all
     // authored model scale, offsets and rotations in the socket hierarchy.
-    this._grabPoint.sub(this._grabRootPosition).applyQuaternion(this._grabRootRotation.invert())
+    this._grabPoint.copy(this._grabSocketWorld).sub(this._grabRootPosition).applyQuaternion(this._grabRootRotation.invert())
     if (request.minForwardDistance !== undefined) {
       this._grabPoint.z = Math.min(this._grabPoint.z, -request.minForwardDistance)
     }
+    const targetId = request.targetId ?? (request.nearest
+      ? physics.nearestFreeDynamicBodyId(item.entity.id, this._grabSocketWorld, request.reach)
+      : undefined)
+    if (!targetId) return
     physics.updateGrab(item.entity.id, {
-      targetId: request.targetId,
+      targetId,
       localPoint: this._grabPoint,
       reach: request.reach,
       preserveContact: request.preserveContact,
@@ -1445,6 +1458,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       input.modelGrab = undefined
       input.modelThrow = undefined
       input.modelReach = undefined
+      input.modelJoint = undefined
       input.grabbedEntityId = this.physicsWorld.getGrabbedEntityId(item.entity.id)
       input.entityId = item.entity.id
       input.isControlled = isControlled
@@ -1530,6 +1544,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         output = item.transformerChain.execute(input, stepDt, traceSteps)
         item.modelMotion?.setLookAt(input.modelLookAt)
         item.modelMotion?.setReach(input.modelReach)
+        item.modelMotion?.setJoint(input.modelJoint)
         item.modelMotion?.setFrozen(Boolean(input.modelFrozen))
         if (input.modelGrab || input.modelThrow || input.grabbedEntityId) {
           this._grabRequests.push({ item, grab: input.modelGrab, release: input.modelThrow })
@@ -1618,6 +1633,43 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       applyVisualBase(item.mesh.quaternion, item.mesh)
       if ((item.entity.bodyType ?? 'static') !== 'static') item.modelMotion?.advance(state.currentPosition, dt)
       item.characterAnimation?.advance(state.currentPosition, dt)
+      this.syncModelColliders(item)
+    }
+  }
+
+  /**
+   * Re-anchor extra body colliders to their model nodes after the pose for this frame is known.
+   * The collider then resolves contacts in the next physics step, so a swinging arm is confined
+   * instead of passing through geometry.
+   */
+  private syncModelColliders(item: RenderItem): void {
+    const specs = item.entity.modelColliders
+    const physics = this.physicsWorld
+    if (!specs?.length || !physics) return
+    const mesh = item.mesh
+    mesh.updateWorldMatrix(true, true)
+    mesh.getWorldPosition(this._modelColliderRootPosition)
+    mesh.getWorldQuaternion(this._modelColliderRootRotation)
+    stripVisualBase(this._modelColliderRootRotation, mesh, this._modelColliderRootRotation)
+    this._modelColliderRootRotation.invert()
+    for (const [index, spec] of specs.entries()) {
+      const node = mesh.getObjectByName(spec.nodeName)
+      if (!node) continue
+      node.getWorldPosition(this._modelColliderPoint)
+      node.getWorldQuaternion(this._modelColliderNodeRotation)
+      this._modelColliderRotation.copy(this._modelColliderNodeRotation)
+      if (spec.rotation) {
+        this._modelColliderEuler.set(spec.rotation[0], spec.rotation[1], spec.rotation[2])
+        this._modelColliderRotation.multiply(this._modelColliderEulerRotation.setFromEuler(this._modelColliderEuler))
+      }
+      if (spec.offset) {
+        this._modelColliderOffset.set(spec.offset[0], spec.offset[1], spec.offset[2])
+          .applyQuaternion(this._modelColliderNodeRotation)
+        this._modelColliderPoint.add(this._modelColliderOffset)
+      }
+      this._modelColliderPoint.sub(this._modelColliderRootPosition).applyQuaternion(this._modelColliderRootRotation)
+      this._modelColliderRotation.premultiply(this._modelColliderRootRotation)
+      physics.setModelColliderPose(item.entity.id, index, this._modelColliderPoint, this._modelColliderRotation)
     }
   }
 

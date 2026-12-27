@@ -119,6 +119,15 @@ export class ModelMotion {
   private reachActive = false
   private reachBlend = 0
   private reachBend = 1
+  private jointNode: THREE.Object3D | undefined
+  private jointName = ''
+  private jointIsMotionNode = false
+  private readonly jointRest = new THREE.Quaternion()
+  private readonly jointEuler = new THREE.Euler(0, 0, 0, 'YXZ')
+  private jointYaw = 0
+  private jointPitch = 0
+  private jointTargetYaw = 0
+  private jointTargetPitch = 0
   private crouch = 0
   private readonly releaseTarget = new THREE.Vector3()
   private readonly bodyPitchAxis = new THREE.Vector3(1, 0, 0)
@@ -167,6 +176,41 @@ export class ModelMotion {
     }
   }
 
+  /** Drive one named joint away from its authored pose; dropping the request eases it back. */
+  setJoint(target: TransformInput['modelJoint']): void {
+    if (!target) {
+      this.jointTargetYaw = 0
+      this.jointTargetPitch = 0
+      return
+    }
+    if (this.jointName !== target.nodeName) {
+      this.jointName = target.nodeName
+      this.jointNode = this.root.getObjectByName(target.nodeName)
+      this.jointIsMotionNode = !!this.jointNode && this.nodes.some(({ node }) => node === this.jointNode)
+      if (this.jointNode) this.jointRest.copy(this.jointNode.quaternion)
+    }
+    if (!this.jointNode) {
+      this.jointTargetYaw = 0
+      this.jointTargetPitch = 0
+      return
+    }
+    this.jointTargetYaw = finiteNumber(target.yaw)
+    this.jointTargetPitch = finiteNumber(target.pitch)
+  }
+
+  /** Apply the eased joint offset on top of the authored (or gait) pose. */
+  private poseJoint(dt: number): void {
+    if (!this.jointNode) return
+    const blend = 1 - Math.exp(-12 * dt)
+    this.jointYaw = THREE.MathUtils.lerp(this.jointYaw, this.jointTargetYaw, blend)
+    this.jointPitch = THREE.MathUtils.lerp(this.jointPitch, this.jointTargetPitch, blend)
+    if (!this.jointIsMotionNode) this.jointNode.quaternion.copy(this.jointRest)
+    if (Math.abs(this.jointYaw) + Math.abs(this.jointPitch) < 0.0002) return
+    this.jointEuler.set(this.jointPitch, this.jointYaw, 0, 'YXZ')
+    this.rotation.setFromEuler(this.jointEuler)
+    this.jointNode.quaternion.multiply(this.rotation)
+  }
+
   private lowestFoot(): number {
     if (!this.groundFrame) return 0
     let lowest = Infinity
@@ -213,6 +257,8 @@ export class ModelMotion {
       this.movement = 0
       this.reachBlend = 0
       this.crouch = 0
+      this.jointYaw = 0
+      this.jointPitch = 0
     }
     this.frozen = frozen
   }
@@ -307,6 +353,7 @@ export class ModelMotion {
       const body = this.nodes.find(({ node, mode }) => node.parent === this.groundFrame && mode === 'gaitBody')
       if (body) body.node.position.y += offset
     }
+    this.poseJoint(dt)
     this.poseReach()
     if (this.lookNode) {
       const { node, rest } = this.lookNode

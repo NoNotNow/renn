@@ -496,7 +496,11 @@
             "s": { "type": "string" },
             "d": { "type": "string" },
             "space": { "type": "string" },
-            "shift": { "type": "string" }
+            "shift": { "type": "string" },
+            "arrowUp": { "type": "string" },
+            "arrowDown": { "type": "string" },
+            "arrowLeft": { "type": "string" },
+            "arrowRight": { "type": "string" }
           },
           "additionalProperties": false
         },
@@ -629,6 +633,21 @@
           "additionalProperties": false
         },
         "colliderEnabled": { "type": "boolean", "description": "Set false to omit the physics collider while retaining the body and visual. Defaults to true." },
+        "modelColliders": {
+          "type": "array",
+          "description": "Extra colliders that follow named model nodes (e.g. a crane arm), so animated parts are confined by physics. Shape sizes are body units (metres) and ignore entity scale.",
+          "items": {
+            "type": "object",
+            "required": ["nodeName", "shape"],
+            "properties": {
+              "nodeName": { "type": "string", "description": "Model node the collider follows, e.g. Arm." },
+              "shape": { "$ref": "#/$defs/Shape" },
+              "offset": { "$ref": "#/$defs/Vec3", "description": "Offset from the node origin in the node frame, body units." },
+              "rotation": { "$ref": "#/$defs/Rotation", "description": "Euler rotation relative to the node, radians." }
+            },
+            "additionalProperties": false
+          }
+        },
         "colliderSensor": { "type": "boolean", "description": "Report overlaps without blocking movement." },
         "collisionGroups": {
           "type": "object",

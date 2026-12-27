@@ -67,7 +67,7 @@ describe('controlled entity transformers vs culling and sleep (integration)', ()
 
     const controlledRef = { current: 'carFar' as string | null }
     const rawInputGetter = (): RawInput => ({
-      keys: { w: true, a: false, s: false, d: false, space: false, shift: false },
+      keys: { w: true, a: false, s: false, d: false, space: false, shift: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false },
       wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 },
     })
 

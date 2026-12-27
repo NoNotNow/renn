@@ -413,6 +413,10 @@ describe('hasTrackedKeyboardActivity', () => {
     d: false,
     space: false,
     shift: false,
+    arrowUp: false,
+    arrowDown: false,
+    arrowLeft: false,
+    arrowRight: false,
   }
   const emptyWheel = { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 }
 

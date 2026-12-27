@@ -58,6 +58,18 @@ export function applyInputMappingInto(
     if (mapping.keyboard.shift && rawInput.keys.shift) {
       out[mapping.keyboard.shift] = kbSensitivity
     }
+    if (mapping.keyboard.arrowUp && rawInput.keys.arrowUp) {
+      out[mapping.keyboard.arrowUp] = kbSensitivity
+    }
+    if (mapping.keyboard.arrowDown && rawInput.keys.arrowDown) {
+      out[mapping.keyboard.arrowDown] = kbSensitivity
+    }
+    if (mapping.keyboard.arrowLeft && rawInput.keys.arrowLeft) {
+      out[mapping.keyboard.arrowLeft] = kbSensitivity
+    }
+    if (mapping.keyboard.arrowRight && rawInput.keys.arrowRight) {
+      out[mapping.keyboard.arrowRight] = kbSensitivity
+    }
   }
 
   // Wheel mappings

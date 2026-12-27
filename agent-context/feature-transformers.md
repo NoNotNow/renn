@@ -98,6 +98,10 @@ Templates live under `src/data/transformerPresets/<type>/*.json` and appear in t
 
 **Typical kinematic path:** `targetPoseInput`, `wanderer`, or `follow` (priority 5) then `kinematicMovement` (priority 6). Entity should use **`bodyType: kinematic`** for clean pose driving.
 
+**Dynamic path instead:** `bodyType: dynamic`, target stages (patrol stage, `wanderer`, `follow`, or a detection stage) then a custom drive stage that returns **`force`**. The chain sums `force` and `impulse` into one force per step, so a custom stage works in newtons: `force = mass * acceleration`. `setPose` on a dynamic body teleports it and zeroes velocity, which is how a kinematic mover accidentally drives through walls.
+
+**Animated parts that must collide:** `entity.modelColliders` attaches extra colliders to the body and re-anchors them to named model nodes every frame (after the model pose is known), so a crane arm or bucket is confined by physics instead of sweeping through geometry. Shape sizes are body units (metres) and ignore `entity.scale`; `offset`/`rotation` are relative to the node. Keep the boom short of the grab socket; the extra collider is created with a low density (`MODEL_COLLIDER_DENSITY`) so `entity.mass` stays the mass that drive stages are tuned against.
+
 ## Minimal JSON config
 
 ```json

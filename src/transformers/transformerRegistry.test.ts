@@ -15,7 +15,7 @@ import { CHARACTER_PRESET } from '@/input/inputPresets'
 describe('Transformer Registry', () => {
   test('creates InputTransformer with given priority, mapping and enabled flag', async () => {
     const rawInput = {
-      keys: { w: true, a: false, s: false, d: false, space: false, shift: false },
+      keys: { w: true, a: false, s: false, d: false, space: false, shift: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false },
       wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 },
     }
 

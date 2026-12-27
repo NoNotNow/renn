@@ -63,6 +63,10 @@ describe('custom transformer wake from sleep (integration)', () => {
         d: false,
         space: spaceHeld,
         shift: false,
+        arrowUp: false,
+        arrowDown: false,
+        arrowLeft: false,
+        arrowRight: false,
       },
       wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 },
     })

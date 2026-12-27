@@ -21,6 +21,10 @@ const timedMacroInputKeysSchema = z.object({
   d: z.boolean().optional(),
   space: z.boolean().optional(),
   shift: z.boolean().optional(),
+  arrowUp: z.boolean().optional(),
+  arrowDown: z.boolean().optional(),
+  arrowLeft: z.boolean().optional(),
+  arrowRight: z.boolean().optional(),
 })
 
 const timedVerificationMacroConfigSchema = z.object({
@@ -496,6 +500,10 @@ export function createLogicVerificationMcpServer(
             d: z.boolean().optional(),
             space: z.boolean().optional(),
             shift: z.boolean().optional(),
+            arrowUp: z.boolean().optional(),
+            arrowDown: z.boolean().optional(),
+            arrowLeft: z.boolean().optional(),
+            arrowRight: z.boolean().optional(),
           })
           .optional(),
       },

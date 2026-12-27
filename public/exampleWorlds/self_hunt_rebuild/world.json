@@ -138276,7 +138276,27 @@
     {
       "id": "nocturne_district_00147",
       "name": "Foundry • tracked hauler guard",
-      "bodyType": "kinematic",
+      "bodyType": "dynamic",
+      "mass": 2500,
+      "friction": 0.35,
+      "linearDamping": 0.2,
+      "angularDamping": 3,
+      "modelColliders": [
+        {
+          "nodeName": "Arm",
+          "shape": {
+            "type": "box",
+            "width": 4.2,
+            "height": 6,
+            "depth": 8.6
+          },
+          "offset": [
+            1.2,
+            -0.6,
+            3.9
+          ]
+        }
+      ],
       "shape": {
         "type": "box",
         "width": 7.2,
@@ -138285,7 +138305,7 @@
       },
       "position": [
         458,
-        4.180448262934092,
+        3.935,
         -155
       ],
       "rotation": [
@@ -138311,12 +138331,12 @@
         0
       ],
       "transformers": [
-        "foundry-walker-input",
-        "hauler-guard-path",
+        "hauler-guard-input",
+        "hauler-guard-patrol",
         "hauler-guard-detection",
         "guard-wake",
-        "hauler-guard-movement",
         "hauler-guard-grab",
+        "hauler-guard-manual-arm",
         "hauler-guard-drive"
       ],
       "avatar": {
@@ -200181,20 +200201,19 @@
       },
       "code": "function transform(input, dt, params, state, api) {\n  const car = api.getWorldPosition(params.carId);\n  const dx = car ? car[0] - input.position[0] : 0;\n  const dz = car ? car[2] - input.position[2] : 0;\n  const distance = car ? Math.hypot(dx, car[1] - input.position[1], dz) : Infinity;\n  let visible = false;\n  if (car && distance <= params.detectionRange) {\n    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];\n    const dy = car[1] - eye[1];\n    const length = Math.hypot(dx, dy, dz);\n    if (length > 0.001) {\n      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);\n      visible = !hit.hit || hit.entityId === params.carId;\n    } else {\n      visible = true;\n    }\n  }\n  if (visible) input.modelLookAt = { nodeName: \"Head\", position: car };\n  if (input.isControlled) {\n    input.target = undefined;\n    state.remaining = 0;\n    return {};\n  }\n  if (visible) {\n    state.lastSeen = [car[0], car[2]];\n    state.remaining = params.memorySeconds;\n  } else {\n    state.remaining = Math.max(0, (state.remaining || 0) - dt);\n  }\n  if (!car || !state.lastSeen || !state.remaining) return {};\n  const x = state.lastSeen[0] - input.position[0];\n  const z = state.lastSeen[1] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const step = aligned && d > params.stopDistance ? (d - params.stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label: \"car\"\n  };\n  return { targetLabel: \"car\" };\n}"
     },
-    "hauler-guard-path": {
-      "type": "targetPoseInput",
+    "hauler-guard-patrol": {
+      "type": "custom",
       "priority": 5,
       "enabled": true,
+      "name": "Tracked patrol",
       "params": {
         "speed": 3.2,
-        "mode": "cycle",
-        "positionEpsilon": 0.05,
-        "rotationEpsilon": 0.04,
+        "arriveRadius": 2,
         "poses": [
           {
             "position": [
               458,
-              4.180448262934092,
+              3.935,
               -155
             ],
             "rotation": [
@@ -200206,7 +200225,7 @@
           {
             "position": [
               483,
-              4.180448262934092,
+              3.935,
               -155
             ],
             "rotation": [
@@ -200218,7 +200237,7 @@
           {
             "position": [
               483,
-              4.180448262934092,
+              3.935,
               -155
             ],
             "rotation": [
@@ -200230,7 +200249,7 @@
           {
             "position": [
               448,
-              4.180448262934092,
+              3.935,
               -155
             ],
             "rotation": [
@@ -200242,7 +200261,7 @@
           {
             "position": [
               448,
-              4.180448262934092,
+              3.935,
               -155
             ],
             "rotation": [
@@ -200254,7 +200273,7 @@
           {
             "position": [
               458,
-              4.180448262934092,
+              3.935,
               -155
             ],
             "rotation": [
@@ -200264,7 +200283,8 @@
             ]
           }
         ]
-      }
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  // Waypoint loop for a force-driven chassis: advance on horizontal distance so a body that\n  // settles a few centimetres low still counts as arrived.\n  const poses = params.poses;\n  if (!poses || !poses.length) return {};\n  state.index = state.index || 0;\n  const current = poses[state.index];\n  const dx = current.position[0] - input.position[0];\n  const dz = current.position[2] - input.position[2];\n  if (Math.hypot(dx, dz) <= params.arriveRadius) state.index = (state.index + 1) % poses.length;\n  const active = poses[state.index];\n  input.target = {\n    pose: { position: active.position, rotation: active.rotation },\n    speed: params.speed,\n    label: \"patrol\"\n  };\n  return { targetLabel: \"patrol\" };\n}"
     },
     "hauler-guard-detection": {
       "type": "custom",
@@ -200287,18 +200307,15 @@
       "enabled": true,
       "name": "Tracked drive",
       "params": {
+        "mass": 2500,
+        "accel": 60,
         "speed": 3.2,
-        "turnRate": 0.6
+        "boostMultiplier": 3,
+        "turnRate": 0.6,
+        "headingGain": 2,
+        "stopDistance": 1.2
       },
-      "code": "function transform(input, dt, params, state, api) {\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  if (!drive && !turn) return {};\n  const forward = api.vec.getForwardVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]) + turn * params.turnRate * dt;\n  const distance = drive * params.speed * dt;\n  return {\n    setPose: {\n      position: [\n        input.position[0] - Math.sin(yaw) * distance,\n        input.position[1],\n        input.position[2] - Math.cos(yaw) * distance\n      ],\n      rotation: [0, yaw, 0]\n    }\n  };\n}"
-    },
-    "hauler-guard-movement": {
-      "type": "kinematicMovement",
-      "priority": 8,
-      "enabled": true,
-      "params": {
-        "maxRotationRate": 0.6
-      }
+      "code": "function transform(input, dt, params, state, api) {\n  // Dynamic tracked chassis: it pushes with a real force, so walls, drops and other bodies\n  // stop it instead of being driven through.\n  const goal = input.isControlled ? null : input.target;\n  const forward = api.vec.getForwardVector(input.rotation);\n  const up = api.vec.getUpVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]);\n  const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));\n  let thrust;\n  let turn;\n  let speed;\n  if (goal) {\n    const dx = goal.pose.position[0] - input.position[0];\n    const dz = goal.pose.position[2] - input.position[2];\n    const distance = Math.hypot(dx, dz);\n    const heading = distance > 0.001 ? Math.atan2(-dx, -dz) : yaw;\n    speed = goal.speed || params.speed;\n    if (distance <= params.stopDistance) {\n      // Standing on the goal: hold it and align with the authored facing. Chase stages park\n      // like this until the body is pointed at the target.\n      thrust = 0;\n      turn = api.clamp(wrap(goal.pose.rotation[1] - yaw) * params.headingGain, -1, 1);\n    } else {\n      const delta = wrap(heading - yaw);\n      thrust = api.clamp(Math.cos(delta), 0, 1);\n      turn = api.clamp(delta * params.headingGain, -1, 1);\n    }\n  } else {\n    thrust = (input.actions.forward || 0) - (input.actions.backward || 0);\n    turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n    speed = params.speed * (input.actions.boost ? params.boostMultiplier : 1);\n  }\n  const step = Math.max(dt, 1e-3);\n  const forwardSpeed = api.vec.getForwardSpeed(input.velocity, forward);\n  // Force, not delta-v: the chain applies one step of force, so mass * acceleration is the unit.\n  const accel = api.clamp((thrust * speed - forwardSpeed) / step, -params.accel, params.accel);\n  const force = api.vec.scale(forward, accel * params.mass);\n  const addRotation = turn\n    ? api.eulerDeltaAroundAxis(input.rotation, up, turn * params.turnRate * dt)\n    : undefined;\n  if (!accel && !addRotation) return {};\n  return { force, addRotation };\n}"
     },
     "guard-wake": {
       "type": "custom",
@@ -200324,6 +200341,46 @@
         "cooldownSeconds": 5
       },
       "code": "function transform(input, dt, params, state, api) {\n  if (input.modelFrozen || input.isControlled) return {};\n  state.cooldown = Math.max(0, (state.cooldown || 0) - dt);\n  if (input.grabbedEntityId === params.carId) {\n    state.held = (state.held || 0) + dt;\n    if (state.held >= params.holdSeconds) {\n      state.held = 0;\n      state.cooldown = params.cooldownSeconds;\n      return {};\n    }\n    const car = api.getWorldPosition(params.carId);\n    if (car) input.modelLookAt = { nodeName: \"Turret\", position: car, yawOnly: true, yawOffset: -0.5 };\n    input.modelGrab = { targetId: params.carId, socketName: \"GrabSocket\", reach: params.reach };\n    return {};\n  }\n  state.held = 0;\n  if (!state.cooldown && input.modelLookAt?.nodeName === \"Turret\") {\n    const car = api.getWorldPosition(params.carId);\n    if (car && Math.hypot(car[0] - input.position[0], car[2] - input.position[2]) < params.approachRange)\n      input.modelGrab = { targetId: params.carId, socketName: \"GrabSocket\", reach: params.reach };\n  }\n  return {};\n}"
+    },
+    "hauler-guard-input": {
+      "type": "input",
+      "priority": 0,
+      "enabled": true,
+      "name": "Hauler controls",
+      "inputMapping": {
+        "keyboard": {
+          "w": "forward",
+          "s": "backward",
+          "a": "turn_left",
+          "d": "turn_right",
+          "shift": "boost",
+          "arrowUp": "arm_up",
+          "arrowDown": "arm_down",
+          "arrowLeft": "arm_left",
+          "arrowRight": "arm_right",
+          "space": "grip"
+        },
+        "sensitivity": {
+          "keyboard": 1,
+          "wheel": 1
+        }
+      }
+    },
+    "hauler-guard-manual-arm": {
+      "type": "custom",
+      "priority": 9,
+      "enabled": true,
+      "name": "Manual arm",
+      "params": {
+        "nodeName": "Arm",
+        "socketName": "GrabSocket",
+        "yawRate": 1.2,
+        "pitchRate": 1,
+        "yawLimit": 1.2,
+        "pitchLimit": 0.9,
+        "reach": 3.2
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  // Player-driven boom: the arrows aim it, holding space closes the claw on what it reaches.\n  if (!input.isControlled) {\n    // Hand the arm back to its authored idle and drop a grab the player left held.\n    if (state.manualGrab && input.grabbedEntityId === state.manualGrab)\n      input.modelThrow = { targetId: state.manualGrab, velocity: [0, 0, 0] };\n    state.manualGrab = null;\n    state.yaw = 0;\n    state.pitch = 0;\n    return {};\n  }\n  const turn = (input.actions.arm_left || 0) - (input.actions.arm_right || 0);\n  // The boom runs along local +Z: a positive X rotation drops the claw, so +Y raises it.\n  const lift = (input.actions.arm_down || 0) - (input.actions.arm_up || 0);\n  state.yaw = api.clamp((state.yaw || 0) + turn * params.yawRate * dt, -params.yawLimit, params.yawLimit);\n  state.pitch = api.clamp((state.pitch || 0) + lift * params.pitchRate * dt, -params.pitchLimit, params.pitchLimit);\n  if (state.yaw || state.pitch)\n    input.modelJoint = { nodeName: params.nodeName, yaw: state.yaw, pitch: state.pitch };\n  if (input.actions.grip) {\n    const held = input.grabbedEntityId;\n    if (held) {\n      state.manualGrab = held;\n      input.modelGrab = { targetId: held, socketName: params.socketName, reach: params.reach };\n    } else input.modelGrab = { socketName: params.socketName, reach: params.reach, nearest: true };\n  } else if (state.manualGrab) {\n    if (input.grabbedEntityId === state.manualGrab)\n      input.modelThrow = { targetId: state.manualGrab, velocity: [0, 0, 0] };\n    state.manualGrab = null;\n  }\n  return {};\n}"
     }
   }
 }

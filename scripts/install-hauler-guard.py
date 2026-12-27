@@ -6,13 +6,106 @@ from pathlib import Path
 
 WORLD = Path("public/exampleWorlds/self_hunt_rebuild/world.json")
 ENTITY = "nocturne_district_00147"
-PATH = "hauler-guard-path"
+INPUT = "hauler-guard-input"
+PATROL = "hauler-guard-patrol"
 DETECTION = "hauler-guard-detection"
 DRIVE = "hauler-guard-drive"
-MOVER = "hauler-guard-movement"
 GRAB = "hauler-guard-grab"
-CENTER_Y = 4.180448262934092
+ARM = "hauler-guard-manual-arm"
+CENTER_Y = 3.935
 MODEL_SCALE = 11.207571585457849
+DRIVE_CODE = """function transform(input, dt, params, state, api) {
+  // Dynamic tracked chassis: it pushes with a real force, so walls, drops and other bodies
+  // stop it instead of being driven through.
+  const goal = input.isControlled ? null : input.target;
+  const forward = api.vec.getForwardVector(input.rotation);
+  const up = api.vec.getUpVector(input.rotation);
+  const yaw = Math.atan2(-forward[0], -forward[2]);
+  const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+  let thrust;
+  let turn;
+  let speed;
+  if (goal) {
+    const dx = goal.pose.position[0] - input.position[0];
+    const dz = goal.pose.position[2] - input.position[2];
+    const distance = Math.hypot(dx, dz);
+    const heading = distance > 0.001 ? Math.atan2(-dx, -dz) : yaw;
+    speed = goal.speed || params.speed;
+    if (distance <= params.stopDistance) {
+      // Standing on the goal: hold it and align with the authored facing. Chase stages park
+      // like this until the body is pointed at the target.
+      thrust = 0;
+      turn = api.clamp(wrap(goal.pose.rotation[1] - yaw) * params.headingGain, -1, 1);
+    } else {
+      const delta = wrap(heading - yaw);
+      thrust = api.clamp(Math.cos(delta), 0, 1);
+      turn = api.clamp(delta * params.headingGain, -1, 1);
+    }
+  } else {
+    thrust = (input.actions.forward || 0) - (input.actions.backward || 0);
+    turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);
+    speed = params.speed * (input.actions.boost ? params.boostMultiplier : 1);
+  }
+  const step = Math.max(dt, 1e-3);
+  const forwardSpeed = api.vec.getForwardSpeed(input.velocity, forward);
+  // Force, not delta-v: the chain applies one step of force, so mass * acceleration is the unit.
+  const accel = api.clamp((thrust * speed - forwardSpeed) / step, -params.accel, params.accel);
+  const force = api.vec.scale(forward, accel * params.mass);
+  const addRotation = turn
+    ? api.eulerDeltaAroundAxis(input.rotation, up, turn * params.turnRate * dt)
+    : undefined;
+  if (!accel && !addRotation) return {};
+  return { force, addRotation };
+}"""
+PATROL_CODE = """function transform(input, dt, params, state, api) {
+  // Waypoint loop for a force-driven chassis: advance on horizontal distance so a body that
+  // settles a few centimetres low still counts as arrived.
+  const poses = params.poses;
+  if (!poses || !poses.length) return {};
+  state.index = state.index || 0;
+  const current = poses[state.index];
+  const dx = current.position[0] - input.position[0];
+  const dz = current.position[2] - input.position[2];
+  if (Math.hypot(dx, dz) <= params.arriveRadius) state.index = (state.index + 1) % poses.length;
+  const active = poses[state.index];
+  input.target = {
+    pose: { position: active.position, rotation: active.rotation },
+    speed: params.speed,
+    label: "patrol"
+  };
+  return { targetLabel: "patrol" };
+}"""
+ARM_CODE = """function transform(input, dt, params, state, api) {
+  // Player-driven boom: the arrows aim it, holding space closes the claw on what it reaches.
+  if (!input.isControlled) {
+    // Hand the arm back to its authored idle and drop a grab the player left held.
+    if (state.manualGrab && input.grabbedEntityId === state.manualGrab)
+      input.modelThrow = { targetId: state.manualGrab, velocity: [0, 0, 0] };
+    state.manualGrab = null;
+    state.yaw = 0;
+    state.pitch = 0;
+    return {};
+  }
+  const turn = (input.actions.arm_left || 0) - (input.actions.arm_right || 0);
+  // The boom runs along local +Z: a positive X rotation drops the claw, so +Y raises it.
+  const lift = (input.actions.arm_down || 0) - (input.actions.arm_up || 0);
+  state.yaw = api.clamp((state.yaw || 0) + turn * params.yawRate * dt, -params.yawLimit, params.yawLimit);
+  state.pitch = api.clamp((state.pitch || 0) + lift * params.pitchRate * dt, -params.pitchLimit, params.pitchLimit);
+  if (state.yaw || state.pitch)
+    input.modelJoint = { nodeName: params.nodeName, yaw: state.yaw, pitch: state.pitch };
+  if (input.actions.grip) {
+    const held = input.grabbedEntityId;
+    if (held) {
+      state.manualGrab = held;
+      input.modelGrab = { targetId: held, socketName: params.socketName, reach: params.reach };
+    } else input.modelGrab = { socketName: params.socketName, reach: params.reach, nearest: true };
+  } else if (state.manualGrab) {
+    if (input.grabbedEntityId === state.manualGrab)
+      input.modelThrow = { targetId: state.manualGrab, velocity: [0, 0, 0] };
+    state.manualGrab = null;
+  }
+  return {};
+}"""
 GRAB_CODE = """function transform(input, dt, params, state, api) {
   if (input.modelFrozen || input.isControlled) return {};
   state.cooldown = Math.max(0, (state.cooldown || 0) - dt);
@@ -49,9 +142,13 @@ def install(text):
         name="Foundry • tracked hauler guard", model="robot-hauler-guard",
         modelScale=[MODEL_SCALE] * 3, modelRotation=[0, math.pi, 0],
         position=[458, CENTER_Y, -155], rotation=[0, -math.pi / 2, 0],
-        bodyType="kinematic", colliderEnabled=True,
+        bodyType="dynamic", mass=2500, friction=.35,
+        linearDamping=.2, angularDamping=3, colliderEnabled=True,
         shape={"type": "box", "width": 7.2, "height": 7.5, "depth": 7.2},
-        transformers=[shared["CONTROLS"], PATH, DETECTION, shared["WAKE"], MOVER, GRAB, DRIVE],
+        modelColliders=[{"nodeName": "Arm", "shape": {
+            "type": "box", "width": 4.2, "height": 6, "depth": 8.6,
+        }, "offset": [1.2, -.6, 3.9]}],
+        transformers=[INPUT, PATROL, DETECTION, shared["WAKE"], GRAB, ARM, DRIVE],
         avatar={"enabled": True, "preferredCamera": {
             "control": "follow", "mode": "thirdPerson", "distance": 18, "height": 7
         }},
@@ -62,24 +159,34 @@ def install(text):
     result = patch(text, world)
     world["transformers"].update({
         shared["WAKE"]: shared["wake_config"](),
-        PATH: {"type": "targetPoseInput", "priority": 5, "enabled": True,
-               "params": {"speed": 3.2, "mode": "cycle", "positionEpsilon": .05,
-                          "rotationEpsilon": .04, "poses": [
-                              {"position": [458, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
-                              {"position": [483, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
-                              {"position": [483, CENTER_Y, -155], "rotation": [0, math.pi / 2, 0]},
-                              {"position": [448, CENTER_Y, -155], "rotation": [0, math.pi / 2, 0]},
-                              {"position": [448, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
-                              {"position": [458, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
-                          ]}},
+        PATROL: {"type": "custom", "priority": 5, "enabled": True, "name": "Tracked patrol",
+                 "params": {"speed": 3.2, "arriveRadius": 2, "poses": [
+                     {"position": [458, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
+                     {"position": [483, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
+                     {"position": [483, CENTER_Y, -155], "rotation": [0, math.pi / 2, 0]},
+                     {"position": [448, CENTER_Y, -155], "rotation": [0, math.pi / 2, 0]},
+                     {"position": [448, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
+                     {"position": [458, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
+                 ]}, "code": PATROL_CODE},
         DETECTION: {"type": "custom", "priority": 6, "enabled": True, "name": "Turret tracking",
                     "params": {"carId": "plaza-coupe", "detectionRange": 100, "eyeHeight": 1.5,
                                "memorySeconds": 3, "stopDistance": 5.5, "speed": 4.8},
                     "code": shared["CHASE_CODE"].replace('nodeName: "Head"', 'nodeName: "Turret", yawOnly: true, yawOffset: -0.5')},
+        INPUT: {"type": "input", "priority": 0, "enabled": True, "name": "Hauler controls",
+                "inputMapping": {"keyboard": {
+                    "w": "forward", "s": "backward", "a": "turn_left", "d": "turn_right",
+                    "shift": "boost", "space": "grip",
+                    "arrowUp": "arm_up", "arrowDown": "arm_down",
+                    "arrowLeft": "arm_left", "arrowRight": "arm_right",
+                }, "sensitivity": {"keyboard": 1, "wheel": 1}}},
         DRIVE: {"type": "custom", "priority": 10, "enabled": True, "name": "Tracked drive",
-                "params": {"speed": 3.2, "turnRate": .6}, "code": shared["WALKER_CODE"]},
-        MOVER: {"type": "kinematicMovement", "priority": 8, "enabled": True,
-                "params": {"maxRotationRate": .6}},
+                "params": {"mass": 2500, "accel": 60, "speed": 3.2, "turnRate": .6,
+                           "boostMultiplier": 3, "headingGain": 2, "stopDistance": 1.2},
+                "code": DRIVE_CODE},
+        ARM: {"type": "custom", "priority": 9, "enabled": True, "name": "Manual arm",
+              "params": {"nodeName": "Arm", "socketName": "GrabSocket", "yawRate": 1.2,
+                         "pitchRate": 1, "yawLimit": 1.2, "pitchLimit": .9, "reach": 3.2},
+              "code": ARM_CODE},
         GRAB: {"type": "custom", "priority": 9, "enabled": True, "name": "Car grab",
                "params": {"carId": "plaza-coupe", "approachRange": 10, "reach": 3.2,
                           "holdSeconds": 5, "cooldownSeconds": 5}, "code": GRAB_CODE},

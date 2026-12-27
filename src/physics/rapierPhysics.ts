@@ -50,6 +50,9 @@ function createVehicleAwareColliderDesc(entity: Entity, mesh: THREE.Mesh, dynami
   return RAPIER.ColliderDesc.convexHull(points) ?? createColliderDesc(entity.shape, entity, mesh)
 }
 
+/** Mass contribution of extra model-node colliders (kg/m³). They add collision, not weight. */
+const MODEL_COLLIDER_DENSITY = 0.05
+
 export type CachedTransform = {
   position: { x: number; y: number; z: number }
   rotation: { x: number; y: number; z: number; w: number }
@@ -67,6 +70,8 @@ export class PhysicsWorld {
   private readonly movingBodyIds = new Set<string>()
   private readonly grabs = new Map<string, { targetId: string; joint: RAPIER.ImpulseJoint }>()
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
+  /** Extra colliders that follow model nodes (see {@link Entity.modelColliders}). */
+  private readonly modelColliderMap: Map<string, RAPIER.Collider[]> = new Map()
   private readonly characters = new Map<string, {
     controller: CharacterController
     key: string
@@ -214,8 +219,51 @@ export class PhysicsWorld {
       this.colliderMap.set(entity.id, collider)
       this.colliderHandleToEntityId.set(collider.handle, entity.id)
     }
+    this.addModelColliders(entity, rigidBody)
     this.configureCharacter(entity.id, entity)
     this.configureVehicle(entity.id, entity)
+  }
+
+  /** Extra colliders that track model nodes; the render loop rewrites their parent-relative pose each frame. */
+  private addModelColliders(entity: Entity, rigidBody: RAPIER.RigidBody): void {
+    const specs = entity.modelColliders
+    if (!specs?.length || entity.colliderEnabled === false) return
+    const colliders: RAPIER.Collider[] = []
+    for (const spec of specs) {
+      const desc = createColliderDesc(spec.shape, { ...entity, scale: [1, 1, 1] })
+      if (!desc) continue
+      desc.setCollisionGroups(resolveCollisionGroups(entity))
+      desc.setRestitution(entity.restitution ?? 0)
+      desc.setFriction(entity.friction ?? 0.5)
+      // A model part is a hull around visible geometry, not extra chassis: keep its density low so
+      // `entity.mass` stays the mass the drive stages are tuned against.
+      desc.setDensity(MODEL_COLLIDER_DENSITY)
+      if (spec.offset) desc.setTranslation(spec.offset[0], spec.offset[1], spec.offset[2])
+      if (spec.rotation) {
+        const q = eulerToRapierQuaternion(spec.rotation)
+        desc.setRotation(q)
+      }
+      const extra = this.world.createCollider(desc, rigidBody)
+      this.colliderHandleToEntityId.set(extra.handle, entity.id)
+      colliders.push(extra)
+    }
+    if (colliders.length) this.modelColliderMap.set(entity.id, colliders)
+  }
+
+  /**
+   * Move a model collider within its body. Called after the model animates so the physical part
+   * tracks the visual joint (arm, bucket) instead of sweeping through geometry.
+   */
+  setModelColliderPose(
+    entityId: string,
+    index: number,
+    translation: { x: number; y: number; z: number },
+    rotation: { x: number; y: number; z: number; w: number },
+  ): void {
+    const collider = this.modelColliderMap.get(entityId)?.[index]
+    if (!collider) return
+    collider.setTranslationWrtParent(translation)
+    collider.setRotationWrtParent(rotation)
   }
 
   /** Reconfigure an opt-in controller after body or collider edits. */
@@ -317,6 +365,22 @@ export class PhysicsWorld {
     return false
   }
 
+  /** Closest dynamic body whose origin is within `reach` of `point`, skipping the owner and bodies already held. */
+  nearestFreeDynamicBodyId(ownerId: string, point: THREE.Vector3, reach: number): string | undefined {
+    if (!(reach > 0)) return undefined
+    let nearestId: string | undefined
+    let nearestDistance = reach
+    for (const [entityId, body] of this.bodyMap) {
+      if (entityId === ownerId || !body.isDynamic() || this.isGrabbed(entityId)) continue
+      const translation = body.translation()
+      const distance = Math.hypot(translation.x - point.x, translation.y - point.y, translation.z - point.z)
+      if (distance > nearestDistance) continue
+      nearestDistance = distance
+      nearestId = entityId
+    }
+    return nearestId
+  }
+
   /** Attach a dynamic body to a moving socket in the owner's local coordinates. */
   updateGrab(ownerId: string, request?: { targetId: string; localPoint: THREE.Vector3; reach: number; preserveContact?: boolean }): void {
     const existing = this.grabs.get(ownerId)
@@ -415,6 +479,10 @@ export class PhysicsWorld {
       this.colliderHandleToEntityId.delete(collider.handle)
       this.colliderMap.delete(entityId)
     }
+    for (const modelCollider of this.modelColliderMap.get(entityId) ?? []) {
+      this.colliderHandleToEntityId.delete(modelCollider.handle)
+    }
+    this.modelColliderMap.delete(entityId)
     const body = this.bodyMap.get(entityId)
     if (body) {
       this.world.removeRigidBody(body)
@@ -1346,7 +1414,10 @@ export class PhysicsWorld {
     ray.dir.y = ny
     ray.dir.z = nz
     const excludeCollider = excludeEntityId ? this.colliderMap.get(excludeEntityId) : undefined
-    const hit = this.world.castRay(ray, maxDistance, true, undefined, undefined, excludeCollider)
+    // Exclude the whole body, not just its primary collider: extra model-node colliders would
+    // otherwise self-block rays from an entity that carries them.
+    const excludeBody = excludeEntityId ? this.bodyMap.get(excludeEntityId) : undefined
+    const hit = this.world.castRay(ray, maxDistance, true, undefined, undefined, excludeCollider, excludeBody)
     if (!hit) return NO_HIT
 
     const entityId = this.colliderHandleToEntityId.get(hit.collider.handle) ?? ''

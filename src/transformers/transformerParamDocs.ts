@@ -36,6 +36,14 @@ export const INPUT_MAPPING_FIELD_DOCS: Record<string, string> = {
     'Space → semantic action (e.g. jump).',
   'keyboard.shift':
     'Shift → semantic action (e.g. run) if you bind it.',
+  'keyboard.arrowUp':
+    'Arrow up → semantic action (e.g. arm_up for a manually driven crane or arm).',
+  'keyboard.arrowDown':
+    'Arrow down → semantic action (e.g. arm_down).',
+  'keyboard.arrowLeft':
+    'Arrow left → semantic action (e.g. arm_left).',
+  'keyboard.arrowRight':
+    'Arrow right → semantic action (e.g. arm_right).',
   'wheel.horizontal':
     'Trackpad/mouse horizontal delta → semantic action name (optional).',
   'wheel.vertical':

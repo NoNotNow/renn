@@ -20,7 +20,35 @@ describe('useRawKeyboardInput', () => {
       d: false,
       space: false,
       shift: false,
+      arrowUp: false,
+      arrowDown: false,
+      arrowLeft: false,
+      arrowRight: false,
     })
+  })
+
+  test('tracks arrow keys from keydown and keyup, cleared on blur', () => {
+    const { result } = renderHook(() => useRawKeyboardInput())
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }))
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' }))
+    })
+
+    expect(result.current.current!.arrowLeft).toBe(true)
+    expect(result.current.current!.arrowUp).toBe(true)
+    expect(result.current.current!.arrowDown).toBe(false)
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowLeft' }))
+    })
+    expect(result.current.current!.arrowLeft).toBe(false)
+    expect(result.current.current!.arrowUp).toBe(true)
+
+    act(() => {
+      window.dispatchEvent(new Event('blur'))
+    })
+    expect(result.current.current!.arrowUp).toBe(false)
   })
 
   test('keydown updates state', () => {
@@ -205,7 +233,7 @@ describe('useRawWheelInput', () => {
 
 describe('getRawInputSnapshot', () => {
   test('creates snapshot and resets wheel', () => {
-    const keyboardRef = { current: { w: true, a: false, s: false, d: false, space: false, shift: false } }
+    const keyboardRef = { current: { w: true, a: false, s: false, d: false, space: false, shift: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false } }
     const wheelRef = { current: { deltaX: 10, deltaY: -5, pinchDelta: 3, mouseWheelDelta: 7 } }
 
     const snapshot = getRawInputSnapshot(
@@ -227,7 +255,7 @@ describe('getRawInputSnapshot', () => {
   })
 
   test('touch drive axes are copied into the snapshot (held, not reset)', () => {
-    const keyboardRef = { current: { w: false, a: false, s: false, d: false, space: false, shift: false } }
+    const keyboardRef = { current: { w: false, a: false, s: false, d: false, space: false, shift: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false } }
     const wheelRef = { current: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 } }
     const touch = { steer: -0.4, drive: 0.9 }
 
@@ -244,7 +272,7 @@ describe('getRawInputSnapshot', () => {
   })
 
   test('snapshot has no touch field when the state is absent (headless path)', () => {
-    const keyboardRef = { current: { w: false, a: false, s: false, d: false, space: false, shift: false } }
+    const keyboardRef = { current: { w: false, a: false, s: false, d: false, space: false, shift: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false } }
     const wheelRef = { current: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 } }
 
     const snapshot = getRawInputSnapshot(

@@ -21,6 +21,10 @@ const DEFAULT_KEYBOARD_STATE: RawKeyboardState = {
   d: false,
   space: false,
   shift: false,
+  arrowUp: false,
+  arrowDown: false,
+  arrowLeft: false,
+  arrowRight: false,
 }
 
 const DEFAULT_WHEEL_STATE: RawWheelState = {
@@ -101,6 +105,18 @@ export function useRawKeyboardInput(): RefObject<RawKeyboardState> {
         case 'ShiftRight':
           keys.shift = true
           break
+        case 'ArrowUp':
+          keys.arrowUp = true
+          break
+        case 'ArrowDown':
+          keys.arrowDown = true
+          break
+        case 'ArrowLeft':
+          keys.arrowLeft = true
+          break
+        case 'ArrowRight':
+          keys.arrowRight = true
+          break
       }
     }
 
@@ -127,6 +143,18 @@ export function useRawKeyboardInput(): RefObject<RawKeyboardState> {
         case 'ShiftRight':
           keys.shift = false
           break
+        case 'ArrowUp':
+          keys.arrowUp = false
+          break
+        case 'ArrowDown':
+          keys.arrowDown = false
+          break
+        case 'ArrowLeft':
+          keys.arrowLeft = false
+          break
+        case 'ArrowRight':
+          keys.arrowRight = false
+          break
       }
     }
 
@@ -137,6 +165,10 @@ export function useRawKeyboardInput(): RefObject<RawKeyboardState> {
       keys.d = false
       keys.space = false
       keys.shift = false
+      keys.arrowUp = false
+      keys.arrowDown = false
+      keys.arrowLeft = false
+      keys.arrowRight = false
     }
 
     window.addEventListener('keydown', onKeyDown)

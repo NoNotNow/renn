@@ -20,6 +20,10 @@ function createRawInput(overrides?: {
       d: false,
       space: false,
       shift: false,
+      arrowUp: false,
+      arrowDown: false,
+      arrowLeft: false,
+      arrowRight: false,
       ...(overrides?.keys ?? {}),
     },
     wheel: {
@@ -56,6 +60,28 @@ describe('applyInputMapping', () => {
     const actions = applyInputMapping(raw, mapping)
 
     expect(actions.forward).toBe(2.0)
+  })
+
+  test('maps arrow keys and shift to their action names', () => {
+    const mapping = {
+      keyboard: {
+        shift: 'boost',
+        arrowUp: 'arm_up',
+        arrowDown: 'arm_down',
+        arrowLeft: 'arm_left',
+        arrowRight: 'arm_right',
+      },
+    }
+
+    const actions = applyInputMapping(
+      createRawInput({ keys: { shift: true, arrowUp: true, arrowLeft: true } }),
+      mapping,
+    )
+
+    expect(actions).toEqual({ boost: 1, arm_up: 1, arm_left: 1 })
+
+    const idle = applyInputMapping(createRawInput(), mapping)
+    expect(idle).toEqual({})
   })
 
   test('maps wheel horizontal to action', () => {

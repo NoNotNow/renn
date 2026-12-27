@@ -335,3 +335,59 @@ describe('tracked model motion', () => {
     expect(belts[0]!.position.z).not.toBeCloseTo(belts[1]!.position.z)
   })
 })
+
+describe('model joint control', () => {
+  function makeArm() {
+    const root = new THREE.Group()
+    const arm = new THREE.Group()
+    arm.name = 'Arm'
+    arm.position.set(0.35, 0.33, -0.27)
+    root.add(arm)
+    return { root, arm, motion: new ModelMotion(root) }
+  }
+
+  function angles(node: THREE.Object3D): THREE.Euler {
+    return new THREE.Euler().setFromQuaternion(node.quaternion, 'YXZ')
+  }
+
+  it('eases a named joint to the requested local offsets and back to the authored pose', () => {
+    const { root, arm, motion } = makeArm()
+    motion.setJoint({ nodeName: 'Arm', yaw: 0.6, pitch: -0.5 })
+    for (let i = 0; i < 120; i++) motion.advance(root.position, 1 / 60)
+    expect(angles(arm).y).toBeCloseTo(0.6, 3)
+    expect(angles(arm).x).toBeCloseTo(-0.5, 3)
+
+    motion.setJoint(undefined)
+    for (let i = 0; i < 120; i++) motion.advance(root.position, 1 / 60)
+    expect(arm.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(0.001)
+  })
+
+  it('keeps the requested joint while held and ignores unknown nodes', () => {
+    const { root, arm, motion } = makeArm()
+    motion.setJoint({ nodeName: 'Missing', yaw: 1, pitch: 1 })
+    motion.advance(root.position, 1 / 60)
+    expect(arm.quaternion.angleTo(new THREE.Quaternion())).toBeCloseTo(0)
+
+    motion.setJoint({ nodeName: 'Arm', yaw: 0 })
+    for (let i = 0; i < 120; i++) {
+      motion.setJoint({ nodeName: 'Arm', yaw: 0 })
+      motion.advance(root.position, 1 / 60)
+    }
+    expect(angles(arm).y).toBeCloseTo(0, 3)
+  })
+
+  it('drives a joint on an animated node on top of its gait sway', () => {
+    const root = new THREE.Group()
+    const arm = new THREE.Group()
+    arm.name = 'Arm'
+    arm.userData.rennMotion = { axis: [1, 0, 0], amplitude: 0, idleAmplitude: 0.2, idleHz: 1 }
+    root.add(arm)
+    const motion = new ModelMotion(root)
+    motion.setJoint({ nodeName: 'Arm', yaw: 0.4 })
+    for (let i = 0; i < 120; i++) {
+      motion.setJoint({ nodeName: 'Arm', yaw: 0.4 })
+      motion.advance(root.position, 1 / 60)
+    }
+    expect(angles(arm).y).toBeCloseTo(0.4, 3)
+  })
+})
