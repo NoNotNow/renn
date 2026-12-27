@@ -503,6 +503,10 @@ async function saveVineGuard() {
       cyclesPerMeter:name.endsWith('_Hip')?.48:.16, offset:0,
       idleAmplitude:name==='Head'?.025:0, idleHz:.25
     }
+    if(name==='Body') node.userData.rennMotion={
+      mode:'gaitBody',axis:[0,0,1],amplitude:.055,sway:.045,offset:.06,
+      phase:0,cyclesPerMeter:.48
+    }
     groups[name]=node
     root.add(node)
   }

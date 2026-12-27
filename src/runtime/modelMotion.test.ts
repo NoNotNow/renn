@@ -53,6 +53,33 @@ describe('model look direction', () => {
 })
 
 describe('tracked model motion', () => {
+  it('sways the body with alternating steps and lowers it at maximum leg lift', () => {
+    const root = new THREE.Group()
+    const body = new THREE.Group()
+    body.position.y = 2
+    body.userData.rennMotion = {
+      mode: 'gaitBody', axis: [0, 0, 1], amplitude: 0.055,
+      sway: 0.045, offset: 0.06, cyclesPerMeter: 0.48,
+    }
+    root.add(body)
+    const motion = new ModelMotion(root)
+    const quarter = 1 / (4 * 0.48)
+    root.position.z = -quarter
+    motion.advance(root.position, 0.1)
+    expect(body.position.x).toBeGreaterThan(0.03)
+    expect(body.position.y).toBeLessThan(1.97)
+    root.position.z = -2 * quarter
+    motion.advance(root.position, 0.1)
+    expect(body.position.y).toBeCloseTo(2)
+    root.position.z = -3 * quarter
+    motion.advance(root.position, 0.1)
+    expect(body.position.x).toBeLessThan(-0.03)
+    expect(body.position.y).toBeLessThan(1.97)
+    for (let i = 0; i < 120; i++) motion.advance(root.position, 1 / 60)
+    expect(body.position.x).toBeCloseTo(0, 4)
+    expect(body.position.y).toBeCloseTo(2, 4)
+  })
+
   it('raises the suspension on tread contact and settles when stopped', () => {
     const root = new THREE.Group()
     const chassis = new THREE.Group()

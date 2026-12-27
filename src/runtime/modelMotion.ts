@@ -11,7 +11,8 @@ interface MotionNode {
   offset: number
   idleAmplitude: number
   idleHz: number
-  mode: 'wave' | 'spin' | 'belt' | 'bob'
+  mode: 'wave' | 'spin' | 'belt' | 'bob' | 'gaitBody'
+  sway: number
   sideOffset: number
   restPosition: THREE.Vector3
   track?: { x: number; y: number; z: number; halfLength: number; radius: number; phase: number }
@@ -39,7 +40,8 @@ function readMotion(node: THREE.Object3D): MotionNode | null {
     offset: finiteNumber(data.offset),
     idleAmplitude: finiteNumber(data.idleAmplitude),
     idleHz: finiteNumber(data.idleHz),
-    mode: data.mode === 'belt' && track ? 'belt' : data.mode === 'spin' ? 'spin' : data.mode === 'bob' ? 'bob' : 'wave',
+    mode: data.mode === 'gaitBody' ? 'gaitBody' : data.mode === 'belt' && track ? 'belt' : data.mode === 'spin' ? 'spin' : data.mode === 'bob' ? 'bob' : 'wave',
+    sway: finiteNumber(data.sway),
     sideOffset: finiteNumber(data.sideOffset),
     restPosition: node.position.clone(),
     track,
@@ -175,6 +177,17 @@ export class ModelMotion {
     this.elapsed += dt
     this.movement = THREE.MathUtils.lerp(this.movement, THREE.MathUtils.clamp(speed / (0.6 * Math.abs(authoredUnitScale)), 0, 1), 1 - Math.exp(-12 * dt))
     for (const motion of this.nodes) {
+      if (motion.mode === 'gaitBody') {
+        const phase = this.distance * motion.cyclesPerMeter * Math.PI * 2 + motion.phase
+        const step = Math.sin(phase)
+        motion.node.position.copy(motion.restPosition)
+        motion.node.position.x += motion.sway * step * this.movement
+        // Both legs lift the body twice per full left/right gait cycle.
+        motion.node.position.y -= motion.amplitude * step * step * this.movement
+        this.rotation.setFromAxisAngle(motion.axis, motion.offset * step * this.movement)
+        motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
+        continue
+      }
       if (motion.mode === 'bob') {
         const phase = this.signedDistance * motion.cyclesPerMeter * Math.PI * 2 + motion.phase
         motion.node.position.copy(motion.restPosition)
