@@ -134713,7 +134713,7 @@
       },
       "position": [
         458,
-        4.15,
+        4.180448262934092,
         -155
       ],
       "rotation": [
@@ -134728,9 +134728,9 @@
       ],
       "model": "robot-hauler-guard",
       "modelScale": [
-        8,
-        8,
-        8
+        11.207571585457849,
+        11.207571585457849,
+        11.207571585457849
       ],
       "colliderEnabled": true,
       "modelRotation": [
@@ -134744,6 +134744,7 @@
         "hauler-guard-detection",
         "guard-wake",
         "hauler-guard-movement",
+        "hauler-guard-grab",
         "hauler-guard-drive"
       ],
       "avatar": {
@@ -190708,7 +190709,7 @@
           {
             "position": [
               458,
-              4.15,
+              4.180448262934092,
               -155
             ],
             "rotation": [
@@ -190720,7 +190721,7 @@
           {
             "position": [
               483,
-              4.15,
+              4.180448262934092,
               -155
             ],
             "rotation": [
@@ -190732,7 +190733,7 @@
           {
             "position": [
               483,
-              4.15,
+              4.180448262934092,
               -155
             ],
             "rotation": [
@@ -190744,7 +190745,7 @@
           {
             "position": [
               448,
-              4.15,
+              4.180448262934092,
               -155
             ],
             "rotation": [
@@ -190756,7 +190757,7 @@
           {
             "position": [
               448,
-              4.15,
+              4.180448262934092,
               -155
             ],
             "rotation": [
@@ -190768,7 +190769,7 @@
           {
             "position": [
               458,
-              4.15,
+              4.180448262934092,
               -155
             ],
             "rotation": [
@@ -190790,10 +190791,10 @@
         "detectionRange": 100,
         "eyeHeight": 1.5,
         "memorySeconds": 3,
-        "stopDistance": 8,
+        "stopDistance": 5.5,
         "speed": 4.8
       },
-      "code": "function transform(input, dt, params, state, api) {\n  const car = api.getWorldPosition(params.carId);\n  const dx = car ? car[0] - input.position[0] : 0;\n  const dz = car ? car[2] - input.position[2] : 0;\n  const distance = car ? Math.hypot(dx, car[1] - input.position[1], dz) : Infinity;\n  let visible = false;\n  if (car && distance <= params.detectionRange) {\n    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];\n    const dy = car[1] - eye[1];\n    const length = Math.hypot(dx, dy, dz);\n    if (length > 0.001) {\n      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);\n      visible = !hit.hit || hit.entityId === params.carId;\n    } else {\n      visible = true;\n    }\n  }\n  if (visible) input.modelLookAt = { nodeName: \"Turret\", yawOnly: true, position: car };\n  if (input.isControlled) {\n    input.target = undefined;\n    state.remaining = 0;\n    return {};\n  }\n  if (visible) {\n    state.lastSeen = [car[0], car[2]];\n    state.remaining = params.memorySeconds;\n  } else {\n    state.remaining = Math.max(0, (state.remaining || 0) - dt);\n  }\n  if (!car || !state.lastSeen || !state.remaining) return {};\n  const x = state.lastSeen[0] - input.position[0];\n  const z = state.lastSeen[1] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const step = aligned && d > params.stopDistance ? (d - params.stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label: \"car\"\n  };\n  return { targetLabel: \"car\" };\n}"
+      "code": "function transform(input, dt, params, state, api) {\n  const car = api.getWorldPosition(params.carId);\n  const dx = car ? car[0] - input.position[0] : 0;\n  const dz = car ? car[2] - input.position[2] : 0;\n  const distance = car ? Math.hypot(dx, car[1] - input.position[1], dz) : Infinity;\n  let visible = false;\n  if (car && distance <= params.detectionRange) {\n    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];\n    const dy = car[1] - eye[1];\n    const length = Math.hypot(dx, dy, dz);\n    if (length > 0.001) {\n      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);\n      visible = !hit.hit || hit.entityId === params.carId;\n    } else {\n      visible = true;\n    }\n  }\n  if (visible) input.modelLookAt = { nodeName: \"Turret\", yawOnly: true, yawOffset: -0.5, position: car };\n  if (input.isControlled) {\n    input.target = undefined;\n    state.remaining = 0;\n    return {};\n  }\n  if (visible) {\n    state.lastSeen = [car[0], car[2]];\n    state.remaining = params.memorySeconds;\n  } else {\n    state.remaining = Math.max(0, (state.remaining || 0) - dt);\n  }\n  if (!car || !state.lastSeen || !state.remaining) return {};\n  const x = state.lastSeen[0] - input.position[0];\n  const z = state.lastSeen[1] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const step = aligned && d > params.stopDistance ? (d - params.stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label: \"car\"\n  };\n  return { targetLabel: \"car\" };\n}"
     },
     "hauler-guard-drive": {
       "type": "custom",
@@ -190824,6 +190825,20 @@
         "fallbackId": "plaza-coupe"
       },
       "code": "function transform(input, dt, params, state, api) {\n  if (!state.awake) {\n    const playerId = input.controlledEntityId || params.fallbackId;\n    const player = playerId && playerId !== input.entityId ? api.getWorldPosition(playerId) : null;\n    if (input.isControlled || (player && Math.hypot(\n      player[0] - input.position[0],\n      player[1] - input.position[1],\n      player[2] - input.position[2]\n    ) < params.radius)) state.awake = true;\n  }\n  if (!state.awake) {\n    input.target = undefined;\n    input.modelLookAt = undefined;\n    input.modelFrozen = true;\n  }\n  return {};\n}"
+    },
+    "hauler-guard-grab": {
+      "type": "custom",
+      "priority": 9,
+      "enabled": true,
+      "name": "Car grab",
+      "params": {
+        "carId": "plaza-coupe",
+        "approachRange": 10,
+        "reach": 3.2,
+        "holdSeconds": 5,
+        "cooldownSeconds": 5
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  if (input.modelFrozen || input.isControlled) return {};\n  state.cooldown = Math.max(0, (state.cooldown || 0) - dt);\n  if (input.grabbedEntityId === params.carId) {\n    state.held = (state.held || 0) + dt;\n    if (state.held >= params.holdSeconds) {\n      state.held = 0;\n      state.cooldown = params.cooldownSeconds;\n      return {};\n    }\n    const car = api.getWorldPosition(params.carId);\n    if (car) input.modelLookAt = { nodeName: \"Turret\", position: car, yawOnly: true, yawOffset: -0.5 };\n    input.modelGrab = { targetId: params.carId, socketName: \"GrabSocket\", reach: params.reach };\n    return {};\n  }\n  state.held = 0;\n  if (!state.cooldown && input.modelLookAt?.nodeName === \"Turret\") {\n    const car = api.getWorldPosition(params.carId);\n    if (car && Math.hypot(car[0] - input.position[0], car[2] - input.position[2]) < params.approachRange)\n      input.modelGrab = { targetId: params.carId, socketName: \"GrabSocket\", reach: params.reach };\n  }\n  return {};\n}"
     }
   }
 }
