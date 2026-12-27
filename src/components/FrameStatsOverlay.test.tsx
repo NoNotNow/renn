@@ -9,6 +9,15 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('shows a closable panel before the first timing sample arrives', () => {
+  const onClose = vi.fn()
+  render(<FrameStatsOverlay frameTimingRef={{ current: null }} onClose={onClose} />)
+  expect(screen.getByRole('region', { name: 'Frame timing statistics' })).toBeTruthy()
+  expect(screen.getByText('Waiting for frame timing…')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Frame stats schließen' }))
+  expect(onClose).toHaveBeenCalledOnce()
+})
+
 it('keeps each section independently collapsible across timing updates', () => {
   let tick: FrameRequestCallback = () => {}
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { tick = callback; return 1 })

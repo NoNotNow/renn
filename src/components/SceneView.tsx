@@ -173,8 +173,7 @@ export interface SceneViewProps {
    */
   shouldExitFullscreenOnEscape?: () => boolean
   /**
-   * Play route: disable picking/gizmo, shape wireframe overlays, variable/coordinate overlays,
-   * and frame-stats HUD regardless of world flags.
+   * Play route: disable picking/gizmo, shape wireframe overlays and variable/coordinate overlays.
    */
   playMode?: boolean
 }
@@ -365,15 +364,17 @@ function SceneViewInner({
     return () => window.removeEventListener('keydown', onKeyDownCapture, true)
   }, [])
 
-  const showFrameStatsOverlay =
-    !playMode &&
-    world.world.showFrameStats === true &&
-    (onFrameStatsClose !== undefined ? true : !playFrameStatsDismissed)
+  const [playFrameStatsRequested, setPlayFrameStatsRequested] = useState(false)
+  const showFrameStatsOverlay = playMode
+    ? playFrameStatsRequested || (world.world.showFrameStats === true && !playFrameStatsDismissed)
+    : world.world.showFrameStats === true &&
+      (onFrameStatsClose !== undefined ? true : !playFrameStatsDismissed)
 
   const handleFrameStatsClose = useCallback(() => {
     if (onFrameStatsClose) {
       onFrameStatsClose()
     } else {
+      setPlayFrameStatsRequested(false)
       setPlayFrameStatsDismissed(true)
     }
   }, [onFrameStatsClose])
@@ -1136,6 +1137,20 @@ function SceneViewInner({
         <WorldLoadErrorOverlay message={worldLoadError} onDismiss={dismissWorldLoadError} />
       ) : null}
       {scriptSnackbarMessage !== null ? <ScriptSnackbar message={scriptSnackbarMessage} /> : null}
+      {playMode && !showFrameStatsOverlay && (
+        <button
+          type="button"
+          onClick={() => { setPlayFrameStatsRequested(true); setPlayFrameStatsDismissed(false) }}
+          style={{
+            position: 'absolute', top: 'max(8px, env(safe-area-inset-top))', left: 8, zIndex: 115,
+            minHeight: 44, padding: '0 10px', borderRadius: 6, fontSize: 11,
+            color: theme.text.primary, background: theme.bg.panel,
+            border: `1px solid ${theme.button.primaryBorder}`, touchAction: 'manipulation',
+          }}
+        >
+          Frame stats
+        </button>
+      )}
       {mobileModeAvailable && (
         <button
           type="button"

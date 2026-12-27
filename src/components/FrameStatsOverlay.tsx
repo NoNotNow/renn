@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import type { CSSProperties, MutableRefObject, ReactNode, PointerEvent as ReactPointerEvent } from 'react'
-import type { SceneFrameTiming } from '@/runtime/frameTiming'
+import { emptySceneFrameTiming, type SceneFrameTiming } from '@/runtime/frameTiming'
 import type { RenderStats } from '@/runtime/renderStats'
 import type { RendererDiagnostics } from '@/runtime/sceneRenderer'
 import { useLocalStorageState } from '@/hooks/useLocalStorageState'
@@ -18,8 +18,8 @@ const PANEL_BASE: CSSProperties = {
   zIndex: 150,
   pointerEvents: 'auto',
   boxSizing: 'border-box',
-  width: FRAME_STATS_PANEL_WIDTH_PX,
-  minWidth: FRAME_STATS_PANEL_WIDTH_PX,
+  width: `min(${FRAME_STATS_PANEL_WIDTH_PX}px, calc(100vw - 16px))`,
+  minWidth: 0,
   maxWidth: FRAME_STATS_PANEL_WIDTH_PX,
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
   fontSize: 11,
@@ -110,7 +110,11 @@ export function FrameStatsOverlay({
     'builderFrameStatsOverlayPos',
     DEFAULT_POS,
   )
-  const safePos = normalizePos(pos)
+  const storedPos = normalizePos(pos)
+  const safePos = typeof window === 'undefined' ? storedPos : {
+    left: Math.max(0, Math.min(storedPos.left, window.innerWidth - Math.min(FRAME_STATS_PANEL_WIDTH_PX, window.innerWidth - 16))),
+    top: Math.max(0, Math.min(storedPos.top, window.innerHeight - 48)),
+  }
 
   const [snapshot, setSnapshot] = useState<SceneFrameTiming | null>(null)
   const rafDeltaEmaRef = useRef(0)
@@ -193,10 +197,8 @@ export function FrameStatsOverlay({
     return () => cancelAnimationFrame(id)
   }, [frameTimingRef])
 
-  if (!snapshot) return null
-
   const fps = rafDeltaEmaRef.current > 0 ? (1000 / rafDeltaEmaRef.current).toFixed(0) : '—'
-  const s = snapshot
+  const s = snapshot ?? emptySceneFrameTiming()
   const rows: [string, number][] = [
     ['transformers', s.transformersMs],
     ['physics', s.physicsMs],
@@ -331,7 +333,7 @@ export function FrameStatsOverlay({
           onPointerDown={onDragHandlePointerDown}
           title="Ziehen zum Verschieben"
         >
-          Frame {formatMs(s.frameMs)} ms · ~{fps} fps
+          {snapshot ? `Frame ${formatMs(s.frameMs)} ms · ~${fps} fps` : 'Waiting for frame timing…'}
         </div>
         <button
           type="button"
@@ -345,6 +347,7 @@ export function FrameStatsOverlay({
           ×
         </button>
       </div>
+      {snapshot && <>
       <StatsSection title="Frame timings">
         {rows.map(([label, ms]) => (
           <div key={label} style={statRowStyle}>
@@ -391,6 +394,7 @@ export function FrameStatsOverlay({
           <span style={statValueStyle}>{s.geometries}</span>
         </div>
       </StatsSection>
+      </>}
     </div>
   )
 }
