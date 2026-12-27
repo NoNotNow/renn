@@ -242,6 +242,14 @@ The Foundry tracked hauler (`nocturne_district_00147`) patrols the crossway and 
 
 All three guards start completely still. The shared `Guard proximity activation` transformer wakes each guard when the active avatar comes within 23 m of its center. Activation stays latched until the play session is reset. Selecting a guard as the avatar also wakes it for manual control.
 
+### Story
+
+The narrative and quest design lives with the world in
+[`public/exampleWorlds/self_hunt_rebuild/STORY.md`](../public/exampleWorlds/self_hunt_rebuild/STORY.md):
+the on-foot start at the crossroads shrine, the key at the Kitsune garden, the eight
+village shards, the Foundry seal and coupling relay, and the ISS ending. It is design
+only — the quest layer is not implemented, and the world still ships with `scripts: {}`.
+
 ### Chiapas mountain
 
 Beyond Nocturne Launch Basin, a graded winding road climbs a mountain based on
