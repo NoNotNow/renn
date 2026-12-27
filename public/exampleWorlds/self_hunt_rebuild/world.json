@@ -199761,7 +199761,7 @@
           "s": "backward",
           "a": "turn_left",
           "d": "turn_right",
-          "shift": "run"
+          "shift": "walk"
         },
         "sensitivity": {
           "keyboard": 1,
@@ -199777,9 +199777,12 @@
       "params": {
         "walkSpeed": 3.0,
         "runSpeed": 8,
+        "runAcceleration": 14,
+        "walkAcceleration": 12,
+        "deceleration": 20,
         "turnRate": 2.4
       },
-      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled) return {};\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  if (!drive && !turn && !input.actions.look_yaw) return {};\n  const look = input.actions.look_yaw || 0;\n  let heading;\n  if (input.quaternion) {\n    const [x, y, z, w] = input.quaternion;\n    heading = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y));\n  } else {\n    const forward = api.vec.getForwardVector(input.rotation);\n    heading = Math.atan2(-forward[0], -forward[2]);\n  }\n  const next = heading + (turn * params.turnRate + look) * dt;\n  const yaw = Math.atan2(Math.sin(next), Math.cos(next));\n  const speed = input.actions.run ? params.runSpeed : params.walkSpeed;\n  const distance = drive * speed * dt;\n  return { setPose: {\n    position: [\n      input.position[0] - Math.sin(yaw) * distance,\n      input.position[1],\n      input.position[2] - Math.cos(yaw) * distance\n    ],\n    rotation: [0, yaw, 0]\n  } };\n}"
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled || !(dt > 0) || !Number.isFinite(dt)) {\n    state.speed = 0;\n    state.direction = 0;\n    return {};\n  }\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  const direction = Math.sign(drive);\n  if (!direction || direction !== state.direction) state.speed = 0;\n  state.direction = direction;\n  if (!drive && !turn && !input.actions.look_yaw) return {};\n  const look = input.actions.look_yaw || 0;\n  let heading;\n  if (input.quaternion) {\n    const [x, y, z, w] = input.quaternion;\n    heading = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y));\n  } else {\n    const forward = api.vec.getForwardVector(input.rotation);\n    heading = Math.atan2(-forward[0], -forward[2]);\n  }\n  const next = heading + (turn * params.turnRate + look) * dt;\n  const yaw = Math.atan2(Math.sin(next), Math.cos(next));\n  const walking = !!input.actions.walk;\n  const target = direction ? (walking ? params.walkSpeed : params.runSpeed) : 0;\n  const current = state.speed || 0;\n  const rate = target < current ? params.deceleration : (walking ? params.walkAcceleration : params.runAcceleration);\n  const speed = current + Math.max(-rate * dt, Math.min(rate * dt, target - current));\n  state.speed = speed;\n  const distance = drive * speed * dt;\n  return { setPose: {\n    position: [\n      input.position[0] - Math.sin(yaw) * distance,\n      input.position[1],\n      input.position[2] - Math.cos(yaw) * distance\n    ],\n    rotation: [0, yaw, 0]\n  } };\n}"
     },
     "coupe-input": {
       "type": "input",

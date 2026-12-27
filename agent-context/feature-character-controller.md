@@ -54,8 +54,10 @@ Vertical movement adjusts camera pitch. Captured horizontal two-finger scrolling
 also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
 
-The explorer in `self_hunt_rebuild` uses W/S to move, A/D to turn, and Shift to
-sprint at 8 m/s. Its model is rotated to match the engine's forward direction,
+The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
+Shift walks at 3 m/s. Releasing Shift runs up to 8 m/s. Running accelerates at
+14 m/s², reaching full speed from rest in about 0.57 s. Its model is rotated
+to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the
 central shrine until the crashed spacecraft is placed.
 

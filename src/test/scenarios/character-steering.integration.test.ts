@@ -10,6 +10,35 @@ import type { RennWorld } from '@/types/world'
 beforeAll(async () => { await initRapier() })
 
 describe('explorer steering through physics rotations', () => {
+  it('starts running gradually, walks with Shift, and restarts from rest', () => {
+    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const controls = world.transformers!['explorer-input']!
+    expect(controls.inputMapping?.keyboard?.shift).toBe('walk')
+    const config = world.transformers!['explorer-walking']!
+    const transform = new Function(`${config.code}; return transform`)() as (
+      input: object, dt: number, params: object, state: object, api: object,
+    ) => { setPose?: { position: number[] } }
+    const state = {}
+    const input = {
+      isControlled: true, actions: { forward: 1, walk: 0 },
+      position: [0, 0, 0], quaternion: [0, 0, 0, 1],
+    }
+    const dt = 1 / 60
+    const step = () => transform(input, dt, config.params!, state, {}).setPose?.position
+    const first = step()!
+    expect(-first[2] / dt).toBeCloseTo(14 * dt)
+    for (let i = 0; i < 40; i++) step()
+    expect(-step()![2] / dt).toBeCloseTo(8)
+    input.actions.walk = 1
+    for (let i = 0; i < 20; i++) step()
+    expect(-step()![2] / dt).toBeCloseTo(3)
+    input.actions.walk = 0
+    input.actions.forward = 0
+    expect(step()).toBeUndefined()
+    input.actions.forward = 1
+    expect(-step()![2] / dt).toBeCloseTo(14 * dt)
+  })
+
   it('turns repeatedly in both directions and follows an external pose reset', async () => {
     const source = JSON.parse(readFileSync(
       'public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8',
@@ -49,7 +78,7 @@ describe('explorer steering through physics rotations', () => {
     let heading = authored.rotation![1]
     let maxHeadingError = 0
     let maxPositionError = 0
-    let expectedX = 0, expectedZ = 0
+    let expectedX = 0, expectedZ = 0, expectedSpeed = 0
     try {
       for (let i = 0; i < 960; i++) {
         if (i === 720) {
@@ -63,11 +92,15 @@ describe('explorer steering through physics rotations', () => {
         const phase = Math.floor(i / 240)
         raw.keys.a = phase === 0 || phase === 3
         raw.keys.d = phase === 1
+        raw.keys.shift = phase === 1 || phase === 3
         raw.lookYaw = phase === 2 ? -4 : phase === 3 ? 1 : 0
         heading += ((raw.keys.a ? 1 : raw.keys.d ? -1 : 0) * turnRate + raw.lookYaw) * dt
-        const speed = world.transformers!['explorer-walking']!.params!.walkSpeed as number
-        expectedX -= Math.sin(heading) * speed * dt
-        expectedZ -= Math.cos(heading) * speed * dt
+        const params = world.transformers!['explorer-walking']!.params!
+        const target = (raw.keys.shift ? params.walkSpeed : params.runSpeed) as number
+        const rate = target < expectedSpeed ? 20 : raw.keys.shift ? 12 : 14
+        expectedSpeed += Math.max(-rate * dt, Math.min(rate * dt, target - expectedSpeed))
+        expectedX -= Math.sin(heading) * expectedSpeed * dt
+        expectedZ -= Math.cos(heading) * expectedSpeed * dt
         registry.executeTransformers(dt)
         pw.step(dt)
         registry.syncFromPhysics(dt)
