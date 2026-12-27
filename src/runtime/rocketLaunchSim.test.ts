@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   ROCKET_ASCENT_END_S,
   ROCKET_FULL_FLAME_LENGTH_M,
+  ROCKET_IGNITION_THRUST,
   ROCKET_IGNITION_END_S,
   ROCKET_LIFTOFF_END_S,
   ROCKET_SPOOL_END_S,
@@ -76,11 +77,12 @@ describe('rocket launch timeline', () => {
     expect(accelerating.speed).toBeGreaterThan(150)
   })
 
-  it('ramps thrust in and fades it out', () => {
+  it('is already burning on the first frame and fades out at the end', () => {
     expect(rocketLaunchThrust(-1)).toBe(0)
-    expect(rocketLaunchThrust(0)).toBe(0)
-    expect(rocketLaunchThrust(ROCKET_IGNITION_END_S)).toBeCloseTo(0.35, 5)
-    expect(rocketLaunchThrust(ROCKET_SPOOL_END_S)).toBeCloseTo(1, 5)
+    expect(rocketLaunchThrust(0)).toBeCloseTo(ROCKET_IGNITION_THRUST, 5)
+    expect(rocketLaunchThrust(ROCKET_IGNITION_END_S)).toBeGreaterThan(ROCKET_IGNITION_THRUST)
+    expect(rocketLaunchThrust(ROCKET_IGNITION_END_S)).toBeLessThan(1)
+    expect(rocketLaunchThrust(1)).toBe(1)
     expect(rocketLaunchThrust(5)).toBe(1)
     expect(rocketLaunchThrust(14)).toBe(0)
   })
@@ -92,9 +94,10 @@ describe('rocket launch timeline', () => {
     expect(rocketLaunchGlow(11)).toBe(0)
   })
 
-  it('keeps the flame inside the authored 12-25 metre range at full thrust', () => {
-    expect(rocketLaunchFlameLength(0)).toBe(0)
-    expect(rocketLaunchFlameLength(1.4)).toBeLessThan(ROCKET_FULL_FLAME_LENGTH_M)
+  it('keeps the flame inside the authored 12-25 metre range, from the first frame', () => {
+    // Fire exists immediately, and is already substantial rather than a spark.
+    expect(rocketLaunchFlameLength(0)).toBeGreaterThan(5)
+    expect(rocketLaunchFlameLength(0)).toBeLessThan(ROCKET_FULL_FLAME_LENGTH_M)
     expect(rocketLaunchFlameLength(2)).toBeCloseTo(ROCKET_FULL_FLAME_LENGTH_M, 5)
     for (const time of [1.6, 3, 5, 9, 12]) {
       expect(rocketLaunchFlameLength(time)).toBeLessThanOrEqual(ROCKET_FULL_FLAME_LENGTH_M)

@@ -3,7 +3,7 @@ import { ParticleSystem, createSeededRandom, type ParticleColor } from './partic
 import { createSmokeTexture } from './smokeTexture'
 
 /**
- * Launch plume: two instanced particle systems plus one light and one glow mesh.
+ * Launch plume: two instanced particle systems plus one light.
  *
  * The effect is entirely stateless about the vehicle. Every frame the caller hands in the current
  * thrust, origin, speed and flame length; `update` decides emission rates, particle lifetimes and
@@ -16,6 +16,10 @@ import { createSmokeTexture } from './smokeTexture'
  * - smoke: normal blending, large soft billboards with random rotation and growth, so overlapping
  *   puffs read as rolling cloud. It spreads sideways on the pad and leaves a world-space trail
  *   (particles are spawned at the current origin and never follow the vehicle) once airborne.
+ *
+ * The hot centre is made of particles too. A separate additive mesh at the engine was tried and
+ * removed: geometry has a silhouette, so it drew a bright disc with a hard edge that read as a ring
+ * against the soft plume.
  */
 
 export interface RocketPlumeState {
@@ -29,7 +33,7 @@ export interface RocketPlumeState {
   flameLength: number
   /** True while the vehicle still stands on the pad (ground smoke spreads sideways). */
   grounded: boolean
-  /** 0..1 intensity for the flickering light and engine core glow. */
+  /** 0..1 intensity for the flickering light and the ignition flash. */
   glow: number
 }
 
@@ -93,9 +97,6 @@ export class RocketPlume {
   private readonly flame: ParticleSystem
   private readonly smoke: ParticleSystem
   private readonly light: THREE.PointLight
-  private readonly core: THREE.Mesh
-  private readonly coreGeometry: THREE.SphereGeometry
-  private readonly coreMaterial: THREE.MeshBasicMaterial
   private readonly texture: THREE.CanvasTexture
   private readonly random: () => number
   private readonly spawnScratch: SpawnScratch
@@ -151,19 +152,6 @@ export class RocketPlume {
       drag: 0,
     }
 
-    this.coreGeometry = new THREE.SphereGeometry(1, 16, 12)
-    this.coreMaterial = new THREE.MeshBasicMaterial({
-      color: 0xffd2a1,
-      transparent: true,
-      opacity: 0.85,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    })
-    this.core = new THREE.Mesh(this.coreGeometry, this.coreMaterial)
-    this.core.visible = false
-    this.core.renderOrder = 3
-
     this.light = new THREE.PointLight(0xffb066, 0, this.scale * 10, 2)
 
     this.time = 0
@@ -182,7 +170,7 @@ export class RocketPlume {
     this.grounded = true
 
     // Smoke first so the additive flame is composited over it.
-    options.scene.add(this.smoke.object, this.flame.object, this.core, this.light)
+    options.scene.add(this.smoke.object, this.flame.object, this.light)
   }
 
   update(dt: number, state: RocketPlumeState): void {
@@ -199,7 +187,7 @@ export class RocketPlume {
     this.flameLength = Number.isFinite(state.flameLength) ? Math.max(0.05, state.flameLength) : 1
     this.grounded = state.grounded
 
-    this.updateLightAndCore()
+    this.updateLight()
 
     if (this.glow > 0.001 || this.thrust > 0.001) {
       this.emitIgnitionFlash(dt)
@@ -217,7 +205,6 @@ export class RocketPlume {
     this.flame.clear()
     this.smoke.clear()
     this.light.intensity = 0
-    this.core.visible = false
     this.time = 0
     this.flameDebt = 0
     this.smokeDebt = 0
@@ -229,17 +216,13 @@ export class RocketPlume {
     this.disposed = true
     this.flame.dispose()
     this.smoke.dispose()
-    this.core.removeFromParent()
     this.light.removeFromParent()
     this.light.intensity = 0
     this.light.castShadow = false
-    this.core.visible = false
-    this.coreGeometry.dispose()
-    this.coreMaterial.dispose()
     this.texture.dispose()
   }
 
-  private updateLightAndCore(): void {
+  private updateLight(): void {
     const flicker = flickerFactor(this.time, RNG_SEED)
     const envelope = this.glow * (0.35 + 0.65 * this.thrust) * (0.65 + 0.35 * flicker)
     // PointLight intensity is in candela: scale² keeps the same look when the effect is scaled up.
@@ -249,16 +232,11 @@ export class RocketPlume {
       this.originY - this.flameLength * 0.35,
       this.originZ,
     )
-
-    const coreScale = this.scale * (0.09 + 0.15 * this.thrust) * (0.4 + 0.6 * this.glow)
-    this.core.position.set(this.originX, this.originY, this.originZ)
-    this.core.scale.set(coreScale, coreScale * (0.8 + 0.8 * this.thrust), coreScale)
-    this.core.visible = this.glow > 0.001 || this.thrust > 0.001
   }
 
   /** Bright, wide, short-lived puffs under the pad while the engine spins up. */
   private emitIgnitionFlash(dt: number): void {
-    const ramp = this.glow * Math.max(0, 1 - this.thrust / 0.45)
+    const ramp = this.glow * Math.max(0, 1 - this.thrust / 0.85)
     if (ramp <= 0.001) return
 
     this.flashDebt = Math.min(12, this.flashDebt + 150 * ramp * dt)
@@ -336,7 +314,7 @@ export class RocketPlume {
   }
 
   private emitGroundSmoke(dt: number): void {
-    this.smokeDebt = Math.min(24, this.smokeDebt + (40 + 130 * this.thrust) * dt)
+    this.smokeDebt = Math.min(24, this.smokeDebt + (70 + 150 * this.thrust) * dt)
     while (this.smokeDebt >= 1) {
       this.smokeDebt -= 1
       const angle = this.random() * Math.PI * 2

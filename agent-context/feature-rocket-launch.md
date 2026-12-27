@@ -46,15 +46,17 @@ Constants live in [`rocketLaunchSim.ts`](../src/runtime/rocketLaunchSim.ts).
 
 | Phase | Window | Vehicle | Effect |
 |-------|--------|---------|--------|
-| `ignition` | 0 – 0.3 s | held on the pad | white-orange flash, light ramps to full |
-| `spool` | 0.3 – 1.5 s | held on the pad | flame to 25 m, ground smoke spreads sideways |
+| `ignition` | 0 – 0.3 s | held on the pad | fire and ground smoke already burning on the first frame, white-orange flash, light ramps to full |
+| `spool` | 0.3 – 1.5 s | held on the pad | full thrust by 0.9 s, flame at 25 m, ground smoke spreads sideways |
 | `liftoff` | 1.5 – 3 s | 0 → 6 m/s, ~3 m up | plume revealed, the weight reads here |
 | `ascent` | 3 – 8 s | 6 → 180 m/s, ~290 m up | hard acceleration, persistent trail |
 | `farewell` | 8 – 20 s | to 900 m/s, out of sight | trail thins, remaining smoke disperses |
 | `spent` | after 20 s | — | launch frozen, particles live out their lives |
 
 Height is integrated from the speed curve, so the motion is identical at any frame rate the
-semi-fixed loop produces. Thrust fades over 9 – 14 s and the light over 6 – 11 s.
+semi-fixed loop produces. Thrust starts at `ROCKET_IGNITION_THRUST` (0.32) rather than zero, so the
+plume is visible the instant the car touches the pedestal, reaches full power at 0.9 s, then fades
+over 9 – 14 s; the light fades over 6 – 11 s.
 
 ## Modules
 
@@ -65,7 +67,7 @@ semi-fixed loop produces. Thrust fades over 9 – 14 s and the light over 6 – 
 | [`rocketLaunchAudio.ts`](../src/runtime/rocketLaunchAudio.ts) | filtered noise + sub-bass WebAudio rumble, silent when the browser has no audio stack |
 | [`fx/particleSystem.ts`](../src/runtime/fx/particleSystem.ts) | reusable instanced billboard particles, one draw call, preallocated, free-list recycled |
 | [`fx/smokeTexture.ts`](../src/runtime/fx/smokeTexture.ts) | deterministic noise-broken sprite atlas entry |
-| [`fx/rocketPlume.ts`](../src/runtime/fx/rocketPlume.ts) | fire + smoke + light + engine core for one vehicle |
+| [`fx/rocketPlume.ts`](../src/runtime/fx/rocketPlume.ts) | fire + smoke + light for one vehicle |
 
 The particle system is the foundation for other effects (explosions, dust, chimneys, vehicle
 exhaust): construct a `ParticleSystem` with a capacity, texture and blending, add `object` to the
@@ -112,7 +114,9 @@ world restart put every rocket back on its pad.
 | Knob | Location | First-pass value |
 |------|----------|------------------|
 | Flame capacity / smoke capacity | `rocketPlume.ts` | 800 / 600 |
-| Emissive core size, light intensity curve | `rocketPlume.ts` | `scale² * 0.6`, decay 2, range `scale * 10` |
+| Light intensity curve | `rocketPlume.ts` | `scale² * 0.6`, decay 2, range `scale * 10` |
+| Emission rates (flame, ground smoke, trail, flash) | `rocketPlume.ts` | 90 + 420·thrust, 70 + 150·thrust, 30 + 95·thrust per second |
+| Thrust at ignition, time to full power | `rocketLaunchSim.ts` | 0.32, full by 0.9 s |
 | Camera shake radius and amplitude | `rocketLaunchTrauma` (90 m), `shakeOffsetInto` (±0.25 m at full trauma) |
 | Launch camera distance/height/climb, entry/hold/exit, azimuth drift | `rocketLaunchCamera.ts` |
 | Camera takeover range | `CINEMATIC_MAX_DISTANCE_M` (420 m) in `rocketLaunchRuntime.ts` |
@@ -134,6 +138,8 @@ node scripts/generate-spacecraft.mjs                          # regenerate, then
   only way to judge how the smoke and flame look.
 - Audio starts on the first audible frame; a browser that has not seen a user gesture stays silent.
 - The tilt of a real rocket (gravity turn) is deliberately not modelled: the vehicle climbs straight.
+- Everything the plume draws is a soft billboard. An additive emitter mesh at the engine was tried
+  once and removed: a mesh has a silhouette, so it read as a bright disc with a hard edge.
 - During the takeover the main pass and the culling pass use the cinematic camera; the rear-view
   mirror and CSS2D labels are drawn after `endRender`, so they keep the game camera.
 - Support pedestals must keep `colliderEnabled` on. A sensor or a disabled collider produces no

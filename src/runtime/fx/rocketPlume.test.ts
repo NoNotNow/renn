@@ -131,7 +131,7 @@ describe('flickerFactor', () => {
 // -------------------------------------------------------------------------------------------------
 
 describe('RocketPlume scene wiring', () => {
-  it('adds its two particle systems, the engine core and the light to the scene', () => {
+  it('adds its two particle systems and the light to the scene', () => {
     const scene = new THREE.Scene()
     const plume = new RocketPlume({ scene })
 
@@ -140,11 +140,12 @@ describe('RocketPlume scene wiring', () => {
     expect(flameMesh(scene)).toBeDefined()
     expect(smokeMesh(scene)).toBeDefined()
 
-    const core = scene.children.find(
+    // The hot centre is made of particles: nothing in the plume may draw a hard silhouette,
+    // which is what an additive emitter mesh used to do (a bright disc with a sharp edge).
+    const hardEdged = scene.children.filter(
       (child) => child instanceof THREE.Mesh && child.geometry instanceof THREE.SphereGeometry,
     )
-    expect(core).toBeInstanceOf(THREE.Mesh)
-    expect(core?.visible).toBe(false)
+    expect(hardEdged).toHaveLength(0)
 
     const lights = pointLights(scene)
     expect(lights).toHaveLength(1)

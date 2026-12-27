@@ -34,6 +34,10 @@ export const ROCKET_LIFTOFF_TOP_SPEED_MS = 6
 export const ROCKET_ASCENT_TOP_SPEED_MS = 180
 /** Speed cap while the vehicle is on its way out of the sky, in metres per second. */
 export const ROCKET_FAREWELL_TOP_SPEED_MS = 900
+/** Engine power on the first frame of a launch, so fire and smoke are already burning. */
+export const ROCKET_IGNITION_THRUST = 0.32
+/** Thrust reaches full power here, inside the hold-down, so the pad fills with smoke early. */
+const ROCKET_FULL_THRUST_S = 0.9
 /** Flame length at full thrust, in metres. */
 export const ROCKET_FULL_FLAME_LENGTH_M = 25
 /** Height below which the vehicle still counts as standing on the pad, in metres. */
@@ -97,13 +101,15 @@ function ramp(value: number, start: number, end: number, from: number, to: numbe
 }
 
 /**
- * Engine power over the launch. Ramps in hard during the ignition flash, holds full thrust
+ * Engine power over the launch. It is already burning on the first frame — the plume has to be
+ * there the moment the car hits the pedestal — climbs to full power inside the hold-down, holds
  * through the ascent, then fades once the vehicle is far away.
  */
 export function rocketLaunchThrust(time: number): number {
   if (time < 0) return 0
-  if (time < ROCKET_IGNITION_END_S) return ramp(time, 0, ROCKET_IGNITION_END_S, 0, 0.35)
-  if (time < ROCKET_SPOOL_END_S) return ramp(time, ROCKET_IGNITION_END_S, ROCKET_SPOOL_END_S, 0.35, 1)
+  if (time < ROCKET_FULL_THRUST_S) {
+    return ramp(time, 0, ROCKET_FULL_THRUST_S, ROCKET_IGNITION_THRUST, 1)
+  }
   if (time < 9) return 1
   return ramp(time, 9, 14, 1, 0)
 }
