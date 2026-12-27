@@ -20,6 +20,7 @@ import {
   resolveFogSettings,
 } from '@/types/world'
 import { buildEntityMesh } from './createPrimitive'
+import { separateOverlappingSurfaces } from './surfaceDepthSeparation'
 import {
   FALLBACK_BOX_EDGE,
   SHARED_ASSET_KEY_VERSION,
@@ -193,6 +194,8 @@ export async function loadWorld(
     scene.add(loaded.mesh)
     entities.push(loaded)
   }
+
+  separateOverlappingSurfaces(entities)
 
   return { scene, entities, world, assetResolver, warnings }
 }
