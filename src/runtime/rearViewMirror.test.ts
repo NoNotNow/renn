@@ -7,6 +7,7 @@ import {
   REAR_VIEW_BEZEL_PX,
   REAR_VIEW_FOV_DEG,
   REAR_VIEW_LIFT_M,
+  REAR_VIEW_MAX_DISTANCE_M,
   REAR_VIEW_TOP_FRAC,
   REAR_VIEW_WIDTH_FRAC,
   aimRearViewCamera,
@@ -63,7 +64,8 @@ describe('ensureRearViewCamera', () => {
     expect(first).toBe(second)
     expect(ref.current).toBe(first)
     expect(first?.near).toBe(0.25)
-    expect(first?.far).toBe(900)
+    expect(first?.far).toBe(REAR_VIEW_MAX_DISTANCE_M)
+    expect(drive.far).toBe(900)
     expect(first?.fov).toBe(REAR_VIEW_FOV_DEG)
   })
 
@@ -180,6 +182,50 @@ function makeRenderer(width: number, height: number) {
 }
 
 describe('renderRearViewMirror', () => {
+  it('renders through a small reusable surface and restores the target and shadows', () => {
+    const { renderer, raw, render } = makeRenderer(W, H)
+    Object.assign(renderer, { autoClear: true })
+    let target: THREE.WebGLRenderTarget | null = null
+    const targets: (THREE.WebGLRenderTarget | null)[] = []
+    Object.assign(renderer, {
+      getRenderTarget: () => target,
+      setRenderTarget: (next: THREE.WebGLRenderTarget | null) => {
+        target = next
+        targets.push(next)
+      },
+    })
+    const scene = new THREE.Scene()
+    const camera = new THREE.PerspectiveCamera()
+    const pane = resolveRearViewPaneRect(W, H)
+    render.mockImplementation(() => {
+      expect(raw.shadowMap.autoUpdate).toBe(false)
+      expect(renderer.shadowMap.enabled).toBe(true)
+    })
+    renderRearViewMirror({ renderer, scene, camera, pane })
+    expect(targets[0]?.width).toBeLessThanOrEqual(160)
+    expect(targets[0]?.texture.magFilter).toBe(THREE.NearestFilter)
+    expect(targets[1]).toBeNull()
+    expect(render).toHaveBeenNthCalledWith(1, scene, camera)
+    expect(render).toHaveBeenCalledTimes(2)
+    expect(renderer.shadowMap.enabled).toBe(true)
+    expect(renderer.autoClear).toBe(true)
+    renderRearViewMirror({ renderer, scene, camera, pane })
+    expect(targets[2]).toBe(targets[0])
+  })
+
+  it('restores the target and shadows if the offscreen pass fails', () => {
+    const { renderer } = makeRenderer(W, H)
+    const setRenderTarget = vi.fn()
+    Object.assign(renderer, { getRenderTarget: () => null, setRenderTarget })
+    renderer.render = () => { throw new Error('boom') }
+    expect(() => renderRearViewMirror({
+      renderer, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(),
+      pane: resolveRearViewPaneRect(W, H),
+    })).toThrow('boom')
+    expect(setRenderTarget).toHaveBeenLastCalledWith(null)
+    expect(renderer.shadowMap.enabled).toBe(true)
+  })
+
   it('renders the mirror camera into the pane and restores the full viewport', () => {
     const { renderer, render, calls } = makeRenderer(W, H)
     const scene = new THREE.Scene()

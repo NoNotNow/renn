@@ -15,6 +15,7 @@
 import * as THREE from 'three'
 import type { MutableRefObject } from 'react'
 import type { Vec3 } from '@/types/world'
+import { getRearViewSurface } from '@/runtime/rearViewSurface'
 import {
   readShadowAutoUpdate,
   rendererViewportY,
@@ -40,6 +41,8 @@ export const REAR_VIEW_BACK_FALLBACK_M = 2.5
 export const REAR_VIEW_BACK_CLEARANCE_M = 0.5
 /** Lift above the body centre so the road behind reads at eye level, metres. */
 export const REAR_VIEW_LIFT_M = 0.4
+/** The mirror only needs nearby traffic and obstacles. */
+export const REAR_VIEW_MAX_DISTANCE_M = 50
 
 /** Below this the pane is not worth a pass (and too small to frame). */
 const MIN_PANE_PX = 32
@@ -76,7 +79,7 @@ export function resolveRearViewPaneRect(sceneWidth: number, sceneHeight: number)
   return { x: Math.round((w - width) / 2), y: top, width, height }
 }
 
-/** Creates the reusable mirror camera on first use; near/far follow the drive camera. */
+/** Creates the reusable mirror camera with an independent, short draw range. */
 export function ensureRearViewCamera(
   ref: MutableRefObject<THREE.PerspectiveCamera | null> | undefined,
   driveCamera: THREE.PerspectiveCamera,
@@ -84,7 +87,7 @@ export function ensureRearViewCamera(
   if (!ref) return null
   let cam = ref.current
   if (!cam) {
-    cam = new THREE.PerspectiveCamera(REAR_VIEW_FOV_DEG, 1, driveCamera.near, driveCamera.far)
+    cam = new THREE.PerspectiveCamera(REAR_VIEW_FOV_DEG, 1, driveCamera.near, Math.min(driveCamera.far, REAR_VIEW_MAX_DISTANCE_M))
     ref.current = cam
   }
   return cam
@@ -176,21 +179,40 @@ export function renderRearViewMirror(input: RearViewRenderInput): boolean {
   // The pane rect uses the top-left DOM convention; WebGL measures the viewport/scissor from the
   // bottom of the drawing buffer, the WebGPU backend from the top (`rendererViewportY`).
   const viewportY = rendererViewportY(renderer, pane.y, pane.height, sceneHeight)
-  // WebGL only: shadow maps are already up to date from the main pass, so a second update would
-  // double that cost. The WebGPU backend has no `shadowMap.autoUpdate`; its shadow pass runs once
-  // per `render()`, so this pane costs a second shadow pass there (see the meshlet benchmark plan).
+  // WebGL can reuse the main pass's shadow maps. WebGPU has no autoUpdate flag, so disable
+  // shadows for its mirror pass to avoid a second shadow render.
   const shadowAutoUpdate = readShadowAutoUpdate(renderer)
+  const shadowsEnabled = renderer.shadowMap.enabled
+  const autoClear = renderer.autoClear
   if (shadowAutoUpdate !== null) writeShadowAutoUpdate(renderer, false)
+  else renderer.shadowMap.enabled = false
   try {
+    let surface: ReturnType<typeof getRearViewSurface> | null = null
+    if (renderer.getRenderTarget && renderer.setRenderTarget) {
+      surface = getRearViewSurface(renderer, pane.width, pane.height)
+      const previousTarget = renderer.getRenderTarget()
+      try {
+        renderer.setRenderTarget(surface.target)
+        renderer.render(scene, camera)
+      } finally {
+        // Both backends accept the target they returned. WebGL's type narrows it to WebGLRenderTarget.
+        renderer.setRenderTarget(previousTarget as THREE.WebGLRenderTarget | null)
+      }
+    }
     renderer.setScissorTest(true)
     renderer.setViewport(pane.x, viewportY, pane.width, pane.height)
     renderer.setScissor(pane.x, viewportY, pane.width, pane.height)
-    renderer.render(scene, camera)
+    // WebGPU attachment clears ignore scissor rectangles. Keep the main canvas intact.
+    if (autoClear !== undefined) renderer.autoClear = false
+    if (surface) renderer.render(surface.scene, surface.camera)
+    else renderer.render(scene, camera)
   } finally {
     renderer.setScissorTest(false)
     renderer.setViewport(0, 0, sceneWidth, sceneHeight)
     renderer.setScissor(0, 0, sceneWidth, sceneHeight)
     if (shadowAutoUpdate !== null) writeShadowAutoUpdate(renderer, shadowAutoUpdate)
+    renderer.shadowMap.enabled = shadowsEnabled
+    if (autoClear !== undefined) renderer.autoClear = autoClear
   }
   return true
 }

@@ -37,6 +37,7 @@
 
 import * as THREE from 'three'
 import type { WebGPURenderer } from 'three/webgpu'
+import { disposeRearViewSurface } from '@/runtime/rearViewSurface'
 import {
   resolvedLogarithmicDepthBuffer,
   resolvedMeshletPipeline,
@@ -57,12 +58,16 @@ export interface SceneRenderer {
   readonly domElement: HTMLCanvasElement
   readonly info: SceneRendererInfo
   readonly shadowMap: { enabled: boolean; type: number; autoUpdate?: boolean }
+  autoClear?: boolean
   setSize(width: number, height: number, updateStyle?: boolean): void
   setPixelRatio(value?: number): void
   getSize(target: THREE.Vector2): THREE.Vector2
   setViewport(x: number, y: number, width: number, height: number): void
   setScissor(x: number, y: number, width: number, height: number): void
   setScissorTest(enable: boolean): void
+  /** Optional for renderer adapters that support the low-resolution mirror surface. */
+  getRenderTarget?(): THREE.RenderTarget | null
+  setRenderTarget?(target: THREE.WebGLRenderTarget | null): void
   render(scene: THREE.Object3D, camera: THREE.Camera): void
   /** `WebGPURenderer.dispose()` is async; callers use {@link disposeSceneRenderer}. */
   dispose(): void | Promise<void>
@@ -325,6 +330,7 @@ export function writeShadowAutoUpdate(renderer: SceneRenderer, value: boolean): 
 
 /** Disposes either backend; the WebGPU promise is swallowed so teardown stays synchronous. */
 export function disposeSceneRenderer(renderer: SceneRenderer): void {
+  disposeRearViewSurface(renderer)
   try {
     const result = renderer.dispose()
     if (result && typeof (result as Promise<void>).then === 'function') {

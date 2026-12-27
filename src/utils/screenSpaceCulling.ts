@@ -33,6 +33,8 @@ export interface CullingCamera {
   readonly positionZ: number
   readonly fovRadians: number
   readonly viewportHeightPx: number
+  /** Optional surface-distance limit for cameras with a shorter draw range. */
+  readonly maxDistance?: number
 }
 
 /** Caller-owned scalar sink for callers that want the result without a return value. */
@@ -124,6 +126,10 @@ function projectedPixelsExtreme(
     const dy = centreY - cam.positionY
     const dz = centreZ - cam.positionZ
     const surface = Math.sqrt(dx * dx + dy * dy + dz * dz) - radius
+    if (cam.maxDistance !== undefined && surface > cam.maxDistance) {
+      if (!wantMax) extreme = 0
+      continue
+    }
     const px = projectedPixelsForWorldSize(
       diameter,
       surface > 0 ? surface : 0,
@@ -132,7 +138,7 @@ function projectedPixelsExtreme(
     )
     if (wantMax ? px > extreme : px < extreme) extreme = px
   }
-  return extreme
+  return Number.isFinite(extreme) ? extreme : 0
 }
 
 /** Smallest projected pixel size over every supplied camera (0 when there are none). */
@@ -206,6 +212,7 @@ export function screenSpaceShouldCull(input: ScreenSpaceCullingInput): boolean {
 
     let surface = distance - radius
     if (!(surface > 0)) surface = 0
+    if (cameras[i].maxDistance !== undefined && surface > cameras[i].maxDistance!) continue
     if (surface < minSurface) minSurface = surface
 
     const px = projectedPixelsForWorldSize(radius + radius, surface, cam.viewportHeightPx, cam.fovRadians)

@@ -64,6 +64,27 @@ function cullInput(c: CullCase): ScreenSpaceCullingInput {
 
 const MAIN = cam(0, 0, 0, FOV_55, 1080)
 
+describe('camera distance limits', () => {
+  const rear: CullingCamera = { ...cam(100, 0, 0, FOV_55, 30), maxDistance: 50 }
+
+  it('does not retain distant objects for a limited rear camera', () => {
+    const main = cam(0, 0, 0, FOV_55, 1)
+    const input: ScreenSpaceCullingInput = {
+      centreX: 160, centreY: 0, centreZ: 0, boundingRadius: 1,
+      cameras: [main, rear], maxDistance: 1000, minPixels: 1,
+      hysteresisFraction: 0, currentlyCulled: false,
+    }
+    expect(screenSpaceShouldCull(input)).toBe(true)
+    expect(maxProjectedPixelsAcrossCameras(160, 0, 0, 1, [rear])).toBe(0)
+    expect(screenSpaceShouldCull({ ...input, centreX: 120 })).toBe(false)
+  })
+
+  it('keeps objects visible to the main camera beyond the rear limit', () => {
+    expect(maxProjectedPixelsAcrossCameras(160, 0, 0, 1, [MAIN, rear]))
+      .toBe(maxProjectedPixelsAcrossCameras(160, 0, 0, 1, [MAIN]))
+  })
+})
+
 describe('projectedPixelsForWorldSize', () => {
   const cases: { label: string; args: [number, number, number, number]; px: number }[] = [
     { label: 'fov 90 keeps the tangent at 1', args: [1, 10, 1080, FOV_90], px: 54 },

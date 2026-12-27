@@ -30,6 +30,7 @@ import { isLogicVerificationExclusiveStepping } from '@/agent/logicVerificationE
 import { emptySceneFrameTiming, type SceneFrameTiming } from '@/runtime/frameTiming'
 import { processActiveDebugForcesInPlace, type ActiveDebugForce } from '@/runtime/debugForces'
 import {
+  REAR_VIEW_MAX_DISTANCE_M,
   aimRearViewCamera,
   ensureRearViewCamera,
   renderRearViewMirror,
@@ -164,6 +165,7 @@ const _rearCullingCamera: MutableCullingCamera = {
   positionZ: 0,
   fovRadians: 0,
   viewportHeightPx: 0,
+  maxDistance: REAR_VIEW_MAX_DISTANCE_M,
 }
 /**
  * Active-camera scratch for the culling pass: two fixed-length arrays that are re-filled once per
