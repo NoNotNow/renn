@@ -31,6 +31,115 @@ function createTestSetup() {
   }
 }
 
+describe('upright captured camera look', () => {
+  function setup(mode: 'thirdPerson' | 'firstPerson') {
+    const camera = new THREE.PerspectiveCamera()
+    const scene = new THREE.Scene()
+    scene.userData.camera = { control: 'follow', mode, target: 'player', distance: 4.5, height: 2 }
+    const controller = new CameraController({ camera, scene,
+      getEntityPosition: () => new THREE.Vector3(),
+      getEntityQuaternion: () => new THREE.Quaternion(),
+    })
+    return { camera, controller }
+  }
+
+  it('keeps third-person pitch on the same side of both poles and reverses immediately', () => {
+    const { camera, controller } = setup('thirdPerson')
+    controller.setOrbitDelta(0, -100000)
+    controller.update(1 / 60)
+    expect(camera.position.z).toBeGreaterThan(0)
+    expect(camera.position.y / camera.position.length()).toBeGreaterThan(0.99)
+    const upperY = camera.position.y
+    controller.setOrbitDelta(0, 20)
+    controller.update(1 / 60)
+    expect(camera.position.y).toBeLessThan(upperY)
+    controller.setOrbitDelta(0, 100000)
+    controller.update(1 / 60)
+    expect(camera.position.z).toBeGreaterThan(0)
+    expect(camera.position.y / camera.position.length()).toBeLessThan(-0.99)
+    const lowerY = camera.position.y
+    controller.setOrbitDelta(0, -20)
+    controller.update(1 / 60)
+    expect(camera.position.y).toBeGreaterThan(lowerY)
+  })
+
+  it.each([0, 90, 180, 270])('preserves first-person pitch at %s degrees of yaw', (yaw) => {
+    const { camera, controller } = setup('firstPerson')
+    controller.setOrbitDelta(-THREE.MathUtils.degToRad(yaw) / 0.003, -THREE.MathUtils.degToRad(30) / 0.003)
+    controller.update(1 / 60)
+    const forward = camera.getWorldDirection(new THREE.Vector3())
+    const azimuth = THREE.MathUtils.degToRad(yaw)
+    const pitch = THREE.MathUtils.degToRad(35)
+    expect(forward.x).toBeCloseTo(-Math.sin(azimuth) * Math.cos(pitch), 10)
+    expect(forward.y).toBeCloseTo(Math.sin(pitch), 10)
+    expect(forward.z).toBeCloseTo(-Math.cos(azimuth) * Math.cos(pitch), 10)
+  })
+
+  it('ignores non-finite pointer samples', () => {
+    const { camera, controller } = setup('thirdPerson')
+    controller.setOrbitDelta(Number.NaN, Number.POSITIVE_INFINITY)
+    controller.update(1 / 60)
+    expect(camera.position.toArray().every(Number.isFinite)).toBe(true)
+    expect(camera.quaternion.toArray().every(Number.isFinite)).toBe(true)
+  })
+
+  it('matches the analytic yaw/pitch basis through two full revolutions', () => {
+    let maxDirectionError = 0
+    let maxUnitError = 0
+    for (let yawDeg = -360; yawDeg <= 360; yawDeg++) {
+      for (const pitchDeg of [-89, -60, -5, 0, 45, 88, 89]) {
+        const { camera, controller } = setup('firstPerson')
+        const yaw = THREE.MathUtils.degToRad(yawDeg)
+        const pitch = THREE.MathUtils.degToRad(pitchDeg)
+        controller.setOrbitDelta(-yaw / 0.003, -(pitch - THREE.MathUtils.degToRad(5)) / 0.003)
+        controller.update(1 / 60)
+        const expected = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch))
+        const forward = camera.getWorldDirection(new THREE.Vector3())
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
+        maxDirectionError = Math.max(maxDirectionError, forward.distanceTo(expected))
+        maxUnitError = Math.max(maxUnitError, Math.abs(camera.quaternion.length() - 1))
+        expect(Math.abs(right.y)).toBeLessThan(1e-12)
+        expect(Math.abs(right.dot(up))).toBeLessThan(1e-12)
+        expect(new THREE.Vector3().crossVectors(right, up).dot(forward)).toBeCloseTo(-1, 12)
+      }
+    }
+    expect(maxDirectionError).toBeLessThan(1e-12)
+    expect(maxUnitError).toBeLessThan(1e-12)
+    console.info('Camera yaw/pitch sweep', { cases: 721 * 7, maxDirectionError, maxUnitError })
+  })
+
+  it('restores a saturated look without retaining pitch overshoot', () => {
+    const { camera, controller } = setup('thirdPerson')
+    const focus = controller.captureAvatarFocusState()
+    controller.applyAvatarFocusState({ ...focus, orbitYaw: Math.PI * 200, orbitPitch: 100000 })
+    controller.update(1 / 60)
+    expect(camera.position.z).toBeGreaterThan(0)
+    expect(camera.position.y / camera.position.length()).toBeGreaterThan(0.99)
+    const y = camera.position.y
+    controller.setOrbitDelta(0, 10)
+    controller.update(1 / 60)
+    expect(camera.position.y).toBeLessThan(y)
+  })
+
+  it('preserves the last right axis when position smoothing passes exactly above the target', () => {
+    const { camera, controller } = setup('thirdPerson')
+    const dt = 1 / 60
+    controller.setOrbitDelta(-Math.PI / 2 / 0.003, 0)
+    controller.update(dt)
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+    const desired = camera.position.clone()
+    controller.setConfig({ ...controller.getConfig(), cameraPositionLag: 800 })
+    const alpha = 1 - Math.exp(-dt)
+    camera.position.copy(desired).multiplyScalar(-alpha / (1 - alpha)).setY(10)
+    controller.update(dt)
+    const nextRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+    expect(Math.hypot(camera.position.x, camera.position.z)).toBeLessThan(1e-12)
+    expect(camera.getWorldDirection(new THREE.Vector3()).y).toBeCloseTo(-1, 12)
+    expect(right.dot(nextRight)).toBeGreaterThan(1 - 1e-12)
+  })
+})
+
 describe('CameraController', () => {
   it('creates a camera controller instance', () => {
     const { camera, scene, getEntityPosition } = createTestSetup()

@@ -46,7 +46,10 @@ resolves physical movement and does not find routes around obstacles.
 Click the renderer canvas while controlling a kinematic character in a follow,
 third-person, or first-person camera to capture the pointer. Horizontal mouse or
 trackpad movement turns the character through the `look_yaw` action, expressed in
-signed radians per second. Movement transformers add `look_yaw * dt` to yaw.
+signed radians per second. Movement transformers add `look_yaw * dt` to the
+heading derived from `input.quaternion`, then wrap it into −π…π. Reading only
+`input.rotation[1]` is unsafe because XYZ Euler conversion folds that component
+at ±90° and transfers the remaining rotation to X/Z.
 Vertical movement adjusts camera pitch. Captured horizontal two-finger scrolling
 also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
@@ -55,3 +58,31 @@ The explorer in `self_hunt_rebuild` uses W/S to move, A/D to turn, and Shift to
 sprint at 8 m/s. Its model is rotated to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the
 central shrine until the crashed spacecraft is placed.
+
+## Steering and camera rotation math
+
+The registry supplies the native physics quaternion `[x, y, z, w]` on each
+transformer step. For an upright character, heading is
+`atan2(2*(w*y + x*z), 1 - 2*(x*x + y*y))`. This comes from projecting the rotated
+local −Z forward vector onto the ground plane. The next heading is
+`atan2(sin(h + angularRate*dt), cos(h + angularRate*dt))`. Ground movement is
+`speed*dt * [-sin(h), 0, -cos(h)]`. External pose resets take effect on the next
+step because heading is read from the current quaternion.
+
+The first-person camera composes `Qentity * Ry(yaw) * Rx(pitch)`. The equivalent
+local forward vector is `[-sin(yaw)*cos(pitch), sin(pitch), -cos(yaw)*cos(pitch)]`.
+Pitch therefore remains independent of horizontal heading. Total pitch, including
+the default upward angle, is clamped to ±89°. Orbit cameras apply the same bound
+after including their base elevation `atan2(height, radius)`. Overshoot is discarded
+so reverse input works immediately. A yaw-preserving quaternion basis also handles
+an exact vertical view caused by camera position smoothing.
+
+`src/test/scenarios/character-steering.integration.test.ts` exercises the shipped
+movement code through the real registry and Rapier for 960 steps, including
+keyboard/mouse turning, both directions, walking, and an external pose reset.
+The measured maximum errors are 0.00000234 rad in heading and 0.00000608 m in
+position. `src/camera/cameraController.test.ts` checks 5,047 analytic first-person
+directions over two revolutions and seven elevations. Maximum direction-vector
+error is 9.31e-16, with quaternion length error below 2.23e-16. Regression checks
+also cover pitch saturation, immediate reversal, invalid samples, and avatar
+camera restoration. Editor free-flight keeps its existing unrestricted rotation.

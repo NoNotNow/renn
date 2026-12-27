@@ -240,6 +240,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   private _transformerFrameIndex = 0
   private readonly _tfPosition: Vec3 = [0, 0, 0]
   private readonly _tfRotation: Rotation = [0, 0, 0]
+  private readonly _tfQuaternion: [number, number, number, number] = [0, 0, 0, 1]
   private readonly _tfVelocity: Vec3 = [0, 0, 0]
   private readonly _tfAngularVelocity: Vec3 = [0, 0, 0]
   private readonly _tfAccumulatedForce: Vec3 = [0, 0, 0]
@@ -278,6 +279,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       actions: this._tfActions,
       position: this._tfPosition,
       rotation: this._tfRotation,
+      quaternion: this._tfQuaternion,
       velocity: this._tfVelocity,
       angularVelocity: this._tfAngularVelocity,
       accumulatedForce: this._tfAccumulatedForce,
@@ -1477,6 +1479,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       this._tfPosition[1] = cached.position.y
       this._tfPosition[2] = cached.position.z
       rapierQuaternionToEulerInto(cached.rotation, this._tfRotation)
+      this._tfQuaternion[0] = cached.rotation.x
+      this._tfQuaternion[1] = cached.rotation.y
+      this._tfQuaternion[2] = cached.rotation.z
+      this._tfQuaternion[3] = cached.rotation.w
 
       this._tfVelocity[0] = cached.linvel.x
       this._tfVelocity[1] = cached.linvel.y

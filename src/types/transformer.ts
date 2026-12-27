@@ -178,6 +178,8 @@ export interface TransformInput {
   /** Current physical state of the entity. */
   position: Vec3
   rotation: Rotation
+  /** Native world orientation [x, y, z, w]. Available for physics-backed entities. */
+  quaternion?: [number, number, number, number]
   velocity: Vec3
   angularVelocity: Vec3
 

@@ -50,6 +50,8 @@ interface TransformInput {
   position: Vec3;
   /** Euler angles [x, y, z] in radians. Three.js convention: -Z = forward. */
   rotation: Rotation;
+  /** Native world orientation [x, y, z, w] for physics-backed entities. Use for heading across Euler singularities. */
+  quaternion?: [number, number, number, number];
   /**
    * World-space linear velocity (m/s), tuple [x, y, z]. Use v[0]–v[2] or \`api.vec.*\` helpers (e.g. getForwardSpeed with \`api.vec.getForwardVector(input.rotation)\`).
    */

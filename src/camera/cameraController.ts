@@ -29,6 +29,8 @@ const FREE_FLY_LOOK_SMOOTH = 16
 const FREE_FLY_POLE_EPS_SQ = 1e-6
 const VIEW_PRESET_DISTANCE = 15
 const ORBIT_SENSITIVITY = 0.003
+/** Upright look stops one degree short of the poles, without accumulating overshoot. */
+const UPRIGHT_PITCH_LIMIT = THREE.MathUtils.degToRad(89)
 const ORBIT_DISTANCE_MIN = 1
 const ORBIT_DISTANCE_MAX = 150
 /** View-ray focus distance when edit-navigation orbit has no entity pivot. */
@@ -91,6 +93,10 @@ export class CameraController {
   private readonly editNavSelectionPivot = new THREE.Vector3()
   private editNavUseSelectionPivot = false
   private readonly followLookAtScratch = new THREE.Vector3()
+  private readonly lookYawQuaternion = new THREE.Quaternion()
+  private readonly lookPitchQuaternion = new THREE.Quaternion()
+  private readonly localRight = new THREE.Vector3(1, 0, 0)
+  private followLookYaw = 0
   private readonly freeFlyMoveVel = new THREE.Vector3()
   private freeFlyYawRate = 0
   private freeFlyPitchRate = 0
@@ -161,6 +167,8 @@ export class CameraController {
    * Call each frame with the delta since last frame; pass 0,0 when no drag.
    */
   setOrbitDelta(dx: number, dy: number): void {
+    if (!Number.isFinite(dx)) dx = 0
+    if (!Number.isFinite(dy)) dy = 0
     if (!this.forceFreeFlyNavigation && this.config.mode === 'fluid') {
       return
     }
@@ -169,8 +177,17 @@ export class CameraController {
       this.editNavOrbitPixelDy += dy
       return
     }
-    this.orbitYaw -= dx * ORBIT_SENSITIVITY
+    const yaw = this.orbitYaw - dx * ORBIT_SENSITIVITY
+    this.orbitYaw = Math.atan2(Math.sin(yaw), Math.cos(yaw))
     this.orbitPitch -= dy * ORBIT_SENSITIVITY
+    this.clampOrbitPitch()
+  }
+
+  private clampOrbitPitch(): void {
+    const mode = this.config.mode
+    const radius = this.orbitDistance * (mode === 'follow' ? 2 : mode === 'tracking' ? 6 : 1)
+    const base = mode === 'firstPerson' ? FIRST_PERSON_PITCH_UP_RAD : Math.atan2(this.config.height ?? 2, radius)
+    this.orbitPitch = THREE.MathUtils.clamp(this.orbitPitch, -UPRIGHT_PITCH_LIMIT - base, UPRIGHT_PITCH_LIMIT - base)
   }
 
   /** Adjust the orbit distance (zoom). delta > 0 = zoom out, delta < 0 = zoom in. */
@@ -306,6 +323,7 @@ export class CameraController {
     if (!pos) return
 
     this.updateSmoothedFollowTarget(pos, dt)
+    this.clampOrbitPitch()
     const height = this.config.height ?? 2
 
     switch (this.config.mode as CameraMode) {
@@ -319,17 +337,12 @@ export class CameraController {
           this.desiredCameraPosition.addScaledVector(this.forward, -this.orbitDistance)
         }
         this.applySmoothedCameraPosition(this.desiredCameraPosition, dt)
-        // Vehicle-local yaw (orbitYaw) then pitch (orbitPitch), then entity orientation — same idea as third/follow.
-        this.forward.set(0, 0, -1)
-        this.forward.applyAxisAngle(this.up, this.orbitYaw)
-        this.right.set(1, 0, 0)
-        this.forward.applyAxisAngle(this.right, this.orbitPitch)
-        this.forward.applyQuaternion(entityQ).normalize()
-        this.right.set(1, 0, 0).applyQuaternion(entityQ).normalize()
-        this.forward.applyAxisAngle(this.right, FIRST_PERSON_PITCH_UP_RAD).normalize()
+        // Q = Qentity * Ry(yaw) * Rx(pitch). Pitch rotates about the yawed local
+        // right axis, so its effect is identical at every heading.
+        this.lookYawQuaternion.setFromAxisAngle(this.up, this.orbitYaw)
+        this.lookPitchQuaternion.setFromAxisAngle(this.localRight, this.orbitPitch + FIRST_PERSON_PITCH_UP_RAD)
         this.camera.up.set(0, 1, 0)
-        this.currentOffset.copy(this.camera.position).add(this.forward)
-        this.camera.lookAt(this.currentOffset)
+        this.camera.quaternion.copy(entityQ).multiply(this.lookYawQuaternion).multiply(this.lookPitchQuaternion).normalize()
         break
       }
       case 'follow': {
@@ -399,14 +412,24 @@ export class CameraController {
   /** Shift look-at vertically using {@link CameraConfig.targetVerticalAngle} (degrees). */
   private lookAtFollowTarget(worldTarget: THREE.Vector3): void {
     const deg = this.config.targetVerticalAngle ?? 0
-    if (Math.abs(deg) < 1e-9) {
-      this.camera.lookAt(worldTarget)
-      return
+    this.followLookAtScratch.copy(worldTarget)
+    if (Math.abs(deg) >= 1e-9) {
+      const dist = this.camera.position.distanceTo(worldTarget)
+      this.followLookAtScratch.y += dist * Math.tan(THREE.MathUtils.degToRad(deg))
     }
-    const dist = this.camera.position.distanceTo(worldTarget)
-    const dy = dist * Math.tan(THREE.MathUtils.degToRad(deg))
-    this.followLookAtScratch.copy(worldTarget).setY(worldTarget.y + dy)
-    this.camera.lookAt(this.followLookAtScratch)
+    this.forward.copy(this.followLookAtScratch).sub(this.camera.position)
+    if (this.forward.lengthSq() < 1e-20) return
+    const horizontal = Math.hypot(this.forward.x, this.forward.z)
+    // Position smoothing can pass exactly above the target. Preserve heading at
+    // that instant instead of obtaining an arbitrary right axis from up × forward.
+    if (horizontal > 1e-10 * this.forward.length()) {
+      this.followLookYaw = Math.atan2(-this.forward.x, -this.forward.z)
+    }
+    const pitch = Math.atan2(this.forward.y, horizontal)
+    this.lookYawQuaternion.setFromAxisAngle(this.up, this.followLookYaw)
+    this.lookPitchQuaternion.setFromAxisAngle(this.localRight, pitch)
+    this.camera.up.set(0, 1, 0)
+    this.camera.quaternion.copy(this.lookYawQuaternion).multiply(this.lookPitchQuaternion).normalize()
   }
 
   /**
@@ -653,9 +676,10 @@ export class CameraController {
     this.config.height = state.height
     this.config.targetVerticalAngle = state.targetVerticalAngle ?? 0
 
-    this.orbitYaw = state.orbitYaw
-    this.orbitPitch = state.orbitPitch
+    this.orbitYaw = Number.isFinite(state.orbitYaw) ? Math.atan2(Math.sin(state.orbitYaw), Math.cos(state.orbitYaw)) : 0
+    this.orbitPitch = Number.isFinite(state.orbitPitch) ? state.orbitPitch : 0
     this.orbitDistance = state.orbitDistance
+    this.clampOrbitPitch()
 
     this.applyPresetIfControl()
   }
