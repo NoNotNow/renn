@@ -556,6 +556,11 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   ) {
     shadowCasterPort.syncShadowCasters(loadedScene, cam)
   }
+  if (timing) {
+    const n = performance.now()
+    timing.shadowSyncMs = n - prev
+    prev = n
+  }
 
   // Screen-space culling after the camera update (and before physics/scripts) so visibility, the
   // physics freeze and the script-skip set all describe the current view. The camera descriptors are
@@ -621,6 +626,12 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     }
   }
 
+  if (timing) {
+    const n = performance.now()
+    timing.cullingMs = n - prev
+    prev = n
+  }
+
   // Instanced batching, once per frame: join the entities that share geometry + material into their
   // batches, write the poses that changed, hand back the ones that stopped being eligible, and fill
   // the instanced/detail split for the frame stats. It runs *after* the culling pass so per-instance
@@ -628,6 +639,11 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   const instancingPort = registry as Partial<InstanceBatchingPort> | null
   if (instancingPort && typeof instancingPort.syncInstanceBatches === 'function') {
     instancingPort.syncInstanceBatches(timing?.renderStats)
+  }
+  if (timing) {
+    const n = performance.now()
+    timing.instanceSyncMs = n - prev
+    prev = n
   }
 
   const scriptSkipIds = registry?.culledSleepingEntityIds

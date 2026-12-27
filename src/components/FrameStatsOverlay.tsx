@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import type { CSSProperties, MutableRefObject, PointerEvent as ReactPointerEvent } from 'react'
+import type { CSSProperties, MutableRefObject, ReactNode, PointerEvent as ReactPointerEvent } from 'react'
 import type { SceneFrameTiming } from '@/runtime/frameTiming'
 import type { RenderStats } from '@/runtime/renderStats'
 import type { RendererDiagnostics } from '@/runtime/sceneRenderer'
@@ -80,6 +80,17 @@ const SECTION_HEADER_STYLE: CSSProperties = {
   textTransform: 'uppercase',
   color: '#7d8ba0',
   userSelect: 'none',
+  cursor: 'pointer',
+}
+
+function StatsSection({ title, children }: { title: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(true)
+  return (
+    <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary style={SECTION_HEADER_STYLE}>{title}</summary>
+      {children}
+    </details>
+  )
 }
 
 /**
@@ -192,6 +203,9 @@ export function FrameStatsOverlay({
     ['script Δcollision', s.scriptCollisionsMs],
     ['script onUpdate', s.scriptsOnUpdateMs],
     ['camera', s.cameraMs],
+    ['shadow sync', s.shadowSyncMs],
+    ['culling', s.cullingMs],
+    ['instance sync', s.instanceSyncMs],
     ['game HUD', s.hudMs],
     ['render', s.renderMs],
   ]
@@ -331,50 +345,52 @@ export function FrameStatsOverlay({
           ×
         </button>
       </div>
-      {rows.map(([label, ms]) => (
-        <div key={label} style={statRowStyle}>
-          <span style={LABEL_STYLE}>{label}</span>
-          <span style={statValueStyle}>{formatMs(ms)} ms</span>
+      <StatsSection title="Frame timings">
+        {rows.map(([label, ms]) => (
+          <div key={label} style={statRowStyle}>
+            <span style={LABEL_STYLE}>{label}</span>
+            <span style={statValueStyle}>{formatMs(ms)} ms</span>
+          </div>
+        ))}
+        <div style={statRowStyle}>
+          <span style={LABEL_STYLE}>Simulation steps</span>
+          <span style={statValueStyle}>{s.simulationSteps}</span>
         </div>
-      ))}
-      <div style={statRowStyle}>
-        <span style={LABEL_STYLE}>Simulation steps</span>
-        <span style={statValueStyle}>{s.simulationSteps}</span>
-      </div>
+      </StatsSection>
       {renderGroups.map((group) => (
-        <div key={group.title}>
-          <div style={SECTION_HEADER_STYLE}>{group.title}</div>
+        <StatsSection key={group.title} title={group.title}>
           {group.lines.map((line) => (
             <div key={line.label} style={statRowStyle}>
               <span style={LABEL_STYLE}>{line.label}</span>
               <span style={statValueStyle}>{line.value}</span>
             </div>
           ))}
-        </div>
+        </StatsSection>
       ))}
-      <div style={SECTION_HEADER_STYLE}>Renderer info</div>
-      <div style={statRowStyle}>
-        <span style={LABEL_STYLE}>Renderer</span>
-        <span style={statValueStyle}>{rendererLabel(rendererDiagnostics)}</span>
-      </div>
-      {rendererDiagnostics?.fallbackReason ? (
-        <div style={fallbackRowStyle}>
-          <span style={LABEL_STYLE}>fallback</span>
-          <span style={fallbackValueStyle}>{rendererDiagnostics.fallbackReason}</span>
+      <StatsSection title="Renderer info">
+        <div style={statRowStyle}>
+          <span style={LABEL_STYLE}>Renderer</span>
+          <span style={statValueStyle}>{rendererLabel(rendererDiagnostics)}</span>
         </div>
-      ) : null}
-      <div style={statRowStyle}>
-        <span style={LABEL_STYLE}>GPU draw calls</span>
-        <span style={statValueStyle}>{s.renderCalls}</span>
-      </div>
-      <div style={statRowStyle}>
-        <span style={LABEL_STYLE}>GPU triangles</span>
-        <span style={statValueStyle}>{s.renderTriangles.toLocaleString()}</span>
-      </div>
-      <div style={statRowStyle}>
-        <span style={LABEL_STYLE}>geometries</span>
-        <span style={statValueStyle}>{s.geometries}</span>
-      </div>
+        {rendererDiagnostics?.fallbackReason ? (
+          <div style={fallbackRowStyle}>
+            <span style={LABEL_STYLE}>fallback</span>
+            <span style={fallbackValueStyle}>{rendererDiagnostics.fallbackReason}</span>
+          </div>
+        ) : null}
+        <div style={statRowStyle}>
+          <span style={LABEL_STYLE}>GPU draw calls</span>
+          <span style={statValueStyle}>{s.renderCalls}</span>
+        </div>
+        <div style={statRowStyle}>
+          <span style={LABEL_STYLE}>GPU triangles</span>
+          <span style={statValueStyle}>{s.renderTriangles.toLocaleString()}</span>
+        </div>
+        <div style={statRowStyle}>
+          <span style={LABEL_STYLE}>geometries</span>
+          <span style={statValueStyle}>{s.geometries}</span>
+        </div>
+      </StatsSection>
     </div>
   )
 }

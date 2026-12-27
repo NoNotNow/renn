@@ -993,6 +993,33 @@ describe('runSceneFrame — physics error recovery', () => {
 })
 
 describe('runSceneFrame — script collision and update gating', () => {
+  it('times shadow sync, culling and instance sync separately from empty collisions', () => {
+    let clock = 0
+    const now = vi.spyOn(performance, 'now').mockImplementation(() => clock)
+    try {
+      const registry = {
+        setRawInputGetter: () => {}, executeTransformers: () => {}, syncFromPhysics: () => {},
+        syncShadowCasters: () => { clock += 2 },
+        applyScreenSpaceCulling: () => { clock += 3 },
+        syncInstanceBatches: () => { clock += 4 },
+      } as unknown as RenderItemRegistry
+      const physics = { step: () => {}, getCollisions: () => [] } as unknown as PhysicsWorld
+      const runner = { runOnCollision: vi.fn(), runOnUpdate: () => { clock += 5 } } as unknown as ScriptRunner
+      const input = makeBaseInput({
+        recordFrameTiming: true, cam: new THREE.PerspectiveCamera(), loadedScene: new THREE.Scene(),
+        registryRef: { current: registry }, physicsRef: { current: physics }, runPhysics: true,
+        scriptRunnerRef: { current: runner }, runScripts: true,
+        worldRef: { current: makeWorld({ maxDistance: 100 }) },
+      })
+      runSceneFrame(input)
+      expect(input.frameTimingRef.current).toMatchObject({
+        shadowSyncMs: 2, cullingMs: 3, instanceSyncMs: 4, scriptCollisionsMs: 0, scriptsOnUpdateMs: 5,
+      })
+    } finally {
+      now.mockRestore()
+    }
+  })
+
   it('runs scripts.runOnUpdate but not collisions when there is no physics world', () => {
     const runOnUpdate = vi.fn()
     const runOnCollision = vi.fn()

@@ -11,6 +11,9 @@ describe('animation frame timing aggregation', () => {
       transformersMs: 1,
       physicsMs: 1,
       cameraMs: 0.5,
+      shadowSyncMs: 1,
+      cullingMs: 2,
+      instanceSyncMs: 3,
       scriptsOnUpdateMs: 0.5,
     }
     const last = {
@@ -31,6 +34,9 @@ describe('animation frame timing aggregation', () => {
       transformersMs: 2,
       physicsMs: 2,
       cameraMs: 1,
+      shadowSyncMs: 2,
+      cullingMs: 4,
+      instanceSyncMs: 6,
       scriptsOnUpdateMs: 1,
       scriptCollisionsMs: 0.25,
       hudMs: 0.25,

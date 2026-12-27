@@ -25,6 +25,12 @@ export interface SceneFrameTiming {
   scriptsOnUpdateMs: number
   /** `CameraController.update` and related orbit/free-fly work */
   cameraMs: number
+  /** Directional shadow caster selection and synchronization */
+  shadowSyncMs: number
+  /** Screen-space or distance culling */
+  cullingMs: number
+  /** Instance batch membership and pose synchronization */
+  instanceSyncMs: number
   /** Game HUD drive state (speed / wheel) when HUD is shown */
   hudMs: number
   /** Shadow focus sync + `renderer.render` (WebGL or WebGPU) */
@@ -49,6 +55,9 @@ export function emptySceneFrameTiming(): SceneFrameTiming {
     scriptCollisionsMs: 0,
     scriptsOnUpdateMs: 0,
     cameraMs: 0,
+    shadowSyncMs: 0,
+    cullingMs: 0,
+    instanceSyncMs: 0,
     hudMs: 0,
     renderMs: 0,
     renderCalls: 0,
@@ -102,6 +111,9 @@ export function addSceneFrameTiming(
   total.scriptCollisionsMs += step.scriptCollisionsMs
   total.scriptsOnUpdateMs += step.scriptsOnUpdateMs
   total.cameraMs += step.cameraMs
+  total.shadowSyncMs += step.shadowSyncMs
+  total.cullingMs += step.cullingMs
+  total.instanceSyncMs += step.instanceSyncMs
   total.hudMs += step.hudMs
   total.renderMs += step.renderMs
 
