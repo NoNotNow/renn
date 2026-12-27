@@ -17,6 +17,8 @@ import {
   type SceneRenderer,
 } from '@/runtime/sceneRenderer'
 import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
+import { setMobileTextureQuality } from '@/runtime/mobileTextureQuality'
+import { disposeMobileVisualGeometry, setMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import { CameraController } from '@/camera/cameraController'
 import { createGameAPI, type HudPatch } from '@/scripts/gameApi'
 import { ScriptRunner } from '@/scripts/scriptRunner'
@@ -122,6 +124,19 @@ export async function executeSceneRuntimeLoadPath(
     host.setSchemaLoadWarnings(warnings)
   }
 
+  setMobileTextureQuality(loadedScene, handles.mobilePerformanceRef?.current === true)
+  if (handles.mobilePerformanceRef?.current) {
+    await setMobileVisualGeometry(loadedScene, true).catch((error: unknown) => {
+      console.warn('Unable to apply mobile visual geometry:', error)
+    })
+    if (isStaleSceneRuntimeLoadGeneration(ctx.cancelled, handles.effectIdRef, ctx.currentEffectId)) {
+      disposeMobileVisualGeometry(loadedScene)
+      disposeAssetResolverIfStaleLoadWorld(assetResolver)
+      disposeStaleLoadWorldEntities(entities)
+      return null
+    }
+    if (!handles.mobilePerformanceRef.current) disposeMobileVisualGeometry(loadedScene)
+  }
   handles.entitiesRef.current = entities
   host.setScene(loadedScene)
   handles.assetResolverRef.current = assetResolver

@@ -96,6 +96,41 @@ describe('renderItemRegistryDistanceCulling', () => {
     sleepToggle = { lastSleepCulled: undefined }
   })
 
+  it('culls distant mobile draws without sleeping physics or scripts, and restores them on toggle', () => {
+    const far = makeItem('far', [300, 0, 0], { withBody: true })
+    const near = makeItem('near', [5, 0, 0], { worldSize: 2 })
+    const physics = mockPhysicsWorld()
+    const settings = resolveDistanceCullingSettings({
+      maxDistance: 1200, minScreenPixels: 0, sleepCulled: true,
+    })!
+    const run = (mobile: boolean) => applyDistanceCullingPass(
+      [far, near], [cameraAt(0, 0, 0)], settings, view, physics as never,
+      culledSleepingForScripts, sleepToggle, undefined, undefined, mobile,
+    )
+    run(true)
+    expect(far.mobileRenderCulled).toBe(true)
+    expect(far.distanceCulled).toBe(false)
+    expect(far.mesh.visible).toBe(false)
+    expect(near.mesh.visible).toBe(true)
+    expect(physics.disableBodyForCulling).not.toHaveBeenCalled()
+    expect(culledSleepingForScripts.size).toBe(0)
+    run(false)
+    expect(far.mesh.visible).toBe(true)
+    expect(far.mobileRenderCulled).toBe(false)
+  })
+
+  it('restores mobile-only visibility when culling is cleared', () => {
+    const far = makeItem('far', [300, 0, 0])
+    applyDistanceCullingPass(
+      [far], [cameraAt(0, 0, 0)], defaultSettings, view, null,
+      culledSleepingForScripts, sleepToggle, undefined, undefined, true,
+    )
+    expect(far.mesh.visible).toBe(false)
+    clearDistanceCullingPass([far], null, culledSleepingForScripts, sleepToggle)
+    expect(far.mesh.visible).toBe(true)
+    expect(far.renderCulled).toBe(false)
+  })
+
   function pass(
     items: RenderItem[],
     cameras: readonly CullingCamera[],

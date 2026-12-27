@@ -976,6 +976,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     settings: ResolvedDistanceCullingSettings,
     view: CullingViewContext,
     stats?: RenderStats,
+    mobilePerformance = false,
   ): void {
     applyDistanceCullingPass(
       this.items.values(),
@@ -989,6 +990,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       // Batched items are hidden by writing a zero-scale instance row; their own mesh stays hidden by
       // the batch manager, so the pass must not fight that write.
       this._instanceBatches,
+      mobilePerformance,
     )
   }
 
@@ -1103,7 +1105,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * Allocation-free per entity: the key string is cached, the pose goes through one module-level
    * `Matrix4`, and a slot is only written when its row actually changed.
    */
-  syncInstanceBatches(stats?: RenderStats): void {
+  syncInstanceBatches(stats?: RenderStats, mobilePerformance = false): void {
     const counts = this._instanceKeyCounts
     counts.clear()
     const excluded = this._instancingExcluded
@@ -1129,7 +1131,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       }
       if (item.instanceBatch) this.releaseItem(item, 'caller')
       // Visibly drawn as its own mesh: the authored `visible` flag and this frame's cull decision.
-      if (item.entity.visible !== false && !item.distanceCulled) detailMeshes += 1
+      if (item.entity.visible !== false && !item.renderCulled) detailMeshes += 1
     }
 
     // 3. Bounds, empty-batch pruning and the frame-stats split.
@@ -1145,6 +1147,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         this._instanceBatches.disposeBatch(batch)
         continue
       }
+      this._instanceBatches.setMobileCompaction(batch, mobilePerformance)
       this._instanceBatches.updateBatchBounds(batch, boundsOptions)
       batchesDrawn += 1
       instancesDrawn += batch.activeInstances
@@ -1239,7 +1242,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     if (slot === ASSIGN_REJECTED || !poseRowMatches(batch, slot, _instancePose.elements)) {
       const assigned = this._instanceBatches.assign(batch, item.entity.id, _instancePose, {
         mesh,
-        visible: !item.distanceCulled,
+        visible: !item.renderCulled,
       })
       if (assigned === ASSIGN_REJECTED) {
         // Refused (capacity, non-finite pose): keep the entity's own mesh rather than lose it.
@@ -1282,7 +1285,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
 
   /** Authoritative `mesh.visible` for an entity that draws its own mesh (authored flag + culling). */
   private applyOwnMeshVisibility(item: RenderItem): void {
-    item.mesh.visible = item.entity.visible !== false && !item.distanceCulled
+    item.mesh.visible = item.entity.visible !== false && !item.renderCulled
   }
 
   /** A per-entity appearance write needs the entity's own material: promote, then let the caller write. */
@@ -1353,8 +1356,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     const profiling = isTransformerProfilerEnabled()
     const rawKeyboardHeld = hasTrackedKeyboardActivity(this.rawInputGetter?.() ?? null)
 
-    for (const item of this.items.values()) {
-      if (!item.transformerChain) continue
+    for (const entityId of this._tfEntityIds) {
+      const item = this.items.get(entityId)
+      if (!item?.transformerChain) continue
       if (!item.hasPhysicsBody()) continue
 
       let cached = this.physicsWorld.getCachedTransform(item.entity.id)
@@ -1548,8 +1552,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   syncFromPhysics(dt = 1 / 60): void {
     if (!this.physicsWorld) return
     
-    for (const item of this.items.values()) {
-      if (!item.hasPhysicsBody()) continue
+    for (const id of this.physicsWorld.getMovingBodyIds()) {
+      const item = this.items.get(id)
+      if (!item?.hasPhysicsBody()) continue
       if (item.distanceCullingPhysicsFrozen) continue
 
       // Use cached transforms instead of direct body access to avoid WASM aliasing
@@ -1571,8 +1576,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   applyInterpolatedVisualPoses(alpha: number): void {
     if (!this.physicsWorld) return
 
-    for (const item of this.items.values()) {
-      if (!item.hasPhysicsBody()) continue
+    for (const id of this.physicsWorld.getMovingBodyIds()) {
+      const item = this.items.get(id)
+      if (!item?.hasPhysicsBody()) continue
       if (item.distanceCullingPhysicsFrozen) continue
       const state = this._visualPoseStates.get(item.entity.id)
       if (!state?.initialized) continue

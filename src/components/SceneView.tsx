@@ -19,6 +19,8 @@ import {
   resolveFogSettings,
 } from '@/types/world'
 import { resolveMobileRenderSettings } from '@/runtime/mobilePerformance'
+import { setMobileTextureQuality } from '@/runtime/mobileTextureQuality'
+import { setMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import { useMobilePerformance } from '@/hooks/useMobilePerformance'
 import { theme } from '@/config/theme'
 import { applySceneFog } from '@/utils/sceneFog'
@@ -332,6 +334,8 @@ function SceneViewInner({
   const mobilePerformance = useMobilePerformance()
   const mobileModeAvailable = mobilePerformance.mobile && (playMode || showGameHud)
   const mobileModeEnabled = mobileModeAvailable && mobilePerformance.preference
+  const mobilePerformanceRef = useRef(mobileModeEnabled)
+  mobilePerformanceRef.current = mobileModeEnabled
   const { shadowsEnabled, pixelRatio } = resolveMobileRenderSettings(world.world, mobileModeEnabled)
   const prevShowFrameStatsRef = useRef(world.world.showFrameStats === true)
 
@@ -864,6 +868,7 @@ function SceneViewInner({
       prepareWorldPaintStrokeRef,
       showGameHudRef,
       showRearViewMirrorRef,
+      mobilePerformanceRef,
       hudPatchBridgeRef,
       lastHudDriveRef,
       rearViewCameraRef,
@@ -920,6 +925,7 @@ function SceneViewInner({
       prepareWorldPaintStrokeRef,
       showGameHudRef,
       showRearViewMirrorRef,
+      mobilePerformanceRef,
       hudPatchBridgeRef,
       lastHudDriveRef,
       rearViewCameraRef,
@@ -1054,6 +1060,16 @@ function SceneViewInner({
     if (renderer) renderer.setPixelRatio(pixelRatio)
   }, [pixelRatio, renderer])
 
+  useEffect(() => {
+    if (scene) setMobileTextureQuality(scene, mobileModeEnabled)
+  }, [scene, mobileModeEnabled])
+
+  useEffect(() => {
+    if (scene) void setMobileVisualGeometry(scene, mobileModeEnabled).catch((error: unknown) => {
+      console.warn('Unable to apply mobile visual geometry:', error)
+    })
+  }, [scene, mobileModeEnabled])
+
   // No plane-based orthographic box here any more: the per-frame fit
   // (`syncDirectionalLightShadowFocusToCamera`, run from `runSceneFrame` before every render) is the
   // authoritative coverage, so rewriting it from the largest ground plane would fight it.
@@ -1128,8 +1144,8 @@ function SceneViewInner({
           title="Mobile performance mode reduces resolution and disables shadows"
           onClick={() => mobilePerformance.setPreference(!mobilePerformance.preference)}
           style={{
-            position: 'absolute', bottom: 'max(8px, env(safe-area-inset-bottom))',
-            right: 'max(8px, env(safe-area-inset-right))', zIndex: 115,
+            position: 'absolute', top: 'max(72px, 20%, env(safe-area-inset-top))',
+            left: '50%', transform: 'translateX(-50%)', zIndex: 115,
             minHeight: 44, padding: '0 6px', borderRadius: 6, fontSize: 11,
             display: 'flex', alignItems: 'center', gap: 5,
             color: theme.text.primary, background: theme.bg.panel,

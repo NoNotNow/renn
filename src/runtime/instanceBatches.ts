@@ -21,7 +21,7 @@
  * exactly what the shared-asset cache guarantees: same signature in, same object out.
  *
  * -------------------------------------------------------------------------------------------------
- * Decision: per-instance visibility by zero-scale matrices, not by per-frame compaction
+ * Default visibility: zero-scale matrices
  * -------------------------------------------------------------------------------------------------
  * `InstancedMesh` has no per-instance `visible`, and a batch is a single draw, so "this instance is
  * culled this frame" has to be expressed either by compacting the live instances into a prefix each
@@ -32,6 +32,9 @@
  * zero area, so `Raycaster` misses them by geometry, not by a flag we forgot to check). The cost is
  * vertex work for instances that never reach the rasteriser; the win is that a slot index is *stable*
  * for as long as the entity stays in the batch.
+ *
+ * Mobile performance mode additionally packs visible rows into a prefix when visibility changes.
+ * The manager updates slot ownership and picking mappings, then submits only that prefix.
  *
  * Why stable slots win here, measured on this machine (10 000-instance cone batch, three r170, node,
  * CPU only; the shapes are what matter, not the third digit):
@@ -235,6 +238,9 @@ export class InstanceBatch {
   drawCount = 0
   /** Live slots whose row is zero-scale (culled this frame). */
   hiddenCount = 0
+  /** Mobile mode packs visible slots into the submitted prefix. */
+  mobileCompaction = false
+  partitionDirty = true
   /** Bounds need recomputing before the next frustum test. */
   boundsDirty = true
   /** Times `computeBoundingSphere()` ran for this batch. */
@@ -584,6 +590,7 @@ export class InstanceBatchManager {
       batch.slotOwner[slot] = entityId
       batch.slotOf.set(entityId, slot)
       batch.boundsDirty = true
+      batch.partitionDirty = true
     } else {
       this.noteInstanceExtent(batch, matrix)
     }
@@ -591,7 +598,7 @@ export class InstanceBatchManager {
     this.writePoseRow(batch, slot, matrix)
     this.setSlotVisible(batch, slot, options?.visible !== false)
 
-    if (slot + 1 > batch.drawCount) {
+    if (!batch.mobileCompaction && slot + 1 > batch.drawCount) {
       batch.drawCount = slot + 1
       batch.mesh.count = batch.drawCount
     }
@@ -629,6 +636,7 @@ export class InstanceBatchManager {
     batch.hidden[last] = 0
     batch.slotOf.delete(entityId)
     batch.count = last
+    batch.partitionDirty = true
     if (batch.drawCount > last) batch.drawCount = last
     batch.mesh.count = batch.drawCount
     batch.boundsDirty = true
@@ -708,6 +716,39 @@ export class InstanceBatchManager {
     const clamped = Math.max(0, Math.min(Math.trunc(count), batch.count)) || 0
     batch.drawCount = clamped
     batch.mesh.count = clamped
+  }
+
+  /**
+   * Mobile GPUs still process vertices for zero-scale rows. Pack visible instances into a prefix
+   * when requested, updating the pick and entity bindings alongside the matrices.
+   */
+  setMobileCompaction(batch: InstanceBatch | null | undefined, enabled: boolean): void {
+    if (!batch || batch.disposed) return
+    if (!enabled) {
+      if (batch.mobileCompaction) {
+        batch.mobileCompaction = false
+        batch.drawCount = batch.count
+        batch.mesh.count = batch.count
+        batch.boundsDirty = true
+      }
+      return
+    }
+    if (batch.mobileCompaction && !batch.partitionDirty) return
+    batch.mobileCompaction = true
+    let front = 0
+    let back = batch.count - 1
+    while (front < back) {
+      while (front < back && batch.hidden[front] === 0) front += 1
+      while (front < back && batch.hidden[back] === 1) back -= 1
+      if (front < back) {
+        this.swapSlots(batch, front, back)
+        front += 1
+        back -= 1
+      }
+    }
+    batch.drawCount = batch.activeInstances
+    batch.mesh.count = batch.drawCount
+    batch.partitionDirty = false
   }
 
   // -----------------------------------------------------------------------------------------------
@@ -1056,6 +1097,50 @@ export class InstanceBatchManager {
     batch.mesh.instanceMatrix.needsUpdate = true
   }
 
+  private swapSlots(batch: InstanceBatch, a: number, b: number): void {
+    const matrix = batch.mesh.instanceMatrix.array as Float32Array
+    for (let i = 0; i < 16; i += 1) {
+      const ai = a * 16 + i
+      const bi = b * 16 + i
+      const pose = batch.pose[ai]
+      batch.pose[ai] = batch.pose[bi]
+      batch.pose[bi] = pose
+      const value = matrix[ai]
+      matrix[ai] = matrix[bi]
+      matrix[bi] = value
+    }
+    const hidden = batch.hidden[a]
+    batch.hidden[a] = batch.hidden[b]
+    batch.hidden[b] = hidden
+    const ownerA = batch.slotOwner[a]
+    const ownerB = batch.slotOwner[b]
+    batch.slotOwner[a] = ownerB
+    batch.slotOwner[b] = ownerA
+    if (ownerA !== null) {
+      batch.slotOf.set(ownerA, b)
+      const binding = this.bindings.get(ownerA)
+      if (binding) binding.slot = b
+    }
+    if (ownerB !== null) {
+      batch.slotOf.set(ownerB, a)
+      const binding = this.bindings.get(ownerB)
+      if (binding) binding.slot = a
+    }
+    const color = batch.mesh.instanceColor
+    if (color) {
+      const values = color.array
+      for (let i = 0; i < color.itemSize; i += 1) {
+        const ai = a * color.itemSize + i
+        const bi = b * color.itemSize + i
+        const value = values[ai]
+        values[ai] = values[bi]
+        values[bi] = value
+      }
+      color.needsUpdate = true
+    }
+    batch.mesh.instanceMatrix.needsUpdate = true
+  }
+
   private writePoseRow(batch: InstanceBatch, slot: number, matrix: THREE.Matrix4): void {
     const elements = matrix.elements
     const offset = slot * 16
@@ -1074,6 +1159,8 @@ export class InstanceBatchManager {
     if (wasHidden !== !visible) {
       batch.hidden[slot] = visible ? 0 : 1
       batch.hiddenCount += visible ? -1 : 1
+      batch.partitionDirty = true
+      if (visible) batch.boundsDirty = true
     }
     const offset = slot * 16
     const array = batch.mesh.instanceMatrix.array as Float32Array

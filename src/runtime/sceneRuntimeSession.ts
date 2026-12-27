@@ -164,6 +164,7 @@ export interface SceneRuntimeHandleBag {
   >
   showGameHudRef: MutableRefObject<boolean>
   showRearViewMirrorRef?: MutableRefObject<boolean>
+  mobilePerformanceRef?: MutableRefObject<boolean>
   hudPatchBridgeRef: MutableRefObject<(patch: HudPatch) => void>
   lastHudDriveRef: MutableRefObject<{ speedMs: number; wheelAngle: number } | null>
   /** HUD rear-view mirror camera (created on the first HUD frame, reused afterwards). */
@@ -247,6 +248,7 @@ export function createSceneRuntimeSession(
   let cam: THREE.PerspectiveCamera | null = null
   let rend: SceneRenderer | null = null
   let cameraCtrl: CameraController | null = null
+  let sessionScene: THREE.Scene | null = null
   let ro: ResizeObserver | null = null
   let removeAvatarKeydown: (() => void) | undefined
   let prefetchDisposer: PrefetchDisposer | null = null
@@ -259,7 +261,7 @@ export function createSceneRuntimeSession(
       deps,
       scriptSnackbarTimer,
       prefetchDisposer,
-      gpu: { cam, rend, cameraCtrl },
+      gpu: { cam, rend, cameraCtrl, loadedScene: sessionScene },
       listeners: { ro, removeAvatarKeydown },
       markCancelled: () => {
         cancelled = true
@@ -292,6 +294,7 @@ export function createSceneRuntimeSession(
       cancelled = false
       scriptSnackbarTimer.id = undefined
       cam = null
+      sessionScene = null
       rend = null
       cameraCtrl = null
       ro = null
@@ -305,6 +308,7 @@ export function createSceneRuntimeSession(
 
       // Load world asynchronously with assets (getter keeps blob URLs valid for VideoTextures after load)
       deps.loadWorld(config.world, () => handles.assetsRef.current).then(async (loadResult) => {
+        sessionScene = loadResult.scene
         const loadPath = await executeSceneRuntimeLoadPath({
           config,
           host,

@@ -128,6 +128,7 @@ interface ScreenSpaceCullingPort {
     settings: ResolvedDistanceCullingSettings,
     view: CullingViewContext,
     stats?: RenderStats,
+    mobilePerformance?: boolean,
   ): void
 }
 
@@ -138,7 +139,7 @@ interface ScreenSpaceCullingPort {
  * without it (test doubles, benchmark fixtures) simply keep drawing every entity as its own mesh.
  */
 interface InstanceBatchingPort {
-  syncInstanceBatches(stats?: RenderStats): void
+  syncInstanceBatches(stats?: RenderStats, mobilePerformance?: boolean): void
 }
 
 /**
@@ -184,6 +185,14 @@ const _frameCullingSettings: ResolvedDistanceCullingSettings = {
   maxDistance: 0,
   sleepCulled: false,
   minScreenPixels: null,
+  legacyMinSizeDistanceRatio: null,
+  hysteresisFraction: 0,
+}
+/** Mobile rendering can be limited even when the world opts out of simulation culling. */
+const _mobileNeutralCulling: ResolvedDistanceCullingSettings = {
+  maxDistance: Infinity,
+  sleepCulled: false,
+  minScreenPixels: 0,
   legacyMinSizeDistanceRatio: null,
   hysteresisFraction: 0,
 }
@@ -285,6 +294,7 @@ export interface SceneFrameLoopInputs {
   lastEditorPoseWriteTimeRef: MutableRefObject<number>
   showGameHud: boolean
   showRearViewMirror?: boolean
+  mobilePerformance?: boolean
   /** Optional: HUD rear-view mirror camera slot (created on first HUD frame); absent = no mirror pass. */
   rearViewCameraRef?: MutableRefObject<THREE.PerspectiveCamera | null>
   lastHudDriveRef: MutableRefObject<{ speedMs: number; wheelAngle: number } | null>
@@ -571,7 +581,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   const resolvedCulling = resolveDistanceCullingSettings(
     worldRef.current.world.distanceCulling,
     _frameCullingSettings,
-  )
+  ) ?? (input.mobilePerformance ? _mobileNeutralCulling : null)
   if (registry && cam && !isCancelled()) {
     if (resolvedCulling) {
       const viewportHeightPx = rend ? resolveViewportHeightPx(rend) : 0
@@ -612,6 +622,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
           resolvedCulling,
           _frameCullingView,
           timing?.renderStats,
+          input.mobilePerformance === true,
         )
       } else {
         // Registry mock / third-party port without the descriptor-shaped entry point: keep the
@@ -640,7 +651,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   // visibility is already decided for this frame, and before `render()` so the draw set is final.
   const instancingPort = registry as Partial<InstanceBatchingPort> | null
   if (instancingPort && typeof instancingPort.syncInstanceBatches === 'function') {
-    instancingPort.syncInstanceBatches(timing?.renderStats)
+    instancingPort.syncInstanceBatches(timing?.renderStats, input.mobilePerformance === true)
   }
   if (timing) {
     const n = performance.now()

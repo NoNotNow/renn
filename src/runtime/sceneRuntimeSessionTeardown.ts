@@ -6,6 +6,7 @@ import { disposeSceneRenderer, type SceneRenderer } from '@/runtime/sceneRendere
 import { setVariableOverlayFn } from '@/runtime/variableOverlayBridge'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
 import type { PrefetchDisposer } from '@/loader/prefetchMaterialTextures'
+import { disposeMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import type {
   SceneRuntimeHandleBag,
   SceneRuntimeHostCallbacks,
@@ -18,6 +19,7 @@ export interface SceneRuntimeTeardownGpu {
   cam: THREE.PerspectiveCamera | null
   rend: SceneRenderer | null
   cameraCtrl: CameraController | null
+  loadedScene?: THREE.Scene | null
 }
 
 export interface SceneRuntimeTeardownListeners {
@@ -48,6 +50,7 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
 
   host.setSceneBootstrapPending(false)
   markCancelled()
+  if (gpu.loadedScene) disposeMobileVisualGeometry(gpu.loadedScene)
   args.prefetchDisposer?.cancel()
 
   setTransformerSnackbarFn(null)

@@ -12,6 +12,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:perf": "RUN_PERF_BENCHMARKS=1 vitest run src/test/scenarios/performance-benchmarks.integration.test.ts",
+    "perf:self-hunt:sim": "node --import tsx tools/profile-self-hunt.ts",
     "test:build-fixtures": "tsx e2e/helpers/buildGiraffeFixture.ts",
     "test:e2e": "playwright test",
     "generate:glossary-keys": "node scripts/generateGlossaryKeys.mjs",

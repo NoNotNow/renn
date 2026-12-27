@@ -61,6 +61,21 @@ const _cullingInput: ScreenSpaceCullingInput = {
   currentlyCulled: false,
 }
 
+/** Mobile rendering has a shorter range and a larger minimum projected size. */
+export const MOBILE_RENDER_MAX_DISTANCE_M = 160
+export const MOBILE_RENDER_MIN_SCREEN_PIXELS = 8
+const _mobileCullingInput: ScreenSpaceCullingInput = {
+  centreX: 0,
+  centreY: 0,
+  centreZ: 0,
+  boundingRadius: 0,
+  cameras: [],
+  maxDistance: MOBILE_RENDER_MAX_DISTANCE_M,
+  minPixels: MOBILE_RENDER_MIN_SCREEN_PIXELS,
+  hysteresisFraction: 0.2,
+  currentlyCulled: false,
+}
+
 const _legacyView: CullingViewContext = {
   viewportHeightPx: LEGACY_CALL_VIEWPORT_HEIGHT_PX,
   fovRadians: LEGACY_CALL_VERTICAL_FOV_RAD,
@@ -128,6 +143,7 @@ export function applyDistanceCullingPass(
   sleepToggle: DistanceCullingSleepToggleState,
   stats?: RenderStats,
   instanceBatches?: InstanceBatchManager | null,
+  mobilePerformance?: boolean,
 ): void
 /** @deprecated View-less call shape; pass camera descriptors instead (see above). */
 export function applyDistanceCullingPass(
@@ -152,6 +168,7 @@ export function applyDistanceCullingPass(
   // deprecated view-less one (which has one argument fewer before it).
   maybeStats?: RenderStats | InstanceBatchManager | null,
   instanceBatches?: InstanceBatchManager | null,
+  mobilePerformance?: boolean,
 ): void {
   if (isCameraList(camerasOrPosition)) {
     runCullingPass(
@@ -164,6 +181,7 @@ export function applyDistanceCullingPass(
       toggleOrStats as DistanceCullingSleepToggleState,
       maybeStats as RenderStats | undefined,
       instanceBatches,
+      mobilePerformance,
     )
     return
   }
@@ -213,6 +231,7 @@ function runCullingPass(
   sleepToggle: DistanceCullingSleepToggleState,
   stats: RenderStats | undefined,
   instanceBatches: InstanceBatchManager | null | undefined,
+  mobilePerformance = false,
 ): void {
   const sleepCulled = settings.sleepCulled === true
   const pw = physicsWorld
@@ -237,6 +256,7 @@ function runCullingPass(
     input.maxDistance = settings.maxDistance
     input.minPixels = resolveMinScreenPixels(settings, view)
     input.hysteresisFraction = settings.hysteresisFraction
+    _mobileCullingInput.cameras = cameras
   }
 
   for (const item of items) {
@@ -275,21 +295,34 @@ function runCullingPass(
       culledSleepingForScripts.delete(item.entity.id)
     }
 
-    if (shouldCull !== item.distanceCulled) {
-      item.distanceCulled = shouldCull
+    let mobileCull = false
+    if (mobilePerformance && canMeasurePixels && !shouldCull) {
+      _mobileCullingInput.centreX = input.centreX
+      _mobileCullingInput.centreY = input.centreY
+      _mobileCullingInput.centreZ = input.centreZ
+      _mobileCullingInput.boundingRadius = input.boundingRadius
+      _mobileCullingInput.currentlyCulled = item.mobileRenderCulled
+      mobileCull = screenSpaceShouldCull(_mobileCullingInput)
+    }
+
+    const wasHidden = item.renderCulled
+    item.distanceCulled = shouldCull
+    item.mobileRenderCulled = mobileCull
+    const isHidden = item.renderCulled
+    if (isHidden !== wasHidden) {
       const batch = item.instanceBatch
       if (batch && instanceBatches) {
         // Batched: hide the *instance* (a zero-scale row keeps the slot, the pose and the pick map
         // intact) and leave the own mesh hidden - the batch manager owns that flag until promotion.
-        instanceBatches.setInstanceVisible(batch, item.entity.id, !shouldCull)
+        instanceBatches.setInstanceVisible(batch, item.entity.id, !isHidden)
       } else {
-        item.mesh.visible = !shouldCull && item.entity.visible !== false
+        item.mesh.visible = !isHidden && item.entity.visible !== false
       }
     }
 
     if (stats) {
       stats.totalEntities++
-      if (item.distanceCulled) {
+      if (item.renderCulled) {
         stats.culledDistance++
       } else {
         stats.visibleEntities++
@@ -314,8 +347,9 @@ export function clearDistanceCullingPass(
       pw.enableBodyFromCulling(item.entity.id)
     }
     item.distanceCullingPhysicsFrozen = false
-    if (item.distanceCulled) {
+    if (item.renderCulled) {
       item.distanceCulled = false
+      item.mobileRenderCulled = false
       const batch = item.instanceBatch
       if (batch && instanceBatches) instanceBatches.setInstanceVisible(batch, item.entity.id, true)
       else item.mesh.visible = item.entity.visible !== false

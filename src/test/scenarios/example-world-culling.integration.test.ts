@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { getValidationErrors, validateWorldDocument } from '@/schema/validate'
 import type { DistanceCullingSettings, RennWorld } from '@/types/world'
 import { DEFAULT_MIN_SCREEN_PIXELS, resolveDistanceCullingSettings } from '@/types/world'
+import { MOBILE_RENDER_MAX_DISTANCE_M, MOBILE_RENDER_MIN_SCREEN_PIXELS } from '@/runtime/renderItemRegistryDistanceCulling'
 import {
   maxProjectedPixelsAcrossCameras,
   minPixelsForLegacyRatio,
@@ -55,6 +56,33 @@ function oneMetreObjectAt(distance: number): Pick<
 const world = loadWorld()
 
 describe('example world culling: self_hunt_rebuild', () => {
+  it('keeps nearby detail but removes distant road sections in mobile mode', () => {
+    const camera: CullingCamera = {
+      positionX: 2, positionY: 5, positionZ: -13,
+      fovRadians: VERTICAL_FOV_RADIANS, viewportHeightPx: 400,
+    }
+    const evaluate = (id: string, mobile: boolean) => {
+      const entity = world.entities.find((e) => e.id === id)
+      const shape = entity?.shape
+      if (!entity?.position || shape?.type !== 'box') throw new Error(`Missing box ${id}`)
+      const [x, y, z] = entity.position
+      const scale = entity.scale ?? [1, 1, 1]
+      const { width, height, depth } = shape
+      return screenSpaceShouldCull({
+        centreX: x, centreY: y, centreZ: z,
+        boundingRadius: Math.hypot(width * scale[0], height * scale[1], depth * scale[2]) / 2,
+        cameras: [camera],
+        maxDistance: mobile ? MOBILE_RENDER_MAX_DISTANCE_M : 1200,
+        minPixels: mobile ? MOBILE_RENDER_MIN_SCREEN_PIXELS : 2,
+        hysteresisFraction: 0,
+        currentlyCulled: false,
+      })
+    }
+    expect(evaluate('plaza-coupe', true)).toBe(false)
+    expect(evaluate('country-road-2-shoulder-012', false)).toBe(false)
+    expect(evaluate('country-road-2-shoulder-012', true)).toBe(true)
+  })
+
   it('validates against world-schema.json', () => {
     expect(getValidationErrors(world)).toEqual([])
     expect(world.world.distanceCulling).not.toBe(false)

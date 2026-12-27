@@ -59,6 +59,9 @@ export type CachedTransform = {
 export class PhysicsWorld {
   private readonly world: RAPIER.World
   private readonly bodyMap: Map<string, RAPIER.RigidBody> = new Map()
+  /** Dynamic bodies are the only bodies that can retain user forces. */
+  private readonly dynamicBodyIds = new Set<string>()
+  private readonly movingBodyIds = new Set<string>()
   private readonly grabs = new Map<string, { targetId: string; joint: RAPIER.ImpulseJoint }>()
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
   private readonly vehicles = new Map<string, {
@@ -143,6 +146,8 @@ export class PhysicsWorld {
     // Create the rigid body
     const rigidBody = this.world.createRigidBody(rigidBodyDesc)
     this.bodyMap.set(entity.id, rigidBody)
+    if (bodyType === 'dynamic') this.dynamicBodyIds.add(entity.id)
+    if (bodyType === 'dynamic' || bodyType === 'kinematic') this.movingBodyIds.add(entity.id)
 
     // Set damping for dynamic bodies to provide natural friction-like behavior
     if (bodyType === 'dynamic') {
@@ -320,6 +325,8 @@ export class PhysicsWorld {
       this.world.removeRigidBody(body)
       this.bodyMap.delete(entityId)
     }
+    this.dynamicBodyIds.delete(entityId)
+    this.movingBodyIds.delete(entityId)
     this.cachedTransforms.delete(entityId)
     this.customSleepTimers.delete(entityId)
     this.culledForDistance.delete(entityId)
@@ -339,10 +346,9 @@ export class PhysicsWorld {
 
     const { linearThreshold, angularThreshold, timeUntilSleep } = cfg
 
-    for (const [entityId, body] of this.bodyMap) {
-      if (!body.isDynamic()) {
-        continue
-      }
+    for (const entityId of this.dynamicBodyIds) {
+      const body = this.bodyMap.get(entityId)
+      if (!body) continue
       if (this.culledForDistance.has(entityId)) {
         continue
       }
@@ -510,10 +516,12 @@ export class PhysicsWorld {
 
       // Cache transforms + velocities AFTER step to avoid WASM aliasing errors.
       // Reuse CachedTransform structs per entity to avoid per-frame allocation / GC.
-      for (const [entityId, body] of this.bodyMap) {
+      for (const entityId of this.movingBodyIds) {
         if (this.culledForDistance.has(entityId)) {
           continue
         }
+        const body = this.bodyMap.get(entityId)
+        if (!body) continue
         this.syncCachedTransformFromBody(entityId, body, false)
       }
 
@@ -674,6 +682,11 @@ export class PhysicsWorld {
     return this.bodyMap.get(entityId)
   }
 
+  /** Bodies whose poses can be cached after a physics step. */
+  getMovingBodyIds(): ReadonlySet<string> {
+    return this.movingBodyIds
+  }
+
   getCachedTransform(entityId: string): CachedTransform | undefined {
     return this.cachedTransforms.get(entityId)
   }
@@ -773,9 +786,10 @@ export class PhysicsWorld {
    * addForce/addTorque do not accumulate across steps.
    */
   resetAllForces(): void {
-    for (const [entityId, body] of this.bodyMap) {
+    for (const entityId of this.dynamicBodyIds) {
       if (this.culledForDistance.has(entityId)) continue
-      if (body.isDynamic() && !body.isSleeping()) {
+      const body = this.bodyMap.get(entityId)
+      if (body && !body.isSleeping()) {
         body.resetForces(true)
         body.resetTorques(true)
       }
@@ -1058,10 +1072,14 @@ export class PhysicsWorld {
         break
     }
     body.setBodyType(rapierType, true)
+    if (type === 'static') this.movingBodyIds.delete(entityId)
+    else this.movingBodyIds.add(entityId)
     if (type === 'dynamic') {
+      this.dynamicBodyIds.add(entityId)
       body.setLinearDamping(linearDamping ?? 0.3)
       body.setAngularDamping(angularDamping ?? 0.3)
     } else {
+      this.dynamicBodyIds.delete(entityId)
       body.setLinvel({ x: 0, y: 0, z: 0 }, true)
       body.setAngvel({ x: 0, y: 0, z: 0 }, true)
     }
@@ -1192,6 +1210,8 @@ export class PhysicsWorld {
     
     // Clear maps first to prevent further access
     this.bodyMap.clear()
+    this.dynamicBodyIds.clear()
+    this.movingBodyIds.clear()
     this.colliderMap.clear()
     this.colliderHandleToEntityId.clear()
     this.lastCollisions = []

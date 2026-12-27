@@ -37,6 +37,12 @@ export class RenderItem {
   cullingRadius = 0
   /** True when the entity is hidden by distance culling this frame. */
   distanceCulled = false
+  /** Additional visual-only culling in mobile performance mode. Never suspends simulation. */
+  mobileRenderCulled = false
+
+  get renderCulled(): boolean {
+    return this.distanceCulled || this.mobileRenderCulled
+  }
   /** True when this entity's physics body was disabled for distance-culling sleep. */
   distanceCullingPhysicsFrozen = false
 

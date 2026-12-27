@@ -1,4 +1,4 @@
-import { describe, expect, test, beforeAll, afterEach } from 'vitest'
+import { describe, expect, test, beforeAll, afterEach, vi } from 'vitest'
 import * as THREE from 'three'
 import {
   PhysicsWorld,
@@ -27,6 +27,28 @@ function createDynamicBox(pw: PhysicsWorld, id: string, overrides?: Partial<Enti
 }
 
 describe('Rapier force accumulation', () => {
+  test('force reset skips fixed bodies and follows body type changes', () => {
+    const pw = new PhysicsWorld([0, 0, 0])
+    createDynamicBox(pw, 'fixed', { bodyType: 'static' })
+    const body = pw.getBody('fixed')!
+    const isSleeping = vi.spyOn(body, 'isSleeping')
+    pw.resetAllForces()
+    expect(isSleeping).not.toHaveBeenCalled()
+
+    pw.setBodyType('fixed', 'dynamic')
+    pw.applyForce('fixed', 1000, 0, 0)
+    pw.resetAllForces()
+    pw.step(0.016)
+    expect(Math.abs(body.linvel().x)).toBeLessThan(0.1)
+    expect(isSleeping).toHaveBeenCalled()
+
+    pw.setBodyType('fixed', 'static')
+    isSleeping.mockClear()
+    pw.resetAllForces()
+    expect(isSleeping).not.toHaveBeenCalled()
+    pw.dispose()
+  })
+
   afterEach(() => {
     // No shared state; each test creates its own PhysicsWorld
   })

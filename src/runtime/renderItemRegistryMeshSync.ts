@@ -393,7 +393,7 @@ export function patchEntityAppearanceSync(item: RenderItem, entity: Entity): voi
   // While the entity is batched its own mesh must stay hidden (the batch manager owns that flag):
   // writing it here would draw the entity twice until the next batch sync. `RenderItemRegistry`
   // releases the batch slot when the entity turns invisible, and restores the flag then.
-  if (!item.instanceBatch) mesh.visible = entity.visible !== false && !item.distanceCulled
+  if (!item.instanceBatch) mesh.visible = entity.visible !== false && !item.renderCulled
   const ctx = resolveGltfVisualContext(mesh)
   if (!ctx) return
   applyModelVisualSides(

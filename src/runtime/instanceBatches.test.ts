@@ -133,6 +133,54 @@ describe('instanceBatchKey', () => {
 // -------------------------------------------------------------------------------------------------
 
 describe('instance batches', () => {
+  it('compacts mobile draws while preserving picking, poses, and promotion', () => {
+    const { manager, batch } = setup()
+    const poses = [pose(1, 0, 0), pose(2, 0, 0), pose(3, 0, 0), pose(4, 0, 0)]
+    for (let i = 0; i < poses.length; i += 1) {
+      manager.assign(batch, `e${i}`, poses[i], { mesh: makeEntityMesh(new THREE.Vector3(i + 1, 0, 0)) })
+    }
+    manager.setInstanceVisible(batch, 'e0', false)
+    manager.setInstanceVisible(batch, 'e2', false)
+    manager.setMobileCompaction(batch, true)
+    expect(batch.mesh.count).toBe(2)
+    const visible = [manager.resolvePick(batch.mesh, 0), manager.resolvePick(batch.mesh, 1)]
+    expect(visible.sort()).toEqual(['e1', 'e3'])
+    expect(manager.resolvePick(batch.mesh, 2)).toBeNull()
+    for (const id of visible) {
+      const slot = manager.slotOf(batch, id!)
+      expectMatrixCloseTo(readInstance(batch.mesh, slot), poses[Number(id![1])])
+    }
+
+    manager.setInstanceVisible(batch, 'e0', true)
+    manager.setMobileCompaction(batch, true)
+    expect(batch.mesh.count).toBe(3)
+    expect(manager.resolvePick(batch.mesh, manager.slotOf(batch, 'e0'))).toBe('e0')
+    expect(manager.promote('e3')).toBe(true)
+    manager.setMobileCompaction(batch, true)
+    expect(batch.mesh.count).toBe(2)
+    expect(manager.restore('e3')).not.toBe(ASSIGN_REJECTED)
+    manager.setMobileCompaction(batch, true)
+    expect(batch.mesh.count).toBe(3)
+    manager.setMobileCompaction(batch, false)
+    expect(batch.mesh.count).toBe(4)
+    expect(manager.resolvePick(batch.mesh, manager.slotOf(batch, 'e2'))).toBeNull()
+  })
+
+  it('does not resubmit hidden rows when their poses change in mobile mode', () => {
+    const { manager, batch } = setup()
+    manager.assign(batch, 'hidden', pose(1, 0, 0))
+    manager.assign(batch, 'visible', pose(2, 0, 0))
+    manager.setInstanceVisible(batch, 'hidden', false)
+    manager.setMobileCompaction(batch, true)
+    manager.assign(batch, 'hidden', pose(3, 0, 0), { visible: false })
+    manager.setMobileCompaction(batch, true)
+    expect(batch.mesh.count).toBe(1)
+    manager.setInstanceVisible(batch, 'hidden', true)
+    manager.setMobileCompaction(batch, true)
+    expect(batch.mesh.count).toBe(2)
+    expectMatrixCloseTo(readInstance(batch.mesh, manager.slotOf(batch, 'hidden')), pose(3, 0, 0))
+  })
+
   it('draws two entities with one InstancedMesh whose matrices match the inputs', () => {
     const { manager, geometry, material, batch } = setup()
     const first = pose(1, 2, 3)

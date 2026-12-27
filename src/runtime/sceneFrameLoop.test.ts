@@ -468,6 +468,29 @@ describe('runSceneFrame — screen-space culling', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 
+  it('passes mobile render limits even when the world disables distance culling', () => {
+    const { reg, apply, clear } = screenSpaceRegistry()
+    const input = makeBaseInput({
+      registryRef: { current: reg },
+      cam: cullingCamera(0),
+      rend: canvasRenderer(),
+      worldRef: { current: makeWorld(false) },
+      mobilePerformance: true,
+    })
+    runSceneFrame(input)
+    expect(apply).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ maxDistance: Infinity, sleepCulled: false }),
+      expect.any(Object),
+      undefined,
+      true,
+    )
+    expect(clear).not.toHaveBeenCalled()
+    input.mobilePerformance = false
+    runSceneFrame(input)
+    expect(clear).toHaveBeenCalledTimes(1)
+  })
+
   it('passes the main camera descriptor, the CSS viewport height and the default pixel rule', () => {
     const { reg, apply } = screenSpaceRegistry()
     const cam = cullingCamera(10)
