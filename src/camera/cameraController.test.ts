@@ -1110,11 +1110,18 @@ describe('CameraController', () => {
       expect(Math.abs(camera.position.z)).toBeGreaterThan(Math.abs(baseZ))
     })
 
-    it('orbitDistance is clamped at min', () => {
-      const { controller } = makeFollowController('follow')
-      controller.setOrbitDistanceDelta(-10000)
-      // Should not throw, distance should stay >= 1
-      expect(() => controller.update(0.016)).not.toThrow()
+    it('orbitDistance has no 1 m floor: follow and tracking can reach the target', () => {
+      for (const mode of ['follow', 'tracking'] as const) {
+        const { camera, controller } = makeFollowController(mode)
+        for (let i = 0; i < 5; i++) controller.update(0.016)
+        expect(camera.position.length()).toBeGreaterThan(1)
+
+        controller.setOrbitDistanceDelta(-10000)
+        for (let i = 0; i < 5; i++) controller.update(0.016)
+
+        expect(camera.position.length()).toBeLessThan(0.5)
+        expect(camera.position.length()).toBeGreaterThan(0)
+      }
     })
 
     it('orbitDistance is clamped at max', () => {

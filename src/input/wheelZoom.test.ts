@@ -40,7 +40,7 @@ describe('mouse-wheel zoom keeps many intermediate levels (regression: only "ver
       expect(ratio).toBeGreaterThan(0.85)
       expect(ratio).toBeLessThan(0.95)
     }
-    expect(levels[8]!).toBeGreaterThan(3) // 8 notches in from 10 m is nowhere near the 1 m limit
+    expect(levels[8]!).toBeGreaterThan(3) // 8 notches in from 10 m
   })
 
   test('repeated zooming in and out stays reversible: no drift to the clamp limits', () => {
@@ -52,15 +52,23 @@ describe('mouse-wheel zoom keeps many intermediate levels (regression: only "ver
     expect(dist()).toBeCloseTo(10, 5)
   })
 
-  test('a long spin still reaches both limits and is clamped there', () => {
+  test('zooming in has no near limit: the camera can be brought right up to the target', () => {
+    const { c, dist } = orbitController(10)
+    for (let i = 0; i < 45; i++) c.zoomByLog(wheelZoomLog(-WHEEL_NOTCH_PX, 0))
+    expect(dist()).toBeLessThan(0.1)
+    expect(dist()).toBeGreaterThan(0)
+  })
+
+  test('a long spin reaches the far limit, and zooming out recovers from the near floor', () => {
     const { c, dist } = orbitController(10)
     for (let i = 0; i < 60; i++) c.zoomByLog(wheelZoomLog(-WHEEL_NOTCH_PX, 0))
-    expect(dist()).toBe(1)
-    for (let i = 0; i < 80; i++) c.zoomByLog(wheelZoomLog(+WHEEL_NOTCH_PX, 0))
+    expect(dist()).toBeLessThan(0.05)
+    expect(dist()).toBeGreaterThan(0)
+    for (let i = 0; i < 100; i++) c.zoomByLog(wheelZoomLog(+WHEEL_NOTCH_PX, 0))
     expect(dist()).toBe(150)
   })
 
-  test('from 1 m a notch still moves (multiplicative zoom does not get stuck at the limit)', () => {
+  test('from 1 m a notch still moves (multiplicative zoom does not get stuck)', () => {
     const { c, dist } = orbitController(1)
     c.zoomByLog(wheelZoomLog(+WHEEL_NOTCH_PX, 0))
     expect(dist()).toBeGreaterThan(1.1)

@@ -31,8 +31,15 @@ const VIEW_PRESET_DISTANCE = 15
 const ORBIT_SENSITIVITY = 0.003
 /** Upright look stops one degree short of the poles, without accumulating overshoot. */
 const UPRIGHT_PITCH_LIMIT = THREE.MathUtils.degToRad(89)
+/** Edit-navigation dolly floor (Builder): keeps the camera out of the geometry it orbits. */
 const ORBIT_DISTANCE_MIN = 1
 const ORBIT_DISTANCE_MAX = 150
+/**
+ * Play-mode zoom floor. Follow modes may be brought right up to their target, so this is not a
+ * framing limit — it only keeps the multiplicative zoom reversible (at exactly 0 it could never
+ * zoom back out).
+ */
+const ORBIT_DISTANCE_FLOOR = 0.01
 /** View-ray focus distance when edit-navigation orbit has no entity pivot. */
 const EDIT_NAV_FOCUS_FALLBACK_DISTANCE = 12
 /** Min polar angle from +Y (rad) to avoid gimbal flip when orbiting in edit mode. */
@@ -204,9 +211,9 @@ export class CameraController {
       this.editNavZoomDelta += delta
       return
     }
-    this.orbitDistance = Math.max(
-      ORBIT_DISTANCE_MIN,
-      Math.min(ORBIT_DISTANCE_MAX, this.orbitDistance + delta),
+    this.orbitDistance = Math.min(
+      ORBIT_DISTANCE_MAX,
+      Math.max(ORBIT_DISTANCE_FLOOR, this.orbitDistance + delta),
     )
   }
 
@@ -232,7 +239,7 @@ export class CameraController {
     }
     this.orbitDistance = THREE.MathUtils.clamp(
       this.orbitDistance * Math.exp(logDelta),
-      ORBIT_DISTANCE_MIN,
+      ORBIT_DISTANCE_FLOOR,
       ORBIT_DISTANCE_MAX,
     )
   }
