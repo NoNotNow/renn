@@ -203,7 +203,7 @@ for(const s of [-1,1]){
   orb('skinShade',head,[s*.096,1.65,-.005],[.020,.035,.02],rot(0,s*.14,-s*.16))
   orb('skin',head,[s*.100,1.651,.002],[.017,.030,.017],rot(0,s*.14,-s*.16))
   orb('ear',head,[s*.106,1.652,.014],[.010,.018,.006],rot(0,-s*.38,0))
-  orb('skinLight',head,[s*.056,1.631,.073],[.031,.025,.014],rot(0,s*.20,s*.14))
+  // Cheeks are part of the continuous head surface, avoiding raised circular pads.
   orb('skinShade',head,[s*.041,1.676,.073],[.029,.017,.016],rot(0,s*.14,0))
   orb('white',head,[s*.041,1.675,.093],[.025,.012,.012],rot(0,s*.13,s*.05))
   orb('iris',head,[s*.04,1.675,.102],[.010,.010,.004])
