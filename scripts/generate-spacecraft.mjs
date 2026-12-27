@@ -434,7 +434,7 @@ if(!doc.assets[issId]) {
 const issEntity={
   id:'nocturne-orbital-iss',name:'International Space Station',
   bodyType:'static',shape:{type:'box',width:.01,height:.01,depth:.01},
-  position:[45,105,455],rotation:[.35,.12,0],model:issId,modelScale:[109,109,109],
+  position:[45,10105,455],rotation:[.35,.12,0],model:issId,modelScale:[109,109,109],
   colliderEnabled:false
 }
 const existingIss=doc.entities.find(e=>e.id===issEntity.id)
