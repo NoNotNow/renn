@@ -6,6 +6,20 @@ import { extractMeshGeometry, getGeometryInfo } from './geometryExtractor'
 const EPS = 1e-5
 
 describe('convertZUpToYUpIfNeeded', () => {
+  it('respects an authored Y-up root even when the model is longer along Z', () => {
+    const scene = new THREE.Group()
+    const root = new THREE.Group()
+    root.userData.rennUpAxis = 'Y'
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(2, 2, 10), new THREE.MeshBasicMaterial()))
+    scene.add(root)
+
+    convertZUpToYUpIfNeeded(scene)
+
+    const size = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3())
+    expect(size.y).toBeCloseTo(2, 5)
+    expect(size.z).toBeCloseTo(10, 5)
+  })
+
   it('converts Z-up to Y-up when Z is the dominant axis', () => {
     // Box with Z as height (2x2x10) = Z-up model
     const geometry = new THREE.BoxGeometry(2, 2, 10)

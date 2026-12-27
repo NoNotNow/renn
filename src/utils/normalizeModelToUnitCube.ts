@@ -9,6 +9,9 @@ const Z_UP_TO_Y_UP = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0
  * Call before normalizeSceneToUnitCube.
  */
 export function convertZUpToYUpIfNeeded(scene: THREE.Object3D): void {
+  // An authored axis takes precedence over bounds, which can change with poses
+  // or extended parts. GLTFLoader puts root-node extras in userData.
+  if (scene.userData.rennUpAxis === 'Y' || scene.children.some((child) => child.userData.rennUpAxis === 'Y')) return
   scene.updateMatrixWorld(true)
   const box = new THREE.Box3().setFromObject(scene)
   if (box.isEmpty()) return

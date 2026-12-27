@@ -183,6 +183,7 @@ await save('robot-tracked-hauler')
 async function saveHaulerGuard() {
   const root=new T.Group()
   root.name='HaulerGuard'
+  root.userData.rennUpAxis='Y'
   function pivot(name,p,parent=root,motion=null) {
     const node=new T.Group()
     node.name=name
