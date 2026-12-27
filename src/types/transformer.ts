@@ -47,6 +47,8 @@ export interface RawWheelState {
 export interface RawInput {
   keys: RawKeyboardState
   wheel: RawWheelState
+  /** Captured character look yaw in radians per simulation second. */
+  lookYaw?: number
   /** Held state from the HUD steering-wheel touch strip (drag steering / throttle). */
   touch?: RawDriveTouchState
 }

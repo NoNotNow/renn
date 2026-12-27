@@ -87,6 +87,9 @@ export function applyInputMappingInto(
     }
   }
 
+  // Captured character look is already a signed angular rate in radians/second.
+  if (rawInput.lookYaw) out.look_yaw = rawInput.lookYaw
+
   // Touch drive (HUD steering-wheel drag): analog values written onto the SAME actions the
   // keys press, so saved worlds drive too. Forward/backward action names come from the saved
   // keyboard mapping (`w`/`s`); `steering_angle` is car2's analog steer action (positive =

@@ -17,6 +17,7 @@ export function registerCharacterClips(
 export class CharacterAnimation {
   private readonly mixer: THREE.AnimationMixer
   private readonly walk: THREE.AnimationAction
+  private readonly run?: THREE.AnimationAction
   private readonly idle?: THREE.AnimationAction
   private readonly previous: THREE.Vector3
 
@@ -24,10 +25,11 @@ export class CharacterAnimation {
     const data = modelClips.get(entityMesh)
     if (!data) return null
     const idle = data.clips.find((clip) => /idle|stand|rest/i.test(clip.name))
-    const walk = data.clips.find((clip) => /walk|locomot|move|run/i.test(clip.name)) ??
+    const walk = data.clips.find((clip) => /walk|locomot|move/i.test(clip.name)) ??
       data.clips.find((clip) => clip !== idle)
     if (!walk) return null
-    return new CharacterAnimation(entityMesh, data.root, walk, idle)
+    const run = data.clips.find((clip) => clip !== walk && /run|sprint/i.test(clip.name))
+    return new CharacterAnimation(entityMesh, data.root, walk, idle, run)
   }
 
   private constructor(
@@ -35,10 +37,12 @@ export class CharacterAnimation {
     private readonly root: THREE.Object3D,
     walk: THREE.AnimationClip,
     idle?: THREE.AnimationClip,
+    run?: THREE.AnimationClip,
   ) {
     this.previous = entityMesh.position.clone()
     this.mixer = new THREE.AnimationMixer(root)
     this.walk = this.mixer.clipAction(walk).play()
+    this.run = run ? this.mixer.clipAction(run).setEffectiveWeight(0).play() : undefined
     this.idle = idle ? this.mixer.clipAction(idle).play() : undefined
     if (this.idle) {
       this.walk.setEffectiveWeight(0)
@@ -58,11 +62,19 @@ export class CharacterAnimation {
     const moving = speed > 0.02
     this.walk.paused = !moving
     this.walk.setEffectiveTimeScale(Math.min(2, speed / 1.5))
-    if (this.idle) {
+    if (this.run) {
+      this.run.paused = !moving
+      this.run.setEffectiveTimeScale(Math.min(2, speed / 4))
+    }
+    if (this.idle || this.run) {
       const blend = 1 - Math.exp(-12 * dt)
-      const weight = THREE.MathUtils.lerp(this.walk.getEffectiveWeight(), moving ? 1 : 0, blend)
-      this.walk.setEffectiveWeight(weight)
-      this.idle.setEffectiveWeight(1 - weight)
+      const runTarget = this.run && moving ? THREE.MathUtils.smoothstep(speed, 2.5, 4) : 0
+      const walkTarget = moving ? 1 - runTarget : (this.idle ? 0 : 1)
+      const walkWeight = THREE.MathUtils.lerp(this.walk.getEffectiveWeight(), walkTarget, blend)
+      const runWeight = THREE.MathUtils.lerp(this.run?.getEffectiveWeight() ?? 0, runTarget, blend)
+      this.walk.setEffectiveWeight(walkWeight)
+      this.run?.setEffectiveWeight(runWeight)
+      this.idle?.setEffectiveWeight(1 - walkWeight - runWeight)
     }
     this.mixer.update(dt)
   }

@@ -46,8 +46,8 @@
       "fluidOrbitDirection": 1,
       "fluidOrbitHeight": 4,
       "fluidOrbitDistance": 12,
-      "cameraTargetLag": 76,
-      "cameraPositionLag": 99,
+      "cameraTargetLag": 8,
+      "cameraPositionLag": 10,
       "editorFreePose": {
         "position": [
           13,
@@ -1485,7 +1485,7 @@
       ],
       "rotation": [
         0,
-        0,
+        3.141592653589793,
         0
       ],
       "model": "explorer-player",
@@ -1506,7 +1506,12 @@
           "distance": 4.5,
           "height": 2.0
         }
-      }
+      },
+      "modelRotation": [
+        0,
+        3.141592653589793,
+        0
+      ]
     },
     {
       "id": "ground",
@@ -199771,10 +199776,10 @@
       "name": "Explorer walking",
       "params": {
         "walkSpeed": 1.8,
-        "runSpeed": 3.8,
+        "runSpeed": 8,
         "turnRate": 2.4
       },
-      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled) return {};\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  if (!drive && !turn) return {};\n  const yaw = input.rotation[1] + turn * params.turnRate * dt;\n  const speed = input.actions.run ? params.runSpeed : params.walkSpeed;\n  const distance = drive * speed * dt;\n  return { setPose: {\n    position: [\n      input.position[0] + Math.sin(yaw) * distance,\n      input.position[1],\n      input.position[2] + Math.cos(yaw) * distance\n    ],\n    rotation: [0, yaw, 0]\n  } };\n}"
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled) return {};\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  if (!drive && !turn && !input.actions.look_yaw) return {};\n  const look = input.actions.look_yaw || 0;\n  const yaw = input.rotation[1] + (turn * params.turnRate + look) * dt;\n  const speed = input.actions.run ? params.runSpeed : params.walkSpeed;\n  const distance = drive * speed * dt;\n  return { setPose: {\n    position: [\n      input.position[0] - Math.sin(yaw) * distance,\n      input.position[1],\n      input.position[2] - Math.cos(yaw) * distance\n    ],\n    rotation: [0, yaw, 0]\n  } };\n}"
     },
     "coupe-input": {
       "type": "input",

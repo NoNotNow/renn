@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { CharacterAnimation, registerCharacterClips } from './characterAnimation'
 
-function createAnimatedCharacter(withIdle = false) {
+function createAnimatedCharacter(withIdle = false, withRun = false) {
   const entity = new THREE.Group()
   const model = new THREE.Group()
   const limb = new THREE.Object3D()
@@ -15,6 +15,9 @@ function createAnimatedCharacter(withIdle = false) {
   const clips = [walk]
   if (withIdle) clips.push(new THREE.AnimationClip('Idle', 1, [
     new THREE.NumberKeyframeTrack('limb.rotation[x]', [0, 1], [0, 0]),
+  ]))
+  if (withRun) clips.push(new THREE.AnimationClip('Run', 1, [
+    new THREE.NumberKeyframeTrack('limb.position[y]', [0, 1], [1, 1]),
   ]))
   registerCharacterClips(entity, model, clips)
   return { entity, limb, animation: CharacterAnimation.create(entity)! }
@@ -56,6 +59,23 @@ describe('character animation', () => {
     expect(b.limb.rotation.x).toBe(0)
     a.animation.dispose()
     b.animation.dispose()
+  })
+
+  it('uses the run clip at sprint speed and returns to idle when stopped', () => {
+    const { entity, limb, animation } = createAnimatedCharacter(true, true)
+    for (let i = 0; i < 20; i++) {
+      entity.position.z += 0.18
+      animation.advance(entity.position, 0.1)
+    }
+    expect(limb.position.y).toBeCloseTo(0)
+    for (let i = 0; i < 20; i++) {
+      entity.position.z += 0.8
+      animation.advance(entity.position, 0.1)
+    }
+    expect(limb.position.y).toBeGreaterThan(0.99)
+    for (let i = 0; i < 20; i++) animation.advance(entity.position, 0.1)
+    expect(limb.position.y).toBeLessThan(0.001)
+    animation.dispose()
   })
 
   it('returns no player for models without clips', () => {

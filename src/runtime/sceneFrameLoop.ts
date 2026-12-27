@@ -23,6 +23,7 @@ import type { CameraController } from '@/camera/cameraController'
 import { applyCameraFov } from '@/camera/fov'
 import { getRawInputSnapshot } from '@/input/rawInput'
 import type { RawMouseDragState } from '@/input/rawMouseDrag'
+import { addCharacterLook, type CharacterPointerState } from '@/input/characterPointerInput'
 import { averageUnlockedSelectionWorldPosition } from '@/editor/transformGizmoController'
 import { getForwardSpeed } from '@/utils/vec3'
 import { syncDirectionalLightShadowFocusToCamera } from '@/utils/shadowBounds'
@@ -460,6 +461,12 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   const editNav = editNavigationModeRef.current
   const followCameraWheelOrbit = !editNav && orbitCfg?.control === 'follow' && orbitFollowModes
   const consumeWheelForCameraOrbit = followCameraWheelOrbit || editNav
+  const characterPointer: CharacterPointerState | null = rawMouseDragRef.current
+  // Captured horizontal trackpad scroll turns the character. Vertical scroll still orbits.
+  if (characterPointer?.pointerLocked && rawWheelRef.current?.deltaX) {
+    addCharacterLook(characterPointer, rawWheelRef.current.deltaX)
+    rawWheelRef.current.deltaX = 0
+  }
   if (rawWheelRef.current && consumeWheelForCameraOrbit) {
     const rw = rawWheelRef.current
     orbitWheelRef.current.deltaX = rw.deltaX
@@ -488,6 +495,11 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
       if (!editNav) {
         if (registryRef.current) {
           const rawInput: RawInput = getRawInputSnapshot(rawKeyboardRef, rawWheelRef, touchDriveRef?.current ?? null)
+          if (characterPointer?.pointerLocked && dt > 0) {
+            // Consume once even when several fixed steps run in one render frame.
+            rawInput.lookYaw = (characterPointer.lookYawDelta ?? 0) / dt
+            characterPointer.lookYawDelta = 0
+          }
           registryRef.current.setRawInputGetter(() => rawInput)
           const wind = worldRef.current.world.wind
           registryRef.current.executeTransformers(dt, wind, input.transformerFrameIndex)

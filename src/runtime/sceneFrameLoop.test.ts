@@ -97,6 +97,48 @@ function makeBaseInput(over: BaseOverrides = {}): SceneFrameLoopInputs {
   }
 }
 
+describe('captured character look', () => {
+  it('routes horizontal trackpad scroll to one simulation step and keeps vertical orbit', () => {
+    const setOrbitDelta = vi.fn()
+    const ctrl = {
+      getConfig: () => ({ control: 'follow', mode: 'thirdPerson' }),
+      setForceFreeFlyNavigation: () => {},
+      setOrbitDelta,
+      zoomByLog: () => {},
+      setEditNavigationOrbitPivot: () => {},
+      update: () => {},
+    } as unknown as CameraController
+    let readRaw: (() => import('@/types/transformer').RawInput | null) | undefined
+    const lookRates: Array<number | undefined> = []
+    const registry = {
+      setRawInputGetter: (get: typeof readRaw) => { readRaw = get },
+      executeTransformers: () => { lookRates.push(readRaw?.()?.lookYaw) },
+      syncFromPhysics: () => {},
+      clearDistanceCulling: () => {},
+    } as unknown as RenderItemRegistry
+    const physics = { step: () => {} } as unknown as PhysicsWorld
+    const drag = { deltaX: 0, deltaY: 0, pointerLocked: true, lookYawDelta: -0.03 }
+    const wheel = makeWheel({ deltaX: 20, deltaY: 4 })
+    const input = makeBaseInput({
+      cameraCtrlRef: { current: ctrl },
+      physicsRef: { current: physics },
+      registryRef: { current: registry },
+      runPhysics: true,
+      rawMouseDragRef: { current: drag },
+      rawWheelRef: { current: wheel },
+    })
+    runSceneFrame({ ...input, skipSimulation: true })
+    expect(setOrbitDelta).toHaveBeenLastCalledWith(0, 4)
+    expect(drag.lookYawDelta).toBeCloseTo(-0.09)
+    runSceneFrame(input)
+    runSceneFrame(input)
+    expect(lookRates[0]).toBeCloseTo(-0.09 / SCENE_FIXED_DT)
+    expect(lookRates[1]).toBe(0)
+    expect(drag.lookYawDelta).toBe(0)
+    expect(wheel.deltaX).toBe(0)
+  })
+})
+
 describe('runSceneFrame — time advance', () => {
   it('advances timeRef by fixedDt when simAdvance', () => {
     const input = makeBaseInput({ timeRef: { current: 1 } })

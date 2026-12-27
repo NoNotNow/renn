@@ -59,6 +59,7 @@ import {
   isKeyboardEventInEditableContext,
 } from '@/input/rawInput'
 import { useRawMouseDrag } from '@/input/rawMouseDrag'
+import { useCharacterPointerInput } from '@/input/characterPointerInput'
 import { useTouchCameraGestures } from '@/input/touchCameraGestures'
 import type { RawDriveTouchState, TransformerConfig, TransformerDef, TransformerPipe } from '@/types/transformer'
 import {
@@ -436,6 +437,20 @@ function SceneViewInner({
   editNavigationModeRef.current = editNavigationMode
   const runPhysicsRef = useRef(runPhysics)
   runPhysicsRef.current = runPhysics
+  const characterIds = useMemo(() => new Set(world.entities
+    .filter((e) => e.bodyType === 'kinematic' && e.characterController && e.avatar && e.avatar.enabled !== false)
+    .map((e) => e.id)), [world.entities])
+  const characterIdsRef = useRef(characterIds)
+  characterIdsRef.current = characterIds
+  const getPointerCharacter = useCallback((): string | null => {
+    if (editNavigationModeRef.current || !runPhysicsRef.current || !runScriptsRef.current) return null
+    const id = avatarSessionRef.current?.getCurrentAvatarId()
+    const camera = cameraCtrlRef.current?.getConfig()
+    if (!id || !characterIdsRef.current.has(id) || camera?.control !== 'follow' || camera.target !== id) return null
+    if (camera.mode !== 'follow' && camera.mode !== 'thirdPerson' && camera.mode !== 'firstPerson') return null
+    return id
+  }, [])
+  useCharacterPointerInput(renderer?.domElement ?? null, rawMouseDragRef, getPointerCharacter)
   const runScriptsRef = useRef(runScripts)
   runScriptsRef.current = runScripts
   const showGameHudRef = useRef(showGameHud)

@@ -97,6 +97,12 @@ describe('applyInputMapping', () => {
     expect(actions.yaw).toBeGreaterThan(0)
   })
 
+  test('maps captured character look to a signed angular rate', () => {
+    const raw = { ...createRawInput(), lookYaw: -1.5 }
+    expect(applyInputMapping(raw, { keyboard: { w: 'forward' } })).toEqual({ look_yaw: -1.5 })
+    expect(applyInputMapping(createRawInput(), {})).toEqual({})
+  })
+
   test('maps wheel vertical to action', () => {
     const mapping = {
       wheel: { vertical: 'pitch' },
