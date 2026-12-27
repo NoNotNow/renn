@@ -19,6 +19,7 @@ const mats=Object.fromEntries(Object.entries(colors).map(([k,color])=>[k,new T.M
 const parts=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]))
 const bones=[], worldPos=[]
 const scene=new T.Scene()
+scene.userData.characterRig={forwardAxis:'+Z'}
 function bone(name,parent,p){
   const b=new T.Bone();b.name='Explorer_'+name
   const w=V(...p);b.position.copy(parent==null?w:w.clone().sub(worldPos[parent]))
@@ -30,14 +31,28 @@ const spine=bone('Spine',hips,[0,1.04,0])
 const chest=bone('Chest',spine,[0,1.27,0])
 const neck=bone('Neck',chest,[0,1.48,0])
 const head=bone('Head',neck,[0,1.57,0])
-const limb={}
+bones[neck].userData.characterRole='neck'
+bones[head].userData.characterRole='head'
+const face={}, limb={}
+for(const s of [-1,1]){
+  const side=s===1?'left':'right', n=s===1?'L':'R'
+  const center=[s*.041,1.675,.0655]
+  const eye=bone(n+'_Eye',head,center), upper=bone(n+'_UpperLid',head,center), lower=bone(n+'_LowerLid',head,center)
+  bones[eye].userData.characterRole=side+'Eye'
+  bones[upper].userData={characterRole:side+'UpperLid',blinkClosedAngle:.53}
+  bones[lower].userData={characterRole:side+'LowerLid',blinkClosedAngle:-.43}
+  face[s]={center,eye,upper,lower}
+}
 for(const s of [-1,1]){
   const n=s<0?'R':'L'
   const thigh=bone(n+'_Thigh',hips,[s*.105,.875,0]), shin=bone(n+'_Shin',thigh,[s*.115,.47,.026])
   const foot=bone(n+'_Foot',shin,[s*.13,.13,0])
-  const arm=bone(n+'_Arm',chest,[s*.195,1.39,0]), fore=bone(n+'_Forearm',arm,[s*.315,1.13,.008])
+  const clavicle=bone(n+'_Clavicle',chest,[s*.083,1.407,-.006])
+  const arm=bone(n+'_Arm',clavicle,[s*.195,1.39,0]), fore=bone(n+'_Forearm',arm,[s*.315,1.13,.008])
+  const elbow=bone(n+'_ElbowSleeve',arm,[s*.315,1.13,.008])
   const hand=bone(n+'_Hand',fore,[s*.375,.94,.045])
-  limb[s]={thigh,shin,foot,arm,fore,hand}
+  const hinge=V(-.19,-s*.06,0).normalize()
+  limb[s]={thigh,shin,foot,clavicle,arm,fore,elbow,hand,hinge}
 }
 scene.updateMatrixWorld(true)
 function add(k,b,g,p=V(0,0,0),q=Q(),scale=V(1,1,1)){
@@ -56,14 +71,14 @@ function add(k,b,g,p=V(0,0,0),q=Q(),scale=V(1,1,1)){
   parts[k].push(g)
 }
 const blend=(a,c,y0,y1)=>v=>[a,c,T.MathUtils.smoothstep(v.y,y0,y1)]
-function orb(k,b,p,s,q=Q()){add(k,b,new T.SphereGeometry(1,22,14),V(...p),q,V(...s))}
+function orb(k,b,p,s,q=Q()){add(k,b,new T.SphereGeometry(1,20,13),V(...p),q,V(...s))}
 function box(k,b,p,s,r=.008,q=Q()){add(k,b,new RoundedBoxGeometry(...s,3,r),V(...p),q)}
 function line(k,b,pts,r=.004,steps=12){add(k,b,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),steps,r,7,false))}
 function ring(k,b,p,axis,r,t,scale=[1,1,1]){
   add(k,b,new T.TorusGeometry(r,t,8,26),V(...p),Q().setFromUnitVectors(V(0,0,1),V(...axis).normalize()),V(...scale))
 }
 // Sculptable garment/skin profiles with independently controlled elliptical sections.
-function loft(k,b,rows,sides=32,sub=4){
+function loft(k,b,rows,sides=32,sub=4,sculpt=null){
   const c=new T.CatmullRomCurve3(rows.map(([x,y,z])=>V(x,y,z)))
   const dims=new T.CatmullRomCurve3(rows.map(([, , ,w,d],i)=>V(w,d,i)))
   const pos=[],idx=[],steps=(rows.length-1)*sub
@@ -74,6 +89,7 @@ function loft(k,b,rows,sides=32,sub=4){
     for(let j=0;j<sides;j++){
       const a=2*Math.PI*j/sides
       const v=p.clone().addScaledVector(width,Math.cos(a)*Math.max(.0005,r.x)).addScaledVector(depth,Math.sin(a)*Math.max(.0005,r.y))
+      if(sculpt)sculpt(v)
       pos.push(...v.toArray())
       if(i<steps){const n=i*sides+j,m=i*sides+(j+1)%sides;idx.push(n,n+sides,m,m,n+sides,m+sides)}
     }
@@ -118,7 +134,7 @@ box('metal',hips,[0,.924,.12],[.07,.049,.022],.008)
 box('dark',hips,[0,.924,.133],[.049,.030,.009],.004)
 box('metal',hips,[0,.924,.141],[.024,.008,.006],.002)
 for(const s of [-1,1]){
-  const {thigh,shin,foot,arm,fore,hand}=limb[s]
+  const {thigh,shin,foot,clavicle,arm,fore,elbow,hand}=limb[s]
   const legs=blend(shin,thigh,.415,.525)
   loft('ivory',legs,[[s*.105,.85,0,.096,.095],[s*.115,.75,0,.099,.098],[s*.116,.61,.006,.084,.085],[s*.115,.51,.025,.073,.076],[s*.118,.45,.024,.081,.077],[s*.122,.37,.012,.08,.074],[s*.127,.28,-.015,.083,.073],[s*.13,.20,-.009,.063,.06]])
   box('orange',thigh,[s*.17,.765,.068],[.059,.175,.035],.02,rot(0,s*.60,-s*.04))
@@ -147,11 +163,27 @@ for(const s of [-1,1]){
   box('leather',hips,[s*.186,.879,.071],[.075,.127,.072],.013,rot(0,s*.24,s*.12))
   box('leatherLight',hips,[s*.19,.925,.1],[.077,.055,.024],.01,rot(0,s*.2,s*.12))
   orb('metal',hips,[s*.185,.908,.119],[.005,.005,.003])
-  const sleeve=blend(fore,arm,1.085,1.19)
-  loft(t=>t<.27?'orange':'ivory',sleeve,[[s*.19,1.394,0,.079,.075],[s*.24,1.36,0,.091,.085],[s*.282,1.25,0,.079,.078],[s*.315,1.13,.008,.067,.067],[s*.34,1.052,.022,.064,.063],[s*.35,1.025,.023,.056,.055]])
+  // The sleeve follows a bisecting elbow helper, keeping the outer bend rounded
+  // and controlling creases near the hinge while the upper arm/forearm stay rigid.
+  const sleeve=v=>{
+    if(v.y>1.345)return [arm,clavicle,T.MathUtils.smoothstep(v.y,1.345,1.46)*.65]
+    if(v.y>=1.13)return blend(elbow,arm,1.137,1.203)(v)
+    return blend(fore,elbow,1.068,1.123)(v)
+  }
+  loft(t=>t<.27?'orange':'ivory',sleeve,[
+    [s*.19,1.394,0,.079,.075],[s*.24,1.36,0,.091,.085],
+    [s*.266,1.30,0,.082,.080],[s*.29,1.213,.004,.072,.072],
+    [s*.306,1.165,.007,.063,.065],[s*.315,1.13,.008,.069,.069],
+    [s*.323,1.099,.015,.065,.067],[s*.333,1.073,.021,.062,.060],
+    [s*.342,1.05,.023,.067,.065],[s*.35,1.025,.023,.056,.055]
+  ],32,4)
+  // Soft compression folds are part of the continuous sleeve and use the exact same weights.
+  for(const [y,x,z] of [[1.155,.308,.064],[1.113,.321,.078],[1.090,.329,.074]]){
+    line('seam',sleeve,[[s*x-.041,y+.007,z-.016],[s*x,y-.006,z],[s*x+.041,y+.006,z-.016]],.0024,14)
+  }
   box('orangeDark',arm,[s*.285,1.284,.071],[.062,.085,.028],.01,rot(0,s*.27,s*.38))
   box('cream',arm,[s*.291,1.287,.089],[.051,.063,.013],.008,rot(0,s*.27,s*.38))
-  orb('dark',fore,[s*.319,1.125,-.054],[.053,.055,.023])
+  orb('dark',elbow,[s*.319,1.125,-.052],[.051,.045,.025])
   for(let i=0;i<3;i++){
     const y=1.03+i*.028,x=s*(.35-i*.012)
     line(i===0?'seam':'cream',sleeve,[[x-.048,y+.008,.052],[x,y,.085],[x+.048,y+.008,.052]],.006)
@@ -196,22 +228,58 @@ for(const s of [-1,1]){
   box('metal',chest,[s*.071,1.17,-.325],[.027,.023,.009],.004)
   box('leather',chest,[s*.071,1.17,-.331],[.015,.014,.006],.002)
 }
+// Spherical eyelid skin patches pivot at the eyeball centre. The upper and lower
+// lids rotate in opposite directions to cover its front hemisphere during a blink.
+function lidShell(id,center,lower,upper){
+  const vertices=[], indices=[], segments=26, rows=8
+  const p=(lon,lat)=>[center[0]+.0255*Math.cos(lat)*Math.sin(lon),center[1]+.026*Math.sin(lat),center[2]+.026*Math.cos(lat)*Math.cos(lon)]
+  const arch=lon=>Math.pow(Math.max(0,Math.cos(lon)),.7)
+  const edge=(angle,lon)=>angle*arch(lon)
+  const upperLid=lower>0
+  for(let i=0;i<=rows;i++)for(let j=0;j<=segments;j++){
+    const lon=-Math.PI/2+Math.PI*j/segments
+    const a=upperLid?edge(lower,lon):lower, b=upperLid?upper:edge(upper,lon)
+    const lat=a+(b-a)*i/rows
+    vertices.push(...p(lon,lat))
+    if(i<rows&&j<segments){const n=i*(segments+1)+j;indices.push(n,n+1,n+segments+1,n+1,n+segments+2,n+segments+1)}
+  }
+  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geom.setIndex(indices);geom.computeVertexNormals();add('skin',id,geom)
+  const margin=upperLid?lower:upper
+  line(upperLid?'skinShade':'skin',id,Array.from({length:15},(_,j)=>{
+    const lon=-1.38+2.76*j/14;return p(lon,edge(margin,lon))
+  }),upperLid?.0013:.0009,16)
+}
 // Human head sculpt with shaped lower jaw, broad cheekbones, brow and tapered forehead.
 loft('skin',neck,[[0,1.436,0,.058,.054],[0,1.52,0,.047,.044],[0,1.607,.007,.063,.06]])
-loft('skin',head,[[0,1.53,.031,.034,.035],[0,1.556,.029,.065,.056],[0,1.595,.015,.083,.073],[0,1.635,.006,.096,.092],[0,1.67,.002,.095,.092],[0,1.72,-.006,.09,.088],[0,1.766,-.012,.077,.075],[0,1.803,-.013,.028,.03],[0,1.81,-.009,.001,.001]],40,5)
+// A shallow orbital sculpt keeps the moving lid shells inside the facial contour.
+// Only the narrow central aperture is recessed; upper and lower skin blend into the brow and cheek.
+function sculptEyeSockets(v){
+  if(v.z<.04)return
+  const dx=Math.abs(v.x)-.041,dy=v.y-1.675
+  const r=Math.hypot(dx/.0255,dy/.026)
+  const influence=1-T.MathUtils.smoothstep(r,.78,1.24)
+  if(influence===0)return
+  const shellZ=.0655+.026*Math.sqrt(Math.max(0,1-r*r))
+  const opening=Math.exp(-Math.pow(dx/.021,4)-Math.pow(dy/(dy>0?.010:.0085),4))
+  const offset=shellZ+.0018-v.z
+  const rise=.5*(offset+Math.sqrt(offset*offset+.000001))
+  v.z+=influence*(rise-.0125*opening)
+}
+loft('skin',head,[[0,1.53,.031,.034,.035],[0,1.556,.029,.065,.056],[0,1.595,.015,.083,.073],[0,1.635,.006,.096,.092],[0,1.67,.002,.095,.092],[0,1.72,-.006,.09,.088],[0,1.766,-.012,.077,.075],[0,1.803,-.013,.028,.03],[0,1.81,-.009,.001,.001]],64,8,sculptEyeSockets)
 for(const s of [-1,1]){
   orb('skinShade',head,[s*.096,1.65,-.005],[.020,.035,.02],rot(0,s*.14,-s*.16))
   orb('skin',head,[s*.100,1.651,.002],[.017,.030,.017],rot(0,s*.14,-s*.16))
   orb('ear',head,[s*.106,1.652,.014],[.010,.018,.006],rot(0,-s*.38,0))
   // Cheeks are part of the continuous head surface, avoiding raised circular pads.
-  orb('skinShade',head,[s*.041,1.676,.073],[.029,.017,.016],rot(0,s*.14,0))
-  orb('white',head,[s*.041,1.675,.093],[.025,.012,.012],rot(0,s*.13,s*.05))
-  orb('iris',head,[s*.04,1.675,.102],[.010,.010,.004])
-  orb('pupil',head,[s*.04,1.675,.106],[.005,.006,.0025])
-  orb('white',head,[s*.038,1.678,.108],[.0023,.0023,.0015])
-  line('skinShade',head,[[s*.017,1.675,.094],[s*.031,1.687,.104],[s*.044,1.688,.105],[s*.065,1.676,.091]],.0033)
-  line('skin',head,[[s*.017,1.672,.095],[s*.041,1.664,.101],[s*.065,1.675,.092]],.003)
-  line('hair',head,[[s*.018,1.703,.091],[s*.035,1.709,.098],[s*.053,1.707,.088],[s*.072,1.700,.074]],.0062,12)
+  const {center,eye,upper,lower}=face[s]
+  orb('white',eye,center,[.0235,.021,.021])
+  orb('iris',eye,[center[0],center[1],center[2]+.018],[.0108,.0108,.004])
+  orb('pupil',eye,[center[0],center[1],center[2]+.022],[.005,.006,.002])
+  orb('white',eye,[center[0]-.0025,center[1]+.003,center[2]+.024],[.0023,.0023,.001])
+  lidShell(upper,center,.43,1.56)
+  lidShell(lower,center,-1.56,-.36)
+  line('hair',head,[[s*.018,1.703,.091],[s*.035,1.708,.096],[s*.053,1.706,.088],[s*.072,1.700,.074]],.0054,12)
   // beard hugs the cheek and jaw; a softer edge around exposed mouth
   orb('beard',head,[s*.058,1.584,.058],[.032,.04,.034],rot(.02,s*.35,-s*.29))
   line('beard',head,[[s*.084,1.654,.041],[s*.079,1.61,.062],[s*.061,1.58,.075],[s*.029,1.552,.071]],.016,16)
@@ -257,7 +325,8 @@ for(const [k,gs] of Object.entries(parts)){
 }
 function animate(name,duration,kind){
   const n=32, times=Array.from({length:n+1},(_,i)=>duration*i/n), tracks=[]
-  const angular=(boneId,fn)=>{const a=[];for(let i=0;i<=n;i++){const p=2*Math.PI*i/n;a.push(...rot(...fn(p)).toArray())}tracks.push(new T.QuaternionKeyframeTrack(bones[boneId].name+'.quaternion',times,a))}
+  const quaternion=(boneId,fn)=>{const a=[];for(let i=0;i<=n;i++){const p=2*Math.PI*i/n;a.push(...fn(p).toArray())}tracks.push(new T.QuaternionKeyframeTrack(bones[boneId].name+'.quaternion',times,a))}
+  const angular=(boneId,fn)=>quaternion(boneId,p=>rot(...fn(p)))
   const vals=[]
   for(let i=0;i<=n;i++){const p=2*Math.PI*i/n;vals.push(0,.86+(kind==='idle'?.004*Math.sin(p):kind==='walk'?.012*(1-Math.cos(2*p)):.035*(1-Math.cos(2*p))),0)}
   tracks.push(new T.VectorKeyframeTrack(bones[hips].name+'.position',times,vals))
@@ -266,13 +335,23 @@ function animate(name,duration,kind){
   angular(chest,p=>[-.015*Math.sin(p),-.028*Math.sin(p),-.023*Math.sin(p)])
   angular(head,p=>[.012*Math.sin(p),.025*Math.cos(p),.01*Math.sin(p)])
   for(const s of [-1,1]){
-    const {thigh,shin,foot,arm,fore,hand}=limb[s],phase=s===1?0:Math.PI
+    const {thigh,shin,foot,clavicle,arm,fore,elbow,hand,hinge}=limb[s],phase=s===1?0:Math.PI
     angular(thigh,p=>[kind==='idle'?.015*Math.cos(p+phase):(kind==='walk'?.48:.82)*Math.sin(p+phase),0,s*.02])
     angular(shin,p=>[kind==='idle'?.035:Math.max(0,Math.sin(p+phase+.3))*(kind==='walk'?.65:1.28),0,0])
     angular(foot,p=>[kind==='idle'?-.02:-.20*Math.max(0,Math.sin(p+phase+.3)),0,0])
-    angular(arm,p=>[kind==='idle'?.025*Math.sin(p+phase):-(kind==='walk'?.45:.76)*Math.sin(p+phase),0,s*(kind==='run'?-.24:-.11)])
-    angular(fore,p=>[kind==='idle'?-.10:-(kind==='walk'?.17:.87)-.15*Math.sin(p+phase),0,s*.04])
-    angular(hand,p=>[.025*Math.cos(p+phase),0,0])
+    const swing=p=>Math.sin(p+phase)
+    const delayed=p=>Math.sin(p+phase-.34)
+    const flex=p=>kind==='idle'?.16+(s===1?.06:0)+.025*delayed(p):kind==='walk'?.26+.18*(.5+.5*delayed(p)):1.57+.15*delayed(p)
+    angular(clavicle,p=>[kind==='idle'?.012*Math.sin(p+phase):-(kind==='walk'?.035:.065)*swing(p),s*.022*swing(p),s*(kind==='idle'?.018:.025)*Math.cos(p+phase)])
+    // The thighs and arm swing oppose each other, with elbow flex delayed for follow-through.
+    angular(arm,p=>[
+      kind==='idle'?-.035+.025*swing(p):-(kind==='walk'?.40:.53)*swing(p)+(kind==='run'?.21:0),
+      s*(kind==='idle'?.035:kind==='walk'?.05:.07),
+      -s*(kind==='idle'?.15:kind==='walk'?.13:.10)
+    ])
+    quaternion(fore,p=>Q().setFromAxisAngle(hinge,flex(p)))
+    quaternion(elbow,p=>Q().setFromAxisAngle(hinge,flex(p)*.5))
+    angular(hand,p=>[(kind==='idle'?.025:.055)*Math.cos(p+phase-.52),s*(kind==='run'?.16:.06),s*.025])
   }
   return new T.AnimationClip(name,duration,tracks)
 }
@@ -286,4 +365,4 @@ for(const m of scene.children.filter(o=>o.isSkinnedMesh)){
 const glb=await new GLTFExporter().parseAsync(scene,{binary:true,animations:clips})
 await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/explorer.glb',Buffer.from(glb))
 const data=Buffer.from(glb),json=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)).toString())
-console.log({bounds:[bounds.min.toArray(),bounds.max.toArray()],triangles,bytes:glb.byteLength,skins:json.skins.length,animations:json.animations.map(a=>a.name)})
+console.log({bounds:[bounds.min.toArray(),bounds.max.toArray()],triangles,bytes:glb.byteLength,skins:json.skins.length,animations:json.animations.map(a=>a.name),faceRoles:json.nodes.filter(n=>n.extras?.characterRole).map(n=>n.extras),joints:bones.length})

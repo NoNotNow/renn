@@ -86,3 +86,39 @@ directions over two revolutions and seven elevations. Maximum direction-vector
 error is 9.31e-16, with quaternion length error below 2.23e-16. Regression checks
 also cover pitch saturation, immediate reversal, invalid samples, and avatar
 camera restoration. Editor free-flight keeps its existing unrestricted rotation.
+
+## Humanoid arms and attention
+
+The explorer GLB is generated locally by `scripts/generate-explorer.mjs`.
+Clavicles, upper arms, forearms, wrists, and elbow sleeve helpers have independent
+bones. Forearms bend about a fixed anatomical hinge axis. Each sleeve helper
+rotates by half the elbow angle to retain volume at the fold. Elbow flex is about
+8–14° idle, 15–25° walking, and 81–99° running. Shoulder swing opposes the legs;
+elbow and wrist motion follows with a slight phase delay.
+
+Tagged rigs opt into `CharacterAttention` through bone GLTF extras. The
+`characterRole` values are `neck`, `head`, `leftEye`, `rightEye`, `leftUpperLid`,
+`rightUpperLid`, `leftLowerLid`, and `rightLowerLid`. Lid bones also provide
+`blinkClosedAngle`, a signed local-X rotation. Rig metadata `characterRig` can
+declare `forwardAxis` as `+Z` or `-Z`. Roles are discovered below normalization
+wrappers. Engine code does not depend on asset-specific bone names.
+
+Attention is layered after the locomotion mixer. Before each mixer update, the
+previous additive pose is removed; the new authored pose is captured before gaze
+offsets are applied. This prevents drift and preserves the animation tracks.
+Registry target context is refreshed after camera placement. Animation time is
+advanced only in physics sync, so render interpolation does not double its speed.
+
+Visible characters within six metres and the frontal 65° cone can attract a small
+head turn. A target hold and distance hysteresis prevent flickering between
+neighbours. Physics rays reject targets behind walls. A frontal camera within
+five metres can receive short glances while idle. Running attenuates social
+attention. Head movement is limited to 25° yaw and 12° pitch, shared with the neck;
+eyes lead with faster smoothing and small intermittent shifts. Blinks last about
+160 ms and recur every three to six seconds. Per-instance deterministic timing
+keeps different characters from blinking together.
+
+`src/runtime/characterAttention.test.ts` checks rotated/scaled model hierarchies,
+target selection, occlusion, running attenuation, camera glances, blink recovery,
+and compatibility with mixer-authored head tracks. Closed-lid coverage and elbow
+deformation are also inspected on the exported model in local renders.

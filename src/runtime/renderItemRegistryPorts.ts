@@ -14,12 +14,15 @@ import type { RenderItem } from '@/runtime/renderItem'
  * 4. `syncFromPhysics` — copy Rapier poses to meshes
  * 5. `applyInterpolatedVisualPoses` — display interpolation (optional, between steps)
  * 6. camera update (external)
- * 7. `applyDistanceCulling` / `clearDistanceCulling` — after camera
+ * 7. `updateCharacterAttention` — refresh targets after the final camera placement
+ * 8. `applyDistanceCulling` / `clearDistanceCulling` — after camera
  */
 export interface SimulationFramePort {
   setRawInputGetter(getter: () => RawInput | null): void
   executeTransformers(dt: number, wind?: Vec3, frameIndex?: number): void
   syncFromPhysics(dt?: number): void
+  /** Refresh attention targets after camera placement without advancing animation time. */
+  updateCharacterAttention?(camera: THREE.Camera): void
   applyInterpolatedVisualPoses(alpha: number): void
   applyDistanceCulling(camPos: THREE.Vector3, settings: DistanceCullingSettings): void
   clearDistanceCulling(): void

@@ -3,6 +3,8 @@
 ## Figuren
 - [x] Humanoiden Astronauten nach dem Konzeptbild als GLB mit Skelett erstellen.
 - [x] Stand-, Geh- und Laufanimationen erstellen.
+- [x] Ellenbogengelenke, Schulterbewegung und nachlaufende Handgelenke ergänzen.
+- [x] Augenbewegungen, Blinzeln und dezente Kopfreaktionen auf nahe Figuren ergänzen.
 - [ ] Interaktionsanimationen erstellen.
 - [ ] Neunschwänzigen Fuchs im Stil des Fuchsbildes am Palast generieren.
 - [ ] Fuchs animieren und als Wegweiser einsetzen.

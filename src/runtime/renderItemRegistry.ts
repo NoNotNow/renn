@@ -10,6 +10,8 @@ import type {
 } from '@/types/world'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { RenderItem } from './renderItem'
+import { CharacterAnimation } from './characterAnimation'
+import type { AttentionActor } from './characterAttention'
 import { isTransformerSnapshotArmed, setTransformerSnapshotPhysicsProbe } from './transformerSnapshotBridge'
 import { rapierQuaternionToEulerInto } from '@/utils/rotationUtils'
 import { configureTransformerScheduling, createTransformerChain, transformerUsesFrameScheduling } from '@/transformers/transformerRegistry'
@@ -176,6 +178,11 @@ function poseRowMatches(batch: InstanceBatch, slot: number, elements: number[]):
 
 export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, EntityHandlePort {
   private items = new Map<string, RenderItem>()
+  private attentionActors: RenderItem[] = []
+  private attentionActorsDirty = true
+  private readonly modelsWithoutAttention = new Set<string>()
+  private readonly attentionPositions: AttentionActor[] = []
+  private readonly attentionCameraPosition = new THREE.Vector3()
   private physicsWorld: PhysicsWorld | null = null
   private rawInputGetter: (() => RawInput | null) | null = null
 
@@ -409,6 +416,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
 
     this.items.set(entity.id, item)
+    if (typeof mesh.userData.modelId === 'string') this.modelsWithoutAttention.delete(mesh.userData.modelId)
+    this.attentionActorsDirty = true
     this._tfEntityIdsDirty = true
   }
 
@@ -425,6 +434,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     item.characterAnimation?.dispose()
     disposeMeshHierarchy(item.mesh)
     this.items.delete(id)
+    this.attentionActorsDirty = true
     this._visualPoseStates.delete(id)
     this._culledSleepingForScripts.delete(id)
     this._tfEntityIdsDirty = true
@@ -968,6 +978,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
     if (!!previous.characterController !== !!item.entity.characterController) {
       item.configureCharacterAnimation(!!item.entity.characterController)
+      this.attentionActorsDirty = true
     }
   }
 
@@ -1616,13 +1627,59 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     for (const { item, grab, release } of this._grabRequests) this.applyModelGrab(item, grab, release)
   }
 
-  /**
-   * Copy body translation/rotation to mesh for all items that have a body.
-   * Call once per frame after physics.step().
-   * Uses cached transforms to avoid WASM aliasing errors.
-   */
+  /** Rebuild the small actor list only when registry membership or rig settings change. */
+  private ensureAttentionActors(): void {
+    if (!this.attentionActorsDirty) return
+    this.attentionActorsDirty = false
+    this.attentionActors = []
+    for (const item of this.items.values()) {
+      // Tagged animated rigs can participate even without a character controller.
+      if (!item.characterAnimation && !item.entity.characterController) {
+        const modelId = item.mesh.userData.modelId as string | undefined
+        if (!modelId || !this.modelsWithoutAttention.has(modelId)) {
+          item.characterAnimation = CharacterAnimation.create(item.mesh, true)
+          if (modelId && !item.characterAnimation) this.modelsWithoutAttention.add(modelId)
+        }
+        if (item.characterAnimation) item.modelMotion = null
+      }
+      if (item.entity.characterController || item.characterAnimation?.hasAttention) this.attentionActors.push(item)
+    }
+  }
+
+  /** Refresh target context after the camera update. Animation time advances only in physics sync. */
+  updateCharacterAttention(camera: THREE.Camera): void {
+    this.ensureAttentionActors()
+    if (!this.attentionActors.some((item) => item.characterAnimation?.hasAttention)) return
+    camera.getWorldPosition(this.attentionCameraPosition)
+    this.attentionPositions.length = 0
+    for (const item of this.attentionActors) {
+      if (item.entity.visible === false || !item.mesh.visible || item.renderCulled) continue
+      const position = item.characterAnimation?.focusPosition(new THREE.Vector3()) ??
+        item.mesh.getWorldPosition(new THREE.Vector3())
+      if (!item.characterAnimation?.hasAttention) {
+        const shape = item.entity.shape
+        const height = shape && 'height' in shape ? shape.height : 1.8
+        position.y += height * 0.35
+      }
+      this.attentionPositions.push({ id: item.entity.id, position })
+    }
+    for (const item of this.attentionActors) {
+      if (item.entity.visible === false || !item.mesh.visible || item.renderCulled) continue
+      const selfId = item.entity.id
+      item.characterAnimation?.setAttentionContext(this.attentionPositions, this.attentionCameraPosition, selfId,
+        (from, to, targetId) => {
+          if (!this.physicsWorld) return true
+          const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z
+          const hit = this.physicsWorld.raycast(from.x, from.y, from.z, dx, dy, dz, Math.hypot(dx, dy, dz), selfId)
+          return !hit.hit || hit.entityId === targetId
+        })
+    }
+  }
+
+  /** Copy cached physics poses, advance animation once per step, then sync model colliders. */
   syncFromPhysics(dt = 1 / 60): void {
     if (!this.physicsWorld) return
+    this.ensureAttentionActors()
     
     for (const id of this.physicsWorld.getMovingBodyIds()) {
       const item = this.items.get(id)
@@ -1640,6 +1697,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       if ((item.entity.bodyType ?? 'static') !== 'static') item.modelMotion?.advance(state.currentPosition, dt)
       item.characterAnimation?.advance(state.currentPosition, dt)
       this.syncModelColliders(item)
+    }
+    for (const item of this.attentionActors) {
+      if ((item.entity.bodyType ?? 'static') === 'static') item.characterAnimation?.advance(item.mesh.position, dt)
     }
   }
 

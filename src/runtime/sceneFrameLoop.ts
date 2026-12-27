@@ -621,6 +621,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   if (effects && cam && !isCancelled()) {
     effects.applyCamera(cam, { cancelPressed: sceneCameraCancelPressed(rawKeyboardRef, touchDriveRef) })
   }
+  if (cam && !isCancelled()) registryRef.current?.updateCharacterAttention?.(cam)
   if (timing) {
     const n = performance.now()
     timing.cameraMs = n - prev
