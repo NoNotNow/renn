@@ -22,6 +22,8 @@ import { agentDevExampleWorldsListApiPath } from '@/agent/agentDevBootstrapParam
 import { discoverExampleWorldIdsFromBuild } from '@/utils/discoverExampleWorldIds'
 import { loadExampleWorldFromPublicBase, type ExampleWorldLoadProgress } from '@/utils/loadExampleWorldFromPublicBase'
 import { ProjectLoadingDialog } from '@/components/ProjectLoadingDialog'
+import { MobileBuilderMenu } from '@/components/MobileBuilderMenu'
+import './BuilderHeader.css'
 import { setExampleWorldUrlParam } from '@/utils/exampleWorldUrlParam'
 import { TRAINING_SET_EXAMPLE_WORLD_IDS } from './trainingSets'
 import { isWfCandidateWorldId } from '@/policyEvolution/wfCandidates'
@@ -134,6 +136,8 @@ export default function BuilderHeader({
   }
   const [brushPopoverOpen, setBrushPopoverOpen] = useState(false)
   const brushToolButtonRef = useRef<HTMLButtonElement>(null)
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null)
+  const brushAnchorRef = useRef<HTMLButtonElement | null>(null)
 
   useLayoutEffect(() => {
     if (gizmoMode !== 'paint') {
@@ -143,6 +147,7 @@ export default function BuilderHeader({
 
   const handleBrushToolClick = (): void => {
     if (textureBrushDisabled) return
+    brushAnchorRef.current = brushToolButtonRef.current
     if (gizmoMode === 'paint') {
       setBrushPopoverOpen((o) => !o)
       return
@@ -493,9 +498,10 @@ export default function BuilderHeader({
       }}
     >
       {exampleLoad && <ProjectLoadingDialog {...exampleLoad} onCancel={cancelExampleLoad} />}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
+      <div className="builder-header-row">
+        <div className="builder-header-leading">
           <div
+            className="builder-project-name"
             role="button"
             tabIndex={0}
             onClick={onLeftSidebarToggle}
@@ -512,6 +518,7 @@ export default function BuilderHeader({
             {currentProject.repositoryWorldId && ' · Synced'}
             {currentProject.isDirty && ' *'}
           </div>
+          <div className="builder-desktop-menus">
           <MenuBar>
             <DropdownMenu label="File" items={fileMenuItems} />
             <DropdownMenu label="Edit" items={editMenuItems} />
@@ -522,9 +529,33 @@ export default function BuilderHeader({
             <DropdownMenu label="Help" items={helpMenuItems} />
           </MenuBar>
           <BuildVersionBadge />
+          </div>
+          <MobileBuilderMenu buttonRef={mobileMenuButtonRef} groups={[
+            { label: 'File', items: fileMenuItems },
+            { label: 'Edit', items: editMenuItems },
+            { label: 'View', items: viewMenuItems },
+            { label: 'Project', items: projectMenuItems },
+            { label: 'Tools', items: toolsMenuItems },
+            { label: 'Debug', items: debugMenuItems },
+            { label: 'Help', items: helpMenuItems },
+            { label: 'Editor tools', items: [
+              ...([
+                ['transform', 'Transform'], ['translate', 'Move'], ['rotate', 'Rotate'],
+                ['scale', 'Scale'], ['visualize', 'Visualize variables'],
+              ] as const).map(([mode, label]): MenuItemConfig => ({
+                type: 'item', label, checked: gizmoMode === mode, onClick: () => onGizmoModeChange(mode),
+              })),
+              { type: 'item', label: 'Brush options', disabled: textureBrushDisabled, onClick: () => {
+                brushAnchorRef.current = mobileMenuButtonRef.current
+                onGizmoModeChange('paint')
+                setBrushPopoverOpen(true)
+              } },
+              { type: 'item', label: 'Behavior workspace', disabled: !onOpenWorkspace, onClick: onOpenWorkspace },
+            ] },
+          ]} />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px' }}>
+        <div className="builder-desktop-tools" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px' }}>
           <div
             role="group"
             aria-label="Texture brush"
@@ -718,7 +749,7 @@ export default function BuilderHeader({
       {brushPopoverOpen && !textureBrushDisabled && onTextureBrushColorHexChange ? (
         <BrushToolPopover
           open
-          anchorRef={brushToolButtonRef}
+          anchorRef={brushAnchorRef}
           onClose={() => setBrushPopoverOpen(false)}
           colorHex={textureBrushColorHex}
           onColorHexChange={onTextureBrushColorHexChange}
