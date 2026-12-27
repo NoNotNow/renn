@@ -190660,6 +190660,7 @@
         "nox-guard-detection",
         "guard-wake",
         "foundry-patrol-movement",
+        "nox-guard-car-lift",
         "nox-guard-running"
       ],
       "avatar": {
@@ -199837,13 +199838,30 @@
       },
       "code": "function transform(input, dt, params, state, api) {\n  const car = api.getWorldPosition(params.carId);\n  const dx = car ? car[0] - input.position[0] : 0;\n  const dz = car ? car[2] - input.position[2] : 0;\n  const distance = car ? Math.hypot(dx, car[1] - input.position[1], dz) : Infinity;\n  let visible = false;\n  if (car && distance <= params.detectionRange) {\n    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];\n    const dy = car[1] - eye[1];\n    const length = Math.hypot(dx, dy, dz);\n    if (length > 0.001) {\n      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);\n      visible = !hit.hit || hit.entityId === params.carId;\n    } else {\n      visible = true;\n    }\n  }\n  if (visible) input.modelLookAt = { nodeName: \"Head\", position: car };\n  if (input.isControlled) {\n    input.target = undefined;\n    state.remaining = 0;\n    return {};\n  }\n  if (visible) {\n    state.lastSeen = [car[0], car[2]];\n    state.remaining = params.memorySeconds;\n  } else {\n    state.remaining = Math.max(0, (state.remaining || 0) - dt);\n  }\n  if (!car || !state.lastSeen || !state.remaining) return {};\n  const x = state.lastSeen[0] - input.position[0];\n  const z = state.lastSeen[1] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const step = aligned && d > params.stopDistance ? (d - params.stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label: \"car\"\n  };\n  return { targetLabel: \"car\" };\n}"
     },
+    "nox-guard-car-lift": {
+      "type": "custom",
+      "priority": 9,
+      "enabled": true,
+      "name": "Nox car lift",
+      "params": {
+        "carId": "plaza-coupe",
+        "approachRange": 22,
+        "stopDistance": 12,
+        "reach": 16,
+        "liftHeight": 12,
+        "liftSeconds": 2,
+        "holdSeconds": 5,
+        "cooldownSeconds": 6
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  if (input.isControlled || input.modelFrozen) return {};\n  state.cooldown = Math.max(0, (state.cooldown || 0) - dt);\n  const car = api.getWorldPosition(params.carId);\n  if (!car) return {};\n  if (input.grabbedEntityId === params.carId) {\n    if (!state.origin) { state.origin = car.slice(); state.held = 0; }\n    state.held += dt;\n    if (state.held > params.holdSeconds) {\n      state.origin = null;\n      state.cooldown = params.cooldownSeconds;\n      return {};\n    }\n    const lift = Math.min(1, state.held / params.liftSeconds);\n    const eased = lift * lift * (3 - 2 * lift);\n    input.target = undefined;\n    input.modelReach = {\n      position: [state.origin[0], state.origin[1] + params.liftHeight * eased, state.origin[2]],\n      bend: 1 - 0.75 * eased\n    };\n    input.modelGrab = { targetId: params.carId, socketName: \"GrabSocket\", reach: params.reach };\n    return {};\n  }\n  state.origin = null;\n  if (state.cooldown || !input.modelLookAt) return {};\n  const distance = Math.hypot(car[0] - input.position[0], car[2] - input.position[2]);\n  if (distance < params.approachRange) {\n    input.modelReach = { position: car, bend: 1 };\n    input.modelGrab = { targetId: params.carId, socketName: \"GrabSocket\", reach: params.reach };\n    if (distance < params.stopDistance) input.target = undefined;\n  }\n  return {};\n}"
+    },
     "nox-guard-running": {
       "type": "custom",
       "priority": 10,
       "enabled": true,
       "name": "Nox running controls",
       "params": {
-        "speed": 24,
+        "speed": 16,
         "turnRate": 0.9
       },
       "code": "function transform(input, dt, params, state, api) {\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  if (!drive && !turn) return {};\n  const forward = api.vec.getForwardVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]) + turn * params.turnRate * dt;\n  const distance = drive * params.speed * dt;\n  return {\n    setPose: {\n      position: [\n        input.position[0] - Math.sin(yaw) * distance,\n        input.position[1],\n        input.position[2] - Math.cos(yaw) * distance\n      ],\n      rotation: [0, yaw, 0]\n    }\n  };\n}"
@@ -199853,7 +199871,7 @@
       "priority": 5,
       "enabled": true,
       "params": {
-        "speed": 22.5,
+        "speed": 15,
         "mode": "cycle",
         "positionEpsilon": 0.05,
         "rotationEpsilon": 0.04,
@@ -200040,7 +200058,7 @@
         "eyeHeight": 6.5,
         "memorySeconds": 3,
         "stopDistance": 8,
-        "speed": 28.5
+        "speed": 19
       },
       "code": "function transform(input, dt, params, state, api) {\n  const car = api.getWorldPosition(params.carId);\n  const dx = car ? car[0] - input.position[0] : 0;\n  const dz = car ? car[2] - input.position[2] : 0;\n  const distance = car ? Math.hypot(dx, car[1] - input.position[1], dz) : Infinity;\n  let visible = false;\n  if (car && distance <= params.detectionRange) {\n    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];\n    const dy = car[1] - eye[1];\n    const length = Math.hypot(dx, dy, dz);\n    if (length > 0.001) {\n      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);\n      visible = !hit.hit || hit.entityId === params.carId;\n    } else {\n      visible = true;\n    }\n  }\n  if (visible) input.modelLookAt = { nodeName: \"Head\", position: car };\n  if (input.isControlled) {\n    input.target = undefined;\n    state.remaining = 0;\n    return {};\n  }\n  if (visible) {\n    state.lastSeen = [car[0], car[2]];\n    state.remaining = params.memorySeconds;\n  } else {\n    state.remaining = Math.max(0, (state.remaining || 0) - dt);\n  }\n  if (!car || !state.lastSeen || !state.remaining) return {};\n  const x = state.lastSeen[0] - input.position[0];\n  const z = state.lastSeen[1] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const step = aligned && d > params.stopDistance ? (d - params.stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label: \"car\"\n  };\n  return { targetLabel: \"car\" };\n}"
     },

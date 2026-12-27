@@ -53,6 +53,40 @@ describe('model look direction', () => {
 })
 
 describe('tracked model motion', () => {
+  it('leans and reaches with both arms, moving the grab socket with the hands', () => {
+    const root = new THREE.Group()
+    const body = new THREE.Group()
+    body.userData.rennMotion = { mode: 'gaitBody', axis: [0, 0, 1] }
+    root.add(body)
+    const socket = new THREE.Group()
+    socket.name = 'GrabSocket'
+    root.add(socket)
+    for (const [side, x] of [['L', 0.3], ['R', -0.3]] as const) {
+      const shoulder = new THREE.Group()
+      shoulder.name = side + '_Shoulder'
+      shoulder.position.set(x, 1, 0)
+      shoulder.userData.rennMotion = { axis: [1, 0, 0] }
+      const elbow = new THREE.Group()
+      elbow.name = side + '_Elbow'
+      elbow.position.y = -0.5
+      elbow.userData.rennMotion = { axis: [1, 0, 0] }
+      const hand = new THREE.Group()
+      hand.name = side + '_Hand'
+      hand.position.y = -0.5
+      body.add(shoulder)
+      shoulder.add(elbow)
+      elbow.add(hand)
+    }
+    const motion = new ModelMotion(root)
+    motion.setReach({ position: [0, 0.5, 0.8] })
+    for (let i = 0; i < 60; i++) motion.advance(root.position, 1 / 60)
+    expect(body.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.9)
+    expect(socket.position.z).toBeGreaterThan(0.2)
+    motion.setReach(undefined)
+    for (let i = 0; i < 120; i++) motion.advance(root.position, 1 / 60)
+    expect(body.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(0.001)
+  })
+
   it('runs with alternating two-link leg poses and returns to rest', () => {
     const root = new THREE.Group()
     const hips: THREE.Group[] = []

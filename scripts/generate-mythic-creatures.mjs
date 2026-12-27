@@ -547,11 +547,19 @@ async function saveVineGuard() {
     groups[side+'_Shoulder'].position.sub(pivots.Body)
     groups[side+'_Shoulder'].add(groups[side+'_Elbow'])
     groups[side+'_Elbow'].position.sub(pivots[side+'_Shoulder'])
+    const hand=new T.Group()
+    hand.name=side+'_Hand'
+    hand.position.copy(V((side==='L'?1:-1)*.76,1.77,.18)).sub(pivots[side+'_Elbow'])
+    groups[side+'_Elbow'].add(hand)
     groups[side+'_Hip'].add(groups[side+'_Knee'])
     groups[side+'_Knee'].position.sub(pivots[side+'_Hip'])
     groups[side+'_Knee'].add(groups[side+'_Ankle'])
     groups[side+'_Ankle'].position.sub(pivots[side+'_Knee'])
   }
+  const socket=new T.Group()
+  socket.name='GrabSocket'
+  socket.position.set(0,1.77,.18)
+  root.add(socket)
   const center=V(0,0,0)
   const grouped=Object.fromEntries(Object.keys(pivots).map(n=>[n,{}]))
   for(const [materialName,geometries] of Object.entries(parts)) {

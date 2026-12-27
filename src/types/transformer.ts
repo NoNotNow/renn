@@ -204,6 +204,8 @@ export interface TransformInput {
 
   /** Request a physical grab at a named model socket. Cleared each update. */
   modelGrab?: { targetId: string; socketName: string; reach: number }
+  /** World-space point for articulated arms to reach toward. */
+  modelReach?: { position: Vec3; bend?: number }
   /** Entity currently held by this guard's socket, if any. */
   grabbedEntityId?: string
 

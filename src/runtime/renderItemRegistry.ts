@@ -1417,6 +1417,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       input.modelLookAt = undefined
       input.modelFrozen = false
       input.modelGrab = undefined
+      input.modelReach = undefined
       input.grabbedEntityId = this.physicsWorld.getGrabbedEntityId(item.entity.id)
       input.entityId = item.entity.id
       input.isControlled = isControlled
@@ -1501,6 +1502,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       try {
         output = item.transformerChain.execute(input, stepDt, traceSteps)
         item.modelMotion?.setLookAt(input.modelLookAt)
+        item.modelMotion?.setReach(input.modelReach)
         item.modelMotion?.setFrozen(Boolean(input.modelFrozen))
         this.applyModelGrab(item, input)
       } finally {

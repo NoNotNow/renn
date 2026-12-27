@@ -113,6 +113,12 @@ export class ModelMotion {
   private readonly groundFrame: THREE.Object3D | null
   private readonly groundPoint = new THREE.Vector3()
   private groundHeight = 0
+  private readonly reachArms: { shoulder: MotionNode; elbow: MotionNode; hand: THREE.Object3D; side: number }[] = []
+  private readonly grabSocket: THREE.Object3D | undefined
+  private readonly reachTarget = new THREE.Vector3()
+  private reachActive = false
+  private reachBlend = 0
+  private reachBend = 1
 
   constructor(root: THREE.Object3D) {
     this.root = root
@@ -141,6 +147,21 @@ export class ModelMotion {
     }
     this.groundFrame = this.groundFeet[0]?.hip.parent ?? null
     if (this.groundFrame) this.groundHeight = this.lowestFoot()
+    this.grabSocket = root.getObjectByName('GrabSocket')
+    if (this.grabSocket) for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
+      const shoulder = this.nodes.find(entry => entry.node.name === side + '_Shoulder')
+      const elbow = this.nodes.find(entry => entry.node.name === side + '_Elbow')
+      const hand = root.getObjectByName(side + '_Hand')
+      if (shoulder && elbow && hand) this.reachArms.push({ shoulder, elbow, hand, side: sign })
+    }
+  }
+
+  setReach(target: TransformInput['modelReach']): void {
+    this.reachActive = !!target
+    if (target) {
+      this.reachTarget.set(...target.position)
+      this.reachBend = THREE.MathUtils.clamp(target.bend ?? 1, 0, 1)
+    }
   }
 
   private lowestFoot(): number {
@@ -263,6 +284,7 @@ export class ModelMotion {
       motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
     }
     for (const leg of this.runLegs) this.poseRunLeg(leg)
+    this.poseReach(dt)
     if (this.lookNode) {
       const { node, rest } = this.lookNode
       let yaw = 0
@@ -289,6 +311,45 @@ export class ModelMotion {
       const body = this.nodes.find(({ node, mode }) => node.parent === this.groundFrame && mode === 'gaitBody')
       if (body) body.node.position.y += correction
     }
+  }
+
+  private poseReach(dt: number): void {
+    if (!this.grabSocket || this.reachArms.length !== 2) return
+    this.reachBlend = THREE.MathUtils.lerp(this.reachBlend, this.reachActive ? 1 : 0, 1 - Math.exp(-7 * dt))
+    const body = this.nodes.find(entry => entry.mode === 'gaitBody')
+    if (body && this.reachBlend > 0.001) {
+      this.rotation.setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.95 * this.reachBlend * this.reachBend)
+      body.node.quaternion.multiply(this.rotation)
+      body.node.position.y -= 0.20 * this.reachBlend * this.reachBend
+    }
+    if (this.reachBlend > 0.001) for (const { shoulder, elbow, hand, side } of this.reachArms) {
+      const parent = shoulder.node.parent
+      if (!parent) continue
+      const target = parent.worldToLocal(this.reachTarget.clone())
+      target.x += side * 0.18
+      target.sub(shoulder.node.position)
+      const upper = elbow.restPosition.clone()
+      const lower = hand.position.clone()
+      const a = upper.length(), b = lower.length()
+      if (a < 0.001 || b < 0.001 || target.lengthSq() < 0.000001) continue
+      const distance = THREE.MathUtils.clamp(target.length(), Math.abs(a - b) + 0.001, a + b - 0.001)
+      const direction = target.normalize()
+      const pole = new THREE.Vector3(side, 0, -0.5)
+      pole.addScaledVector(direction, -pole.dot(direction)).normalize()
+      const along = (a * a + distance * distance - b * b) / (2 * distance)
+      const upperDir = direction.clone().multiplyScalar(along)
+        .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along))).normalize()
+      const lowerDir = direction.clone().multiplyScalar(distance).addScaledVector(upperDir, -a).normalize()
+      const shoulderPose = new THREE.Quaternion().setFromUnitVectors(upper.normalize(), upperDir)
+      const elbowPose = new THREE.Quaternion().setFromUnitVectors(lower.normalize(), lowerDir.applyQuaternion(shoulderPose.clone().invert()))
+      shoulder.node.quaternion.slerp(shoulderPose, this.reachBlend)
+      elbow.node.quaternion.slerp(elbowPose, this.reachBlend)
+    }
+    const midpoint = new THREE.Vector3()
+    for (const { hand } of this.reachArms) midpoint.add(hand.getWorldPosition(new THREE.Vector3()))
+    midpoint.multiplyScalar(0.5)
+    this.grabSocket.parent?.worldToLocal(midpoint)
+    this.grabSocket.position.copy(midpoint)
   }
 
   /** Two-link sagittal IK with a planted stance and a lifted recovery arc. */
