@@ -1159,8 +1159,8 @@ function SceneViewInner({
           title="Mobile performance mode reduces resolution and disables shadows"
           onClick={() => mobilePerformance.setPreference(!mobilePerformance.preference)}
           style={{
-            position: 'absolute', top: 'max(72px, 20%, env(safe-area-inset-top))',
-            left: '50%', transform: 'translateX(-50%)', zIndex: 115,
+            position: 'absolute', top: 'max(8px, env(safe-area-inset-top))',
+            right: 12, zIndex: 115,
             minHeight: 44, padding: '0 6px', borderRadius: 6, fontSize: 11,
             display: 'flex', alignItems: 'center', gap: 5,
             color: theme.text.primary, background: theme.bg.panel,
@@ -1178,7 +1178,7 @@ function SceneViewInner({
       {showGameHud ? (
         <>
           <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} touchDriveRef={touchDriveRef} visibility={hudVisibility} />
-          {hudVisibility.minimap && <GameWorldMap entities={world.entities} readPose={readMapPose} readEntityPosition={readMapEntityPosition} />}
+          {hudVisibility.minimap && <GameWorldMap entities={world.entities} readPose={readMapPose} readEntityPosition={readMapEntityPosition} reserveMobileTopRight={mobileModeAvailable} />}
         </>
       ) : null}
       {showFrameStatsOverlay ? (

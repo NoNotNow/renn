@@ -128,9 +128,10 @@ export interface GameWorldMapProps {
   entities: Entity[]
   readPose: () => MapPose | null
   readEntityPosition?: (id: string) => Vec3 | null
+  reserveMobileTopRight?: boolean
 }
 
-export function GameWorldMap({ entities, readPose, readEntityPosition }: GameWorldMapProps) {
+export function GameWorldMap({ entities, readPose, readEntityPosition, reserveMobileTopRight = false }: GameWorldMapProps) {
   const baseFeatures = useMemo(() => worldMapFeatures(entities), [entities])
   const labels = useMemo(() => worldMapLabels(entities), [entities])
   const [pose, setPose] = useState<MapPose | null>(() => readPose())
@@ -190,7 +191,7 @@ export function GameWorldMap({ entities, readPose, readEntityPosition }: GameWor
   const mirror = resolveRearViewPaneRect(dimensions.hostW, dimensions.hostH)
   const defaultX = Math.max(0, dimensions.hostW - panelW - 12)
   const overlapsMirror = defaultX < mirror.x + mirror.width && defaultX + panelW > mirror.x && 12 < mirror.y + mirror.height
-  const defaultPosition = { x: defaultX, y: overlapsMirror ? mirror.y + mirror.height + 8 : 12 }
+  const defaultPosition = { x: defaultX, y: Math.max(overlapsMirror ? mirror.y + mirror.height + 8 : 12, reserveMobileTopRight ? 64 : 0) }
   const validStored = storedPosition && Number.isFinite(storedPosition.x) && Number.isFinite(storedPosition.y)
     ? storedPosition : null
   const clampPosition = (point: Point) => clampDrawerPosition(point,
@@ -247,7 +248,10 @@ export function GameWorldMap({ entities, readPose, readEntityPosition }: GameWor
   const closeFullMap = useCallback(() => setOpen(false), [])
   return <>
     <div ref={panelRef} className="game-hub-map" style={{
-      width, ...(position ? { left: position.x, top: position.y } : { right: 12, top: 12 }),
+      width, ...(position ? { left: position.x, top: position.y } : { right: 12, top: reserveMobileTopRight ? 64 : 12 }),
+      ...(reserveMobileTopRight && !validStored && !dragPosition && !overlapsMirror ? {
+        top: 'max(64px, calc(env(safe-area-inset-top, 0px) + 56px))',
+      } : {}),
     }} onPointerDown={e => e.stopPropagation()}>
       <div className="game-hub-map-header">
         <div className="game-hub-map-handle" {...movePanel} role="button" tabIndex={0} aria-label="Move mini-map"

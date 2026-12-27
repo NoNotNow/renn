@@ -555,7 +555,8 @@ export default function BuilderHeader({
           ]} />
         </div>
 
-        <div className="builder-desktop-tools" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px' }}>
+        <div className="builder-desktop-tools" role="region" aria-label="Editor toolbar" tabIndex={0}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px' }}>
           <div
             role="group"
             aria-label="Texture brush"
@@ -724,6 +725,7 @@ export default function BuilderHeader({
               <button
                 type="button"
                 data-testid="header-open-workspace"
+                aria-label="Open behavior workspace"
                 onClick={onOpenWorkspace}
                 title="Open behavior workspace (full screen)"
                 style={{
