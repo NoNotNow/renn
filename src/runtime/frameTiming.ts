@@ -33,6 +33,8 @@ export interface SceneFrameTiming {
   instanceSyncMs: number
   /** Game HUD drive state (speed / wheel) when HUD is shown */
   hudMs: number
+  /** Non-entity effect layer: rocket launches, particles and camera shake */
+  effectsMs: number
   /** Shadow focus sync + `renderer.render` (WebGL or WebGPU) */
   renderMs: number
   /** From `rendererDrawCalls()` after the last `render()` (draw calls, per backend). */
@@ -59,6 +61,7 @@ export function emptySceneFrameTiming(): SceneFrameTiming {
     cullingMs: 0,
     instanceSyncMs: 0,
     hudMs: 0,
+    effectsMs: 0,
     renderMs: 0,
     renderCalls: 0,
     renderTriangles: 0,
@@ -115,6 +118,7 @@ export function addSceneFrameTiming(
   total.cullingMs += step.cullingMs
   total.instanceSyncMs += step.instanceSyncMs
   total.hudMs += step.hudMs
+  total.effectsMs += step.effectsMs
   total.renderMs += step.renderMs
 
   if (!total.renderStats) total.renderStats = createRenderStats()

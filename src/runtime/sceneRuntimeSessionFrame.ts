@@ -20,6 +20,8 @@ import {
   getCoordinateOverlayEntries,
 } from '@/runtime/coordinateOverlayBridge'
 import type { AvatarSession } from '@/runtime/avatarSession'
+import { createRocketLaunchRuntime } from '@/runtime/rocketLaunchRuntime'
+import { createRocketLaunchAudio } from '@/runtime/rocketLaunchAudio'
 import type {
   SceneRuntimeHandleBag,
   SceneRuntimeHostCallbacks,
@@ -90,11 +92,26 @@ export interface SceneRuntimeFrameLoopContext {
 }
 
 /** Schedules the semi-fixed rAF loop (orchestration only; `runSceneFrame` unchanged). */
-export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext): void {
+export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext): () => void {
   const { handles, host, loadedScene } = ctx
   let lastRafTime: number | null = null
   let simAccumulator = 0
   let transformerFrameIndex = 0
+
+  // World-owned effects live for as long as this loop: created here because this is the first
+  // point where the scene, registry and physics refs are all reachable.
+  const effects = createRocketLaunchRuntime({
+    scene: loadedScene,
+    getRegistry: () => handles.registryRef.current,
+    getPhysics: () => handles.physicsRef.current,
+    getPlayerId: () =>
+      handles.avatarSessionRef.current?.getCurrentAvatarId() ??
+      handles.cameraCtrlRef.current?.getConfig().target ??
+      null,
+    getEntities: () => handles.worldRef.current.entities,
+    audio: createRocketLaunchAudio(),
+  })
+  let disposed = false
 
   const animate = (rafTime: number): void => {
     if (ctx.isCancelled()) return
@@ -218,6 +235,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
           coordOverlay?.sync(getCoordinateOverlayEntries())
         },
         css2dRenderer: handles.css2dRendererRef.current,
+        effects,
       })
     }
 
@@ -241,6 +259,12 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
   }
 
   handles.frameRef.current = ctx.requestAnimationFrame(animate)
+
+  return () => {
+    if (disposed) return
+    disposed = true
+    effects.dispose()
+  }
 }
 
 export interface SceneRuntimeResizeContext {

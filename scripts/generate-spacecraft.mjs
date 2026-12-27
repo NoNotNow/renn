@@ -1,4 +1,5 @@
-/** Generate the original spacecraft models and their Builder showcase.
+/** Generate the original spacecraft models, their Builder showcase, and the
+ * split launch installation and vehicle the launch basin draws separately.
  * Run from the repository root with: node scripts/generate-spacecraft.mjs
  */
 import * as T from 'three'
@@ -79,6 +80,9 @@ function rocket() {
       }
     }
   }
+  // The marks below split the build into the fixed pad, the movable vehicle and
+  // the fixed gantry, so the exports below cannot drift from the combined model.
+  const buildStart=mark()
   // Launch platform and service gantry share the dimensions of the original site.
   cyl([0,.35,0],8,8,.7,'dark')
   cyl([0,.72,0],6.7,6.7,.08,'copper')
@@ -131,6 +135,7 @@ function rocket() {
     for(const x of [3.3,5.85]) rod([x,15.9,z],[x,16.65,z],.06,'alloy')
   }
   resizeSince(towerStart,1,3.3,1,1.2)
+  return {buildStart,vehicleStart,towerStart,end:mark()}
 }
 function spaceship() {
   const turn=[0,0,-Math.PI/2]
@@ -218,11 +223,13 @@ function iss() {
     cyl([x,1.4,0],.43,.2,.17,'white')
   }
 }
-async function exportModel(fn,file) {
+function buildParts(fn) {
   parts={}
-  fn()
+  return {all:parts,marks:fn() ?? {}}
+}
+async function writeModel(all,file) {
   const scene=new T.Scene()
-  for(const [name,gs] of Object.entries(parts)){
+  for(const [name,gs] of Object.entries(all)){
     const mesh=new T.Mesh(mergeGeometries(gs,false),mats[name])
     mesh.name=name
     scene.add(mesh)
@@ -240,12 +247,80 @@ async function exportModel(fn,file) {
   await writeFile(file,Buffer.from(bytes))
   return {size:Math.max(...size.toArray()),center:center.toArray(),zUp}
 }
+async function exportModel(fn,file) {
+  return writeModel(buildParts(fn).all,file)
+}
+// Buffers accumulated between two marks, in the order they were added.
+function sliceParts(all,from,to) {
+  const out={}
+  for(const [name,gs] of Object.entries(all)) {
+    const start=from[name] ?? 0, end=to[name] ?? 0
+    if(end>start) out[name]=gs.slice(start,end)
+  }
+  return out
+}
+function joinParts(...slices) {
+  const out={}
+  for(const slice of slices)
+    for(const [name,gs] of Object.entries(slice)) (out[name] ??= []).push(...gs)
+  return out
+}
+// Bounds of an unexported buffer set, in the space writeModel measures.
+function measureParts(all) {
+  const bounds=new T.Box3()
+  for(const gs of Object.values(all)) {
+    for(const g of gs) {
+      g.computeBoundingBox()
+      bounds.union(g.boundingBox)
+    }
+  }
+  return bounds
+}
 
 const dir='public/exampleWorlds/spacecraft_gallery'
 await mkdir(dir+'/assets',{recursive:true})
 const models={}
-for(const [id,fn] of Object.entries({'aurora-rocket':rocket,'atlas-spaceship':spaceship,'international-space-station':iss})) {
+// The launch vehicle is built once so the combined gallery model and the two
+// basin parts come from exactly the same geometry.
+const rocketBuild=buildParts(rocket)
+models['aurora-rocket']=await writeModel(rocketBuild.all,dir+'/assets/aurora-rocket.glb')
+for(const [id,fn] of Object.entries({'atlas-spaceship':spaceship,'international-space-station':iss})) {
   models[id]=await exportModel(fn,dir+'/assets/'+id+'.glb')
+}
+// The pad and the service gantry stay on the ground; only the vehicle body moves.
+const {buildStart,vehicleStart,towerStart,end}=rocketBuild.marks
+const splitBuilds={
+  'aurora-launch-installation':joinParts(
+    sliceParts(rocketBuild.all,buildStart,vehicleStart),
+    sliceParts(rocketBuild.all,towerStart,end)),
+  'aurora-vehicle':sliceParts(rocketBuild.all,vehicleStart,towerStart)
+}
+const basinDir='public/exampleWorlds/self_hunt_rebuild'
+// Launch sites of the basin, by side, x and z.
+const launchSites=[['west',20,411],['east',70,411],['south',20,459]]
+const splitBoxes=Object.fromEntries(Object.entries(splitBuilds)
+  .map(([id,all])=>[id,measureParts(all)]))
+const rocketBox=measureParts(rocketBuild.all)
+const vehicleSize=splitBoxes['aurora-vehicle'].getSize(new T.Vector3())
+if(vehicleSize.y!==Math.max(vehicleSize.x,vehicleSize.y,vehicleSize.z))
+  throw new Error('Vehicle tallest dimension must be its height')
+// Each part is drawn at the combined model's own centre offset, so shifting every
+// box by one site origin compares the parts where the basin really draws them.
+const siteX=launchSites[0][1], siteZ=launchSites[0][2]
+const worldAt=box=>box.clone().translate(V([siteX-models['aurora-rocket'].center[0],0,siteZ]))
+const splitUnion=new T.Box3()
+for(const box of Object.values(splitBoxes)) splitUnion.union(worldAt(box))
+const worldRocket=worldAt(rocketBox)
+const drift=Math.max(...['x','y','z'].flatMap(axis=>[
+  Math.abs(splitUnion.min[axis]-worldRocket.min[axis]),
+  Math.abs(splitUnion.max[axis]-worldRocket.max[axis])]))
+if(drift>1e-3) throw new Error('Split parts drift from the combined vehicle by '+drift)
+// Copy the combined GLB to the basin's own asset directory next to the parts.
+await writeFile(basinDir+'/assets/aurora-rocket.glb',await readFile(dir+'/assets/aurora-rocket.glb'))
+const splitModels={}
+for(const [id,all] of Object.entries(splitBuilds)) {
+  splitModels[id]=await writeModel(all,basinDir+'/assets/'+id+'.glb')
+  if(splitModels[id].zUp) throw new Error('Split launch model must stay Y-up: '+id)
 }
 const entities=[]
 function entity(id,name,shape,position,material,extra={}) {
@@ -294,29 +369,58 @@ const basin='public/exampleWorlds/self_hunt_rebuild/world.json'
 let text=await readFile(basin,'utf8')
 const doc=JSON.parse(text)
 const rocketModel=models['aurora-rocket']
-const assetId='aurora-launch-vehicle'
-const basinAsset={type:'model',path:'assets/aurora-rocket.glb'}
-// Copy the same GLB to the basin's own asset directory.
-await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/aurora-rocket.glb',
-  await readFile(dir+'/assets/aurora-rocket.glb'))
-if(!doc.assets[assetId]){
+// The combined model stays available, but the basin now draws the fixed
+// installation and the movable vehicle as two independent models.
+const basinAssets={
+  'aurora-launch-vehicle':{type:'model',path:'assets/aurora-rocket.glb'},
+  'aurora-launch-installation':{type:'model',path:'assets/aurora-launch-installation.glb'},
+  'aurora-vehicle':{type:'model',path:'assets/aurora-vehicle.glb'}
+}
+const missingAssets=Object.entries(basinAssets).filter(([id])=>!doc.assets[id])
+for(const [id,asset] of Object.entries(basinAssets)) {
+  if(doc.assets[id] && JSON.stringify(doc.assets[id])!==JSON.stringify(asset))
+    throw new Error('Asset collision: '+id)
+}
+if(missingAssets.length) {
   const marker='"assets": {'
   if(!text.includes(marker)) throw new Error('Missing assets')
-  text=text.replace(marker,marker+'\n    "'+assetId+'": '+JSON.stringify(basinAsset)+',')
-} else if(JSON.stringify(doc.assets[assetId])!==JSON.stringify(basinAsset)) throw new Error('Asset collision')
-for(const [suffix,x,z] of [['west',20,411],['east',70,411],['south',20,459]]) {
-  const id='baked-visual-nocturne-rocket-'+suffix
-  const old=doc.entities.find(e=>e.id===id)
-  if(!old) throw new Error('Missing '+id)
-  const next={...old,name:'Aurora launch vehicle • '+suffix,
-    position:[x,rocketModel.center[1],z+rocketModel.center[2]],
-    model:assetId,modelScale:Array(3).fill(rocketModel.size)}
-  delete next.modelRotation
-  // Replace only this entity's JSON object, keeping the rest of the world intact.
-  const key='"id": "'+id+'"'
-  const at=text.indexOf(key), start=text.lastIndexOf('    {',at), end=text.indexOf('\n    }',at)+6
-  if(at<0 || start<0 || end<6) throw new Error('Cannot locate '+id)
-  text=text.slice(0,start)+'    '+JSON.stringify(next,null,2).replaceAll('\n','\n    ')+text.slice(end)
+  text=text.replace(marker,marker+missingAssets
+    .map(([id,asset])=>'\n    "'+id+'": '+JSON.stringify(asset)+',').join(''))
+}
+const blob=obj=>'    '+JSON.stringify(obj,null,2).replaceAll('\n','\n    ')
+// A part placed at P + (partCentre - rocketCentre) reproduces the combined
+// model exactly, so only the centre offset and the part's own size differ.
+function partAt(id,name,modelId,base) {
+  const part=splitModels[modelId]
+  return {
+    id,name,bodyType:'static',colliderEnabled:false,
+    shape:{type:'box',width:.01,height:.01,depth:.01},
+    position:base.map((v,axis)=>v+part.center[axis]-rocketModel.center[axis]),
+    model:modelId,modelScale:Array(3).fill(part.size),
+    rotation:[0,0,0],scale:[1,1,1]
+  }
+}
+for(const [suffix,x,z] of launchSites) {
+  const base=[x,rocketModel.center[1],z+rocketModel.center[2]]
+  const pair=[
+    partAt('aurora-installation-'+suffix,'Aurora launch installation • '+suffix,
+      'aurora-launch-installation',base),
+    partAt('aurora-vehicle-'+suffix,'Aurora launch vehicle • '+suffix,'aurora-vehicle',base)
+  ]
+  for(const part of pair) {
+    const numbers=[...part.position,...part.modelScale,...part.rotation,...part.scale]
+    if(!numbers.every(Number.isFinite)) throw new Error('Non-finite transform for '+part.id)
+  }
+  // Replace the single baked rocket entity with the pair. The first run still
+  // sees the baked id, later runs see the split ids, so reruns are stable.
+  const starts=['baked-visual-nocturne-rocket-'+suffix,'aurora-installation-'+suffix]
+    .map(id=>text.indexOf('"id": "'+id+'"')).filter(at=>at>=0)
+  if(!starts.length) throw new Error('Missing rocket entity for '+suffix)
+  const vehicleAt=text.indexOf('"id": "aurora-vehicle-'+suffix+'"')
+  const start=text.lastIndexOf('    {',Math.min(...starts))
+  const end=text.indexOf('\n    }',vehicleAt>=0?vehicleAt:Math.max(...starts))+6
+  if(start<0 || end<6) throw new Error('Cannot locate rocket entity for '+suffix)
+  text=text.slice(0,start)+blob(pair[0])+',\n'+blob(pair[1])+text.slice(end)
 }
 const issId='international-space-station'
 const issAsset={type:'model',path:'assets/international-space-station.glb'}
@@ -335,15 +439,18 @@ const issEntity={
 }
 const existingIss=doc.entities.find(e=>e.id===issEntity.id)
 if(existingIss) {
+  // Keep the station's existing entry and refresh only the model wiring, so a
+  // rerun does not reformat unrelated parts of this large world.
+  const next={...existingIss,model:issEntity.model,modelScale:issEntity.modelScale,
+    position:issEntity.position,colliderEnabled:issEntity.colliderEnabled}
   const at=text.indexOf('"id": "'+issEntity.id+'"')
   const start=text.lastIndexOf('    {',at), end=text.indexOf('\n    }',at)+6
   if(at<0 || start<0 || end<6) throw new Error('Cannot locate ISS')
-  text=text.slice(0,start)+'    '+JSON.stringify(issEntity,null,2).replaceAll('\n','\n    ')+text.slice(end)
+  text=text.slice(0,start)+blob(next)+text.slice(end)
 } else {
   const marker='\n  ],\n  "scripts":'
   if(!text.includes(marker)) throw new Error('Missing entities end')
-  const entry='    '+JSON.stringify(issEntity,null,2).replaceAll('\n','\n    ')
-  text=text.replace(marker,',\n'+entry+marker)
+  text=text.replace(marker,',\n'+blob(issEntity)+marker)
 }
 JSON.parse(text)
 await writeFile(basin,text)

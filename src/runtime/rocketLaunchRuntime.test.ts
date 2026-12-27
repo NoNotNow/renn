@@ -1,0 +1,291 @@
+import { describe, it, expect } from 'vitest'
+import * as THREE from 'three'
+import type { Entity } from '@/types/world'
+import {
+  createRocketLaunchRuntime,
+  discoverRocketLaunchSites,
+  type RocketLaunchPhysicsPort,
+  type RocketLaunchRegistryPort,
+} from '@/runtime/rocketLaunchRuntime'
+
+const VEHICLE_HEIGHT_M = 65
+
+function vehicle(id: string, x: number, z: number): Entity {
+  return {
+    id,
+    name: id,
+    bodyType: 'static',
+    colliderEnabled: false,
+    shape: { type: 'box', width: 0.01, height: 0.01, depth: 0.01 },
+    position: [x, VEHICLE_HEIGHT_M / 2, z],
+    model: 'aurora-vehicle',
+    modelScale: [VEHICLE_HEIGHT_M, VEHICLE_HEIGHT_M, VEHICLE_HEIGHT_M],
+  }
+}
+
+function support(id: string, x: number, z: number): Entity {
+  return {
+    id,
+    name: 'Rocket support',
+    bodyType: 'static',
+    shape: { type: 'box', width: 4.8, height: 0.8, depth: 4.8 },
+    position: [x, 1.2, z],
+  }
+}
+
+function makeRegistry(entities: readonly Entity[]) {
+  const positions = new Map<string, [number, number, number]>()
+  for (const entity of entities) {
+    if (entity.position) positions.set(entity.id, [entity.position[0], entity.position[1], entity.position[2]])
+  }
+  const registry: RocketLaunchRegistryPort & { positions: typeof positions } = {
+    positions,
+    getPosition: (id) => positions.get(id) ?? null,
+    setPositionXYZ: (id, x, y, z) => {
+      positions.set(id, [x, y, z])
+    },
+    getWorldSize: (id) => (id.endsWith('-vehicle') ? VEHICLE_HEIGHT_M : 5),
+  }
+  return registry
+}
+
+function makePhysics(touching: Record<string, string[]>) {
+  const calls: string[] = []
+  const physics: RocketLaunchPhysicsPort = {
+    getTouchingEntityIds: (id) => {
+      calls.push(id)
+      return touching[id] ?? []
+    },
+  }
+  return { physics, calls }
+}
+
+function makePlumes() {
+  const created: { vehicleId: string; updates: number; resets: number; disposed: boolean }[] = []
+  return {
+    created,
+    createPlume: ({ vehicleId }: { vehicleId: string }) => {
+      const record = { vehicleId, updates: 0, resets: 0, disposed: false }
+      created.push(record)
+      return {
+        update: () => {
+          record.updates += 1
+        },
+        reset: () => {
+          record.resets += 1
+        },
+        dispose: () => {
+          record.disposed = true
+        },
+      }
+    },
+  }
+}
+
+const entities: Entity[] = [
+  vehicle('aurora-vehicle-west', 20, 411),
+  support('support-west', 20, 411),
+  vehicle('aurora-vehicle-east', 70, 411),
+  support('support-east', 70, 411),
+  vehicle('aurora-vehicle-orphan', 300, 411),
+]
+
+describe('discoverRocketLaunchSites', () => {
+  it('pairs each vehicle with the support collider it stands on', () => {
+    const sites = discoverRocketLaunchSites(entities)
+    expect(sites).toEqual([
+      { vehicleId: 'aurora-vehicle-west', supportId: 'support-west' },
+      { vehicleId: 'aurora-vehicle-east', supportId: 'support-east' },
+    ])
+  })
+
+  it('ignores vehicles without a model and supports out of pairing range', () => {
+    const orphan = discoverRocketLaunchSites([
+      { ...vehicle('aurora-vehicle-a', 0, 0), model: undefined },
+    ])
+    expect(orphan).toEqual([])
+    const far = discoverRocketLaunchSites([vehicle('aurora-vehicle-b', 500, 500), support('s', 0, 0)])
+    expect(far).toEqual([])
+  })
+
+  it('never binds one support to two vehicles', () => {
+    const sites = discoverRocketLaunchSites([
+      vehicle('aurora-vehicle-one', 0, 0),
+      vehicle('aurora-vehicle-two', 1, 0),
+      support('support', 0, 0),
+    ])
+    expect(sites).toHaveLength(1)
+    expect(new Set(sites.map((site) => site.supportId)).size).toBe(1)
+  })
+})
+
+describe('rocket launch runtime', () => {
+  it('does nothing before the player touches a support', () => {
+    const registry = makeRegistry(entities)
+    const { physics, calls } = makePhysics({})
+    const plumes = makePlumes()
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+      createPlume: plumes.createPlume,
+    })
+
+    runtime.update(1 / 60)
+    expect(calls).toContain('support-west')
+    expect(registry.positions.get('aurora-vehicle-west')).toEqual([20, VEHICLE_HEIGHT_M / 2, 411])
+    expect(plumes.created).toHaveLength(0)
+    runtime.dispose()
+  })
+
+  it('lifts the touched vehicle and only the touched vehicle', () => {
+    const registry = makeRegistry(entities)
+    const { physics } = makePhysics({ 'support-west': ['car'] })
+    const plumes = makePlumes()
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+      createPlume: plumes.createPlume,
+    })
+
+    for (let i = 0; i < 60; i++) runtime.update(1 / 60)
+    const west = registry.positions.get('aurora-vehicle-west')!
+    expect(west[1]).toBe(VEHICLE_HEIGHT_M / 2)
+    expect(west[0]).toBe(20)
+
+    // Ignition + spool-up takes 1.5 s; by 3 s the vehicle has cleared the pad.
+    for (let i = 0; i < 120; i++) runtime.update(1 / 60)
+    const lifted = registry.positions.get('aurora-vehicle-west')!
+    expect(lifted[1]).toBeGreaterThan(VEHICLE_HEIGHT_M / 2 + 0.5)
+    expect(registry.positions.get('aurora-vehicle-east')).toEqual([70, VEHICLE_HEIGHT_M / 2, 411])
+    expect(plumes.created.map((plume) => plume.vehicleId)).toEqual(['aurora-vehicle-west'])
+    expect(runtime.getSiteStates().map((site) => site.phase)).toEqual(['liftoff', 'idle'])
+  })
+
+  it('ignores a non-player body touching the support', () => {
+    const registry = makeRegistry(entities)
+    const { physics } = makePhysics({ 'support-west': ['guard'] })
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+    })
+    for (let i = 0; i < 200; i++) runtime.update(1 / 60)
+    expect(runtime.getSiteStates()[0].phase).toBe('idle')
+    runtime.dispose()
+  })
+
+  it('launches once even while the car keeps touching the support', () => {
+    const registry = makeRegistry(entities)
+    const { physics } = makePhysics({ 'support-west': ['car'] })
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+      createPlume: makePlumes().createPlume,
+    })
+    const heights: number[] = []
+    for (let i = 0; i < 240; i++) {
+      runtime.update(1 / 60)
+      heights.push(registry.positions.get('aurora-vehicle-west')![1])
+    }
+    for (let i = 1; i < heights.length; i++) {
+      expect(heights[i]).toBeGreaterThanOrEqual(heights[i - 1])
+    }
+    expect(runtime.getSiteStates()[0].phase).toBe('ascent')
+  })
+
+  it('restores the resting pose and recycled particles on reset', () => {
+    const registry = makeRegistry(entities)
+    const { physics } = makePhysics({ 'support-west': ['car'] })
+    const plumes = makePlumes()
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+      createPlume: plumes.createPlume,
+    })
+    for (let i = 0; i < 400; i++) runtime.update(1 / 60)
+    runtime.reset()
+    expect(registry.positions.get('aurora-vehicle-west')).toEqual([20, VEHICLE_HEIGHT_M / 2, 411])
+    expect(runtime.getSiteStates()[0].phase).toBe('idle')
+    expect(plumes.created[0].resets).toBe(1)
+    runtime.dispose()
+  })
+
+  it('shakes the camera during the launch and restores it exactly', () => {
+    const registry = makeRegistry(entities)
+    const { physics } = makePhysics({ 'support-west': ['car'] })
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+      createPlume: makePlumes().createPlume,
+    })
+    for (let i = 0; i < 30; i++) runtime.update(1 / 60)
+
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.set(20, 6, 400)
+    const before = camera.position.clone()
+
+    runtime.beginRender(camera)
+    expect(camera.position.distanceTo(before)).toBeGreaterThan(0)
+    runtime.endRender(camera)
+    expect(camera.position.equals(before)).toBe(true)
+    runtime.dispose()
+  })
+
+  it('does not shake a camera that is nowhere near the launch', () => {
+    const registry = makeRegistry(entities)
+    const { physics } = makePhysics({ 'support-west': ['car'] })
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+      createPlume: makePlumes().createPlume,
+    })
+    for (let i = 0; i < 30; i++) runtime.update(1 / 60)
+
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.set(-2000, 500, -2000)
+    const before = camera.position.clone()
+    runtime.beginRender(camera)
+    runtime.endRender(camera)
+    expect(camera.position.equals(before)).toBe(true)
+    runtime.dispose()
+  })
+
+  it('disposes plumes and becomes inert', () => {
+    const registry = makeRegistry(entities)
+    const { physics } = makePhysics({ 'support-west': ['car'] })
+    const plumes = makePlumes()
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+      createPlume: plumes.createPlume,
+    })
+    for (let i = 0; i < 120; i++) runtime.update(1 / 60)
+    runtime.dispose()
+    expect(plumes.created[0].disposed).toBe(true)
+    expect(() => runtime.update(1 / 60)).not.toThrow()
+    expect(() => runtime.beginRender(new THREE.PerspectiveCamera())).not.toThrow()
+  })
+})

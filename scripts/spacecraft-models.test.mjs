@@ -13,6 +13,25 @@ async function load(file) {
   return new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')
 }
 
+// Loader reference: a model is normalized to its own unit cube and drawn at the
+// entity scale, so its world box is the local box scaled and then moved.
+async function worldBounds(dir,world,entity) {
+  const asset=world.assets[entity.model]
+  assert(asset,'Missing asset for '+entity.id)
+  assert.equal(asset.type,'model')
+  const {scene}=await load(dir+'/'+asset.path)
+  const bounds=new Box3().setFromObject(scene)
+  const center=bounds.getCenter(new Vector3())
+  const size=bounds.getSize(new Vector3())
+  const maxDimension=Math.max(...size.toArray())
+  bounds.translate(center.negate())
+  const scale=(entity.modelScale ?? [1,1,1]).map(v=>v/maxDimension)
+  const transform=new Matrix4().compose(new Vector3(...entity.position),
+    new Quaternion().setFromEuler(new Euler(...(entity.rotation ?? [0,0,0]))),
+    new Vector3(...scale))
+  return bounds.applyMatrix4(transform)
+}
+
 test('gallery references three valid, detailed Y-up models',async()=>{
   const world=await readWorld(gallery)
   for(const id of ids) {
@@ -34,18 +53,58 @@ test('gallery references three valid, detailed Y-up models',async()=>{
   }
 })
 
-test('launch basin uses the gallery rocket and retains its structural proxies',async()=>{
+test('launch basin splits each rocket into a fixed pad and a movable vehicle',async()=>{
   const world=await readWorld(basin)
-  const asset=world.assets['aurora-launch-vehicle']
-  assert.deepEqual(await readFile(basin+'/'+asset.path),await readFile(gallery+'/assets/aurora-rocket.glb'))
-  const rockets=world.entities.filter(e=>e.model==='aurora-launch-vehicle')
-  assert.equal(rockets.length,3)
-  for(const rocket of rockets) {
-    assert.equal(rocket.colliderEnabled,false)
-    const [x,,z]=rocket.position
+  const galleryWorld=await readWorld(gallery)
+  const installationAsset=world.assets['aurora-launch-installation']
+  const vehicleAsset=world.assets['aurora-vehicle']
+  assert.deepEqual(installationAsset,{type:'model',path:'assets/aurora-launch-installation.glb'})
+  assert.deepEqual(vehicleAsset,{type:'model',path:'assets/aurora-vehicle.glb'})
+  const installations=world.entities.filter(e=>e.model==='aurora-launch-installation')
+  const vehicles=world.entities.filter(e=>e.model==='aurora-vehicle')
+  assert.equal(installations.length,3)
+  assert.equal(vehicles.length,3)
+  // The reference build the pair must reproduce.
+  const reference=await load(gallery+'/'+galleryWorld.assets['aurora-rocket'].path)
+  const referenceBox=new Box3().setFromObject(reference.scene)
+  assert(Math.abs(referenceBox.max.y-referenceBox.min.y-67.525)<.01,'Reference vehicle changed')
+  for(const [suffix,x,z] of [['west',20,411],['east',70,411],['south',20,459]]) {
+    const installation=installations.find(e=>e.id==='aurora-installation-'+suffix)
+    const vehicle=vehicles.find(e=>e.id==='aurora-vehicle-'+suffix)
+    assert(installation,'Missing installation '+suffix)
+    assert(vehicle,'Missing vehicle '+suffix)
+    assert.equal(installation.name,'Aurora launch installation • '+suffix)
+    assert.equal(vehicle.name,'Aurora launch vehicle • '+suffix)
+    for(const part of [installation,vehicle]) {
+      assert.equal(part.colliderEnabled,false)
+      assert.equal(part.bodyType,'static')
+      assert.deepEqual(part.rotation,[0,0,0])
+      assert.deepEqual(part.scale,[1,1,1])
+      assert.deepEqual(part.shape,{type:'box',width:.01,height:.01,depth:.01})
+      assert(part.position.every(Number.isFinite),'Non-finite position on '+part.id)
+      assert.equal(part.modelScale.length,3)
+    }
+    // The invisible pad proxy stays under the installation; the launch runtime
+    // pairs each vehicle with the nearest named support collider.
     assert(world.entities.some(e=>e.visible===false && e.shape?.type==='box' &&
-      Math.abs(e.position[0]-x)<.1 && Math.abs(e.position[2]-z)<.1),
-      'Missing launch pad collision proxy '+rocket.id)
+      e.colliderEnabled!==false && /rocket support/i.test(e.name ?? '') &&
+      Array.isArray(e.position) &&
+      Math.abs(e.position[0]-vehicle.position[0])<1 &&
+      Math.abs(e.position[2]-vehicle.position[2])<1),
+      'Missing launch pad collision proxy for '+suffix)
+    // Both parts placed from their own centres rebuild the combined vehicle.
+    const installed=await worldBounds(basin,world,installation)
+    const launched=await worldBounds(basin,world,vehicle)
+    const pair=installed.clone().union(launched)
+    const expected=referenceBox.clone()
+    const center=expected.getCenter(new Vector3())
+    expected.translate(new Vector3(x-center.x,-expected.min.y,z-center.z))
+    for(const axis of ['x','y','z']) {
+      assert(Math.abs(pair.min[axis]-expected.min[axis])<.01,
+        'Split parts drift on '+axis+' min at '+suffix)
+      assert(Math.abs(pair.max[axis]-expected.max[axis])<.01,
+        'Split parts drift on '+axis+' max at '+suffix)
+    }
   }
 })
 

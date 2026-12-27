@@ -208,6 +208,7 @@ export function FrameStatsOverlay({
     ['shadow sync', s.shadowSyncMs],
     ['culling', s.cullingMs],
     ['instance sync', s.instanceSyncMs],
+    ['effects', s.effectsMs],
     ['game HUD', s.hudMs],
     ['render', s.renderMs],
   ]

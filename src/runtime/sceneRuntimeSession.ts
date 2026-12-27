@@ -251,6 +251,7 @@ export function createSceneRuntimeSession(
   let sessionScene: THREE.Scene | null = null
   let ro: ResizeObserver | null = null
   let removeAvatarKeydown: (() => void) | undefined
+  let disposeEffects: (() => void) | null = null
   let prefetchDisposer: PrefetchDisposer | null = null
 
   const disposeImpl = (): void => {
@@ -263,11 +264,13 @@ export function createSceneRuntimeSession(
       prefetchDisposer,
       gpu: { cam, rend, cameraCtrl, loadedScene: sessionScene },
       listeners: { ro, removeAvatarKeydown },
+      disposeEffects,
       markCancelled: () => {
         cancelled = true
       },
     })
     prefetchDisposer = null
+    disposeEffects = null
     ro = null
     removeAvatarKeydown = undefined
   }
@@ -300,6 +303,7 @@ export function createSceneRuntimeSession(
       ro = null
       removeAvatarKeydown = undefined
       prefetchDisposer = null
+      disposeEffects = null
 
       host.setSchemaLoadWarnings([])
       host.setWorldLoadError(null)
@@ -365,7 +369,7 @@ export function createSceneRuntimeSession(
           assetResolver,
         })
 
-        scheduleSceneRuntimeFrameLoop({
+        disposeEffects = scheduleSceneRuntimeFrameLoop({
           isCancelled: () => cancelled,
           handles,
           host,

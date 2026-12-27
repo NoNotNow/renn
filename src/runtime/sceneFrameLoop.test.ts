@@ -1384,3 +1384,61 @@ describe('runSceneFrame — instanced batching', () => {
     ).not.toThrow()
   })
 })
+
+describe('runSceneFrame — effect layer', () => {
+  function makeEffects(order: string[] = []) {
+    return {
+      update: vi.fn((dt: number) => order.push(`update:${dt}`)),
+      beginRender: vi.fn(() => order.push('begin')),
+      endRender: vi.fn(() => order.push('end')),
+    }
+  }
+
+  it('advances the effect layer with the simulation step', () => {
+    const effects = makeEffects()
+    runSceneFrame(makeBaseInput({ effects }))
+    expect(effects.update).toHaveBeenCalledTimes(1)
+    expect(effects.update).toHaveBeenCalledWith(SCENE_FIXED_DT)
+  })
+
+  it('advances the effect layer with the variable dt on a render-only tick', () => {
+    const effects = makeEffects()
+    runSceneFrame(makeBaseInput({ effects, skipSimulation: true, variableFrameDt: 0.05 }))
+    expect(effects.update).toHaveBeenCalledWith(0.05)
+  })
+
+  it('does not advance the effect layer once the session is cancelled', () => {
+    const effects = makeEffects()
+    runSceneFrame(makeBaseInput({ effects, isCancelled: () => true }))
+    expect(effects.update).not.toHaveBeenCalled()
+  })
+
+  it('brackets the main render pass with the shake hooks', () => {
+    const order: string[] = []
+    const effects = makeEffects(order)
+    const rend = makeRenderer()
+    vi.mocked(rend.render).mockImplementation(() => {
+      order.push('render')
+    })
+    const cam = new THREE.PerspectiveCamera()
+    runSceneFrame(
+      makeBaseInput({
+        effects,
+        rend,
+        cam,
+        loadedScene: new THREE.Scene(),
+        beforeWebGlRender: () => order.push('before'),
+      }),
+    )
+    expect(order).toEqual(['update:0.016666666666666666', 'before', 'begin', 'render', 'end'])
+  })
+
+  it('leaves the shake hooks alone when nothing renders', () => {
+    const effects = makeEffects()
+    runSceneFrame(
+      makeBaseInput({ effects, rend: makeRenderer(), cam: new THREE.PerspectiveCamera() }),
+    )
+    expect(effects.beginRender).not.toHaveBeenCalled()
+    expect(effects.endRender).not.toHaveBeenCalled()
+  })
+})

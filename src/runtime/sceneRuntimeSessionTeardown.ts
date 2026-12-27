@@ -36,6 +36,8 @@ export interface DisposeSceneRuntimeSessionArgs {
   prefetchDisposer: PrefetchDisposer | null
   gpu: SceneRuntimeTeardownGpu
   listeners: SceneRuntimeTeardownListeners
+  /** Disposes world-owned effects (particles, launch state) created by the frame loop. */
+  disposeEffects?: (() => void) | null
   /** Set session `cancelled` so in-flight load / rAF bail out. */
   markCancelled: () => void
 }
@@ -93,6 +95,13 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
   handles.physicsRef.current = null
 
   deps.cancelAnimationFrame(handles.frameRef.current)
+  if (args.disposeEffects) {
+    try {
+      args.disposeEffects()
+    } catch (e) {
+      console.warn('Error disposing scene effects:', e)
+    }
+  }
   listeners.removeAvatarKeydown?.()
   if (listeners.ro) {
     listeners.ro.disconnect()

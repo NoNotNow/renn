@@ -150,6 +150,21 @@ interface ShadowCasterPort {
   syncShadowCasters(scene: THREE.Scene, camera: THREE.Camera): void
 }
 
+/**
+ * Dynamic effect layer the frame loop drives: world-owned simulation that is not an entity and
+ * not a registry item (rocket launches, particles, camera shake).
+ *
+ * Declared structurally, like the registry ports above, so test doubles and registries without
+ * effects keep working. `beginRender`/`endRender` bracket the main pass only, so a shake offset
+ * can never leak into the next frame's camera update or into the rear-view mirror pass.
+ */
+export interface SceneFrameEffects {
+  /** Advance the effect layer for one step (fixed step, or the variable dt of a render-only tick). */
+  update(dt: number): void
+  beginRender(camera: THREE.PerspectiveCamera): void
+  endRender(camera: THREE.PerspectiveCamera): void
+}
+
 /** Mutable camera descriptor so the two descriptors are re-filled instead of re-allocated. */
 type MutableCullingCamera = { -readonly [K in keyof CullingCamera]: CullingCamera[K] }
 
@@ -311,6 +326,8 @@ export interface SceneFrameLoopInputs {
   transformerFrameIndex?: number
   /** Optional: run at the very start of each frame (before physics / transformers). */
   onFrameStart?: () => void
+  /** Optional: non-entity effect layer (rocket launches, particles, camera shake). */
+  effects?: SceneFrameEffects | null
   /** Optional: run after simulation advances, immediately before the WebGL `render` call. */
   beforeWebGlRender?: () => void
   /** Optional: second pass after WebGL for CSS2D labels (same scene + camera). */
@@ -479,6 +496,16 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     typeof interpolationRegistry.applyInterpolatedVisualPoses === 'function'
   ) {
     interpolationRegistry.applyInterpolatedVisualPoses(renderInterpolationAlpha)
+  }
+
+  // Effects run after the physics poses are final and before the camera update, so the shake
+  // they request is measured against the launch geometry this frame actually drew.
+  const effects = input.effects ?? null
+  if (effects && !isCancelled()) effects.update(logicDt)
+  if (timing && effects) {
+    const n = performance.now()
+    timing.effectsMs = n - prev
+    prev = n
   }
 
   const ctrl = cameraCtrlRef.current
@@ -748,7 +775,11 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     // - no cube/3D render targets and no `ArrayCamera` (the frame path renders to the canvas only).
     // The rear-view mirror below is a second perspective pass into a scissored canvas region, which
     // is eligible but not free — see the benchmark plan in `agent-context/plan-webgpu-meshlet.md`.
+    // Effects may displace the camera for this pass only; `endRender` restores it immediately so the
+    // shake never leaks into the mirror pass, the CSS2D labels or the next frame's camera update.
+    if (effects) effects.beginRender(cam)
     rend.render(loadedScene, cam)
+    if (effects) effects.endRender(cam)
     if (timing) {
       // Read straight after the main pass, before the mirror pass resets `info.render`, so
       // `renderCalls` / `renderTriangles` keep meaning "main pass" for existing consumers.
