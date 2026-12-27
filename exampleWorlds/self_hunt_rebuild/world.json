@@ -190615,6 +190615,11 @@
       "id": "myth-landmark-vine-emissary",
       "name": "Nox Hollow • vine plant alien guard",
       "bodyType": "kinematic",
+      "characterController": {
+        "maxStepHeight": 0.3,
+        "maxSlopeAngle": 0.7853981633974483,
+        "snapToGroundDistance": 0.2
+      },
       "colliderEnabled": true,
       "position": [
         -421,
