@@ -66,6 +66,21 @@ describe('BuilderHeader example worlds menu', () => {
     vi.unstubAllGlobals()
   })
 
+  it('shows loading feedback immediately while a menu world is downloading', async () => {
+    let finish!: (response: Response) => void
+    vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes('/__renn-agent/dev/example-worlds')) return new Response(JSON.stringify({ ids: ['world1'] }))
+      return new Promise<Response>((resolve) => { finish = resolve })
+    }))
+    render(<BuilderHeader {...baseProps} gizmoMode="translate" onGizmoModeChange={noop} onOpenExampleWorld={() => true} />)
+    await openExampleWorldsSubmenu()
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'world1' }))
+    expect(await screen.findByRole('progressbar', { name: 'Project loading progress' })).toBeInTheDocument()
+    finish(new Response(JSON.stringify({ version: '1.0', world: {}, entities: [] })))
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Project loading progress' })).not.toBeInTheDocument())
+  })
+
   it('hides training worlds (maze/crux/wf/schlau/schlau_maze/policy) from the Example Worlds submenu; only non-training examples stay', async () => {
     // DEV-mode example world list API: fail so the menu falls back to build discovery (mocked above).
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))

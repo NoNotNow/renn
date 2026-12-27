@@ -1,13 +1,24 @@
 /**
  * Slim indeterminate progress strip (shared by SplashScreen and SceneView bootstrap overlay).
  */
-export default function IndeterminateLoadingBar() {
+export default function IndeterminateLoadingBar({
+  value,
+  label = 'Loading progress',
+  width = 240,
+  height = 4,
+}: { value?: number; label?: string; width?: number | string; height?: number }) {
+  const fraction = value === undefined ? undefined : Math.max(0, Math.min(1, value))
   return (
     <>
       <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={fraction === undefined ? undefined : Math.round(fraction * 100)}
         style={{
-          width: 240,
-          height: 4,
+          width,
+          height,
           background: '#2f3545',
           borderRadius: 2,
           overflow: 'hidden',
@@ -16,10 +27,10 @@ export default function IndeterminateLoadingBar() {
         <div
           style={{
             height: '100%',
-            width: '40%',
+            width: fraction === undefined ? '40%' : `${fraction * 100}%`,
             background: '#8ab4ff',
             borderRadius: 2,
-            animation: 'indeterminateBarSlide 1.2s ease-in-out infinite',
+            animation: fraction === undefined ? 'indeterminateBarSlide 1.2s ease-in-out infinite' : undefined,
           }}
         />
       </div>

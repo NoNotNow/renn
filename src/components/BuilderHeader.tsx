@@ -20,7 +20,8 @@ import { getWheelBehavior, setWheelBehavior, type WheelBehavior } from '@/input/
 import { EntityPanelIcons } from './EntityPanelIcons'
 import { agentDevExampleWorldsListApiPath } from '@/agent/agentDevBootstrapParams'
 import { discoverExampleWorldIdsFromBuild } from '@/utils/discoverExampleWorldIds'
-import { loadExampleWorldFromPublicBase } from '@/utils/loadExampleWorldFromPublicBase'
+import { loadExampleWorldFromPublicBase, type ExampleWorldLoadProgress } from '@/utils/loadExampleWorldFromPublicBase'
+import { ProjectLoadingDialog } from '@/components/ProjectLoadingDialog'
 import { setExampleWorldUrlParam } from '@/utils/exampleWorldUrlParam'
 import { TRAINING_SET_EXAMPLE_WORLD_IDS } from './trainingSets'
 import { isWfCandidateWorldId } from '@/policyEvolution/wfCandidates'
@@ -178,17 +179,47 @@ export default function BuilderHeader({
     }
   }, [])
 
+  const [exampleLoad, setExampleLoad] = useState<{ name: string; progress: ExampleWorldLoadProgress } | null>(null)
+  const exampleLoadController = useRef<AbortController | null>(null)
+  useEffect(() => () => exampleLoadController.current?.abort(), [])
+  const cancelExampleLoad = useCallback(() => {
+    exampleLoadController.current?.abort()
+    exampleLoadController.current = null
+    setExampleLoad(null)
+  }, [])
+
   const handleOpenExampleWorldClick = useCallback(
     async (worldId: string, syncToRepository = false) => {
       if (!onOpenExampleWorld) return
+      exampleLoadController.current?.abort()
+      const controller = new AbortController()
+      exampleLoadController.current = controller
+      setExampleLoad({ name: worldId, progress: { phase: 'download', loaded: 0 } })
+      let lastUpdate = 0
+      let lastPhase: ExampleWorldLoadProgress['phase'] = 'download'
       try {
-        const { world, assets } = await loadExampleWorldFromPublicBase(BUILDER_BASE_URL, worldId)
+        const { world, assets } = await loadExampleWorldFromPublicBase(BUILDER_BASE_URL, worldId, (progress) => {
+          if (controller.signal.aborted) return
+          const now = performance.now()
+          if (progress.phase !== lastPhase || now - lastUpdate >= 100 || progress.loaded === progress.total) {
+            lastPhase = progress.phase
+            lastUpdate = now
+            setExampleLoad({ name: worldId, progress })
+          }
+        }, controller.signal)
+        if (controller.signal.aborted) return
         if (!onOpenExampleWorld(world, worldId, assets, { syncToRepository })) return
         setExampleWorldUrlParam(worldId, syncToRepository)
         uiLogger.select('BuilderHeader', 'Open example world from menu', { worldName: worldId })
       } catch (err) {
+        if (controller.signal.aborted) return
         console.error('Failed to load example world:', err)
         alert('Failed to load example world')
+      } finally {
+        if (exampleLoadController.current === controller) {
+          exampleLoadController.current = null
+          setExampleLoad(null)
+        }
       }
     },
     [onOpenExampleWorld],
@@ -461,6 +492,7 @@ export default function BuilderHeader({
         zIndex: theme.zIndex.header,
       }}
     >
+      {exampleLoad && <ProjectLoadingDialog {...exampleLoad} onCancel={cancelExampleLoad} />}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <div
