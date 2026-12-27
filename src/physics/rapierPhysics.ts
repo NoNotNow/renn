@@ -300,7 +300,10 @@ export class PhysicsWorld {
 
   isVehicleGrounded(entityId: string): boolean {
     const controller = this.vehicles.get(entityId)?.controller
-    if (!controller) return false
+    const body = this.bodyMap.get(entityId)
+    if (!controller || !body) return false
+    const rotation = body.rotation()
+    if (1 - 2 * (rotation.x * rotation.x + rotation.z * rotation.z) < 0.65) return false
     for (let i = 0; i < 4; i++) if (controller.wheelIsInContact(i)) return true
     return false
   }
@@ -441,8 +444,13 @@ export class PhysicsWorld {
             body.setAngvel({ x: 0, y: 0, z: 0 }, true)
             vehicle.overturnedTime = 0
             vehicle.instabilityTime = 0
+            continue
           }
         }
+        // Wheel rays follow the chassis. On a rolled chassis they can hit
+        // walls or the ground sideways and keep injecting suspension forces.
+        // Leave the chassis to the rigid-body solver until it is upright.
+        if (upY < 0.65) continue
         if (body.isSleeping()) continue
         const { throttle = 0, steering = 0, power = 0 } = vehicle.control ?? {}
         const tireGrip = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'grip')
