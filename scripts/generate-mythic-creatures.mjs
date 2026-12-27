@@ -506,8 +506,12 @@ async function saveVineGuard() {
       idleAmplitude:name==='Head'?.025:0, idleHz:.25
     }
     if(name==='Body') node.userData.rennMotion={
-      mode:'gaitBody',axis:[0,0,1],amplitude:.055,sway:.135,offset:.18,
-      phase:0,cyclesPerMeter:.48
+      mode:'gaitBody',run:true,axis:[0,0,1],amplitude:.035,sway:.09,offset:.12,
+      phase:0,cyclesPerMeter:.8
+    }
+    if(name.endsWith('_Hip')) node.userData.rennMotion={
+      mode:'runLeg',axis:[1,0,0],phase:name[0]==='L'?0:Math.PI,
+      cyclesPerMeter:.8,knee:name[0]+'_Knee',ankle:name[0]+'_Ankle'
     }
     if(name.endsWith('_Knee') || name.endsWith('_Ankle')) {
       const side=name[0]
@@ -517,9 +521,6 @@ async function saveVineGuard() {
         phase:(side==='L'?0:Math.PI)+(knee?-Math.PI/2:Math.PI/2),
         offset:knee?.23:-.08
       }
-      if(!knee) node.userData.rennFootSole=[
-        [0,-.12,-.06], [0,-.145,.345], [-.14,-.145,.30], [.14,-.145,.30]
-      ]
     }
     groups[name]=node
     root.add(node)

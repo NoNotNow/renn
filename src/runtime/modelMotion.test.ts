@@ -53,6 +53,39 @@ describe('model look direction', () => {
 })
 
 describe('tracked model motion', () => {
+  it('runs with alternating two-link leg poses and returns to rest', () => {
+    const root = new THREE.Group()
+    const hips: THREE.Group[] = []
+    const knees: THREE.Group[] = []
+    for (const [side, phase] of [['L', 0], ['R', Math.PI]] as const) {
+      const hip = new THREE.Group()
+      hip.name = side + '_Hip'
+      hip.position.y = 1.77
+      hip.userData.rennMotion = { mode: 'runLeg', axis: [1, 0, 0], cyclesPerMeter: 0.8, phase, knee: side + '_Knee', ankle: side + '_Ankle' }
+      const knee = new THREE.Group()
+      knee.name = side + '_Knee'
+      knee.position.set(0, -0.75, 0.08)
+      knee.userData.rennMotion = { axis: [1, 0, 0] }
+      const ankle = new THREE.Group()
+      ankle.name = side + '_Ankle'
+      ankle.position.set(0, -0.83, -0.065)
+      ankle.userData.rennMotion = { axis: [1, 0, 0] }
+      root.add(hip)
+      hip.add(knee)
+      knee.add(ankle)
+      hips.push(hip)
+      knees.push(knee)
+    }
+    const motion = new ModelMotion(root)
+    root.position.z = -0.3
+    motion.advance(root.position, 0.1)
+    expect(hips[0]!.quaternion.angleTo(hips[1]!.quaternion)).toBeGreaterThan(0.1)
+    expect(knees[0]!.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.1)
+    for (let i = 0; i < 120; i++) motion.advance(root.position, 1 / 60)
+    expect(hips[0]!.position.y).toBeCloseTo(1.77, 4)
+    expect(knees[0]!.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(0.001)
+  })
+
   it('keeps the lower articulated foot on its authored ground plane', () => {
     const root = new THREE.Group()
     const frame = new THREE.Group()

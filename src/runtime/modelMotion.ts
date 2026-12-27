@@ -11,8 +11,11 @@ interface MotionNode {
   offset: number
   idleAmplitude: number
   idleHz: number
-  mode: 'wave' | 'spin' | 'belt' | 'bob' | 'gaitBody'
+  mode: 'wave' | 'spin' | 'belt' | 'bob' | 'gaitBody' | 'runLeg'
   sway: number
+  run: boolean
+  knee?: string
+  ankle?: string
   sideOffset: number
   restPosition: THREE.Vector3
   track?: { x: number; y: number; z: number; halfLength: number; radius: number; phase: number }
@@ -40,8 +43,11 @@ function readMotion(node: THREE.Object3D): MotionNode | null {
     offset: finiteNumber(data.offset),
     idleAmplitude: finiteNumber(data.idleAmplitude),
     idleHz: finiteNumber(data.idleHz),
-    mode: data.mode === 'gaitBody' ? 'gaitBody' : data.mode === 'belt' && track ? 'belt' : data.mode === 'spin' ? 'spin' : data.mode === 'bob' ? 'bob' : 'wave',
+    mode: data.mode === 'runLeg' ? 'runLeg' : data.mode === 'gaitBody' ? 'gaitBody' : data.mode === 'belt' && track ? 'belt' : data.mode === 'spin' ? 'spin' : data.mode === 'bob' ? 'bob' : 'wave',
     sway: finiteNumber(data.sway),
+    run: data.run === true,
+    knee: typeof data.knee === 'string' ? data.knee : undefined,
+    ankle: typeof data.ankle === 'string' ? data.ankle : undefined,
     sideOffset: finiteNumber(data.sideOffset),
     restPosition: node.position.clone(),
     track,
@@ -103,6 +109,7 @@ export class ModelMotion {
   private elapsed = 0
   private movement = 0
   private readonly groundFeet: { foot: THREE.Object3D; hip: THREE.Object3D; points: THREE.Vector3[] }[] = []
+  private readonly runLegs: { hip: MotionNode; knee: MotionNode; ankle: MotionNode }[] = []
   private readonly groundFrame: THREE.Object3D | null
   private readonly groundPoint = new THREE.Vector3()
   private groundHeight = 0
@@ -126,6 +133,11 @@ export class ModelMotion {
       if (hip && Array.isArray(points) && points.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) {
         this.groundFeet.push({ foot: node, hip, points: points.map(p => new THREE.Vector3(...p as [number, number, number])) })
       }
+    }
+    for (const hip of this.nodes.filter(node => node.mode === 'runLeg')) {
+      const knee = this.nodes.find(node => node.node.name === hip.knee)
+      const ankle = this.nodes.find(node => node.node.name === hip.ankle)
+      if (knee && ankle) this.runLegs.push({ hip, knee, ankle })
     }
     this.groundFrame = this.groundFeet[0]?.hip.parent ?? null
     if (this.groundFrame) this.groundHeight = this.lowestFoot()
@@ -215,7 +227,9 @@ export class ModelMotion {
         motion.node.position.copy(motion.restPosition)
         motion.node.position.x += motion.sway * step * this.movement
         // Both legs lift the body twice per full left/right gait cycle.
-        motion.node.position.y -= motion.amplitude * step * step * this.movement
+        if (motion.run) {
+          motion.node.position.y += (-0.10 - motion.amplitude * Math.cos(phase * 2)) * this.movement
+        } else motion.node.position.y -= motion.amplitude * step * step * this.movement
         this.rotation.setFromAxisAngle(motion.axis, motion.offset * step * this.movement)
         motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
         continue
@@ -248,6 +262,7 @@ export class ModelMotion {
       this.rotation.setFromAxisAngle(motion.axis, angle)
       motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
     }
+    for (const leg of this.runLegs) this.poseRunLeg(leg)
     if (this.lookNode) {
       const { node, rest } = this.lookNode
       let yaw = 0
@@ -273,6 +288,47 @@ export class ModelMotion {
       for (const { hip } of this.groundFeet) hip.position.y += correction
       const body = this.nodes.find(({ node, mode }) => node.parent === this.groundFrame && mode === 'gaitBody')
       if (body) body.node.position.y += correction
+    }
+  }
+
+  /** Two-link sagittal IK with a planted stance and a lifted recovery arc. */
+  private poseRunLeg({ hip, knee, ankle }: { hip: MotionNode; knee: MotionNode; ankle: MotionNode }): void {
+    const phase = ((this.distance * hip.cyclesPerMeter + hip.phase / (2 * Math.PI)) % 1 + 1) % 1
+    const stance = 0.38
+    const stride = 1 / Math.max(0.01, hip.cyclesPerMeter)
+    let z: number
+    let lift = 0
+    let pitch = 0
+    if (phase < stance) {
+      z = stride * (stance / 2 - phase)
+    } else {
+      const t = (phase - stance) / (1 - stance)
+      const ease = t * t * (3 - 2 * t)
+      z = stride * stance * (ease - 0.5)
+      lift = 0.46 * Math.sin(Math.PI * t) ** 2
+      pitch = 0.30 * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t)
+    }
+    const blend = this.movement
+    const upper = knee.restPosition
+    const lower = ankle.restPosition
+    const a = Math.hypot(upper.y, upper.z)
+    const b = Math.hypot(lower.y, lower.z)
+    if (a < 0.001 || b < 0.001) return
+    hip.node.position.copy(hip.restPosition)
+    hip.node.position.y -= 0.10 * blend
+    const down = Math.max(0.01, a + b - 0.10 * blend - lift * blend)
+    const forward = z * blend
+    const d = THREE.MathUtils.clamp(Math.hypot(down, forward), Math.abs(a - b) + 0.001, a + b - 0.001)
+    const clampCos = (v: number) => THREE.MathUtils.clamp(v, -1, 1)
+    const aim = Math.atan2(forward, down)
+    const thigh = aim + Math.acos(clampCos((d * d + a * a - b * b) / (2 * d * a)))
+    const shin = aim - Math.acos(clampCos((d * d + b * b - a * a) / (2 * d * b)))
+    const hipAngle = Math.atan2(upper.z, -upper.y) - thigh
+    const kneeAngle = Math.atan2(lower.z, -lower.y) - shin - hipAngle
+    const ankleAngle = -hipAngle - kneeAngle + pitch * blend
+    for (const [node, angle] of [[hip, hipAngle], [knee, kneeAngle], [ankle, ankleAngle]] as const) {
+      this.rotation.setFromAxisAngle(node.axis, angle * blend)
+      node.node.quaternion.copy(node.rest).multiply(this.rotation)
     }
   }
 }
