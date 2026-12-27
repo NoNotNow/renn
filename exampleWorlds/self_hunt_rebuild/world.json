@@ -190638,6 +190638,11 @@
         "depth": 3.9
       },
       "model": "alien-vine-guard",
+      "modelPosition": [
+        0,
+        3.386839966174476,
+        0
+      ],
       "modelScale": [
         19.5,
         19.5,
@@ -190648,6 +190653,7 @@
         3.141592653589793,
         0
       ],
+      "showShapeWireframe": true,
       "transformers": [
         "foundry-walker-input",
         "nox-guard-path",
