@@ -248,6 +248,13 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   private readonly _tfEnvironment: EnvironmentState = {}
   private readonly _tfInput: TransformInput
   private readonly _grabPoint = new THREE.Vector3()
+  private readonly _grabRootPosition = new THREE.Vector3()
+  private readonly _grabRootRotation = new THREE.Quaternion()
+  private readonly _grabRequests: {
+    item: RenderItem
+    grab: TransformInput['modelGrab']
+    release: TransformInput['modelThrow']
+  }[] = []
   private readonly _visualPoseStates = new VisualPoseStateRegistry()
   /** Valid until the next `getEntityWorldPoseForTransformers` call (follow copies values immediately). */
   private readonly _leadPosePosition: Vec3 = [0, 0, 0]
@@ -510,6 +517,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
 
     if (!configs?.length) {
+      this.physicsWorld?.updateGrab(id)
       item.transformerChain = null
       this._tfEntityIdsDirty = true
       return
@@ -565,16 +573,13 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     return this.items.get(id)
   }
 
-  private applyModelGrab(item: RenderItem, input: TransformInput): void {
+  private applyModelGrab(item: RenderItem, request: TransformInput['modelGrab'], release: TransformInput['modelThrow']): void {
     const physics = this.physicsWorld
     if (!physics) return
-    if (input.modelThrow && physics.getGrabbedEntityId(item.entity.id) === input.modelThrow.targetId) {
-      const { targetId, velocity } = input.modelThrow
-      physics.updateGrab(item.entity.id)
-      physics.setLinearVelocity(targetId, ...velocity)
+    if (release && physics.getGrabbedEntityId(item.entity.id) === release.targetId) {
+      physics.throwGrab(item.entity.id, release.targetId, release.velocity)
       return
     }
-    const request = input.modelGrab
     if (!request) {
       if (physics.getGrabbedEntityId(item.entity.id)) physics.updateGrab(item.entity.id)
       return
@@ -585,18 +590,22 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       return
     }
     socket.getWorldPosition(this._grabPoint)
+    item.mesh.getWorldPosition(this._grabRootPosition)
+    item.mesh.getWorldQuaternion(this._grabRootRotation)
+    stripVisualBase(this._grabRootRotation, item.mesh, this._grabRootRotation)
+    // Physics anchors are in unscaled body coordinates (meters). Subtracting
+    // the displayed root also cancels render interpolation while retaining all
+    // authored model scale, offsets and rotations in the socket hierarchy.
+    this._grabPoint.sub(this._grabRootPosition).applyQuaternion(this._grabRootRotation.invert())
     if (request.minForwardDistance !== undefined) {
-      const owner = physics.getCachedTransform(item.entity.id)
-      if (owner) {
-        const q = owner.rotation
-        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w))
-        const offset = this._grabPoint.clone().sub(new THREE.Vector3(owner.position.x, owner.position.y, owner.position.z))
-        const gap = request.minForwardDistance - offset.dot(forward)
-        if (gap > 0) this._grabPoint.addScaledVector(forward, gap)
-      }
+      this._grabPoint.z = Math.min(this._grabPoint.z, -request.minForwardDistance)
     }
-    item.mesh.worldToLocal(this._grabPoint)
-    physics.updateGrab(item.entity.id, { targetId: request.targetId, localPoint: this._grabPoint, reach: request.reach })
+    physics.updateGrab(item.entity.id, {
+      targetId: request.targetId,
+      localPoint: this._grabPoint,
+      reach: request.reach,
+      preserveContact: request.preserveContact,
+    })
   }
 
   /**
@@ -1354,6 +1363,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     if (!this.physicsWorld) return
     clearCoordinateEntries()
     this.physicsWorld.resetAllForces()
+    this._grabRequests.length = 0
 
     if (this._tfEntityIdsDirty) {
       this._tfEntityIds.length = 0
@@ -1521,7 +1531,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         item.modelMotion?.setLookAt(input.modelLookAt)
         item.modelMotion?.setReach(input.modelReach)
         item.modelMotion?.setFrozen(Boolean(input.modelFrozen))
-        this.applyModelGrab(item, input)
+        if (input.modelGrab || input.modelThrow || input.grabbedEntityId) {
+          this._grabRequests.push({ item, grab: input.modelGrab, release: input.modelThrow })
+        }
       } finally {
         const chainDt = profilerNow() - chainT0
         noteChainMs(item.entity.id, chainDt)
@@ -1535,37 +1547,41 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         publishTransformerLiveTrace(item.entity.id, traceSteps)
       }
 
-      if (output.vehicleControl) this.physicsWorld.setVehicleControl(item.entity.id, output.vehicleControl)
-      else if (item.entity.vehicleSuspension) this.physicsWorld.clearVehicleControl(item.entity.id)
-      if (sleepTick && isInertOutput(output)) continue
+      // The socket joint owns the held body's motion until release. Continue
+      // evaluating its chain so visual output and transformer state can update.
+      if (!this.physicsWorld.isGrabbed(item.entity.id)) {
+        if (output.vehicleControl) this.physicsWorld.setVehicleControl(item.entity.id, output.vehicleControl)
+        else if (item.entity.vehicleSuspension) this.physicsWorld.clearVehicleControl(item.entity.id)
+        if (sleepTick && isInertOutput(output)) continue
 
-      // Apply forces to physics body (hasPhysicsBody() is guaranteed by loop guard)
-      if (output.force) {
-        this.physicsWorld.applyForceFromTransformer(item.entity.id, output.force)
-      }
-      if (output.impulse) {
-        this.physicsWorld.applyImpulseFromTransformer(item.entity.id, output.impulse)
-      }
-      if (output.torque) {
-        this.physicsWorld.applyTorqueFromTransformer(item.entity.id, output.torque)
-      }
-      if (output.addRotation != null) {
-        this._addRotationBuf[0] = this._tfRotation[0] + output.addRotation[0]
-        this._addRotationBuf[1] = this._tfRotation[1] + output.addRotation[1]
-        this._addRotationBuf[2] = this._tfRotation[2] + output.addRotation[2]
-        this.physicsWorld.setRotation(item.entity.id, this._addRotationBuf)
-        this.physicsWorld.setAngularVelocity(item.entity.id, 0, 0, 0)
-      }
-      if (output.setPose) {
-        const p = output.setPose.position
-        const r = output.setPose.rotation
-        if (cached.isKinematic) {
-          this.physicsWorld.setNextKinematicPose(item.entity.id, p[0], p[1], p[2], r)
-        } else {
-          this.physicsWorld.setPosition(item.entity.id, p[0], p[1], p[2])
-          this.physicsWorld.setRotation(item.entity.id, r)
-          this.physicsWorld.setLinearVelocity(item.entity.id, 0, 0, 0)
+        // Apply forces to physics body (hasPhysicsBody() is guaranteed by loop guard)
+        if (output.force) {
+          this.physicsWorld.applyForceFromTransformer(item.entity.id, output.force)
+        }
+        if (output.impulse) {
+          this.physicsWorld.applyImpulseFromTransformer(item.entity.id, output.impulse)
+        }
+        if (output.torque) {
+          this.physicsWorld.applyTorqueFromTransformer(item.entity.id, output.torque)
+        }
+        if (output.addRotation != null) {
+          this._addRotationBuf[0] = this._tfRotation[0] + output.addRotation[0]
+          this._addRotationBuf[1] = this._tfRotation[1] + output.addRotation[1]
+          this._addRotationBuf[2] = this._tfRotation[2] + output.addRotation[2]
+          this.physicsWorld.setRotation(item.entity.id, this._addRotationBuf)
           this.physicsWorld.setAngularVelocity(item.entity.id, 0, 0, 0)
+        }
+        if (output.setPose) {
+          const p = output.setPose.position
+          const r = output.setPose.rotation
+          if (cached.isKinematic) {
+            this.physicsWorld.setNextKinematicPose(item.entity.id, p[0], p[1], p[2], r)
+          } else {
+            this.physicsWorld.setPosition(item.entity.id, p[0], p[1], p[2])
+            this.physicsWorld.setRotation(item.entity.id, r)
+            this.physicsWorld.setLinearVelocity(item.entity.id, 0, 0, 0)
+            this.physicsWorld.setAngularVelocity(item.entity.id, 0, 0, 0)
+          }
         }
       }
       if (output.color) {
@@ -1574,6 +1590,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         this.resetColor(item.entity.id)
       }
     }
+    // Resolve interactions after all chains. The released body's authored launch
+    // velocity cannot otherwise be overwritten by a later drive transformer.
+    for (const { item, grab, release } of this._grabRequests) this.applyModelGrab(item, grab, release)
   }
 
   /**

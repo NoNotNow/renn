@@ -202,8 +202,11 @@ export interface TransformInput {
   /** Freeze the model's procedural joints for this update. */
   modelFrozen?: boolean
 
-  /** Request a physical grab at a named model socket. Cleared each update. */
-  modelGrab?: { targetId: string; socketName: string; reach: number; minForwardDistance?: number }
+  /** Request a physical grab at a named model socket. Cleared each update.
+   * reach is the maximum initial distance from the socket to the target body origin, in meters.
+   * preserveContact keeps the actual contact offset instead of centering the body on the socket.
+   */
+  modelGrab?: { targetId: string; socketName: string; reach: number; preserveContact?: boolean; minForwardDistance?: number }
   /** Release an owned grab and give the target a world-space velocity. */
   modelThrow?: { targetId: string; velocity: Vec3 }
   /** World-space point for articulated arms to reach toward. */

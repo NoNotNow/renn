@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import * as THREE from 'three'
 import type { LoadedEntity } from '@/loader/loadWorld'
 import type { RennWorld, Entity, ScriptDef, WorldSleepingSettings } from '@/types/world'
-import type { Rotation } from '@/types/world'
+import type { Rotation, Vec3 } from '@/types/world'
 import { DEFAULT_GRAVITY, DEFAULT_ROTATION } from '@/types/world'
 import { ensureMeshoptSimplifierReady } from '@/utils/meshSimplifier'
 import { eulerToRapierQuaternion } from '@/utils/rotationUtils'
@@ -311,13 +311,14 @@ export class PhysicsWorld {
     return this.grabs.get(ownerId)?.targetId
   }
 
-  private isGrabbed(entityId: string): boolean {
+  isGrabbed(entityId: string): boolean {
+    if (this.grabs.size === 0) return false
     for (const grab of this.grabs.values()) if (grab.targetId === entityId) return true
     return false
   }
 
   /** Attach a dynamic body to a moving socket in the owner's local coordinates. */
-  updateGrab(ownerId: string, request?: { targetId: string; localPoint: THREE.Vector3; reach: number }): void {
+  updateGrab(ownerId: string, request?: { targetId: string; localPoint: THREE.Vector3; reach: number; preserveContact?: boolean }): void {
     const existing = this.grabs.get(ownerId)
     if (existing && (!request || request.targetId !== existing.targetId)) {
       this.world.removeImpulseJoint(existing.joint, true)
@@ -327,10 +328,12 @@ export class PhysicsWorld {
     const owner = this.bodyMap.get(ownerId)
     const target = this.bodyMap.get(request.targetId)
     if (!owner || !target || owner === target || !target.isDynamic()) return
+    if (![request.localPoint.x, request.localPoint.y, request.localPoint.z, request.reach].every(Number.isFinite) || request.reach < 0) return
     const anchor = { x: request.localPoint.x, y: request.localPoint.y, z: request.localPoint.z }
     const active = this.grabs.get(ownerId)
     if (active) {
       active.joint.setAnchor1(anchor)
+      target.wakeUp()
       return
     }
     for (const grab of this.grabs.values()) if (grab.targetId === request.targetId) return
@@ -340,16 +343,36 @@ export class PhysicsWorld {
     const op = owner.translation()
     point.add(new THREE.Vector3(op.x, op.y, op.z))
     const tp = target.translation()
-    if (point.distanceTo(new THREE.Vector3(tp.x, tp.y, tp.z)) > request.reach) return
+    const targetPosition = new THREE.Vector3(tp.x, tp.y, tp.z)
+    if (point.distanceTo(targetPosition) > request.reach) return
     const tq = target.rotation()
-    const frame = ownerQ.invert().multiply(new THREE.Quaternion(tq.x, tq.y, tq.z, tq.w))
+    const targetQ = new THREE.Quaternion(tq.x, tq.y, tq.z, tq.w)
+    const frame = ownerQ.invert().multiply(targetQ)
+    const contact = request.preserveContact
+      ? point.sub(targetPosition).applyQuaternion(targetQ.invert())
+      : new THREE.Vector3()
     const joint = this.world.createImpulseJoint(
-      RAPIER.JointData.fixed(anchor, frame, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0, w: 1 }),
+      RAPIER.JointData.fixed(anchor, frame, contact, { x: 0, y: 0, z: 0, w: 1 }),
       owner, target, true
     )
     joint.setContactsEnabled(false)
     this.grabs.set(ownerId, { targetId: request.targetId, joint })
+    this.clearVehicleControl(request.targetId)
+    target.resetForces(true)
+    target.resetTorques(true)
     target.wakeUp()
+  }
+
+  /** Release only the body's current owner and launch it with an authored world-space velocity. */
+  throwGrab(ownerId: string, targetId: string, velocity: Vec3): void {
+    if (this.getGrabbedEntityId(ownerId) !== targetId || !velocity.every(Number.isFinite)) return
+    const target = this.bodyMap.get(targetId)
+    this.updateGrab(ownerId)
+    if (!target) return
+    this.clearVehicleControl(targetId)
+    target.resetForces(true)
+    target.resetTorques(true)
+    target.setLinvel({ x: velocity[0], y: velocity[1], z: velocity[2] }, true)
   }
 
   clearVehicleControl(entityId: string): void {

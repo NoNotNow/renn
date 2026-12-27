@@ -27,35 +27,158 @@ describe('Nox car carry', () => {
     } finally { physics.dispose(); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose() }
   })
 
-  it('locks facing, lifts in front, carries five metres, then throws', () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
-    const config = world.transformers['nox-guard-car-lift']
-    const transform = new Function('return (' + config.code + ')')() as (
-      input: Record<string, any>, dt: number, params: any, state: any, api: any
-    ) => { setPose?: { position: number[]; rotation: number[] } }
-    const input: Record<string, any> = {
-      grabbedEntityId: 'plaza-coupe', position: [0, 0, 0], rotation: [0, 0, 0],
-    }
+  it('approaches slowly, waits for contact and asks for a real socket grab', () => {
+    const config = readConfig('nox-guard-car-lift')
+    const transform = compile(config.code)
     const state = {}
-    const api = { getWorldPosition: () => [0, 0, -9] }
-    const first = transform(input, 0.1, config.params, state, api)
-    expect(first.setPose?.rotation).toEqual([0, 0, 0])
-    expect(input.modelReach.position[2]).toBe(-config.params.frontDistance)
-    expect(input.modelGrab.minForwardDistance).toBe(config.params.frontDistance)
-    input.rotation = [0, 1, 0]
-    let result = first
-    for (let i = 0; i < 40 && !input.modelThrow; i++) {
-      result = transform(input, 0.1, config.params, state, api)
-      expect(result.setPose?.rotation).toEqual([0, 0, 0])
+    const input = frameInput()
+    let car = [0, 0, -20]
+    const api = makeApi(() => car)
+    input.modelLookAt = { nodeName: 'Head', position: car }
+    transform(input, 0.1, config.params, state, api)
+    expect(input.modelGrab).toBeUndefined()
+    expect(input.target.pose.position[2]).toBeCloseTo(-20 + config.params.stopDistance)
+    expect(input.modelReach).toBeUndefined()
+    car = [0, 0, -10]
+    transform(input, 0.1, config.params, state, api)
+    expect(input.modelReach.position).toEqual(car)
+    expect(input.modelReach.bend).toBeLessThan(1)
+    expect(input.modelGrab).toBeUndefined()
+    car = [0, 0, -config.params.stopDistance]
+    input.velocity = [0, 0, -5]
+    transform(input, 0.5, config.params, state, api)
+    expect(input.modelGrab).toBeUndefined()
+    input.velocity = [0, 0, 0]
+    transform(input, config.params.contactSeconds / 2, config.params, state, api)
+    expect(input.modelGrab).toBeUndefined()
+    transform(input, config.params.contactSeconds / 2, config.params, state, api)
+    expect(input.modelReach.bend).toBeCloseTo(1)
+    expect(input.modelGrab).toEqual({
+      targetId: 'plaza-coupe', socketName: 'GrabSocket', reach: config.params.reach, preserveContact: true,
+    })
+    expect(input.modelGrab.reach).toBeLessThan(2)
+    delete input.modelGrab
+    delete input.modelLookAt
+    transform(input, 0.1, config.params, state, api)
+    expect(input.modelGrab).toBeUndefined()
+  })
+
+  it('locks facing, lifts smoothly, carries, winds up, throws and follows through', () => {
+    const config = readConfig('nox-guard-car-lift')
+    const transform = compile(config.code)
+    const input = frameInput()
+    input.grabbedEntityId = 'plaza-coupe'
+    const state: Record<string, any> = {}
+    const api = makeApi(() => [0, 0, -config.params.stopDistance])
+    const points: { phase: string; front: number; height: number; travel: number }[] = []
+    for (let i = 0; i < 400; i++) {
+      const phase = state.sequence?.phase || 'lift'
+      delete input.modelGrab
+      delete input.modelThrow
+      delete input.modelReach
+      const result = transform(input, 1 / 60, config.params, state, api)
+      expect(result.setPose?.rotation[0]).toBeCloseTo(0)
+      expect(result.setPose?.rotation[1]).toBeCloseTo(0)
+      expect(result.setPose?.rotation[2]).toBeCloseTo(0)
       if (result.setPose) input.position = result.setPose.position
+      if (input.modelReach) points.push({ phase, front: input.position[2] - input.modelReach.position[2],
+        height: input.modelReach.position[1], travel: -input.position[2] })
+      if (input.modelThrow) break
+      expect(input.modelGrab?.preserveContact).toBe(true)
+      // The physical body orientation may be nudged by the controller. Facing stays locked.
+      input.rotation = [0, 1, 0]
     }
-    expect(input.position[2]).toBeLessThan(-4.5)
+    const lift = points.filter(p => p.phase === 'lift')
+    expect(lift[0].height).toBeLessThan(0.1)
+    expect(lift.at(-1)!.height).toBeCloseTo(config.params.liftHeight)
+    expect(lift.every(p => p.travel === 0)).toBe(true)
+    const carry = points.filter(p => p.phase === 'carry')
+    expect(carry.length).toBeGreaterThan(30)
+    expect(carry.at(-1)!.travel).toBeCloseTo(config.params.carryDistance)
+    expect(points.filter(p => p.phase === 'windup').at(-1)!.front).toBeCloseTo(config.params.windupFront)
+    expect(points.at(-1)!.front).toBeCloseTo(config.params.releaseFront)
     expect(input.modelThrow.velocity[0]).toBeCloseTo(0)
     expect(input.modelThrow.velocity[1]).toBeCloseTo(config.params.throwUpSpeed)
     expect(input.modelThrow.velocity[2]).toBeCloseTo(-config.params.throwSpeed)
-    // Level-ground ballistic range under this world's gravity, allowing 40% for drag.
-    const gravity = Math.abs(world.world.gravity[1])
-    const range = config.params.throwSpeed * 2 * config.params.throwUpSpeed / gravity
-    expect(range * 0.6).toBeGreaterThanOrEqual(150)
+    expect(input.modelGrab).toBeUndefined()
+    delete input.grabbedEntityId
+    delete input.modelThrow
+    transform(input, 1 / 60, config.params, state, api)
+    expect(input.modelReach).toBeDefined()
+    expect(input.modelGrab).toBeUndefined()
+    expect(input.modelThrow).toBeUndefined()
+    for (let i = 0; i < 80; i++) {
+      delete input.modelReach
+      transform(input, 1 / 60, config.params, state, api)
+    }
+    expect(input.modelReach).toBeUndefined()
+    // Once recovered, the guard can return to patrol, but pursuit cannot restart yet.
+    state.cooldown = config.params.cooldownSeconds - config.params.recoverySeconds - 0.1
+    const patrol = { label: 'A' }
+    input.target = patrol
+    transform(input, 1 / 60, config.params, state, api)
+    expect(input.target).toBe(patrol)
+    input.target = { label: 'car' }
+    transform(input, 1 / 60, config.params, state, api)
+    expect(input.target).toBeUndefined()
+    expect(input.modelGrab).toBeUndefined()
+  })
+
+  it('accelerates, brakes and turns smoothly through controlled and autonomous locomotion', () => {
+    const config = readConfig('nox-guard-running')
+    const transform = compile(config.code)
+    const input = frameInput()
+    const state = {}
+    const api = makeApi(() => [0, 0, -20])
+    input.isControlled = true
+    input.actions = { forward: 1 }
+    const tick = () => {
+      const previous = input.position[2]
+      const output = transform(input, 0.1, config.params, state, api)
+      if (output.setPose) {
+        input.position = output.setPose.position
+        input.rotation = output.setPose.rotation
+      }
+      return (previous - input.position[2]) / 0.1
+    }
+    expect(tick()).toBeCloseTo(config.params.acceleration * 0.1)
+    for (let i = 0; i < 15; i++) tick()
+    expect(tick()).toBeCloseTo(config.params.speed)
+    input.actions = {}
+    expect(tick()).toBeCloseTo(config.params.speed - config.params.deceleration * 0.1)
+    for (let i = 0; i < 15; i++) tick()
+    expect(tick()).toBeCloseTo(0)
+    input.isControlled = false
+    const goal = input.position[2] - 14
+    input.target = { pose: { position: [0, 0, goal], rotation: [0, 0, 0] }, speed: 19 }
+    const speeds = Array.from({ length: 60 }, tick)
+    expect(input.position[2]).toBeCloseTo(goal)
+    expect(speeds[0]).toBeCloseTo(config.params.acceleration * 0.1)
+    expect(Math.max(...speeds)).toBeGreaterThan(speeds[0])
+    expect(speeds.at(-1)).toBeCloseTo(0)
+    input.target = { pose: { position: input.position, rotation: [0, Math.PI, 0] }, speed: 19 }
+    tick()
+    expect(Math.abs(input.rotation[1])).toBeLessThan(config.params.turnRate * 0.1)
   })
 })
+
+function readConfig(id: string) {
+  const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
+  return world.transformers[id]
+}
+
+function compile(code: string) {
+  return new Function('return (' + code + ')')() as (
+    input: Record<string, any>, dt: number, params: any, state: any, api: any,
+  ) => { setPose?: { position: number[]; rotation: number[] } }
+}
+
+function makeApi(getWorldPosition: () => number[]) {
+  return { getWorldPosition, vec: { getForwardVector: (rotation: number[]) =>
+    new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(...rotation as [number, number, number])).toArray(),
+  } }
+}
+
+function frameInput(): Record<string, any> {
+  return { position: [0, 0, 0], rotation: [0, 0, 0], velocity: [0, 0, 0], actions: {} }
+}

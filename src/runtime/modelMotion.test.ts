@@ -120,6 +120,111 @@ describe('tracked model motion', () => {
     expect(knees[0]!.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(0.001)
   })
 
+  it('ignores a sole marker without any valid contact points', () => {
+    const root = new THREE.Group()
+    const hip = new THREE.Group()
+    hip.userData.rennMotion = { axis: [1, 0, 0] }
+    const knee = new THREE.Group()
+    const ankle = new THREE.Group()
+    ankle.userData.rennMotion = { axis: [1, 0, 0] }
+    ankle.userData.rennFootSole = []
+    root.add(hip)
+    hip.add(knee)
+    knee.add(ankle)
+    const motion = new ModelMotion(root)
+    motion.advance(root.position, 1 / 60)
+    expect(hip.position.toArray().every(Number.isFinite)).toBe(true)
+  })
+
+  it('plants the stance foot in world space while the runner advances', () => {
+    const root = new THREE.Group()
+    const frame = new THREE.Group()
+    frame.rotation.y = Math.PI
+    root.add(frame)
+    const feet = [0, Math.PI].map((phase, index) => {
+      const hip = new THREE.Group()
+      const knee = new THREE.Group()
+      const ankle = new THREE.Group()
+      hip.position.set(index === 0 ? 0.2 : -0.2, 1.77, 0)
+      hip.userData.rennMotion = { mode: 'runLeg', axis: [1, 0, 0], phase, cyclesPerMeter: 0.48, knee: `knee${index}`, ankle: `ankle${index}` }
+      knee.name = `knee${index}`
+      knee.position.set(0, -0.75, 0.08)
+      knee.userData.rennMotion = { axis: [1, 0, 0] }
+      ankle.name = `ankle${index}`
+      ankle.position.set(0, -0.83, -0.065)
+      ankle.userData.rennMotion = { axis: [1, 0, 0] }
+      ankle.userData.rennFootSole = [[0, -0.19, 0]]
+      frame.add(hip)
+      hip.add(knee)
+      knee.add(ankle)
+      return ankle
+    })
+    const motion = new ModelMotion(root)
+    const stance = []
+    // Let the gait reach steady speed, then sample the middle of a stance.
+    for (let frame = 1; frame <= 150; frame++) {
+      root.position.z = -frame * 0.02
+      motion.advance(root.position, 1 / 60)
+      if (frame >= 111 && frame <= 150) stance.push(feet[0]!.getWorldPosition(new THREE.Vector3()))
+    }
+    expect(Math.max(...stance.map(point => point.z)) - Math.min(...stance.map(point => point.z))).toBeLessThan(0.035)
+    expect(Math.max(...stance.map(point => point.y)) - Math.min(...stance.map(point => point.y))).toBeLessThan(0.03)
+  })
+
+  it('keeps the socket centered between the hands after grounding a crouch', () => {
+    const root = new THREE.Group()
+    const body = new THREE.Group()
+    body.position.y = 1
+    body.userData.rennMotion = { mode: 'gaitBody', run: true, axis: [0, 0, 1], cyclesPerMeter: 0.48 }
+    root.add(body)
+    const socket = new THREE.Group()
+    socket.name = 'GrabSocket'
+    root.add(socket)
+    const hands: THREE.Group[] = []
+    const feet: THREE.Group[] = []
+    for (const [side, x] of [['L', 0.3], ['R', -0.3]] as const) {
+      const shoulder = new THREE.Group()
+      shoulder.name = `${side}_Shoulder`
+      shoulder.position.set(x, 0.5, 0)
+      shoulder.userData.rennMotion = { axis: [1, 0, 0] }
+      const elbow = new THREE.Group()
+      elbow.name = `${side}_Elbow`
+      elbow.position.y = -0.5
+      elbow.userData.rennMotion = { axis: [1, 0, 0] }
+      const hand = new THREE.Group()
+      hand.name = `${side}_Hand`
+      hand.position.y = -0.5
+      body.add(shoulder)
+      shoulder.add(elbow)
+      elbow.add(hand)
+      hands.push(hand)
+      const hip = new THREE.Group()
+      hip.position.set(x, 1, 0)
+      hip.userData.rennMotion = { mode: 'runLeg', axis: [1, 0, 0], cyclesPerMeter: 0.48, knee: `${side}_Knee`, ankle: `${side}_Ankle` }
+      const knee = new THREE.Group()
+      knee.name = `${side}_Knee`
+      knee.position.set(0, -0.5, 0.04)
+      knee.userData.rennMotion = { axis: [1, 0, 0] }
+      const ankle = new THREE.Group()
+      ankle.name = `${side}_Ankle`
+      ankle.position.set(0, -0.5, -0.04)
+      ankle.userData.rennMotion = { axis: [1, 0, 0] }
+      ankle.userData.rennFootSole = [[0, 0, 0]]
+      root.add(hip)
+      hip.add(knee)
+      knee.add(ankle)
+      feet.push(ankle)
+    }
+    const motion = new ModelMotion(root)
+    motion.setReach({ position: [0, 0.3, 0.9], bend: 1 })
+    for (let i = 0; i < 60; i++) motion.advance(root.position, 1 / 60)
+    expect(body.position.y).toBeLessThan(0.8)
+    expect(feet[0]!.parent!.quaternion.angleTo(new THREE.Quaternion())).toBeGreaterThan(0.5)
+    expect(feet[0]!.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(0, 4)
+    const midpoint = hands[0]!.getWorldPosition(new THREE.Vector3()).lerp(hands[1]!.getWorldPosition(new THREE.Vector3()), 0.5)
+    expect(midpoint.distanceTo(socket.getWorldPosition(new THREE.Vector3()))).toBeLessThan(1e-6)
+  })
+
   it('keeps the lower articulated foot on its authored ground plane', () => {
     const root = new THREE.Group()
     const frame = new THREE.Group()

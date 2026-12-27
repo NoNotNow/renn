@@ -119,6 +119,9 @@ export class ModelMotion {
   private reachActive = false
   private reachBlend = 0
   private reachBend = 1
+  private crouch = 0
+  private readonly releaseTarget = new THREE.Vector3()
+  private readonly bodyPitchAxis = new THREE.Vector3(1, 0, 0)
 
   constructor(root: THREE.Object3D) {
     this.root = root
@@ -136,7 +139,7 @@ export class ModelMotion {
     for (const { node } of this.nodes) {
       const points = node.userData.rennFootSole
       const hip = node.parent?.parent
-      if (hip && Array.isArray(points) && points.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) {
+      if (hip && Array.isArray(points) && points.length > 0 && points.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) {
         this.groundFeet.push({ foot: node, hip, points: points.map(p => new THREE.Vector3(...p as [number, number, number])) })
       }
     }
@@ -208,6 +211,8 @@ export class ModelMotion {
       this.lookYaw = 0
       this.lookPitch = 0
       this.movement = 0
+      this.reachBlend = 0
+      this.crouch = 0
     }
     this.frozen = frozen
   }
@@ -236,6 +241,10 @@ export class ModelMotion {
     }
     this.elapsed += dt
     this.movement = THREE.MathUtils.lerp(this.movement, THREE.MathUtils.clamp(speed / (0.6 * Math.abs(authoredUnitScale)), 0, 1), 1 - Math.exp(-12 * dt))
+    if (this.reachArms.length === 2) {
+      this.reachBlend = THREE.MathUtils.lerp(this.reachBlend, this.reachActive ? 1 : 0, 1 - Math.exp(-10 * dt))
+      this.crouch = THREE.MathUtils.lerp(this.crouch, this.reachActive ? this.reachBend : 0, 1 - Math.exp(-8 * dt))
+    }
     // Remove the previous frame's grounding correction before evaluating joints.
     for (const { hip } of this.groundFeet) {
       const motion = this.nodes.find(entry => entry.node === hip)
@@ -243,16 +252,20 @@ export class ModelMotion {
     }
     for (const motion of this.nodes) {
       if (motion.mode === 'gaitBody') {
-        const phase = this.distance * motion.cyclesPerMeter * Math.PI * 2 + motion.phase
+        const phase = (motion.run ? this.signedDistance : this.distance) * motion.cyclesPerMeter * Math.PI * 2 + motion.phase
         const step = Math.sin(phase)
         motion.node.position.copy(motion.restPosition)
         motion.node.position.x += motion.sway * step * this.movement
         // Both legs lift the body twice per full left/right gait cycle.
         if (motion.run) {
-          motion.node.position.y += (-0.10 - motion.amplitude * Math.cos(phase * 2)) * this.movement
+          motion.node.position.y += (-0.08 - motion.amplitude * Math.cos(phase * 2)) * this.movement - 0.24 * this.crouch
         } else motion.node.position.y -= motion.amplitude * step * step * this.movement
         this.rotation.setFromAxisAngle(motion.axis, motion.offset * step * this.movement)
         motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
+        if (motion.run) {
+          this.rotation.setFromAxisAngle(this.bodyPitchAxis, 0.14 * this.movement + 0.80 * this.crouch)
+          motion.node.quaternion.multiply(this.rotation)
+        }
         continue
       }
       if (motion.mode === 'bob') {
@@ -284,7 +297,17 @@ export class ModelMotion {
       motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
     }
     for (const leg of this.runLegs) this.poseRunLeg(leg)
-    this.poseReach(dt)
+    if (this.groundFrame && this.groundFeet.length) {
+      const correction = this.groundHeight - this.lowestFoot()
+      // A runner can have a brief aerial phase. Ground only during a stance,
+      // and prevent sinking beneath the authored sole plane on every frame.
+      const airborne = this.runLegs.length === 2 && this.movement > 0.7 && this.runLegs.every(({ hip }) => this.runPhase(hip) >= 0.46)
+      const offset = airborne ? Math.max(0, correction) : correction
+      for (const { hip } of this.groundFeet) hip.position.y += offset
+      const body = this.nodes.find(({ node, mode }) => node.parent === this.groundFrame && mode === 'gaitBody')
+      if (body) body.node.position.y += offset
+    }
+    this.poseReach()
     if (this.lookNode) {
       const { node, rest } = this.lookNode
       let yaw = 0
@@ -305,22 +328,19 @@ export class ModelMotion {
       else node.quaternion.multiply(this.rotation)
       if (!this.looking && Math.abs(this.lookYaw) + Math.abs(this.lookPitch) < 0.001) this.lookNode = undefined
     }
-    if (this.groundFrame && this.groundFeet.length) {
-      const correction = this.groundHeight - this.lowestFoot()
-      for (const { hip } of this.groundFeet) hip.position.y += correction
-      const body = this.nodes.find(({ node, mode }) => node.parent === this.groundFrame && mode === 'gaitBody')
-      if (body) body.node.position.y += correction
-    }
   }
 
-  private poseReach(dt: number): void {
+  private poseReach(): void {
     if (!this.grabSocket || this.reachArms.length !== 2) return
-    this.reachBlend = THREE.MathUtils.lerp(this.reachBlend, this.reachActive ? 1 : 0, 1 - Math.exp(-7 * dt))
-    const body = this.nodes.find(entry => entry.mode === 'gaitBody')
-    if (body && this.reachBlend > 0.001) {
-      this.rotation.setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.95 * this.reachBlend * this.reachBend)
+    // Keep the last commanded pose relative to the actor while releasing it,
+    // so the arms return to their running swing without being dragged backwards.
+    if (this.reachActive) this.root.worldToLocal(this.releaseTarget.copy(this.reachTarget))
+    else this.root.localToWorld(this.reachTarget.copy(this.releaseTarget))
+    const body = this.nodes.find(entry => entry.mode === 'gaitBody' && !entry.run)
+    if (body && this.crouch > 0.001) {
+      this.rotation.setFromAxisAngle(this.bodyPitchAxis, 0.95 * this.crouch)
       body.node.quaternion.multiply(this.rotation)
-      body.node.position.y -= 0.20 * this.reachBlend * this.reachBend
+      body.node.position.y -= 0.24 * this.crouch
     }
     if (this.reachBlend > 0.001) for (const { shoulder, elbow, hand, side } of this.reachArms) {
       const parent = shoulder.node.parent
@@ -334,14 +354,17 @@ export class ModelMotion {
       if (a < 0.001 || b < 0.001 || target.lengthSq() < 0.000001) continue
       const distance = THREE.MathUtils.clamp(target.length(), Math.abs(a - b) + 0.001, a + b - 0.001)
       const direction = target.normalize()
-      const pole = new THREE.Vector3(side, 0, -0.5)
-      pole.addScaledVector(direction, -pole.dot(direction)).normalize()
+      // Elbows stay outside the torso and drop beneath the hands under load.
+      const pole = new THREE.Vector3(side, -0.75, -0.25)
+      pole.addScaledVector(direction, -pole.dot(direction))
+      if (pole.lengthSq() < 0.000001) pole.set(0, -direction.z, direction.y)
+      pole.normalize()
       const along = (a * a + distance * distance - b * b) / (2 * distance)
       const upperDir = direction.clone().multiplyScalar(along)
         .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along))).normalize()
       const lowerDir = direction.clone().multiplyScalar(distance).addScaledVector(upperDir, -a).normalize()
-      const shoulderPose = new THREE.Quaternion().setFromUnitVectors(upper.normalize(), upperDir)
-      const elbowPose = new THREE.Quaternion().setFromUnitVectors(lower.normalize(), lowerDir.applyQuaternion(shoulderPose.clone().invert()))
+      const shoulderPose = new THREE.Quaternion().setFromUnitVectors(upper.normalize().applyQuaternion(shoulder.rest), upperDir).multiply(shoulder.rest)
+      const elbowPose = new THREE.Quaternion().setFromUnitVectors(lower.normalize().applyQuaternion(elbow.rest), lowerDir.applyQuaternion(shoulderPose.clone().invert())).multiply(elbow.rest)
       shoulder.node.quaternion.slerp(shoulderPose, this.reachBlend)
       elbow.node.quaternion.slerp(elbowPose, this.reachBlend)
     }
@@ -352,22 +375,31 @@ export class ModelMotion {
     this.grabSocket.position.copy(midpoint)
   }
 
-  /** Two-link sagittal IK with a planted stance and a lifted recovery arc. */
+  private runPhase(hip: MotionNode): number {
+    const cycles = this.signedDistance * hip.cyclesPerMeter + hip.phase / (2 * Math.PI)
+    return ((cycles % 1) + 1) % 1
+  }
+
+  /** Two-link sagittal IK. Stance matches ground travel and recovery clears the surface. */
   private poseRunLeg({ hip, knee, ankle }: { hip: MotionNode; knee: MotionNode; ankle: MotionNode }): void {
-    const phase = ((this.distance * hip.cyclesPerMeter + hip.phase / (2 * Math.PI)) % 1 + 1) % 1
-    const stance = 0.38
+    const phase = this.runPhase(hip)
+    const stance = 0.46
     const stride = 1 / Math.max(0.01, hip.cyclesPerMeter)
+    const halfStep = stride * stance / 2
     let z: number
     let lift = 0
     let pitch = 0
     if (phase < stance) {
-      z = stride * (stance / 2 - phase)
+      // Moving backwards relative to the pelvis at exactly the actor's speed.
+      z = halfStep - stride * phase
     } else {
       const t = (phase - stance) / (1 - stance)
       const ease = t * t * (3 - 2 * t)
-      z = stride * stance * (ease - 0.5)
-      lift = 0.46 * Math.sin(Math.PI * t) ** 2
-      pitch = 0.30 * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t)
+      // Match the stance velocity at toe-off and touchdown, rather than
+      // stopping the foot abruptly at the ends of the recovery arc.
+      z = halfStep * (2 * ease - 1) - stride * (1 - stance) * t * (1 - t) * (1 - 2 * t)
+      lift = 0.34 * Math.sin(Math.PI * t) ** 2
+      pitch = 0.28 * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t)
     }
     const blend = this.movement
     const upper = knee.restPosition
@@ -375,11 +407,13 @@ export class ModelMotion {
     const a = Math.hypot(upper.y, upper.z)
     const b = Math.hypot(lower.y, lower.z)
     if (a < 0.001 || b < 0.001) return
+    // Keep the same authored ground plane in a squat or at zero travel.
+    const pelvisDrop = 0.08 * blend + 0.24 * this.crouch
     hip.node.position.copy(hip.restPosition)
-    hip.node.position.y -= 0.10 * blend
-    const down = Math.max(0.01, a + b - 0.10 * blend - lift * blend)
-    const forward = z * blend
-    const d = THREE.MathUtils.clamp(Math.hypot(down, forward), Math.abs(a - b) + 0.001, a + b - 0.001)
+    hip.node.position.y -= pelvisDrop
+    const down = Math.max(0.01, -upper.y - lower.y - pelvisDrop - lift * blend)
+    const forward = upper.z + lower.z + z * blend
+    const d = THREE.MathUtils.clamp(Math.hypot(down, forward), Math.abs(a - b) + 0.00001, a + b - 0.00001)
     const clampCos = (v: number) => THREE.MathUtils.clamp(v, -1, 1)
     const aim = Math.atan2(forward, down)
     const thigh = aim + Math.acos(clampCos((d * d + a * a - b * b) / (2 * d * a)))
@@ -387,8 +421,9 @@ export class ModelMotion {
     const hipAngle = Math.atan2(upper.z, -upper.y) - thigh
     const kneeAngle = Math.atan2(lower.z, -lower.y) - shin - hipAngle
     const ankleAngle = -hipAngle - kneeAngle + pitch * blend
+    const strength = Math.min(1, Math.max(blend * 5, this.crouch * 5))
     for (const [node, angle] of [[hip, hipAngle], [knee, kneeAngle], [ankle, ankleAngle]] as const) {
-      this.rotation.setFromAxisAngle(node.axis, angle * blend)
+      this.rotation.setFromAxisAngle(node.axis, angle * strength)
       node.node.quaternion.copy(node.rest).multiply(this.rotation)
     }
   }

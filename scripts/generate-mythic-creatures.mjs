@@ -513,19 +513,19 @@ async function saveVineGuard() {
       idleAmplitude:name==='Head'?.025:0, idleHz:.25
     }
     if(name==='Body') node.userData.rennMotion={
-      mode:'gaitBody',run:true,axis:[0,0,1],amplitude:.035,sway:.09,offset:.12,
-      phase:0,cyclesPerMeter:.8
+      mode:'gaitBody',run:true,axis:[0,0,1],amplitude:.035,sway:.035,offset:.085,
+      phase:0,cyclesPerMeter:.48
     }
     if(name.endsWith('_Hip')) node.userData.rennMotion={
       mode:'runLeg',axis:[1,0,0],phase:name[0]==='L'?0:Math.PI,
-      cyclesPerMeter:.8,knee:name[0]+'_Knee',ankle:name[0]+'_Ankle'
+      cyclesPerMeter:.48,knee:name[0]+'_Knee',ankle:name[0]+'_Ankle'
     }
     if(name.endsWith('_Shoulder') || name.endsWith('_Elbow')) {
       const shoulder=name.endsWith('_Shoulder')
       node.userData.rennMotion={
-        axis:[1,0,0], amplitude:shoulder?.65:.12, cyclesPerMeter:.8,
+        axis:[1,0,0], amplitude:shoulder?.45:.30, cyclesPerMeter:.48,
         phase:(name[0]==='L'?0:Math.PI)+Math.PI/2,
-        offset:shoulder?0:.50
+        offset:shoulder?-.06:-.65
       }
     }
     if(name.endsWith('_Knee') || name.endsWith('_Ankle')) {
@@ -587,6 +587,29 @@ async function saveVineGuard() {
       const geometry=mergeVertices(mergeGeometries(geometries,false),1e-5)
       groups[name].add(new T.Mesh(geometry,mats[key]))
     }
+  }
+  // Sample the lowest actual sole vertices over a small grid so the contact
+  // plane follows the plant's irregular toes instead of its ankle pivot.
+  for(const side of ['L','R']) {
+    const ankle=groups[side+'_Ankle']
+    ankle.updateWorldMatrix(true,true)
+    const bounds=new T.Box3().setFromObject(ankle)
+    const lowest=bounds.min.y
+    const samples=new Map()
+    for(const mesh of ankle.children) {
+      const positions=mesh.geometry?.getAttribute('position')
+      if(!positions) continue
+      for(let i=0;i<positions.count;i++) {
+        const point=V(positions.getX(i),positions.getY(i),positions.getZ(i))
+        const world=ankle.localToWorld(point.clone())
+        if(world.y>lowest+.12) continue
+        const key=Math.floor(point.x/.08)+':'+Math.floor(point.z/.08)
+        const previous=samples.get(key)
+        if(!previous||point.y<previous.y) samples.set(key,point)
+      }
+    }
+    if(!samples.size) throw Error('Missing sole samples for '+side)
+    ankle.userData.rennFootSole=[...samples.values()].map(point=>point.toArray())
   }
   const glb=await new GLTFExporter().parseAsync(root,{binary:true})
   await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/alien-vine-guard.glb',Buffer.from(glb))
