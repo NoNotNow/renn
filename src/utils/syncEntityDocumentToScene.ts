@@ -4,7 +4,7 @@ import type { TransformerConfig } from '@/types/transformer'
 import type { Vec3, Rotation } from '@/types/world'
 
 type EntityPhysicsPatch = Partial<
-  Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings' | 'characterController'>
+  Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings' | 'characterController' | 'kinematicVehicleController' | 'collisionGroups' | 'colliderSensor'>
 >
 
 export interface EntitySceneSyncOps {
@@ -24,6 +24,8 @@ function physicsFieldsChanged(prev: Entity, next: Entity): boolean {
   return (
     prev.bodyType !== next.bodyType ||
     prev.colliderEnabled !== next.colliderEnabled ||
+    prev.colliderSensor !== next.colliderSensor ||
+    JSON.stringify(prev.collisionGroups) !== JSON.stringify(next.collisionGroups) ||
     prev.mass !== next.mass ||
     prev.restitution !== next.restitution ||
     prev.friction !== next.friction ||
@@ -31,6 +33,7 @@ function physicsFieldsChanged(prev: Entity, next: Entity): boolean {
     prev.angularDamping !== next.angularDamping ||
     prev.vehicleSuspension !== next.vehicleSuspension ||
     JSON.stringify(prev.characterController) !== JSON.stringify(next.characterController) ||
+    JSON.stringify(prev.kinematicVehicleController) !== JSON.stringify(next.kinematicVehicleController) ||
     JSON.stringify(prev.vehicleSuspensionSettings) !== JSON.stringify(next.vehicleSuspensionSettings)
   )
 }
@@ -94,6 +97,9 @@ export function syncEntityDocumentToScene(
       vehicleSuspension: next.vehicleSuspension ?? false,
       vehicleSuspensionSettings: next.vehicleSuspensionSettings ?? {},
       characterController: next.characterController,
+      kinematicVehicleController: next.kinematicVehicleController,
+      collisionGroups: next.collisionGroups,
+      colliderSensor: next.colliderSensor ?? false,
     })
   }
   if (shapeChanged(prev, next)) {

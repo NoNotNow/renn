@@ -19,6 +19,20 @@ const tick = (world: PhysicsWorld) => world.step(1 / 60)
 const position = (world: PhysicsWorld, id: string) => world.getBody(id)!.translation()
 
 describe('character movement in PhysicsWorld', () => {
+  it('resolves obstacles on the first step after loading', () => {
+    const world = new PhysicsWorld([0, 0, 0])
+    try {
+      add(world, box('wall', [2, 1, 0], [0.2, 4, 10]))
+      add(world, character('controlled', [0, 1, 0]))
+      world.setNextKinematicPose('controlled', 4, 1, 0, [0, 0, 0])
+      tick(world)
+      expect(position(world, 'controlled').x).toBeLessThan(1.51)
+      tick(world)
+      expect(position(world, 'controlled').x).toBeGreaterThan(1.4)
+      expect(position(world, 'controlled').x).toBeLessThan(1.51)
+    } finally { world.dispose() }
+  })
+
   it('blocks opt-in movement while preserving direct kinematic movement', () => {
     const world = new PhysicsWorld([0, 0, 0])
     try {

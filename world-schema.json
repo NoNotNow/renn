@@ -612,7 +612,32 @@
           "additionalProperties": false
         },
         "shape": { "$ref": "#/$defs/Shape" },
+        "kinematicVehicleController": {
+          "type": "object",
+          "description": "Collision-aware upright vehicle movement for kinematic bodies.",
+          "properties": {
+            "offset": { "type": "number", "exclusiveMinimum": 0 },
+            "maxStepHeight": { "type": "number", "minimum": 0 },
+            "minStepWidth": { "type": "number", "exclusiveMinimum": 0 },
+            "maxSlopeAngle": { "type": "number", "minimum": 0, "maximum": 1.5707963267948966 },
+            "snapToGroundDistance": { "type": "number", "minimum": 0 },
+            "slide": { "type": "boolean" },
+            "collideWithDynamicBodies": { "type": "boolean" },
+            "gravityScale": { "type": "number" },
+            "maxTurnRate": { "type": "number", "minimum": 0 }
+          },
+          "additionalProperties": false
+        },
         "colliderEnabled": { "type": "boolean", "description": "Set false to omit the physics collider while retaining the body and visual. Defaults to true." },
+        "colliderSensor": { "type": "boolean", "description": "Report overlaps without blocking movement." },
+        "collisionGroups": {
+          "type": "object",
+          "properties": {
+            "membership": { "type": "integer", "minimum": 0, "maximum": 65535 },
+            "filter": { "type": "integer", "minimum": 0, "maximum": 65535 }
+          },
+          "additionalProperties": false
+        },
         "visible": { "type": "boolean", "description": "Set false to hide the visual while retaining physics. Defaults to true." },
         "position": { "$ref": "#/$defs/Vec3" },
         "rotation": { "$ref": "#/$defs/Rotation" },

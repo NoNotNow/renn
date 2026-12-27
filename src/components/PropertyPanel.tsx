@@ -453,6 +453,26 @@ export default function PropertyPanel({
               angularDamping={mergedAngularDamping}
               vehicleSuspension={suspension}
               characterController={primaryEntity?.characterController}
+              kinematicVehicleController={primaryEntity?.kinematicVehicleController}
+              onMovementModeChange={(mode) => {
+                const patch = {
+                  characterController: mode === 'character' ? {} : undefined,
+                  kinematicVehicleController: mode === 'vehicle' ? { maxStepHeight: 0, maxSlopeAngle: Math.PI / 6 } : undefined,
+                }
+                if (onEntityPhysicsChange) onEntityPhysicsChange(ids, patch)
+                else updateAll(patch)
+              }}
+              onVehicleControllerChange={(kinematicVehicleController) =>
+                onEntityPhysicsChange ? onEntityPhysicsChange(ids, { kinematicVehicleController }) : updateAll({ kinematicVehicleController })
+              }
+              collisionGroups={primaryEntity?.collisionGroups}
+              colliderSensor={primaryEntity?.colliderSensor}
+              onCollisionGroupsChange={(collisionGroups) =>
+                onEntityPhysicsChange ? onEntityPhysicsChange(ids, { collisionGroups }) : updateAll({ collisionGroups })
+              }
+              onColliderSensorChange={(colliderSensor) =>
+                onEntityPhysicsChange ? onEntityPhysicsChange(ids, { colliderSensor }) : updateAll({ colliderSensor })
+              }
               onCharacterControllerChange={(characterController) =>
                 onEntityPhysicsChange ? onEntityPhysicsChange(ids, { characterController }) : updateAll({ characterController })
               }

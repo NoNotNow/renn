@@ -14,6 +14,7 @@
 
 | I'm working on… | Read… |
 |---|---|
+| Collision-aware character and kinematic vehicle movement | `feature-character-controller.md` |
 | Overall structure / data flow | `architecture.md` |
 | Entity movement, input, physics behavior | `feature-transformers.md` (in-app **Transformer docs**: prose in `transformerDocs/content/{en,de}/*.md`, glossary `content/glossary.yaml`, API `transformerApiReference.ts`) |
 | Input + car2 paradigms (layering, presets, transferability) | `transformer-paradigm-input-and-car2.md` |

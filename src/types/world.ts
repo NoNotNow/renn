@@ -613,9 +613,19 @@ export interface Entity {
     /** Multiplier for world gravity. Zero disables gravity. Defaults to 1. */
     gravityScale?: number
   }
+  /** Collision-aware movement for a kinematic vehicle. Dynamic vehicles keep their physics. */
+  kinematicVehicleController?: import('@/physics/characterController').CharacterControllerSettings & {
+    gravityScale?: number
+    /** Maximum yaw change in radians per second. Defaults to PI/2. */
+    maxTurnRate?: number
+  }
   shape?: Shape
   /** Set false for visual-only entities. Defaults to true. The body and visual remain available. */
   colliderEnabled?: boolean
+  /** Optional Rapier membership and filter bit masks (16 bits each). */
+  collisionGroups?: import('@/physics/collisionGroups').CollisionGroups
+  /** Trigger collider that reports overlaps without blocking movement. */
+  colliderSensor?: boolean
   /** Set false to hide the visual while retaining physics. Defaults to true. */
   visible?: boolean
   position?: Vec3

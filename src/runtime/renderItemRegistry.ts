@@ -890,7 +890,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * Apply incremental physics property changes to an entity's body/collider directly.
    * Only the properties present in the patch are updated; others are left unchanged.
    */
-  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings' | 'characterController'>>): void {
+  updatePhysics(id: string, patch: Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings' | 'characterController' | 'kinematicVehicleController' | 'collisionGroups' | 'colliderSensor'>>): void {
     if (!this.physicsWorld) return
     const item = this.items.get(id)
     if (!item) return
@@ -905,7 +905,11 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       const entity = item.entity
       pw.setMass(id, patch.mass, entity.shape, entity.scale)
     }
-    if (previous.colliderEnabled !== item.entity.colliderEnabled) {
+    if (previous.colliderEnabled !== item.entity.colliderEnabled || previous.colliderSensor !== item.entity.colliderSensor ||
+      JSON.stringify(previous.collisionGroups) !== JSON.stringify(item.entity.collisionGroups) ||
+      previous.bodyType !== item.entity.bodyType || !!previous.characterController !== !!item.entity.characterController ||
+      !!previous.kinematicVehicleController !== !!item.entity.kinematicVehicleController ||
+      previous.vehicleSuspension !== item.entity.vehicleSuspension) {
       pw.updateShape(id, item.entity, item.mesh)
     }
     if (patch.bodyType !== undefined && previous.bodyType !== item.entity.bodyType) {
@@ -918,7 +922,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       pw.configureVehicle(id, item.entity)
     }
     if (previous.colliderEnabled !== item.entity.colliderEnabled || previous.bodyType !== item.entity.bodyType ||
-      JSON.stringify(previous.characterController) !== JSON.stringify(item.entity.characterController)) {
+      JSON.stringify(previous.characterController) !== JSON.stringify(item.entity.characterController) ||
+      JSON.stringify(previous.kinematicVehicleController) !== JSON.stringify(item.entity.kinematicVehicleController)) {
       pw.configureCharacter(id, item.entity)
     }
     if (!!previous.characterController !== !!item.entity.characterController) {

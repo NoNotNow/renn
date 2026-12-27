@@ -13,6 +13,7 @@ import { updateVehicleRecoveryTime, updateVehicleInstabilityTime, VEHICLE_RECOVE
 import { findVehicleRecoveryTarget } from './vehicleRecoveryTarget'
 import { CharacterController } from './characterController'
 import type { CharacterControllerSettings } from './characterController'
+import { resolveCollisionGroups } from './collisionGroups'
 
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
 
@@ -72,9 +73,13 @@ export class PhysicsWorld {
     gravityScale: number
     velocity: { x: number; y: number; z: number }
     target?: { x: number; y: number; z: number }
+    targetYaw?: number
+    vehicleTurnRate?: number
     grounded: boolean
   }>()
   private readonly characterControllers = new Map<string, { controller: CharacterController; users: number }>()
+  /** Rapier updates its query broad phase during step, after collider edits. */
+  private characterQueriesReady = false
   private readonly vehicles = new Map<string, {
     controller: RAPIER.DynamicRayCastVehicleController
     entity: Entity
@@ -124,6 +129,7 @@ export class PhysicsWorld {
   }
 
   addEntity(entity: Entity, mesh: THREE.Mesh, scriptDefs?: Record<string, ScriptDef>): void {
+    this.characterQueriesReady = false
     const bodyType = entity.bodyType ?? 'static'
     const position = entity.position ?? [0, 0, 0]
     const rotation = entity.rotation ?? DEFAULT_ROTATION
@@ -171,6 +177,9 @@ export class PhysicsWorld {
     // Create collider for the shape (pass mesh for trimesh extraction)
     const colliderDesc = createVehicleAwareColliderDesc(entity, mesh, bodyType === 'dynamic')
     if (colliderDesc) {
+      colliderDesc.setCollisionGroups(resolveCollisionGroups(entity))
+      colliderDesc.setSensor(entity.colliderSensor ?? false)
+      if (entity.colliderSensor) colliderDesc.setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
       // Set physics properties
       colliderDesc.setRestitution(entity.restitution ?? 0)
       const frictionValue = entity.friction ?? 0.5
@@ -184,7 +193,7 @@ export class PhysicsWorld {
           const d = scriptDefs[id]
           return d && typeof d === 'object' && 'event' in d && d.event === 'onCollision'
         })
-      if (hasCollisionScript) {
+      if (hasCollisionScript || entity.colliderSensor) {
         colliderDesc.setActiveEvents(
           RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS
         )
@@ -220,26 +229,30 @@ export class PhysicsWorld {
       }
       this.characters.delete(id)
     }
-    if (this.bodyMap.get(id)?.isKinematic() && this.colliderMap.has(id) && entity.characterController) {
-        const settings = entity.characterController
-        const controllerSettings: CharacterControllerSettings = {
-          offset: settings.offset, maxStepHeight: settings.maxStepHeight,
-          minStepWidth: settings.minStepWidth, maxSlopeAngle: settings.maxSlopeAngle,
-          snapToGroundDistance: settings.snapToGroundDistance, slide: settings.slide,
-          collideWithDynamicBodies: settings.collideWithDynamicBodies,
-        }
-        const key = JSON.stringify(controllerSettings)
-        let shared = this.characterControllers.get(key)
-        if (!shared) {
-          shared = { controller: new CharacterController(this.world, controllerSettings), users: 0 }
-          this.characterControllers.set(key, shared)
-        }
-        shared.users++
-        this.characters.set(id, {
-          controller: shared.controller, key,
-          gravityScale: Number.isFinite(settings.gravityScale) ? settings.gravityScale! : 1,
-          velocity: { x: 0, y: 0, z: 0 }, grounded: false,
-        })
+    const settings = entity.kinematicVehicleController ?? entity.characterController
+    if (this.bodyMap.get(id)?.isKinematic() && this.colliderMap.has(id) && settings) {
+      const controllerSettings: CharacterControllerSettings = {
+        offset: settings.offset, maxStepHeight: settings.maxStepHeight ?? (entity.kinematicVehicleController ? 0 : undefined),
+        minStepWidth: settings.minStepWidth, maxSlopeAngle: settings.maxSlopeAngle ?? (entity.kinematicVehicleController ? Math.PI / 6 : undefined),
+        snapToGroundDistance: settings.snapToGroundDistance, slide: settings.slide,
+        collideWithDynamicBodies: settings.collideWithDynamicBodies,
+      }
+      const key = JSON.stringify(controllerSettings)
+      let shared = this.characterControllers.get(key)
+      if (!shared) {
+        shared = { controller: new CharacterController(this.world, controllerSettings), users: 0 }
+        this.characterControllers.set(key, shared)
+      }
+      shared.users++
+      this.characters.set(id, {
+        controller: shared.controller, key,
+        gravityScale: Number.isFinite(settings.gravityScale) ? settings.gravityScale! : 1,
+        vehicleTurnRate: entity.kinematicVehicleController
+          ? Math.max(0, Number.isFinite(entity.kinematicVehicleController.maxTurnRate)
+            ? entity.kinematicVehicleController.maxTurnRate! : Math.PI / 2)
+          : undefined,
+        velocity: { x: 0, y: 0, z: 0 }, grounded: false,
+      })
     }
   }
 
@@ -356,6 +369,7 @@ export class PhysicsWorld {
 
   /** Remove rigid body, collider, and cached state for an entity. */
   removeEntity(entityId: string): void {
+    this.characterQueriesReady = false
     const character = this.characters.get(entityId)
     if (character) {
       const shared = this.characterControllers.get(character.key)
@@ -451,7 +465,9 @@ export class PhysicsWorld {
     this.stepping = true
     try {
       this.world.timestep = dt
-      this.moveCharacters(dt)
+      // Newly created colliders are not in Rapier's query index until its next
+      // step. Keep pending targets for that step so the first move cannot tunnel.
+      if (this.characterQueriesReady) this.moveCharacters(dt)
       for (const [id, vehicle] of this.vehicles) {
         const body = this.bodyMap.get(id)
         if (!body || this.culledForDistance.has(id) || this.isGrabbed(id)) continue
@@ -577,6 +593,7 @@ export class PhysicsWorld {
         }
       }
       this.world.step(this.eventQueue)
+      this.characterQueriesReady = true
 
       // Cache transforms + velocities AFTER step to avoid WASM aliasing errors.
       // Reuse CachedTransform structs per entity to avoid per-frame allocation / GC.
@@ -979,7 +996,8 @@ export class PhysicsWorld {
     const character = this.characters.get(entityId)
     if (character) character.target = { x, y, z }
     else body.setNextKinematicTranslation({ x, y, z })
-    body.setNextKinematicRotation(quat)
+    if (character?.vehicleTurnRate !== undefined) character.targetYaw = rotation[1]
+    else body.setNextKinematicRotation(quat)
   }
 
   /** Resolve movement before each fixed physics step, including gravity when no transformer runs. */
@@ -1000,6 +1018,22 @@ export class PhysicsWorld {
         x: (target ? target.x - position.x : 0) + velocity.x * dt,
         y: (target ? target.y - position.y : 0) + velocity.y * dt,
         z: (target ? target.z - position.z : 0) + velocity.z * dt,
+      }
+      if (character.vehicleTurnRate !== undefined) {
+        const q = body.rotation()
+        const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x))
+        const difference = character.targetYaw === undefined ? 0
+          : Math.atan2(Math.sin(character.targetYaw - yaw), Math.cos(character.targetYaw - yaw))
+        const turn = Math.max(-character.vehicleTurnRate * dt, Math.min(character.vehicleTurnRate * dt, difference))
+        const nextYaw = yaw + turn
+        // A vehicle can reverse, but cannot translate sideways without turning.
+        const forwardX = -Math.sin(nextYaw)
+        const forwardZ = -Math.cos(nextYaw)
+        const travel = delta.x * forwardX + delta.z * forwardZ
+        delta.x = forwardX * travel
+        delta.z = forwardZ * travel
+        body.setNextKinematicRotation(eulerToRapierQuaternion([0, nextYaw, 0]))
+        character.targetYaw = undefined
       }
       const result = character.controller.computeMovement(collider, delta, { filterGroups: collider.collisionGroups() })
       character.grounded = result.grounded
@@ -1121,6 +1155,7 @@ export class PhysicsWorld {
   updateShape(entityId: string, entity: Entity, mesh: THREE.Mesh): void {
     const body = this.bodyMap.get(entityId)
     if (!body) return
+    this.characterQueriesReady = false
     const oldCollider = this.colliderMap.get(entityId)
     const hadActiveEvents = oldCollider ? (oldCollider.activeEvents() !== 0) : false
     if (oldCollider) {
@@ -1133,6 +1168,9 @@ export class PhysicsWorld {
       this.configureVehicle(entityId, entity)
       return
     }
+    colliderDesc.setCollisionGroups(resolveCollisionGroups(entity))
+    colliderDesc.setSensor(entity.colliderSensor ?? false)
+    if (entity.colliderSensor) colliderDesc.setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
     colliderDesc.setRestitution(entity.restitution ?? 0)
     colliderDesc.setFriction(entity.vehicleSuspension ? Math.min(entity.friction ?? 0.5, 0.05) : entity.friction ?? 0.5)
     if (hadActiveEvents) {

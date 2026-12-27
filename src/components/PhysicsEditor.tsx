@@ -3,6 +3,7 @@ import SelectInput from './form/SelectInput'
 import NumberInput from './form/NumberInput'
 import { useEditorUndo } from '@/contexts/useEditorUndo'
 import { SUSPENSION_FIELDS, SUSPENSION_KEYS, type SuspensionSetting } from '@/physics/vehicleSuspensionSettings'
+import { ALL_COLLISION_GROUPS, COLLISION_GROUPS } from '@/physics/collisionGroups'
 
 export interface PhysicsEditorProps {
   entityId: string
@@ -15,6 +16,13 @@ export interface PhysicsEditorProps {
   vehicleSuspension: boolean | null
   characterController?: Entity['characterController']
   onCharacterControllerChange?: (settings: Entity['characterController']) => void
+  kinematicVehicleController?: Entity['kinematicVehicleController']
+  onMovementModeChange?: (mode: 'direct' | 'character' | 'vehicle') => void
+  onVehicleControllerChange?: (settings: Entity['kinematicVehicleController']) => void
+  collisionGroups?: Entity['collisionGroups']
+  colliderSensor?: boolean
+  onCollisionGroupsChange?: (groups: Entity['collisionGroups']) => void
+  onColliderSensorChange?: (sensor: boolean) => void
   onVehicleSuspensionChange: (enabled: boolean) => void
   suspensionValues: Record<SuspensionSetting, number | null>
   onSuspensionSettingChange: (key: SuspensionSetting, value: number) => void
@@ -39,6 +47,13 @@ export default function PhysicsEditor({
   vehicleSuspension,
   characterController,
   onCharacterControllerChange,
+  kinematicVehicleController,
+  onMovementModeChange,
+  onVehicleControllerChange,
+  collisionGroups,
+  colliderSensor,
+  onCollisionGroupsChange,
+  onColliderSensorChange,
   onVehicleSuspensionChange,
   suspensionValues,
   onSuspensionSettingChange,
@@ -79,13 +94,13 @@ export default function PhysicsEditor({
             id={`${entityId}-character-controller`}
             label="Movement"
             labelTitle="Character controller resolves kinematic movement against colliders."
-            value={characterController ? 'character' : 'direct'}
-            options={[{ value: 'direct', label: 'Direct kinematic' }, { value: 'character', label: 'Character controller' }]}
+            value={kinematicVehicleController ? 'vehicle' : characterController ? 'character' : 'direct'}
+            options={[{ value: 'direct', label: 'Direct kinematic' }, { value: 'character', label: 'Character controller' }, { value: 'vehicle', label: 'Kinematic vehicle' }]}
             onBeforeCommit={pushUndo}
-            onChange={(value) => onCharacterControllerChange(value === 'character' ? {} : undefined)}
+            onChange={(value) => onMovementModeChange?.(value as 'direct' | 'character' | 'vehicle')}
             disabled={disabled}
           />
-          {characterController && (
+          {characterController && !kinematicVehicleController && (
             <div style={{ paddingLeft: 8 }}>
               {([
                 ['maxStepHeight', 'Maximum step height', 0.3, 0, 0.05],
@@ -120,7 +135,47 @@ export default function PhysicsEditor({
               ))}
             </div>
           )}
+          {kinematicVehicleController && onVehicleControllerChange && (
+            <NumberInput id={`${entityId}-vehicle-turn-rate`} label="Maximum turn rate (degrees/s)"
+              value={(kinematicVehicleController.maxTurnRate ?? Math.PI / 2) * 180 / Math.PI}
+              defaultValue={90} min={0} step={5} disabled={disabled} onBeforeCommit={pushUndo}
+              onChange={(rate) => onVehicleControllerChange({ ...kinematicVehicleController, maxTurnRate: rate * Math.PI / 180 })}
+              entityId={entityId} propertyName="maximum turn rate"
+            />
+          )}
         </>
+      )}
+      {onCollisionGroupsChange && (
+        <>
+          <SelectInput id={`${entityId}-collision-group`} label="Collision group"
+            value={collisionGroups?.membership === undefined ? 'auto' : String(collisionGroups.membership)}
+            options={[
+              { value: 'auto', label: 'Automatic' },
+              ...Object.entries(COLLISION_GROUPS).map(([label, value]) => ({ value: String(value), label })),
+              ...(collisionGroups?.membership !== undefined && !Object.values(COLLISION_GROUPS).some(v => v === collisionGroups.membership)
+                ? [{ value: String(collisionGroups.membership), label: 'Custom mask' }] : []),
+            ]}
+            onBeforeCommit={pushUndo} disabled={disabled}
+            onChange={(value) => onCollisionGroupsChange({
+              ...collisionGroups, membership: value === 'auto' ? undefined : Number(value),
+            })}
+          />
+          <NumberInput id={`${entityId}-collision-filter`} label="Collision filter mask"
+            labelTitle="16-bit mask of groups this collider can interact with. Environment 1, character 2, vehicle 4, dynamic 8, kinematic 16, trigger 32."
+            value={collisionGroups?.filter ?? ALL_COLLISION_GROUPS}
+            defaultValue={ALL_COLLISION_GROUPS} min={0} max={ALL_COLLISION_GROUPS} step={1}
+            onBeforeCommit={pushUndo} disabled={disabled}
+            onChange={(filter) => onCollisionGroupsChange({ ...collisionGroups, filter: Math.floor(filter) })}
+          />
+        </>
+      )}
+      {onColliderSensorChange && (
+        <SelectInput id={`${entityId}-collider-sensor`} label="Trigger sensor"
+          value={colliderSensor ? 'on' : 'off'}
+          options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]}
+          onBeforeCommit={pushUndo} disabled={disabled}
+          onChange={(value) => onColliderSensorChange(value === 'on')}
+        />
       )}
       {(bodyType ?? 'static') === 'dynamic' && (
         <>
