@@ -53,6 +53,35 @@ describe('model look direction', () => {
 })
 
 describe('tracked model motion', () => {
+  it('keeps the lower articulated foot on its authored ground plane', () => {
+    const root = new THREE.Group()
+    const frame = new THREE.Group()
+    root.add(frame)
+    const feet: THREE.Group[] = []
+    for (const side of [-1, 1]) {
+      const hip = new THREE.Group()
+      hip.position.set(side * 0.2, 1, 0)
+      hip.userData.rennMotion = { axis: [1, 0, 0], amplitude: 0.6, cyclesPerMeter: 0.48, phase: side < 0 ? 0 : Math.PI }
+      const knee = new THREE.Group()
+      knee.position.y = -0.5
+      const foot = new THREE.Group()
+      foot.position.y = -0.5
+      foot.userData.rennMotion = { axis: [1, 0, 0], amplitude: 0.2, cyclesPerMeter: 0.48, phase: side < 0 ? 0 : Math.PI }
+      foot.userData.rennFootSole = [[0, 0, 0]]
+      frame.add(hip)
+      hip.add(knee)
+      knee.add(foot)
+      feet.push(foot)
+    }
+    const motion = new ModelMotion(root)
+    for (let i = 1; i <= 30; i++) {
+      root.position.z = -i * 0.05
+      motion.advance(root.position, 1 / 60)
+      const heights = feet.map(foot => frame.worldToLocal(foot.getWorldPosition(new THREE.Vector3())).y)
+      expect(Math.min(...heights)).toBeCloseTo(0, 5)
+    }
+  })
+
   it('sways the body with alternating steps and lowers it at maximum leg lift', () => {
     const root = new THREE.Group()
     const body = new THREE.Group()

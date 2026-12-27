@@ -517,6 +517,9 @@ async function saveVineGuard() {
         phase:(side==='L'?0:Math.PI)+(knee?-Math.PI/2:Math.PI/2),
         offset:knee?.23:-.08
       }
+      if(!knee) node.userData.rennFootSole=[
+        [0,-.12,-.06], [0,-.145,.345], [-.14,-.145,.30], [.14,-.145,.30]
+      ]
     }
     groups[name]=node
     root.add(node)

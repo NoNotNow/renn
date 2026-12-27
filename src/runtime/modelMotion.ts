@@ -102,6 +102,10 @@ export class ModelMotion {
   private distance = 0
   private elapsed = 0
   private movement = 0
+  private readonly groundFeet: { foot: THREE.Object3D; hip: THREE.Object3D; points: THREE.Vector3[] }[] = []
+  private readonly groundFrame: THREE.Object3D | null
+  private readonly groundPoint = new THREE.Vector3()
+  private groundHeight = 0
 
   constructor(root: THREE.Object3D) {
     this.root = root
@@ -116,6 +120,29 @@ export class ModelMotion {
         if (motion.mode !== 'wave') this.hasTracks = true
       }
     })
+    for (const { node } of this.nodes) {
+      const points = node.userData.rennFootSole
+      const hip = node.parent?.parent
+      if (hip && Array.isArray(points) && points.every(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) {
+        this.groundFeet.push({ foot: node, hip, points: points.map(p => new THREE.Vector3(...p as [number, number, number])) })
+      }
+    }
+    this.groundFrame = this.groundFeet[0]?.hip.parent ?? null
+    if (this.groundFrame) this.groundHeight = this.lowestFoot()
+  }
+
+  private lowestFoot(): number {
+    if (!this.groundFrame) return 0
+    let lowest = Infinity
+    for (const { foot, points } of this.groundFeet) {
+      foot.updateWorldMatrix(true, false)
+      for (const point of points) {
+        this.groundPoint.copy(point).applyMatrix4(foot.matrixWorld)
+        this.groundFrame.worldToLocal(this.groundPoint)
+        lowest = Math.min(lowest, this.groundPoint.y)
+      }
+    }
+    return lowest
   }
 
   get enabled(): boolean {
@@ -176,6 +203,11 @@ export class ModelMotion {
     }
     this.elapsed += dt
     this.movement = THREE.MathUtils.lerp(this.movement, THREE.MathUtils.clamp(speed / (0.6 * Math.abs(authoredUnitScale)), 0, 1), 1 - Math.exp(-12 * dt))
+    // Remove the previous frame's grounding correction before evaluating joints.
+    for (const { hip } of this.groundFeet) {
+      const motion = this.nodes.find(entry => entry.node === hip)
+      if (motion) hip.position.copy(motion.restPosition)
+    }
     for (const motion of this.nodes) {
       if (motion.mode === 'gaitBody') {
         const phase = this.distance * motion.cyclesPerMeter * Math.PI * 2 + motion.phase
@@ -235,6 +267,12 @@ export class ModelMotion {
       if (this.looking) node.quaternion.copy(rest).multiply(this.rotation)
       else node.quaternion.multiply(this.rotation)
       if (!this.looking && Math.abs(this.lookYaw) + Math.abs(this.lookPitch) < 0.001) this.lookNode = undefined
+    }
+    if (this.groundFrame && this.groundFeet.length) {
+      const correction = this.groundHeight - this.lowestFoot()
+      for (const { hip } of this.groundFeet) hip.position.y += correction
+      const body = this.nodes.find(({ node, mode }) => node.parent === this.groundFrame && mode === 'gaitBody')
+      if (body) body.node.position.y += correction
     }
   }
 }
