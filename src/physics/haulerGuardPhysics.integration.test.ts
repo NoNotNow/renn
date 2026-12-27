@@ -55,6 +55,7 @@ interface SimulateOptions {
 
 interface Sample {
   position: THREE.Vector3
+  yaw: number
   armSocket: THREE.Vector3
   grabbed: string | undefined
 }
@@ -63,7 +64,7 @@ interface Sample {
 async function simulate(options: SimulateOptions): Promise<Sample[]> {
   const world: RennWorld = JSON.parse(readFileSync(`${folder}/world.json`, 'utf8'))
   const guard = world.entities.find(entity => entity.id === guardId)!
-  guard.position = [0, 3.935, 0]
+  guard.position = [0, 4.07, 0]
   guard.rotation = [0, 0, 0]
   const floor: Entity = {
     id: 'floor', bodyType: 'static', position: [0, -0.5, 0],
@@ -97,6 +98,7 @@ async function simulate(options: SimulateOptions): Promise<Sample[]> {
       registry.syncFromPhysics(1 / 60)
       samples.push({
         position: item.mesh.position.clone(),
+        yaw: new THREE.Euler().setFromQuaternion(item.mesh.quaternion, 'YXZ').y,
         armSocket: socket.getWorldPosition(new THREE.Vector3()),
         grabbed: physics.getGrabbedEntityId(guardId),
       })
@@ -109,10 +111,11 @@ async function simulate(options: SimulateOptions): Promise<Sample[]> {
 }
 
 describe('Foundry tracked hauler guard physics', () => {
-  it('stands on the ground and drives forward, three times faster with shift', async () => {
+  it('rests on its wheels and drives forward, three times faster with shift', async () => {
     const idle = await simulate({ inputs: [keys({})], frames: 40 })
-    expect(idle.at(-1)!.position.y).toBeGreaterThan(3.5)
-    expect(idle.at(-1)!.position.y).toBeLessThan(4.2)
+    // The 0.25-scale suspension holds the chassis 4.07 m up on its wheels.
+    expect(idle.at(-1)!.position.y).toBeGreaterThan(4)
+    expect(idle.at(-1)!.position.y).toBeLessThan(4.15)
 
     const walk = await simulate({ inputs: [keys({ w: true })], frames: 120 })
     const walkTravel = -walk.at(-1)!.position.z
@@ -122,6 +125,15 @@ describe('Foundry tracked hauler guard physics', () => {
     const boostTravel = -boosted.at(-1)!.position.z
     expect(boostTravel).toBeGreaterThan(walkTravel * 1.8)
     expect(boostTravel).toBeLessThan(walkTravel * 3.6)
+  })
+
+  it('steers with a and d now that the wheels do the turning', async () => {
+    const left = await simulate({ inputs: [keys({ w: true, a: true })], frames: 60 })
+    const right = await simulate({ inputs: [keys({ w: true, d: true })], frames: 60 })
+    const leftYaw = left.at(-1)!.yaw - left[0].yaw
+    const rightYaw = right.at(-1)!.yaw - right[0].yaw
+    expect(leftYaw).toBeGreaterThan(0.1)
+    expect(rightYaw).toBeLessThan(-0.1)
   })
 
   it('is stopped by a wall it drives into instead of passing through it', async () => {

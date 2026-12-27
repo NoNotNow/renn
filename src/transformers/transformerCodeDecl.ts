@@ -125,6 +125,11 @@ interface TransformOutput {
   addRotation?: Rotation | null;
   /** Move body to pose; kinematic movers. Last wins; zeros linear/angular velocity in runtime. */
   setPose?: { position: Vec3; rotation: Rotation };
+  /**
+   * Drive a suspended (vehicle) body: throttle and steering in -1..1, power in N.
+   * Ignored for entities without vehicleSuspension.
+   */
+  vehicleControl?: { throttle: number; steering: number; power: number };
   /** Stop transformer chain after this step. */
   earlyExit?: boolean;
 }

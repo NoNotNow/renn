@@ -285,6 +285,15 @@ export const TRANSFORM_OUTPUT_SECTION: ApiDocSection = {
       de: 'Setzt Position und Ausrichtung (kinematische Körper). Der letzte Wert zählt; Geschwindigkeit wird null.',
     },
     {
+      name: 'vehicleControl',
+      signature: 'vehicleControl?',
+      type: '{ throttle, steering, power }',
+      fieldLabelEn: 'Drive a vehicle',
+      fieldLabelDe: 'Fahrzeug steuern',
+      en: 'Drive a suspended body: `throttle` and `steering` in -1..1, `power` in N. Ignored on entities without `vehicleSuspension`.',
+      de: 'Steuert einen gefederten Körper: `throttle` und `steering` von -1 bis 1, `power` in N. Ohne `vehicleSuspension` ignoriert.',
+    },
+    {
       name: 'color',
       signature: 'color?',
       type: 'Vec3 | null',

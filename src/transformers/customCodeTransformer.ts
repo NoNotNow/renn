@@ -197,6 +197,15 @@ function readSetPose(raw: unknown): TransformOutput['setPose'] | undefined {
   return { position, rotation }
 }
 
+function readVehicleControl(raw: unknown): TransformOutput['vehicleControl'] | undefined {
+  if (raw === null || typeof raw !== 'object') return undefined
+  const control = raw as { throttle?: unknown; steering?: unknown; power?: unknown }
+  if (!isFiniteNum(control.throttle) || !isFiniteNum(control.steering) || !isFiniteNum(control.power)) {
+    return undefined
+  }
+  return { throttle: control.throttle, steering: control.steering, power: control.power }
+}
+
 function sanitizeTransformOutput(raw: unknown): TransformOutput {
   if (raw === undefined || raw === null) return {}
   if (typeof raw !== 'object') return {}
@@ -229,6 +238,9 @@ function sanitizeTransformOutput(raw: unknown): TransformOutput {
   const setPose = readSetPose(o.setPose)
   if (setPose) next.setPose = setPose
 
+  const vehicleControl = readVehicleControl(o.vehicleControl)
+  if (vehicleControl) next.vehicleControl = vehicleControl
+
   if (typeof o.earlyExit === 'boolean') {
     next.earlyExit = o.earlyExit
   }
@@ -244,6 +256,7 @@ function sanitizeTransformOutput(raw: unknown): TransformOutput {
     next.color === undefined &&
     next.addRotation === undefined &&
     !next.setPose &&
+    !next.vehicleControl &&
     !next.earlyExit &&
     !next.targetLabel
   ) {

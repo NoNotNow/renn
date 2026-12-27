@@ -669,6 +669,25 @@ describe('CustomCodeTransformer', () => {
     expect(out.force).toEqual([1, 2, 3])
   })
 
+  test('passes vehicleControl through and rejects malformed values', () => {
+    const t = new CustomCodeTransformer({
+      type: 'custom',
+      code: `function transform(input, dt, params, state, api) {
+        if (params.bad) return { vehicleControl: { throttle: 1, steering: 0, power: NaN } };
+        return { vehicleControl: { throttle: 0.5, steering: -0.25, power: 150000 } };
+      }`,
+      params: { bad: false },
+    })
+    expect(t.transform(createMockTransformInput(), 0.1)).toEqual({
+      vehicleControl: { throttle: 0.5, steering: -0.25, power: 150000 },
+    })
+    const bad = new CustomCodeTransformer({
+      type: 'custom',
+      code: 'return { vehicleControl: { throttle: 1, steering: 0, power: NaN } };',
+    })
+    expect(bad.transform(createMockTransformInput(), 0.1)).toEqual({})
+  })
+
   test('full function uses api.vec.getForwardVector and api.vec.scale', () => {
     const t = new CustomCodeTransformer({
       type: 'custom',

@@ -31,6 +31,7 @@ interface StageInput {
   rotation: number[]
   velocity: number[]
   actions: Record<string, number>
+  environment?: { vehicleSuspension?: boolean; isGrounded?: boolean }
   entityId?: string
   isControlled?: boolean
   grabbedEntityId?: string
@@ -50,6 +51,7 @@ type StageParams = Record<string, number | string>
 interface StageOutput {
   force?: number[]
   addRotation?: number[]
+  vehicleControl?: { throttle: number; steering: number; power: number }
 }
 
 function keys(held: Partial<RawKeyboardState>): RawInput {
@@ -101,7 +103,7 @@ function compile(code: string): CompiledTransform {
 function frameInput(overrides: Partial<StageInput> = {}): StageInput {
   return {
     position: [0, 0, 0], rotation: [0, 0, 0], velocity: [0, 0, 0],
-    actions: {}, entityId: ENTITY_ID, ...overrides,
+    actions: {}, entityId: ENTITY_ID, environment: { vehicleSuspension: false }, ...overrides,
   }
 }
 
@@ -137,6 +139,34 @@ describe('hauler guard manual controls', () => {
     expect(push({ w: true, shift: true }, 0)).toBeCloseTo(-config.params.mass * config.params.accel)
     // Reverse is symmetric.
     expect(push({ s: true }, 0)).toBeCloseTo(config.params.mass * config.params.accel)
+  })
+
+  it('drives the wheels through the suspension controller once it is suspended', () => {
+    const config = world.transformers['hauler-guard-drive']
+    const transform = compile(config.code)
+    const state: StageState = {}
+    const push = (held: Partial<RawKeyboardState>, forwardSpeed: number) => {
+      const input = frameInput({
+        isControlled: true,
+        velocity: [0, 0, -forwardSpeed],
+        environment: { vehicleSuspension: true },
+      })
+      input.actions = actions(held)
+      return transform(input, 1 / 60, config.params, state, api)
+    }
+    // A suspended chassis is driven by throttle and steering, never by force.
+    expect(push({ w: true }, 0).force).toBeUndefined()
+    expect(push({ w: true }, 0).vehicleControl).toEqual({
+      throttle: 1, steering: 0, power: config.params.mass * config.params.accel,
+    })
+    // At the authored speed it coasts, and shift only stops pushing at three times it.
+    expect(push({ w: true }, config.params.speed).vehicleControl).toBeUndefined()
+    expect(push({ w: true, shift: true }, config.params.speed).vehicleControl!.throttle).toBeGreaterThan(0.5)
+    expect(push({ w: true, shift: true }, config.params.speed * 3).vehicleControl).toBeUndefined()
+    // Reverse throttles backwards, and a and d steer the front wheels.
+    expect(push({ s: true }, 0).vehicleControl!.throttle).toBe(-1)
+    expect(push({ w: true, a: true }, 0).vehicleControl!.steering).toBeCloseTo(config.params.steering)
+    expect(push({ w: true, d: true }, 0).vehicleControl!.steering).toBeCloseTo(-config.params.steering)
   })
 
   it('aims the boom with the arrows, clamps it, and keeps it where it was released', () => {

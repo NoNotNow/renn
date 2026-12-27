@@ -12,11 +12,11 @@ DETECTION = "hauler-guard-detection"
 DRIVE = "hauler-guard-drive"
 GRAB = "hauler-guard-grab"
 ARM = "hauler-guard-manual-arm"
-CENTER_Y = 3.935
+CENTER_Y = 4.07
 MODEL_SCALE = 11.207571585457849
 DRIVE_CODE = """function transform(input, dt, params, state, api) {
-  // Dynamic tracked chassis: it pushes with a real force, so walls, drops and other bodies
-  // stop it instead of being driven through.
+  // Dynamic tracked chassis: on wheels the suspension controller does the pushing, so walls,
+  // drops and other bodies stop it instead of being driven through.
   const goal = input.isControlled ? null : input.target;
   const forward = api.vec.getForwardVector(input.rotation);
   const up = api.vec.getUpVector(input.rotation);
@@ -48,6 +48,19 @@ DRIVE_CODE = """function transform(input, dt, params, state, api) {
   }
   const step = Math.max(dt, 1e-3);
   const forwardSpeed = api.vec.getForwardSpeed(input.velocity, forward);
+  if (input.environment.vehicleSuspension) {
+    // Wheels, not force: aim the throttle at the wanted speed and let the tyres push.
+    const error = thrust * speed - forwardSpeed;
+    const throttle = api.clamp(error / Math.max(0.5, Math.abs(speed) * params.throttleRange), -1, 1);
+    if (!throttle && !turn) return {};
+    return {
+      vehicleControl: {
+        throttle: throttle,
+        steering: turn * params.steering,
+        power: params.mass * params.accel
+      }
+    };
+  }
   // Force, not delta-v: the chain applies one step of force, so mass * acceleration is the unit.
   const accel = api.clamp((thrust * speed - forwardSpeed) / step, -params.accel, params.accel);
   const force = api.vec.scale(forward, accel * params.mass);
@@ -144,6 +157,7 @@ def install(text):
         position=[458, CENTER_Y, -155], rotation=[0, -math.pi / 2, 0],
         bodyType="dynamic", mass=2500, friction=.35,
         linearDamping=.2, angularDamping=3, colliderEnabled=True,
+        vehicleSuspension=True, vehicleSuspensionSettings={"scale": .25},
         shape={"type": "box", "width": 7.2, "height": 7.5, "depth": 7.2},
         modelColliders=[{"nodeName": "Arm", "shape": {
             "type": "box", "width": 4.2, "height": 6, "depth": 8.6,
@@ -181,7 +195,8 @@ def install(text):
                 }, "sensitivity": {"keyboard": 1, "wheel": 1}}},
         DRIVE: {"type": "custom", "priority": 10, "enabled": True, "name": "Tracked drive",
                 "params": {"mass": 2500, "accel": 60, "speed": 3.2, "turnRate": .6,
-                           "boostMultiplier": 3, "headingGain": 2, "stopDistance": 1.2},
+                           "boostMultiplier": 3, "headingGain": 2, "stopDistance": 1.2,
+                           "steering": .8, "throttleRange": .25},
                 "code": DRIVE_CODE},
         ARM: {"type": "custom", "priority": 9, "enabled": True, "name": "Manual arm",
               "params": {"nodeName": "Arm", "socketName": "GrabSocket", "yawRate": 1.2,
