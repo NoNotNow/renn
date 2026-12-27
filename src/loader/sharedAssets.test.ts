@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MaterialRef, Shape } from '@/types/world'
+import { PLANE_GEOMETRY_SEGMENTS } from '@/loader/planeGeometryConstants'
 import {
   CAPSULE_CAP_SEGMENTS,
   CAPSULE_RADIAL_SEGMENTS,
@@ -152,7 +153,7 @@ describe('key determinism', () => {
         shape: { type: 'pyramid', baseSize: Math.SQRT2, height: 2 },
         key: 'geo/v1/pyramid/r=1,h=2,rs=4',
       },
-      { shape: { type: 'plane' }, key: 'geo/v1/plane/w=200,h=200' },
+      { shape: { type: 'plane' }, key: `geo/v1/plane/w=200,h=200,s=${PLANE_GEOMETRY_SEGMENTS}` },
       { shape: { type: 'trimesh', model: 'tree' }, key: 'geo/v1/trimesh-fallback/edge=1,simp=u' },
       {
         shape: { type: 'trimesh', model: 'tree', simplification: { enabled: true, maxTriangles: 500 } },
@@ -639,7 +640,7 @@ describe('primitiveGeometryKey mirrors createPrimitive.ts', () => {
     ],
     cone: [{ ctor: 'ConeGeometry', args: ['shape.radius', 'shape.height', '32'] }],
     pyramid: [{ ctor: 'ConeGeometry', args: ['shape.baseSize / Math.SQRT2', 'shape.height', '4'] }],
-    plane: [{ ctor: 'PlaneGeometry', args: ['PLANE_GEOMETRY_MAX_EDGE', 'PLANE_GEOMETRY_MAX_EDGE'] }],
+    plane: [{ ctor: 'PlaneGeometry', args: ['PLANE_GEOMETRY_MAX_EDGE', 'PLANE_GEOMETRY_MAX_EDGE', 'PLANE_GEOMETRY_SEGMENTS', 'PLANE_GEOMETRY_SEGMENTS'] }],
     trimesh: [
       { ctor: 'BoxGeometry', args: ['0.01', '0.01', '0.01'] },
       { ctor: 'BoxGeometry', args: ['1', '1', '1'] },

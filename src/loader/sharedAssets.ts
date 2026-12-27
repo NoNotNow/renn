@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { MaterialRef, Shape, TrimeshSimplificationConfig } from '@/types/world'
-import { PLANE_GEOMETRY_MAX_EDGE } from './planeGeometryConstants'
+import { PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_SEGMENTS } from './planeGeometryConstants'
 
 /**
  * Ref-counted sharing layer for loader-created geometry and materials.
@@ -148,7 +148,7 @@ export function primitiveGeometryKey(shape: Shape): string {
     case 'pyramid':
       return `geo/${v}/pyramid/r=${formatNumber(shape.baseSize / Math.SQRT2)},h=${formatNumber(shape.height)},rs=${PYRAMID_RADIAL_SEGMENTS}`
     case 'plane':
-      return `geo/${v}/plane/w=${formatNumber(PLANE_GEOMETRY_MAX_EDGE)},h=${formatNumber(PLANE_GEOMETRY_MAX_EDGE)}`
+      return `geo/${v}/plane/w=${formatNumber(PLANE_GEOMETRY_MAX_EDGE)},h=${formatNumber(PLANE_GEOMETRY_MAX_EDGE)},s=${PLANE_GEOMETRY_SEGMENTS}`
     case 'trimesh':
       return `geo/${v}/trimesh-fallback/edge=${formatNumber(FALLBACK_BOX_EDGE)},simp=${encodeSimplification(shape.simplification)}`
     default:

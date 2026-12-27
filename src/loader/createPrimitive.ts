@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Shape, Vec3, Rotation, MaterialRef, TrimeshSimplificationConfig } from '@/types/world'
 import type { DisposableAssetResolver } from './assetResolverImpl'
-import { PLANE_GEOMETRY_MAX_EDGE } from './planeGeometryConstants'
+import { PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_SEGMENTS } from './planeGeometryConstants'
 import {
   SHARED_ASSET_KEY_VERSION,
   acquireGeometry,
@@ -515,7 +515,7 @@ export async function createPrimitiveMesh(
       geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.ConeGeometry(shape.baseSize / Math.SQRT2, shape.height, 4))
       break
     case 'plane':
-      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.PlaneGeometry(PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_MAX_EDGE))
+      geometry = acquireGeometry(primitiveGeometryKey(shape), () => new THREE.PlaneGeometry(PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_SEGMENTS, PLANE_GEOMETRY_SEGMENTS))
       break
     case 'trimesh': {
       // Load model if assetResolver is available
@@ -610,7 +610,7 @@ export function createShapeGeometry(shape: Shape): THREE.BufferGeometry | null {
     case 'pyramid':
       return acquireGeometry(key, () => new THREE.ConeGeometry(shape.baseSize / Math.SQRT2, shape.height, 4))
     case 'plane':
-      return acquireGeometry(key, () => new THREE.PlaneGeometry(PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_MAX_EDGE))
+      return acquireGeometry(key, () => new THREE.PlaneGeometry(PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_MAX_EDGE, PLANE_GEOMETRY_SEGMENTS, PLANE_GEOMETRY_SEGMENTS))
     case 'trimesh':
       return null
     default:
