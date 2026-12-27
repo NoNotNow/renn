@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, waitFor, act } from '@testing-library/react'
+import { render, waitFor, act, fireEvent } from '@testing-library/react'
 import SceneView, { type SceneViewHandle } from '@/components/SceneView'
 import {
   BUILDER_SCENE_CANVAS_HOST_ATTR,
@@ -323,6 +323,22 @@ describe('SceneView', () => {
       await Promise.resolve()
     })
     expect(pendingResolver.dispose).toHaveBeenCalled()
+  })
+
+  it('offers mobile performance mode in play and toggles it without reloading the scene', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true, addEventListener: () => {}, removeEventListener: () => {},
+    }))
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    const { getByRole } = render(<SceneView world={minimalWorld} runPhysics={false} runScripts={false} playMode />)
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="scene-bootstrap-loading"]')).not.toBeInTheDocument()
+    })
+    const toggle = getByRole('button', { name: 'Mobile performance mode' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(loadWorldMock).toHaveBeenCalledTimes(1)
   })
 
   it('does not reload the scene when showGameHud toggles', async () => {

@@ -255,6 +255,7 @@ export async function executeSceneRuntimeLoadPath(
     container: config.container,
     settings: config.world.world,
     shadowsEnabled: config.shadowsEnabled,
+    pixelRatio: config.pixelRatio,
     // Documented WebGPU warm-up: compiles the node materials and prepares the meshlet geometry.
     // Ignored on WebGL, which has no equivalent.
     warmUp: { scene: loadedScene, camera: cam },

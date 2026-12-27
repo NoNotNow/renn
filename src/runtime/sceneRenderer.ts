@@ -352,6 +352,8 @@ export interface CreateSceneRendererOptions {
   settings?: WorldSettings
   /** Shadow maps as resolved from the world (`resolvedShadowsEnabled`). Defaults to `true`. */
   shadowsEnabled?: boolean
+  /** Optional device-local override for the initial canvas resolution. */
+  pixelRatio?: number
   /** Pre-computed probe; when omitted it only runs if WebGPU was actually requested. */
   support?: WebGpuSupport
   /** Debug override; defaults to {@link readRendererDebugOverride}. */
@@ -373,8 +375,8 @@ const FALLBACK_HEIGHT = 600
 function applyRendererSizing(renderer: SceneRenderer, options: CreateSceneRendererOptions): void {
   const w = Math.max(options.container.clientWidth || FALLBACK_WIDTH, 1)
   const h = Math.max(options.container.clientHeight || FALLBACK_HEIGHT, 1)
+  renderer.setPixelRatio(options.pixelRatio ?? resolvedPixelRatio(options.settings))
   renderer.setSize(w, h)
-  renderer.setPixelRatio(resolvedPixelRatio(options.settings))
 }
 
 function applyShadowSetup(renderer: SceneRenderer, shadowsEnabled: boolean): void {

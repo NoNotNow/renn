@@ -281,6 +281,8 @@ function SteeringWheelHud({ wheelAngle }: { wheelAngle: number }) {
         draggable={false}
         style={{
           display: 'block',
+          pointerEvents: 'none',
+          WebkitTouchCallout: 'none',
           width: '100%',
           height: 'auto',
           maxWidth: '100%',
@@ -378,6 +380,7 @@ function SteeringWheelStrip({ wheelAngle, touchDriveRef }: Pick<GameHudProps, 'w
     <div
       ref={wheelStripRef}
       aria-hidden
+      onContextMenu={(event) => event.preventDefault()}
       style={{
         position: 'absolute',
         left: '50%',
@@ -389,6 +392,7 @@ function SteeringWheelStrip({ wheelAngle, touchDriveRef }: Pick<GameHudProps, 'w
         overflow: 'hidden',
         pointerEvents: 'auto',
         touchAction: 'none',
+        WebkitTouchCallout: 'none',
         userSelect: 'none',
         WebkitUserSelect: 'none',
         filter: 'drop-shadow(0 10px 18px rgba(0,0,0,0.35))',

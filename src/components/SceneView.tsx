@@ -17,9 +17,10 @@ import {
   DEFAULT_GRAVITY,
   DEFAULT_ROTATION,
   resolveFogSettings,
-  resolvedPixelRatio,
-  resolvedShadowsEnabled,
 } from '@/types/world'
+import { resolveMobileRenderSettings } from '@/runtime/mobilePerformance'
+import { useMobilePerformance } from '@/hooks/useMobilePerformance'
+import { theme } from '@/config/theme'
 import { applySceneFog } from '@/utils/sceneFog'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
 import type { LoadedEntity } from '@/loader/loadWorld'
@@ -328,7 +329,10 @@ function SceneViewInner({
   const activeDebugForcesRef = useRef<ActiveDebugForce[]>([])
 
   const [playFrameStatsDismissed, setPlayFrameStatsDismissed] = useState(false)
-  const shadowsEnabled = resolvedShadowsEnabled(world.world)
+  const mobilePerformance = useMobilePerformance()
+  const mobileModeAvailable = mobilePerformance.mobile && (playMode || showGameHud)
+  const mobileModeEnabled = mobileModeAvailable && mobilePerformance.preference
+  const { shadowsEnabled, pixelRatio } = resolveMobileRenderSettings(world.world, mobileModeEnabled)
   const prevShowFrameStatsRef = useRef(world.world.showFrameStats === true)
 
   useEffect(() => {
@@ -989,6 +993,7 @@ function SceneViewInner({
         runPhysics,
         runScripts,
         shadowsEnabled,
+        pixelRatio,
         initialPosesRef,
         onPosesRestored,
       },
@@ -1046,8 +1051,8 @@ function SceneViewInner({
 
   // Update pixel ratio when quality setting changes (no full reload needed)
   useEffect(() => {
-    if (renderer) renderer.setPixelRatio(resolvedPixelRatio(world.world))
-  }, [world.world, renderer])
+    if (renderer) renderer.setPixelRatio(pixelRatio)
+  }, [pixelRatio, renderer])
 
   // No plane-based orthographic box here any more: the per-frame fit
   // (`syncDirectionalLightShadowFocusToCamera`, run from `runSceneFrame` before every render) is the
@@ -1115,6 +1120,30 @@ function SceneViewInner({
         <WorldLoadErrorOverlay message={worldLoadError} onDismiss={dismissWorldLoadError} />
       ) : null}
       {scriptSnackbarMessage !== null ? <ScriptSnackbar message={scriptSnackbarMessage} /> : null}
+      {mobileModeAvailable && (
+        <button
+          type="button"
+          aria-label="Mobile performance mode"
+          aria-pressed={mobileModeEnabled}
+          title="Mobile performance mode reduces resolution and disables shadows"
+          onClick={() => mobilePerformance.setPreference(!mobilePerformance.preference)}
+          style={{
+            position: 'absolute', bottom: 'max(8px, env(safe-area-inset-bottom))',
+            right: 'max(8px, env(safe-area-inset-right))', zIndex: 115,
+            minHeight: 44, padding: '0 6px', borderRadius: 6, fontSize: 11,
+            display: 'flex', alignItems: 'center', gap: 5,
+            color: theme.text.primary, background: theme.bg.panel,
+            border: `1px solid ${theme.button.primaryBorder}`,
+            touchAction: 'manipulation',
+          }}
+        >
+          <span
+            aria-hidden
+            style={{ width: 7, height: 7, borderRadius: '50%', background: mobileModeEnabled ? theme.status.enabled : theme.text.muted }}
+          />
+          Performance
+        </button>
+      )}
       {showGameHud ? (
         <>
           <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} touchDriveRef={touchDriveRef} visibility={hudVisibility} />

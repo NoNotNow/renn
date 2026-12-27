@@ -189,6 +189,8 @@ export interface SceneRuntimeSessionConfig {
   runPhysics: boolean
   runScripts: boolean
   shadowsEnabled: boolean
+  /** Initial device render scale. Changes are applied incrementally by SceneView. */
+  pixelRatio?: number
   initialPosesRef?: MutableRefObject<
     Map<string, { position: Vec3; rotation: Rotation; scale?: Vec3 }> | null
   >
