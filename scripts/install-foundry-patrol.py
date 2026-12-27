@@ -35,7 +35,7 @@ WAKE_CODE = """function transform(input, dt, params, state, api) {
 
 def wake_config():
     return {"type": "custom", "priority": 7, "enabled": True, "name": "Guard proximity activation",
-            "params": {"radius": 20, "fallbackId": "plaza-coupe"}, "code": WAKE_CODE}
+            "params": {"radius": 23, "fallbackId": "plaza-coupe"}, "code": WAKE_CODE}
 CHASE_CODE = """function transform(input, dt, params, state, api) {
   const car = api.getWorldPosition(params.carId);
   const dx = car ? car[0] - input.position[0] : 0;

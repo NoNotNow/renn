@@ -190820,7 +190820,7 @@
       "enabled": true,
       "name": "Guard proximity activation",
       "params": {
-        "radius": 20,
+        "radius": 23,
         "fallbackId": "plaza-coupe"
       },
       "code": "function transform(input, dt, params, state, api) {\n  if (!state.awake) {\n    const playerId = input.controlledEntityId || params.fallbackId;\n    const player = playerId && playerId !== input.entityId ? api.getWorldPosition(playerId) : null;\n    if (input.isControlled || (player && Math.hypot(\n      player[0] - input.position[0],\n      player[1] - input.position[1],\n      player[2] - input.position[2]\n    ) < params.radius)) state.awake = true;\n  }\n  if (!state.awake) {\n    input.target = undefined;\n    input.modelLookAt = undefined;\n    input.modelFrozen = true;\n  }\n  return {};\n}"

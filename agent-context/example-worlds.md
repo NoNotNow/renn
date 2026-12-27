@@ -238,7 +238,7 @@ The Nox Hollow vine plant alien is also a playable guard. It patrols the Nox ave
 
 The Foundry tracked hauler (`nocturne_district_00147`) patrols the crossway and tracks the car with its independently rotating turret. Its animated tread links and wheels follow signed travel and turns, and the chassis rises with tread contact. Select it with + / − for manual control. Generate the articulated model with `RENN_HAULER_GUARD_ONLY=1 node scripts/generate-robot-variants.mjs` and install the chain with `scripts/install-hauler-guard.py`.
 
-All three guards start completely still. The shared `Guard proximity activation` transformer wakes each guard when the active avatar comes within 20 m of its center. Activation stays latched until the play session is reset. Selecting a guard as the avatar also wakes it for manual control.
+All three guards start completely still. The shared `Guard proximity activation` transformer wakes each guard when the active avatar comes within 23 m of its center. Activation stays latched until the play session is reset. Selecting a guard as the avatar also wakes it for manual control.
 
 ### Chiapas mountain
 
