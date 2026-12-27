@@ -489,7 +489,9 @@ async function saveVineGuard() {
   root.name='VineGuard'
   const pivots={
     Body:V(0,1.77,0), Head:V(0,3.20,0),
-    L_Hip:V(.20,1.77,0), R_Hip:V(-.20,1.77,0)
+    L_Hip:V(.20,1.77,0), R_Hip:V(-.20,1.77,0),
+    L_Knee:V(.30,1.02,.08), R_Knee:V(-.30,1.02,.08),
+    L_Ankle:V(.33,.19,.015), R_Ankle:V(-.33,.19,.015)
   }
   const groups={}
   for(const [name,pivot] of Object.entries(pivots)) {
@@ -504,14 +506,29 @@ async function saveVineGuard() {
       idleAmplitude:name==='Head'?.025:0, idleHz:.25
     }
     if(name==='Body') node.userData.rennMotion={
-      mode:'gaitBody',axis:[0,0,1],amplitude:.055,sway:.045,offset:.06,
+      mode:'gaitBody',axis:[0,0,1],amplitude:.055,sway:.135,offset:.18,
       phase:0,cyclesPerMeter:.48
+    }
+    if(name.endsWith('_Knee') || name.endsWith('_Ankle')) {
+      const side=name[0]
+      const knee=name.endsWith('_Knee')
+      node.userData.rennMotion={
+        axis:[1,0,0], amplitude:knee?.23:.18, cyclesPerMeter:.48,
+        phase:(side==='L'?0:Math.PI)+(knee?-Math.PI/2:Math.PI/2),
+        offset:knee?.23:-.08
+      }
     }
     groups[name]=node
     root.add(node)
   }
   groups.Body.add(groups.Head)
   groups.Head.position.sub(pivots.Body)
+  for(const side of ['L','R']) {
+    groups[side+'_Hip'].add(groups[side+'_Knee'])
+    groups[side+'_Knee'].position.sub(pivots[side+'_Hip'])
+    groups[side+'_Knee'].add(groups[side+'_Ankle'])
+    groups[side+'_Ankle'].position.sub(pivots[side+'_Knee'])
+  }
   const center=V(0,0,0)
   const grouped=Object.fromEntries(Object.keys(pivots).map(n=>[n,{}]))
   for(const [materialName,geometries] of Object.entries(parts)) {
@@ -520,9 +537,13 @@ async function saveVineGuard() {
       geometry.boundingBox.getCenter(center)
       const name=center.y>3.20 && Math.abs(center.x)<.49 ? 'Head'
         : center.y<1.72 && Math.abs(center.x)>.10 ? (center.x>0?'L_Hip':'R_Hip') : 'Body'
-      const p=pivots[name]
-      const g=geometry.clone().translate(-p.x,-p.y,-p.z)
-      ;(grouped[name][materialName]??=[]).push(g)
+      const leg=name.endsWith('_Hip')
+      const pieces=leg?splitLegGeometry(geometry,name[0]):[[name,geometry]]
+      for(const [part, piece] of pieces) {
+        const p=pivots[part]
+        const g=piece.clone().translate(-p.x,-p.y,-p.z)
+        ;(grouped[part][materialName]??=[]).push(g)
+      }
     }
   }
   for(const [name,materials] of Object.entries(grouped)) {
@@ -533,5 +554,24 @@ async function saveVineGuard() {
   }
   const glb=await new GLTFExporter().parseAsync(root,{binary:true})
   await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/alien-vine-guard.glb',Buffer.from(glb))
+}
+// Assign rigid vine sections to the nearest joint. Geometry is non-indexed.
+function splitLegGeometry(geometry, side) {
+  const positions=geometry.getAttribute('position'), normals=geometry.getAttribute('normal')
+  const buckets={Hip:[],Knee:[],Ankle:[]}
+  for(let i=0;i<positions.count;i+=3) {
+    const y=(positions.getY(i)+positions.getY(i+1)+positions.getY(i+2))/3
+    const bucket=y<.19?'Ankle':y<1.02?'Knee':'Hip'
+    buckets[bucket].push(i,i+1,i+2)
+  }
+  return Object.entries(buckets).filter(([,indices])=>indices.length).map(([joint,indices])=>{
+    const result=new T.BufferGeometry()
+    for(const [key,attribute] of [['position',positions],['normal',normals]]) {
+      const values=new Float32Array(indices.length*3)
+      indices.forEach((v,i)=>{values[i*3]=attribute.getX(v);values[i*3+1]=attribute.getY(v);values[i*3+2]=attribute.getZ(v)})
+      result.setAttribute(key,new T.BufferAttribute(values,3))
+    }
+    return [side+'_'+joint,result]
+  })
 }
 await saveVineGuard()
