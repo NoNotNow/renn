@@ -99,6 +99,11 @@ wrist motion follows with a slight phase delay. The sleeve helper follows half
 the elbow angle. `src/test/scenarios/explorer-animation.test.ts` checks the
 exported GLB for sufficient elbow excursion and matching sleeve rotation.
 
+The walking thigh swings farther forward and the knee bends during the
+forward recovery phase. The example world's walk speed is 3.0 m/s. A rig may
+set `characterRig.walkReferenceSpeed` to calibrate playback cadence and the
+walk-to-run blend. Rigs without it retain the 1.5 m/s reference.
+
 Tagged rigs opt into `CharacterAttention` through bone GLTF extras. The
 `characterRole` values are `neck`, `head`, `leftEye`, `rightEye`, `leftUpperLid`,
 `rightUpperLid`, `leftLowerLid`, and `rightLowerLid`. Lid bones also provide

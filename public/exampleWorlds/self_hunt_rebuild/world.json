@@ -199775,7 +199775,7 @@
       "enabled": true,
       "name": "Explorer walking",
       "params": {
-        "walkSpeed": 1.8,
+        "walkSpeed": 3.0,
         "runSpeed": 8,
         "turnRate": 2.4
       },

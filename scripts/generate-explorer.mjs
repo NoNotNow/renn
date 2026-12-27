@@ -22,7 +22,7 @@ mats.beardFade.side=T.DoubleSide
 const parts=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]))
 const bones=[], worldPos=[]
 const scene=new T.Scene()
-scene.userData.characterRig={forwardAxis:'+Z'}
+scene.userData.characterRig={forwardAxis:'+Z',walkReferenceSpeed:2.5}
 function bone(name,parent,p){
   const b=new T.Bone();b.name='Explorer_'+name
   const w=V(...p);b.position.copy(parent==null?w:w.clone().sub(worldPos[parent]))
@@ -528,9 +528,9 @@ function animate(name,duration,kind){
   angular(head,p=>[.012*Math.sin(p),.025*Math.cos(p),.01*Math.sin(p)])
   for(const s of [-1,1]){
     const {thigh,shin,foot,clavicle,arm,fore,elbow,hand,hinge}=limb[s],phase=s===1?0:Math.PI
-    angular(thigh,p=>[kind==='idle'?-.035+.012*Math.cos(p+phase):(kind==='walk'?.48:.82)*Math.sin(p+phase),0,s*(kind==='idle'?.035:.02)])
-    angular(shin,p=>[kind==='idle'?.075:Math.max(0,Math.sin(p+phase+.3))*(kind==='walk'?.65:1.28),0,0])
-    angular(foot,p=>[kind==='idle'?-.02:-.20*Math.max(0,Math.sin(p+phase+.3)),0,0])
+    angular(thigh,p=>[kind==='idle'?-.035+.012*Math.cos(p+phase):kind==='walk'?.60*Math.sin(p+phase)-.14*Math.max(0,-Math.sin(p+phase)):.82*Math.sin(p+phase),0,s*(kind==='idle'?.035:.02)])
+    angular(shin,p=>[kind==='idle'?.075:kind==='walk'?1.12*Math.max(0,-Math.cos(p+phase-.08)):1.28*Math.max(0,Math.sin(p+phase+.3)),0,0])
+    angular(foot,p=>[kind==='idle'?-.02:kind==='walk'?-.18*Math.sin(p+phase)+.12*Math.max(0,-Math.cos(p+phase)):-.20*Math.max(0,Math.sin(p+phase+.3)),0,0])
     const swing=p=>Math.sin(p+phase)
     const delayed=p=>Math.sin(p+phase-.48)
     const flex=p=>kind==='idle'?.28+(s===1?.13:0)+.035*delayed(p):kind==='walk'?.50+.35*delayed(p):1.48+.43*delayed(p)

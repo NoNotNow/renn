@@ -78,6 +78,24 @@ describe('character animation', () => {
     animation.dispose()
   })
 
+  it('uses the rig walking speed to match cadence and delay the run blend', () => {
+    const { entity, limb, animation } = createAnimatedCharacter(false, true)
+    animation.dispose()
+    const model = entity.children[0]
+    model.userData.characterRig = { walkReferenceSpeed: 2.5 }
+    const calibrated = CharacterAnimation.create(entity)!
+    entity.position.z += 0.3
+    calibrated.advance(entity.position, 0.1)
+    // The walk track advances 0.12 s at 3 m/s, and sprint has not started.
+    expect(limb.rotation.x).toBeCloseTo(0.24, 4)
+    for (let i = 0; i < 20; i++) {
+      entity.position.z += 0.3
+      calibrated.advance(entity.position, 0.1)
+    }
+    expect(limb.position.y).toBeCloseTo(0)
+    calibrated.dispose()
+  })
+
   it('returns no player for models without clips', () => {
     expect(CharacterAnimation.create(new THREE.Group())).toBeNull()
   })

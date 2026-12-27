@@ -21,6 +21,15 @@ function rotations(clipName: string, nodeName: string): Quaternion[] {
 }
 
 describe('exported explorer locomotion', () => {
+  for (const side of ['L', 'R']) {
+    it(`lifts the ${side} knee as the leg swings forward during walking`, () => {
+      const thigh = rotations('Walk', `Explorer_${side}_Thigh`).map(q => 2 * Math.atan2(q.x, q.w))
+      const shin = rotations('Walk', `Explorer_${side}_Shin`)
+      const crossing = thigh.findIndex((angle, i) => i > 0 && Math.abs(angle) < 0.12 && thigh[i - 1] > angle)
+      expect(crossing).toBeGreaterThan(0)
+      expect(shin[crossing].angleTo(new Quaternion())).toBeGreaterThan(0.90)
+    })
+  }
   for (const [clip, minExcursion] of [['Walk', 0.60], ['Run', 0.75]] as const) {
     for (const side of ['L', 'R']) {
       it(`${clip} articulates the ${side} elbow throughout the cycle`, () => {

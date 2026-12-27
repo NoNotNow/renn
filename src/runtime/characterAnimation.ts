@@ -21,6 +21,7 @@ export class CharacterAnimation {
   private readonly run?: THREE.AnimationAction
   private readonly idle?: THREE.AnimationAction
   private readonly previous: THREE.Vector3
+  private readonly walkReferenceSpeed: number
 
   static create(entityMesh: THREE.Object3D, taggedOnly = false): CharacterAnimation | null {
     // A tagged rig may have no animation clips. Imported models sit below the
@@ -47,6 +48,12 @@ export class CharacterAnimation {
     run?: THREE.AnimationClip,
     private readonly attention: CharacterAttention | null = null,
   ) {
+    let referenceSpeed = 1.5
+    root.traverse((node) => {
+      const value = node.userData.characterRig?.walkReferenceSpeed
+      if (typeof value === 'number' && Number.isFinite(value) && value > 0) referenceSpeed = value
+    })
+    this.walkReferenceSpeed = referenceSpeed
     this.previous = entityMesh.position.clone()
     this.mixer = new THREE.AnimationMixer(root)
     this.walk = walk ? this.mixer.clipAction(walk).play() : undefined
@@ -83,7 +90,7 @@ export class CharacterAnimation {
     const moving = speed > 0.02
     if (this.walk) {
       this.walk.paused = !moving
-      this.walk.setEffectiveTimeScale(Math.min(2, speed / 1.5))
+      this.walk.setEffectiveTimeScale(Math.min(2, speed / this.walkReferenceSpeed))
     }
     if (this.run) {
       this.run.paused = !moving
@@ -91,7 +98,9 @@ export class CharacterAnimation {
     }
     if (this.idle || this.run) {
       const blend = 1 - Math.exp(-12 * dt)
-      const runTarget = this.run && moving ? THREE.MathUtils.smoothstep(speed, 2.5, 4) : 0
+      const runStart = Math.max(2.5, this.walkReferenceSpeed * 1.3)
+      const runEnd = Math.max(4, runStart + 0.75)
+      const runTarget = this.run && moving ? THREE.MathUtils.smoothstep(speed, runStart, runEnd) : 0
       const walkTarget = moving ? 1 - runTarget : (this.idle ? 0 : 1)
       const walkWeight = this.walk ? THREE.MathUtils.lerp(this.walk.getEffectiveWeight(), walkTarget, blend) : 0
       const runWeight = THREE.MathUtils.lerp(this.run?.getEffectiveWeight() ?? 0, runTarget, blend)
