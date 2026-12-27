@@ -1,7 +1,11 @@
 /**
  * Rocket launch gameplay layer: binds a launch vehicle to the support collider under it,
  * watches for the player's car touching that support, and drives one cinematic launch per
- * rocket — vehicle ascent, exhaust plume, local light and camera shake.
+ * rocket — vehicle ascent, exhaust plume, local light, camera shake and the launch camera.
+ *
+ * While a launch is running the layer can take the camera away from the player for a few
+ * seconds and track the vehicle into the sky; `endRender` always hands the game camera back
+ * exactly as the controller left it, so the takeover never leaks into the next frame.
  *
  * Sites are discovered from world data, never hardcoded: an entity that draws a model whose
  * id reads like a vehicle is a launch vehicle, and the trigger is the nearest plain static
@@ -12,6 +16,12 @@
 import * as THREE from 'three'
 import type { Entity, Vec3 } from '@/types/world'
 import { RocketPlume } from '@/runtime/fx/rocketPlume'
+import {
+  CINEMATIC_EXIT_SECONDS,
+  CINEMATIC_HOLD_SECONDS,
+  cinematicAzimuthFrom,
+  sampleCinematicCamera,
+} from '@/runtime/rocketLaunchCamera'
 import {
   createRocketLaunchState,
   igniteRocket,
@@ -29,6 +39,8 @@ export const DEFAULT_ROCKET_SUPPORT_PATTERN = /rocket support/i
 export const DEFAULT_ROCKET_VEHICLE_PATTERN = /vehicle/i
 /** Horizontal reach used to pair a support collider with the vehicle standing on it. */
 const SITE_PAIRING_RADIUS_M = 8
+/** A launch further than this from the game camera does not take the camera over. */
+const CINEMATIC_MAX_DISTANCE_M = 420
 
 /** The registry calls the launch layer needs; the real `RenderItemRegistry` satisfies it. */
 export interface RocketLaunchRegistryPort {
@@ -52,6 +64,12 @@ export interface RocketLaunchAudioPort {
 export interface RocketLaunchSite {
   vehicleId: string
   supportId: string
+}
+
+/** Per-frame player intent the camera takeover reacts to. */
+export interface RocketLaunchCameraInput {
+  /** True while the player is asking to drive; the launch camera then hands control back. */
+  cancelPressed: boolean
 }
 
 /** The plume surface the launch layer drives; the real effect is `RocketPlume`. */
@@ -78,11 +96,18 @@ export interface RocketLaunchRuntimeDeps {
 export interface RocketLaunchRuntime {
   /** Advance every launch by `dt` seconds. Safe to call before the scene has loaded. */
   update(dt: number): void
+  /** Replace the frame's camera pose while a launch camera is running; pair with `endRender`. */
+  applyCamera(camera: THREE.PerspectiveCamera, input: RocketLaunchCameraInput): void
   /** Apply camera shake; always paired with {@link RocketLaunchRuntime.endRender}. */
   beginRender(camera: THREE.PerspectiveCamera): void
+  /** Undo the shake and any camera takeover, restoring the controller's own pose. */
   endRender(camera: THREE.PerspectiveCamera): void
   /** Launch state snapshot, for diagnostics and tests. */
   getSiteStates(): readonly { vehicleId: string; phase: RocketLaunchState['phase'] }[]
+  /** Active launch camera, or null when the player has the camera. */
+  getCinematicState(): { vehicleId: string; time: number; weight: number; released: boolean } | null
+  /** Hand the camera back early, easing out instead of cutting. */
+  requestCinematicCancel(): void
   reset(): void
   dispose(): void
 }
@@ -94,6 +119,20 @@ interface ResolvedSite extends RocketLaunchSite {
   height: number
   state: RocketLaunchState
   plume: RocketPlumePort | null
+}
+
+interface CinematicShot {
+  site: ResolvedSite
+  /** `elapsed` at ignition. */
+  startTime: number
+  /** `elapsed` at which the camera is released. */
+  releaseAt: number
+  /** Compass direction the shot is taken from, fixed once so the view cannot chase itself. */
+  azimuth: number
+  /** False until the first frame picks the direction from where the player already looks. */
+  azimuthFixed: boolean
+  /** Ground point under the vehicle: the pad deck, not the engine exit. */
+  pad: Vec3
 }
 
 /**
@@ -153,10 +192,22 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
   let sitesResolved = false
   let disposed = false
   let elapsed = 0
+  let shot: CinematicShot | null = null
+
   const shakeOffset: [number, number, number] = [0, 0, 0]
-  const savedPosition = new THREE.Vector3()
-  const savedQuaternion = new THREE.Quaternion()
+  const shakePosition = new THREE.Vector3()
+  const shakeQuaternion = new THREE.Quaternion()
   let shakeSaved = false
+
+  const gamePosition = new THREE.Vector3()
+  const gameQuaternion = new THREE.Quaternion()
+  let gamePoseSaved = false
+
+  const cinematicPosition = new THREE.Vector3()
+  const cinematicTarget = new THREE.Vector3()
+  const cinematicQuaternion = new THREE.Quaternion()
+  const lookMatrix = new THREE.Matrix4()
+  const worldUp = new THREE.Vector3(0, 1, 0)
 
   const resolveSites = (registry: RocketLaunchRegistryPort): void => {
     sitesResolved = true
@@ -187,11 +238,21 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
     return site.plume
   }
 
-  const clearShake = (camera: THREE.PerspectiveCamera): void => {
-    if (!shakeSaved) return
-    camera.position.copy(savedPosition)
-    camera.quaternion.copy(savedQuaternion)
-    shakeSaved = false
+  const restoreCamera = (camera: THREE.PerspectiveCamera): void => {
+    if (shakeSaved) {
+      camera.position.copy(shakePosition)
+      camera.quaternion.copy(shakeQuaternion)
+      shakeSaved = false
+    }
+    if (gamePoseSaved) {
+      camera.position.copy(gamePosition)
+      camera.quaternion.copy(gameQuaternion)
+      gamePoseSaved = false
+    }
+  }
+
+  const releaseShot = (): void => {
+    shot = null
   }
 
   return {
@@ -209,7 +270,16 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
       for (const site of sites) {
         if (site.state.phase === 'idle' && physics && playerId) {
           const touching = physics.getTouchingEntityIds(site.supportId)
-          if (touching.includes(playerId)) igniteRocket(site.state)
+          if (touching.includes(playerId) && igniteRocket(site.state) && !shot) {
+            shot = {
+              site,
+              startTime: elapsed,
+              releaseAt: elapsed + CINEMATIC_HOLD_SECONDS,
+              azimuth: 0,
+              azimuthFixed: false,
+              pad: [site.rest[0], site.rest[1] - site.height / 2, site.rest[2]],
+            }
+          }
         }
         if (site.state.phase !== 'idle') {
           stepRocketLaunch(site.state, step)
@@ -246,6 +316,60 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
       deps.audio?.setLevel(audioLevel)
     },
 
+    applyCamera(camera: THREE.PerspectiveCamera, input: RocketLaunchCameraInput): void {
+      if (disposed || !shot) return
+      const time = elapsed - shot.startTime
+      if (input.cancelPressed) {
+        shot.releaseAt = Math.min(shot.releaseAt, elapsed + CINEMATIC_EXIT_SECONDS)
+      }
+      const distance = Math.hypot(
+        camera.position.x - shot.pad[0],
+        camera.position.y - shot.pad[1],
+        camera.position.z - shot.pad[2],
+      )
+      if (distance > CINEMATIC_MAX_DISTANCE_M) {
+        // Too far to be a launch the player is watching: hand the camera back with no ease.
+        releaseShot()
+        return
+      }
+      if (time >= shot.releaseAt) {
+        releaseShot()
+        return
+      }
+      if (!shot.azimuthFixed) {
+        shot.azimuth = cinematicAzimuthFrom(camera.position, shot.pad)
+        shot.azimuthFixed = true
+      }
+
+      const pose = rocketLaunchPose(shot.site.state)
+      const frame = sampleCinematicCamera({
+        time,
+        pad: shot.pad,
+        height: pose.height,
+        vehicleHeight: shot.site.height,
+        azimuth: shot.azimuth,
+        holdSeconds: shot.releaseAt - shot.startTime,
+      })
+      if (frame.weight <= 0) return
+
+      gamePosition.copy(camera.position)
+      gameQuaternion.copy(camera.quaternion)
+      gamePoseSaved = true
+
+      cinematicPosition.set(frame.position[0], frame.position[1], frame.position[2])
+      cinematicTarget.set(frame.target[0], frame.target[1], frame.target[2])
+      lookMatrix.lookAt(cinematicPosition, cinematicTarget, worldUp)
+      cinematicQuaternion.setFromRotationMatrix(lookMatrix)
+
+      if (frame.weight >= 1) {
+        camera.position.copy(cinematicPosition)
+        camera.quaternion.copy(cinematicQuaternion)
+        return
+      }
+      camera.position.lerpVectors(gamePosition, cinematicPosition, frame.weight)
+      camera.quaternion.slerpQuaternions(gameQuaternion, cinematicQuaternion, frame.weight)
+    },
+
     beginRender(camera: THREE.PerspectiveCamera): void {
       if (disposed || shakeSaved) return
       let trauma = 0
@@ -263,8 +387,8 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
       }
       if (trauma <= 0) return
       shakeOffsetInto(shakeOffset, trauma, elapsed)
-      savedPosition.copy(camera.position)
-      savedQuaternion.copy(camera.quaternion)
+      shakePosition.copy(camera.position)
+      shakeQuaternion.copy(camera.quaternion)
       camera.position.x += shakeOffset[0]
       camera.position.y += shakeOffset[1]
       camera.position.z += shakeOffset[2]
@@ -272,11 +396,36 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
     },
 
     endRender(camera: THREE.PerspectiveCamera): void {
-      clearShake(camera)
+      restoreCamera(camera)
     },
 
     getSiteStates(): readonly { vehicleId: string; phase: RocketLaunchState['phase'] }[] {
       return sites.map((site) => ({ vehicleId: site.vehicleId, phase: site.state.phase }))
+    },
+
+    getCinematicState(): { vehicleId: string; time: number; weight: number; released: boolean } | null {
+      if (!shot) return null
+      const time = elapsed - shot.startTime
+      const pose = rocketLaunchPose(shot.site.state)
+      const frame = sampleCinematicCamera({
+        time,
+        pad: shot.pad,
+        height: pose.height,
+        vehicleHeight: shot.site.height,
+        azimuth: shot.azimuth,
+        holdSeconds: shot.releaseAt - shot.startTime,
+      })
+      return {
+        vehicleId: shot.site.vehicleId,
+        time,
+        weight: frame.weight,
+        released: time >= shot.releaseAt,
+      }
+    },
+
+    requestCinematicCancel(): void {
+      if (!shot) return
+      shot.releaseAt = Math.min(shot.releaseAt, elapsed + CINEMATIC_EXIT_SECONDS)
     },
 
     reset(): void {
@@ -286,6 +435,7 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
         deps.getRegistry()?.setPositionXYZ(site.vehicleId, site.rest[0], site.rest[1], site.rest[2])
       }
       elapsed = 0
+      releaseShot()
       deps.audio?.setLevel(0)
     },
 
@@ -297,6 +447,7 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
         site.plume = null
       }
       sites.length = 0
+      releaseShot()
       deps.audio?.dispose()
     },
   }

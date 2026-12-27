@@ -44,7 +44,7 @@ function makeRegistry(entities: readonly Entity[]) {
     setPositionXYZ: (id, x, y, z) => {
       positions.set(id, [x, y, z])
     },
-    getWorldSize: (id) => (id.endsWith('-vehicle') ? VEHICLE_HEIGHT_M : 5),
+    getWorldSize: (id) => (id.includes('vehicle') ? VEHICLE_HEIGHT_M : 5),
   }
   return registry
 }
@@ -287,5 +287,130 @@ describe('rocket launch runtime', () => {
     expect(plumes.created[0].disposed).toBe(true)
     expect(() => runtime.update(1 / 60)).not.toThrow()
     expect(() => runtime.beginRender(new THREE.PerspectiveCamera())).not.toThrow()
+  })
+})
+
+describe('rocket launch cinematic camera', () => {
+  function makeRuntime(overrides: Partial<Parameters<typeof createRocketLaunchRuntime>[0]> = {}) {
+    const registry = makeRegistry(entities)
+    const { physics } = makePhysics({ 'support-west': ['car'] })
+    const plumes = makePlumes()
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+      createPlume: plumes.createPlume,
+      ...overrides,
+    })
+    return { runtime, registry, plumes }
+  }
+
+  function gameCamera() {
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 4000)
+    camera.position.set(24, 3, 402)
+    camera.lookAt(20, 6, 411)
+    camera.updateMatrixWorld(true)
+    return camera
+  }
+
+  function forward(camera: THREE.PerspectiveCamera) {
+    const direction = new THREE.Vector3()
+    camera.getWorldDirection(direction)
+    return direction
+  }
+
+  it('takes the camera and points it at the climbing vehicle', () => {
+    const { runtime } = makeRuntime()
+    const camera = gameCamera()
+    const before = camera.position.clone()
+
+    for (let i = 0; i < 30; i++) runtime.update(1 / 60)
+    runtime.applyCamera(camera, { cancelPressed: false })
+    const state = runtime.getCinematicState()
+    expect(state?.vehicleId).toBe('aurora-vehicle-west')
+    expect(state!.weight).toBeGreaterThan(0)
+
+    // The shot is taken from further out than the parked game camera.
+    expect(camera.position.distanceTo(before)).toBeGreaterThan(10)
+    // And it looks up at the rocket, which is still standing on the pad.
+    const uprightAtIgnition = forward(camera).y
+    expect(uprightAtIgnition).toBeGreaterThan(0.2)
+
+    for (let i = 0; i < 180; i++) runtime.update(1 / 60)
+    runtime.applyCamera(camera, { cancelPressed: false })
+    const climbed = camera.position.clone()
+    // The higher the vehicle goes, the more the shot tilts up to keep it framed.
+    expect(forward(camera).y).toBeGreaterThan(uprightAtIgnition)
+    // The camera rises with the vehicle instead of staying on the deck.
+    expect(climbed.y).toBeGreaterThan(before.y)
+    runtime.dispose()
+  })
+
+  it('gives the controller its exact pose back after every frame', () => {
+    const { runtime } = makeRuntime()
+    const camera = gameCamera()
+    const originalPosition = camera.position.clone()
+    const originalQuaternion = camera.quaternion.clone()
+
+    // Past the entry ramp, the takeover is at full strength rather than blending in.
+    for (let i = 0; i < 60; i++) runtime.update(1 / 60)
+    for (let i = 0; i < 60; i++) {
+      runtime.update(1 / 60)
+      camera.position.copy(originalPosition)
+      camera.quaternion.copy(originalQuaternion)
+      runtime.applyCamera(camera, { cancelPressed: false })
+      expect(camera.position.equals(originalPosition)).toBe(false)
+      runtime.beginRender(camera)
+      runtime.endRender(camera)
+      expect(camera.position.equals(originalPosition)).toBe(true)
+      expect(camera.quaternion.equals(originalQuaternion)).toBe(true)
+    }
+    runtime.dispose()
+  })
+
+  it('hands the camera back when the player asks to drive', () => {
+    const { runtime } = makeRuntime()
+    const camera = gameCamera()
+    for (let i = 0; i < 120; i++) runtime.update(1 / 60)
+
+    runtime.applyCamera(camera, { cancelPressed: true })
+    expect(camera.position.equals(gameCamera().position)).toBe(false)
+
+    // Ease out over the exit window, then the game camera owns the view again.
+    for (let i = 0; i < 120; i++) runtime.update(1 / 60)
+    const pose = camera.position.clone()
+    runtime.applyCamera(camera, { cancelPressed: false })
+    expect(camera.position.equals(pose)).toBe(true)
+    expect(runtime.getCinematicState()).toBeNull()
+    runtime.dispose()
+  })
+
+  it('never takes the camera when the launch happens far away', () => {
+    const { runtime } = makeRuntime()
+    const camera = gameCamera()
+    camera.position.set(4000, 300, -4000)
+    for (let i = 0; i < 30; i++) runtime.update(1 / 60)
+
+    const pose = camera.position.clone()
+    runtime.applyCamera(camera, { cancelPressed: false })
+    runtime.applyCamera(camera, { cancelPressed: false })
+    expect(camera.position.equals(pose)).toBe(true)
+    expect(runtime.getCinematicState()).toBeNull()
+    runtime.dispose()
+  })
+
+  it('releases the camera at the end of the shot and resets with the world', () => {
+    const { runtime } = makeRuntime()
+    const camera = gameCamera()
+    for (let i = 0; i < 60 * 13; i++) runtime.update(1 / 60)
+    runtime.applyCamera(camera, { cancelPressed: false })
+    expect(runtime.getCinematicState()).toBeNull()
+
+    runtime.reset()
+    expect(runtime.getSiteStates()[0].phase).toBe('idle')
+    expect(runtime.getCinematicState()).toBeNull()
+    runtime.dispose()
   })
 })

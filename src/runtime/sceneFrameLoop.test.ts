@@ -18,6 +18,7 @@ import * as THREE from 'three'
 import {
   runSceneFrame,
   SCENE_FIXED_DT,
+  sceneCameraCancelPressed,
   type SceneFrameLoopInputs,
 } from '@/runtime/sceneFrameLoop'
 import type { RennWorld, Vec3, EditorFreePose, Entity } from '@/types/world'
@@ -1389,6 +1390,7 @@ describe('runSceneFrame — effect layer', () => {
   function makeEffects(order: string[] = []) {
     return {
       update: vi.fn((dt: number) => order.push(`update:${dt}`)),
+      applyCamera: vi.fn(() => order.push('applyCamera')),
       beginRender: vi.fn(() => order.push('begin')),
       endRender: vi.fn(() => order.push('end')),
     }
@@ -1413,6 +1415,65 @@ describe('runSceneFrame — effect layer', () => {
     expect(effects.update).not.toHaveBeenCalled()
   })
 
+  it('offers the camera after the controller has placed it and before the render', () => {
+    const order: string[] = []
+    const effects = makeEffects(order)
+    const rend = makeRenderer()
+    vi.mocked(rend.render).mockImplementation(() => {
+      order.push('render')
+    })
+    const cam = new THREE.PerspectiveCamera()
+    const ctrl = {
+      getConfig: () => ({ control: 'free', mode: 'follow' }),
+      setForceFreeFlyNavigation: () => {},
+      setFreeFlyInput: () => {},
+      setOrbitDelta: () => {},
+      zoomByLog: () => {},
+      setEditNavigationOrbitPivot: () => {},
+      update: () => order.push('controller'),
+    } as unknown as CameraController
+    runSceneFrame(
+      makeBaseInput({ effects, rend, cam, cameraCtrlRef: { current: ctrl }, loadedScene: new THREE.Scene() }),
+    )
+    expect(order).toEqual(['update:0.016666666666666666', 'controller', 'applyCamera', 'begin', 'render', 'end'])
+  })
+
+  it('reports a held drive key as a camera cancel request', () => {
+    const effects = makeEffects()
+    const cam = new THREE.PerspectiveCamera()
+    runSceneFrame(
+      makeBaseInput({
+        effects,
+        cam,
+        rawKeyboardRef: { current: { ...makeKeyboard(), w: true } },
+      }),
+    )
+    expect(effects.applyCamera).toHaveBeenCalledWith(cam, { cancelPressed: true })
+  })
+
+  it('reports no cancel request while the player is idle', () => {
+    const effects = makeEffects()
+    const cam = new THREE.PerspectiveCamera()
+    runSceneFrame(makeBaseInput({ effects, cam }))
+    expect(effects.applyCamera).toHaveBeenCalledWith(cam, { cancelPressed: false })
+  })
+
+  it('reports a HUD touch drive input as a camera cancel request', () => {
+    const effects = makeEffects()
+    const cam = new THREE.PerspectiveCamera()
+    runSceneFrame(
+      makeBaseInput({ effects, cam, touchDriveRef: { current: { drive: 1, steer: 0 } } }),
+    )
+    expect(sceneCameraCancelPressed, 'helper is exported for reuse').toBeTypeOf('function')
+    expect(effects.applyCamera).toHaveBeenCalledWith(cam, { cancelPressed: true })
+  })
+
+  it('does not offer a camera when there is none to offer', () => {
+    const effects = makeEffects()
+    runSceneFrame(makeBaseInput({ effects, cam: null }))
+    expect(effects.applyCamera).not.toHaveBeenCalled()
+  })
+
   it('brackets the main render pass with the shake hooks', () => {
     const order: string[] = []
     const effects = makeEffects(order)
@@ -1430,7 +1491,14 @@ describe('runSceneFrame — effect layer', () => {
         beforeWebGlRender: () => order.push('before'),
       }),
     )
-    expect(order).toEqual(['update:0.016666666666666666', 'before', 'begin', 'render', 'end'])
+    expect(order).toEqual([
+      'update:0.016666666666666666',
+      'applyCamera',
+      'before',
+      'begin',
+      'render',
+      'end',
+    ])
   })
 
   it('leaves the shake hooks alone when nothing renders', () => {

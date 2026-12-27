@@ -111,6 +111,20 @@ export function planSemiFixedPushFrames(input: {
   return plans
 }
 
+/**
+ * True while the player is asking to drive, which is the signal a camera takeover listens to:
+ * holding a drive key or steering on the HUD touch strip hands the camera straight back.
+ */
+export function sceneCameraCancelPressed(
+  keyboard: RefObject<RawKeyboardState> | undefined,
+  touchDrive?: RefObject<RawDriveTouchState | null>,
+): boolean {
+  const keys = keyboard?.current
+  if (keys && (keys.w || keys.a || keys.s || keys.d || keys.space || keys.shift)) return true
+  const touch = touchDrive?.current
+  return Boolean(touch && (touch.drive !== 0 || touch.steer !== 0))
+}
+
 const hudVelScratch: Vec3 = [0, 0, 0]
 const hudFwdScratch: Vec3 = [0, 0, 0]
 const rearViewEyeScratch: Vec3 = [0, 0, 0]
@@ -161,8 +175,20 @@ interface ShadowCasterPort {
 export interface SceneFrameEffects {
   /** Advance the effect layer for one step (fixed step, or the variable dt of a render-only tick). */
   update(dt: number): void
+  /**
+   * Replace this frame's camera pose, after the controller has placed it and before culling
+   * runs. The effect must leave the pose in place until {@link SceneFrameEffects.endRender},
+   * which restores the controller's own pose so the takeover cannot leak into the next frame.
+   */
+  applyCamera(camera: THREE.PerspectiveCamera, input: SceneFrameCameraInput): void
   beginRender(camera: THREE.PerspectiveCamera): void
   endRender(camera: THREE.PerspectiveCamera): void
+}
+
+/** Player intent a camera takeover reacts to. */
+export interface SceneFrameCameraInput {
+  /** True while a drive key is held: the player wants the camera back. */
+  cancelPressed: boolean
 }
 
 /** Mutable camera descriptor so the two descriptors are re-filled instead of re-allocated. */
@@ -560,6 +586,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     if (cam) applyCameraFov(cam, worldRef.current.world.fovDegrees)
     ctrl.update(logicDt)
 
+
     const poseSink = editorFreePoseRef
     if (poseSink && cam && !isCancelled()) {
       const cfg = ctrl.getConfig()
@@ -575,6 +602,12 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
         }
       }
     }
+  }
+  // A camera takeover runs once the controller has placed the camera and before the culling
+  // pass, so the cinematic view drives what gets drawn. It has to sit outside the controller
+  // block: a scene without a camera controller still has a camera to hand over.
+  if (effects && cam && !isCancelled()) {
+    effects.applyCamera(cam, { cancelPressed: sceneCameraCancelPressed(rawKeyboardRef, touchDriveRef) })
   }
   if (timing) {
     const n = performance.now()

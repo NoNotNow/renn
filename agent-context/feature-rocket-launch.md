@@ -1,7 +1,8 @@
 # Rocket launch
 
 Touching a rocket's support pedestal ignites it: ignition flash, ground smoke, a slow lift and a
-hard acceleration into the sky, with local light, camera shake and a procedural rumble.
+hard acceleration into the sky, with a cinematic camera, local light, camera shake and a procedural
+rumble.
 
 ## World contract
 
@@ -70,20 +71,39 @@ The particle system is the foundation for other effects (explosions, dust, chimn
 exhaust): construct a `ParticleSystem` with a capacity, texture and blending, add `object` to the
 scene once, then `spawn()` per frame and `update(dt)` from a per-frame hook.
 
+## Launch camera
+
+The shot is taken over automatically when a launch ignites, as long as the game camera is within
+420 m of the pad. It is a real cinematic cut, not an orbit offset:
+
+- **Pivot** rides the climbing vehicle (`pad + height + 0.45 × vehicle height`), so the rocket stays
+  centred in frame the whole way up.
+- **Distance** grows with the climb (`75 m + 0.55 × height`), so the rocket shrinks instead of
+  filling the screen — that is what lets it disappear into the sky.
+- **Height** rises as `9 m + 0.16 × height`: the camera climbs too, so the pad stays in shot early on
+  and the view tilts up progressively.
+- **Azimuth** is taken once from wherever the player was already looking, then drifts 0.028 rad/s so
+  the shot is never a static tripod.
+- **Entry** eases in over 0.55 s, the shot holds until 12.5 s, and **release** eases back over 1.6 s.
+
+Holding any drive key (or using the HUD touch drive) releases the camera early with the same 1.6 s
+ease — the player never loses control of the camera for longer than they accept.
+
 ## Frame-loop integration
 
 `runSceneFrame` takes an optional `effects` port (`SceneFrameEffects` in
 [`sceneFrameLoop.ts`](../src/runtime/sceneFrameLoop.ts)):
 
 ```
-physics step → syncFromPhysics → effects.update(dt) → camera → culling → render
-                                                          ↑ beginRender(cam)
-                                                          ↓ endRender(cam)
+physics step → syncFromPhysics → effects.update(dt)
+            → camera controller → effects.applyCamera(cam, { cancelPressed })
+            → culling → render (beginRender → render → endRender)
 ```
 
-`beginRender`/`endRender` bracket the main pass only, so a camera shake offset never reaches the
-rear-view mirror pass, the CSS2D labels or the next frame's camera update. The runtime is created and
-disposed with the frame loop in
+`applyCamera` runs after the controller has placed the camera and before the culling pass, so the
+cinematic view drives what is actually drawn. `endRender` restores the controller's own pose (shake
+first, then the takeover), so a frame never leaks into the mirror pass, the editor's saved free pose
+or the next camera update. The runtime is created and disposed with the frame loop in
 [`sceneRuntimeSessionFrame.ts`](../src/runtime/sceneRuntimeSessionFrame.ts), which is what makes a
 world restart put every rocket back on its pad.
 
@@ -94,12 +114,14 @@ world restart put every rocket back on its pad.
 | Flame capacity / smoke capacity | `rocketPlume.ts` | 800 / 600 |
 | Emissive core size, light intensity curve | `rocketPlume.ts` | `scale² * 0.6`, decay 2, range `scale * 10` |
 | Camera shake radius and amplitude | `rocketLaunchTrauma` (90 m), `shakeOffsetInto` (±0.25 m at full trauma) |
+| Launch camera distance/height/climb, entry/hold/exit, azimuth drift | `rocketLaunchCamera.ts` |
+| Camera takeover range | `CINEMATIC_MAX_DISTANCE_M` (420 m) in `rocketLaunchRuntime.ts` |
 | Rumble master gain | `rocketLaunchAudio.ts` | 0.5 |
 
 ## Verification
 
 ```
-npx vitest run src/runtime/rocketLaunch src/runtime/fx   # timeline, runtime, effect and audio units
+npx vitest run src/runtime/rocketLaunch src/runtime/fx   # timeline, runtime, camera, effect and audio units
 npx vitest run src/runtime/rocketLaunch.integration.test.ts   # real Rapier contact → launch → lift
 npx vitest run src/runtime/rocketLaunchWorldBinding.test.ts   # shipped world binds three sites
 node --test scripts/spacecraft-models.test.mjs                # split models keep the same world AABBs
@@ -112,5 +134,7 @@ node scripts/generate-spacecraft.mjs                          # regenerate, then
   only way to judge how the smoke and flame look.
 - Audio starts on the first audible frame; a browser that has not seen a user gesture stays silent.
 - The tilt of a real rocket (gravity turn) is deliberately not modelled: the vehicle climbs straight.
+- During the takeover the main pass and the culling pass use the cinematic camera; the rear-view
+  mirror and CSS2D labels are drawn after `endRender`, so they keep the game camera.
 - Support pedestals must keep `colliderEnabled` on. A sensor or a disabled collider produces no
   contact manifold, and the runtime polls contact manifolds rather than collision events.

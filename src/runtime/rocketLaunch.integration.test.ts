@@ -166,3 +166,62 @@ describe('rocket launch through the real pipeline', () => {
     }
   })
 })
+
+describe('launch camera through the real pipeline', () => {
+  it('cuts to the launch camera, follows the vehicle and hands the view back', async () => {
+    await initRapier()
+    const { entities, physics, registry, vehicle } = await buildLaunchScene()
+    const runtime = createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'test-car',
+      getEntities: () => entities,
+    })
+    const authored = vehicle.position ?? [0, 0, 0]
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 6000)
+    // The player's view, parked where the car starts.
+    const playerEye = new THREE.Vector3(authored[0] + 6, 4, authored[2] - 8)
+    const direction = new THREE.Vector3()
+
+    try {
+      let peakDistanceFromPad = 0
+      let uprightAtPeak = 0
+      for (let i = 0; i < 5 * 60; i++) {
+        physics.step(FIXED_DT)
+        registry.syncFromPhysics(FIXED_DT)
+        runtime.update(FIXED_DT)
+        camera.position.copy(playerEye)
+        camera.lookAt(authored[0], 6, authored[2])
+        runtime.applyCamera(camera, { cancelPressed: false })
+        camera.getWorldDirection(direction)
+        const horizontal = Math.hypot(camera.position.x - authored[0], camera.position.z - authored[2])
+        if (horizontal > peakDistanceFromPad) {
+          peakDistanceFromPad = horizontal
+          uprightAtPeak = direction.y
+        }
+        runtime.beginRender(camera)
+        runtime.endRender(camera)
+      }
+
+      // The shot sits well outside the parked car and looks up the ascent.
+      expect(peakDistanceFromPad).toBeGreaterThan(40)
+      expect(uprightAtPeak).toBeGreaterThan(0.2)
+
+      // Once the shot is over the controller owns the camera again, untouched.
+      for (let i = 0; i < 12 * 60; i++) {
+        physics.step(FIXED_DT)
+        registry.syncFromPhysics(FIXED_DT)
+        runtime.update(FIXED_DT)
+      }
+      camera.position.copy(playerEye)
+      runtime.applyCamera(camera, { cancelPressed: false })
+      expect(camera.position.equals(playerEye)).toBe(true)
+      expect(runtime.getCinematicState()).toBeNull()
+    } finally {
+      runtime.dispose()
+      registry.clear()
+      physics.dispose()
+    }
+  })
+})
