@@ -44,6 +44,13 @@ export interface RocketPlumeOptions {
 }
 
 const DEFAULT_SCALE = 6
+/**
+ * Plume draw order. The particles ignore the depth buffer and draw after the world, because
+ * camera-facing billboards that are half behind the pad get clipped into hard straight edges, which
+ * reads far worse than smoke that is drawn over the launch tower it is actually engulfing.
+ */
+const SMOKE_RENDER_ORDER = 1000
+const FLAME_RENDER_ORDER = 1001
 const FLAME_CAPACITY = 800
 const SMOKE_CAPACITY = 600
 const RNG_SEED = 0x9e3f01
@@ -126,14 +133,16 @@ export class RocketPlume {
       capacity: FLAME_CAPACITY,
       texture: this.texture,
       blending: THREE.AdditiveBlending,
+      depthTest: false,
     })
     this.smoke = new ParticleSystem({
       capacity: SMOKE_CAPACITY,
       texture: this.texture,
       blending: THREE.NormalBlending,
+      depthTest: false,
     })
-    this.flame.object.renderOrder = 2
-    this.smoke.object.renderOrder = 1
+    this.flame.object.renderOrder = FLAME_RENDER_ORDER
+    this.smoke.object.renderOrder = SMOKE_RENDER_ORDER
 
     this.random = createSeededRandom(RNG_SEED)
     this.spawnScratch = {

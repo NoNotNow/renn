@@ -154,6 +154,21 @@ describe('RocketPlume scene wiring', () => {
     plume.dispose()
   })
 
+  it('draws both systems over the world instead of being clipped by it', () => {
+    const scene = new THREE.Scene()
+    const plume = new RocketPlume({ scene })
+    for (const mesh of instancedMeshes(scene)) {
+      const material = materialOf(mesh)
+      // Camera-facing billboards half behind the pad would be clipped into hard straight edges.
+      expect(material.depthTest).toBe(false)
+      expect(material.depthWrite).toBe(false)
+      expect(mesh.renderOrder).toBeGreaterThanOrEqual(1000)
+    }
+    const [smoke, flame] = instancedMeshes(scene)
+    expect(smoke.renderOrder).toBeLessThan(flame.renderOrder)
+    plume.dispose()
+  })
+
   it('uses two systems that share one sprite texture', () => {
     const scene = new THREE.Scene()
     const plume = new RocketPlume({ scene })

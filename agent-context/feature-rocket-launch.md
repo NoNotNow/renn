@@ -69,6 +69,10 @@ over 9 – 14 s; the light fades over 6 – 11 s.
 | [`fx/smokeTexture.ts`](../src/runtime/fx/smokeTexture.ts) | deterministic noise-broken sprite atlas entry |
 | [`fx/rocketPlume.ts`](../src/runtime/fx/rocketPlume.ts) | fire + smoke + light for one vehicle |
 
+The plume draws over the world: both systems run with `depthTest: false` and a render order of
+1000/1001. A depth-tested billboard whose centre sits behind the pad is clipped into a hard straight
+edge, which reads much worse than smoke that covers the tower it is actually engulfing.
+
 The particle system is the foundation for other effects (explosions, dust, chimneys, vehicle
 exhaust): construct a `ParticleSystem` with a capacity, texture and blending, add `object` to the
 scene once, then `spawn()` per frame and `update(dt)` from a per-frame hook.
@@ -88,8 +92,12 @@ The shot is taken over automatically when a launch ignites, as long as the game 
   the shot is never a static tripod.
 - **Entry** eases in over 0.55 s, the shot holds until 12.5 s, and **release** eases back over 1.6 s.
 
-Holding any drive key (or using the HUD touch drive) releases the camera early with the same 1.6 s
-ease — the player never loses control of the camera for longer than they accept.
+The camera is fully independent of the car: the pose the shot starts from is frozen when it begins, so
+the entry blend cannot inherit the car's movement, and during the hold the pose comes from the pad and
+the vehicle alone.
+
+The shot ends early only on a **fresh** drive press after a 1 s grace period, so the key the player was
+already holding to reach the rocket does not cut the shot; release and press again to leave.
 
 ## Frame-loop integration
 
@@ -116,6 +124,7 @@ world restart put every rocket back on its pad.
 | Flame capacity / smoke capacity | `rocketPlume.ts` | 800 / 600 |
 | Light intensity curve | `rocketPlume.ts` | `scale² * 0.6`, decay 2, range `scale * 10` |
 | Emission rates (flame, ground smoke, trail, flash) | `rocketPlume.ts` | 90 + 420·thrust, 70 + 150·thrust, 30 + 95·thrust per second |
+| Plume draw order | `rocketPlume.ts` | `depthTest: false`, renderOrder 1000 (smoke) / 1001 (flame) |
 | Thrust at ignition, time to full power | `rocketLaunchSim.ts` | 0.32, full by 0.9 s |
 | Camera shake radius and amplitude | `rocketLaunchTrauma` (90 m), `shakeOffsetInto` (±0.25 m at full trauma) |
 | Launch camera distance/height/climb, entry/hold/exit, azimuth drift | `rocketLaunchCamera.ts` |
@@ -140,6 +149,8 @@ node scripts/generate-spacecraft.mjs                          # regenerate, then
 - The tilt of a real rocket (gravity turn) is deliberately not modelled: the vehicle climbs straight.
 - Everything the plume draws is a soft billboard. An additive emitter mesh at the engine was tried
   once and removed: a mesh has a silhouette, so it read as a bright disc with a hard edge.
+- Because the plume ignores the depth buffer, smoke also covers geometry that is genuinely in front
+  of it. That is the accepted trade: the alternative draws hard straight cut lines through the cloud.
 - During the takeover the main pass and the culling pass use the cinematic camera; the rear-view
   mirror and CSS2D labels are drawn after `endRender`, so they keep the game camera.
 - Support pedestals must keep `colliderEnabled` on. A sensor or a disabled collider produces no

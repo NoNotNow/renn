@@ -414,3 +414,77 @@ describe('rocket launch cinematic camera', () => {
     runtime.dispose()
   })
 })
+
+describe('launch camera independence from the car', () => {
+  function makeRuntime() {
+    const registry = makeRegistry(entities)
+    const { physics } = makePhysics({ 'support-west': ['car'] })
+    return createRocketLaunchRuntime({
+      scene: new THREE.Scene(),
+      getRegistry: () => registry,
+      getPhysics: () => physics,
+      getPlayerId: () => 'car',
+      getEntities: () => entities,
+      createPlume: makePlumes().createPlume,
+    })
+  }
+
+  function cameraAt(x: number, z: number) {
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 4000)
+    camera.position.set(x, 3, z)
+    camera.lookAt(20, 6, 411)
+    return camera
+  }
+
+  it('does not inherit car movement while easing into the shot', () => {
+    const runtime = makeRuntime()
+    for (let i = 0; i < 10; i++) runtime.update(1 / 60)
+
+    const parked = cameraAt(24, 402)
+    runtime.applyCamera(parked, { cancelPressed: false })
+    const first = parked.position.clone()
+    const firstQuaternion = parked.quaternion.clone()
+
+    // Same instant, same weight, but the car has moved 25 m: the pose must not budge.
+    const moving = cameraAt(49, 380)
+    runtime.applyCamera(moving, { cancelPressed: false })
+    expect(moving.position.distanceTo(first)).toBeLessThan(1e-6)
+    expect(moving.quaternion.angleTo(firstQuaternion)).toBeLessThan(1e-6)
+    runtime.dispose()
+  })
+
+  it('ignores a drive key that was already held when the rocket was hit', () => {
+    const runtime = makeRuntime()
+    const camera = cameraAt(24, 402)
+    for (let i = 0; i < 60 * 4; i++) {
+      runtime.update(1 / 60)
+      runtime.applyCamera(camera, { cancelPressed: true })
+      runtime.beginRender(camera)
+      runtime.endRender(camera)
+    }
+    const state = runtime.getCinematicState()
+    expect(state).not.toBeNull()
+    expect(state!.released).toBe(false)
+    expect(state!.time).toBeGreaterThan(3)
+    runtime.dispose()
+  })
+
+  it('hands the camera back on a fresh press after the grace period', () => {
+    const runtime = makeRuntime()
+    const camera = cameraAt(24, 402)
+    for (let i = 0; i < 60 * 2; i++) {
+      runtime.update(1 / 60)
+      runtime.applyCamera(camera, { cancelPressed: true })
+    }
+    expect(runtime.getCinematicState()).not.toBeNull()
+
+    // Release and press again: that is a request, not the launch itself.
+    runtime.update(1 / 60)
+    runtime.applyCamera(camera, { cancelPressed: false })
+    runtime.update(1 / 60)
+    runtime.applyCamera(camera, { cancelPressed: true })
+    for (let i = 0; i < 120; i++) runtime.update(1 / 60)
+    expect(runtime.getCinematicState()).toBeNull()
+    runtime.dispose()
+  })
+})

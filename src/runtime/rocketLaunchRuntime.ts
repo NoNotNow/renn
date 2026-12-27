@@ -17,6 +17,7 @@ import * as THREE from 'three'
 import type { Entity, Vec3 } from '@/types/world'
 import { RocketPlume } from '@/runtime/fx/rocketPlume'
 import {
+  CINEMATIC_ENTRY_SECONDS,
   CINEMATIC_EXIT_SECONDS,
   CINEMATIC_HOLD_SECONDS,
   cinematicAzimuthFrom,
@@ -41,6 +42,11 @@ export const DEFAULT_ROCKET_VEHICLE_PATTERN = /vehicle/i
 const SITE_PAIRING_RADIUS_M = 8
 /** A launch further than this from the game camera does not take the camera over. */
 const CINEMATIC_MAX_DISTANCE_M = 420
+/**
+ * A drive key already held when the shot starts is the player arriving, not a request to end the
+ * shot, so a cancel only counts as a fresh press after this grace period.
+ */
+const CINEMATIC_CANCEL_GRACE_S = 1
 
 /** The registry calls the launch layer needs; the real `RenderItemRegistry` satisfies it. */
 export interface RocketLaunchRegistryPort {
@@ -133,6 +139,12 @@ interface CinematicShot {
   azimuthFixed: boolean
   /** Ground point under the vehicle: the pad deck, not the engine exit. */
   pad: Vec3
+  /** Camera pose when the shot began, frozen so the entry blend cannot follow the car. */
+  entryPosition: THREE.Vector3
+  entryQuaternion: THREE.Quaternion
+  entryCaptured: boolean
+  /** Whether the drive input was already down on the previous frame. */
+  cancelHeld: boolean
 }
 
 /**
@@ -264,6 +276,9 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
       if (!sitesResolved) resolveSites(registry)
       const step = dt > 0 ? dt : 0
       elapsed += step
+      // Release on the clock, not only when a camera is offered: a shot that has run its course
+      // must stop reporting itself even on a frame that never renders.
+      if (shot && elapsed - shot.startTime >= shot.releaseAt) releaseShot()
       const playerId = deps.getPlayerId()
       let audioLevel = 0
 
@@ -278,6 +293,10 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
               azimuth: 0,
               azimuthFixed: false,
               pad: [site.rest[0], site.rest[1] - site.height / 2, site.rest[2]],
+              entryPosition: new THREE.Vector3(),
+              entryQuaternion: new THREE.Quaternion(),
+              entryCaptured: false,
+              cancelHeld: false,
             }
           }
         }
@@ -319,9 +338,6 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
     applyCamera(camera: THREE.PerspectiveCamera, input: RocketLaunchCameraInput): void {
       if (disposed || !shot) return
       const time = elapsed - shot.startTime
-      if (input.cancelPressed) {
-        shot.releaseAt = Math.min(shot.releaseAt, elapsed + CINEMATIC_EXIT_SECONDS)
-      }
       const distance = Math.hypot(
         camera.position.x - shot.pad[0],
         camera.position.y - shot.pad[1],
@@ -336,9 +352,21 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
         releaseShot()
         return
       }
+      if (!shot.entryCaptured) {
+        shot.entryPosition.copy(camera.position)
+        shot.entryQuaternion.copy(camera.quaternion)
+        shot.entryCaptured = true
+      }
       if (!shot.azimuthFixed) {
         shot.azimuth = cinematicAzimuthFrom(camera.position, shot.pad)
         shot.azimuthFixed = true
+      }
+      // Only a fresh press ends the shot: the key the player was already holding to reach the
+      // rocket is not a request to cut away from it.
+      const pressedNow = input.cancelPressed && !shot.cancelHeld
+      shot.cancelHeld = input.cancelPressed
+      if (pressedNow && time > CINEMATIC_CANCEL_GRACE_S) {
+        shot.releaseAt = Math.min(shot.releaseAt, elapsed + CINEMATIC_EXIT_SECONDS)
       }
 
       const pose = rocketLaunchPose(shot.site.state)
@@ -366,8 +394,19 @@ export function createRocketLaunchRuntime(deps: RocketLaunchRuntimeDeps): Rocket
         camera.quaternion.copy(cinematicQuaternion)
         return
       }
-      camera.position.lerpVectors(gamePosition, cinematicPosition, frame.weight)
-      camera.quaternion.slerpQuaternions(gameQuaternion, cinematicQuaternion, frame.weight)
+      // While easing in, blend from the pose the shot started on: the camera must not inherit the
+      // car's movement. While easing out, blend from the live pose so the hand-back has no snap.
+      const entering = time < CINEMATIC_ENTRY_SECONDS
+      camera.position.lerpVectors(
+        entering ? shot.entryPosition : gamePosition,
+        cinematicPosition,
+        frame.weight,
+      )
+      camera.quaternion.slerpQuaternions(
+        entering ? shot.entryQuaternion : gameQuaternion,
+        cinematicQuaternion,
+        frame.weight,
+      )
     },
 
     beginRender(camera: THREE.PerspectiveCamera): void {
