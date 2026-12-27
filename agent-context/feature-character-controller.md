@@ -93,8 +93,11 @@ The explorer GLB is generated locally by `scripts/generate-explorer.mjs`.
 Clavicles, upper arms, forearms, wrists, and elbow sleeve helpers have independent
 bones. Forearms bend about a fixed anatomical hinge axis. Each sleeve helper
 rotates by half the elbow angle to retain volume at the fold. Elbow flex is about
-8–14° idle, 15–25° walking, and 81–99° running. Shoulder swing opposes the legs;
-elbow and wrist motion follows with a slight phase delay.
+approximately 12–25° idle, 9–49° walking, and 60–110° running. Shoulder swing
+opposes the legs. Elbow flexion peaks after the forward shoulder swing, and
+wrist motion follows with a slight phase delay. The sleeve helper follows half
+the elbow angle. `src/test/scenarios/explorer-animation.test.ts` checks the
+exported GLB for sufficient elbow excursion and matching sleeve rotation.
 
 Tagged rigs opt into `CharacterAttention` through bone GLTF extras. The
 `characterRole` values are `neck`, `head`, `leftEye`, `rightEye`, `leftUpperLid`,

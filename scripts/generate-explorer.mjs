@@ -532,18 +532,18 @@ function animate(name,duration,kind){
     angular(shin,p=>[kind==='idle'?.075:Math.max(0,Math.sin(p+phase+.3))*(kind==='walk'?.65:1.28),0,0])
     angular(foot,p=>[kind==='idle'?-.02:-.20*Math.max(0,Math.sin(p+phase+.3)),0,0])
     const swing=p=>Math.sin(p+phase)
-    const delayed=p=>Math.sin(p+phase-.34)
-    const flex=p=>kind==='idle'?.28+(s===1?.13:0)+.035*delayed(p):kind==='walk'?.26+.18*(.5+.5*delayed(p)):1.57+.15*delayed(p)
+    const delayed=p=>Math.sin(p+phase-.48)
+    const flex=p=>kind==='idle'?.28+(s===1?.13:0)+.035*delayed(p):kind==='walk'?.50+.35*delayed(p):1.48+.43*delayed(p)
     angular(clavicle,p=>[kind==='idle'?.012*Math.sin(p+phase):-(kind==='walk'?.035:.065)*swing(p),s*.022*swing(p),s*(kind==='idle'?.018:.025)*Math.cos(p+phase)])
     // The thighs and arm swing oppose each other, with elbow flex delayed for follow-through.
     angular(arm,p=>[
-      kind==='idle'?-.035+s*.055+.025*swing(p):-(kind==='walk'?.40:.53)*swing(p)+(kind==='run'?.21:0),
+      kind==='idle'?-.035+s*.055+.025*swing(p):-(kind==='walk'?.50:.74)*swing(p)+(kind==='run'?-.18:0),
       s*(kind==='idle'?.035:kind==='walk'?.05:.07),
       -s*(kind==='idle'?.15:kind==='walk'?.13:.10)
     ])
     quaternion(fore,p=>Q().setFromAxisAngle(hinge,flex(p)))
     quaternion(elbow,p=>Q().setFromAxisAngle(hinge,flex(p)*.5))
-    angular(hand,p=>[(kind==='idle'?.025:.055)*Math.cos(p+phase-.52),s*(kind==='run'?.16:.06),s*.025])
+    angular(hand,p=>[(kind==='idle'?.025:.055)*Math.cos(p+phase-.52),s*(kind==='run'?1.18:kind==='walk'?1.35:1.28),s*.025])
   }
   return new T.AnimationClip(name,duration,tracks)
 }
