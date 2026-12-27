@@ -568,6 +568,12 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   private applyModelGrab(item: RenderItem, input: TransformInput): void {
     const physics = this.physicsWorld
     if (!physics) return
+    if (input.modelThrow && physics.getGrabbedEntityId(item.entity.id) === input.modelThrow.targetId) {
+      const { targetId, velocity } = input.modelThrow
+      physics.updateGrab(item.entity.id)
+      physics.setLinearVelocity(targetId, ...velocity)
+      return
+    }
     const request = input.modelGrab
     if (!request) {
       if (physics.getGrabbedEntityId(item.entity.id)) physics.updateGrab(item.entity.id)
@@ -579,6 +585,16 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       return
     }
     socket.getWorldPosition(this._grabPoint)
+    if (request.minForwardDistance !== undefined) {
+      const owner = physics.getCachedTransform(item.entity.id)
+      if (owner) {
+        const q = owner.rotation
+        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w))
+        const offset = this._grabPoint.clone().sub(new THREE.Vector3(owner.position.x, owner.position.y, owner.position.z))
+        const gap = request.minForwardDistance - offset.dot(forward)
+        if (gap > 0) this._grabPoint.addScaledVector(forward, gap)
+      }
+    }
     item.mesh.worldToLocal(this._grabPoint)
     physics.updateGrab(item.entity.id, { targetId: request.targetId, localPoint: this._grabPoint, reach: request.reach })
   }
@@ -1417,6 +1433,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       input.modelLookAt = undefined
       input.modelFrozen = false
       input.modelGrab = undefined
+      input.modelThrow = undefined
       input.modelReach = undefined
       input.grabbedEntityId = this.physicsWorld.getGrabbedEntityId(item.entity.id)
       input.entityId = item.entity.id

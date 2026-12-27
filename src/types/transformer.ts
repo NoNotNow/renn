@@ -203,7 +203,9 @@ export interface TransformInput {
   modelFrozen?: boolean
 
   /** Request a physical grab at a named model socket. Cleared each update. */
-  modelGrab?: { targetId: string; socketName: string; reach: number }
+  modelGrab?: { targetId: string; socketName: string; reach: number; minForwardDistance?: number }
+  /** Release an owned grab and give the target a world-space velocity. */
+  modelThrow?: { targetId: string; velocity: Vec3 }
   /** World-space point for articulated arms to reach toward. */
   modelReach?: { position: Vec3; bend?: number }
   /** Entity currently held by this guard's socket, if any. */
