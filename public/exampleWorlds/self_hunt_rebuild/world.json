@@ -37,10 +37,10 @@
     "fog": false,
     "camera": {
       "control": "follow",
-      "mode": "follow",
-      "distance": 9,
-      "height": 4,
-      "target": "plaza-coupe",
+      "mode": "thirdPerson",
+      "distance": 4.5,
+      "height": 2,
+      "target": "explorer-player",
       "targetVerticalAngle": 19,
       "fluidOrbitSpeed": 12,
       "fluidOrbitDirection": 1,
@@ -72,6 +72,10 @@
     "showFrameStats": false
   },
   "assets": {
+    "explorer-player": {
+      "type": "model",
+      "path": "assets/explorer.glb"
+    },
     "aurora-launch-installation": {"type":"model","path":"assets/aurora-launch-installation.glb"},
     "aurora-vehicle": {"type":"model","path":"assets/aurora-vehicle.glb"},
     "robot-hauler-guard": {
@@ -1460,6 +1464,50 @@
     }
   },
   "entities": [
+    {
+      "id": "explorer-player",
+      "name": "Explorer astronaut",
+      "bodyType": "kinematic",
+      "characterController": {
+        "maxStepHeight": 0.3,
+        "maxSlopeAngle": 0.7853981633974483,
+        "snapToGroundDistance": 0.2
+      },
+      "shape": {
+        "type": "capsule",
+        "radius": 0.28,
+        "height": 1.85
+      },
+      "position": [
+        0,
+        1.055,
+        -15
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "model": "explorer-player",
+      "modelScale": [
+        1.85,
+        1.85,
+        1.85
+      ],
+      "transformers": [
+        "explorer-input",
+        "explorer-walking"
+      ],
+      "avatar": {
+        "enabled": true,
+        "preferredCamera": {
+          "control": "follow",
+          "mode": "thirdPerson",
+          "distance": 4.5,
+          "height": 2.0
+        }
+      }
+    },
     {
       "id": "ground",
       "name": "Ground",
@@ -199697,6 +199745,37 @@
   ],
   "scripts": {},
   "transformers": {
+    "explorer-input": {
+      "type": "input",
+      "priority": 0,
+      "enabled": true,
+      "name": "Explorer controls",
+      "inputMapping": {
+        "keyboard": {
+          "w": "forward",
+          "s": "backward",
+          "a": "turn_left",
+          "d": "turn_right",
+          "shift": "run"
+        },
+        "sensitivity": {
+          "keyboard": 1,
+          "wheel": 1
+        }
+      }
+    },
+    "explorer-walking": {
+      "type": "custom",
+      "priority": 10,
+      "enabled": true,
+      "name": "Explorer walking",
+      "params": {
+        "walkSpeed": 1.8,
+        "runSpeed": 3.8,
+        "turnRate": 2.4
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled) return {};\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  if (!drive && !turn) return {};\n  const yaw = input.rotation[1] + turn * params.turnRate * dt;\n  const speed = input.actions.run ? params.runSpeed : params.walkSpeed;\n  const distance = drive * speed * dt;\n  return { setPose: {\n    position: [\n      input.position[0] + Math.sin(yaw) * distance,\n      input.position[1],\n      input.position[2] + Math.cos(yaw) * distance\n    ],\n    rotation: [0, yaw, 0]\n  } };\n}"
+    },
     "coupe-input": {
       "type": "input",
       "priority": 0,
