@@ -176974,6 +176974,11 @@
       "id": "baked-visual-nocturne-sentinel-west",
       "name": "Obsidian Foundry • industrial sentinel",
       "bodyType": "kinematic",
+      "characterController": {
+        "maxStepHeight": 0.3,
+        "maxSlopeAngle": 0.7853981633974483,
+        "snapToGroundDistance": 0.2
+      },
       "colliderEnabled": true,
       "shape": {
         "type": "box",
