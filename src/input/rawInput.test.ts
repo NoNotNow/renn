@@ -90,6 +90,49 @@ describe('useRawKeyboardInput', () => {
     expect(result.current.current!.w).toBe(false)
   })
 
+  test('focus in the tester or an editable field releases held keys and blocks new game input', () => {
+    const { result } = renderHook(() => useRawKeyboardInput())
+    const panel = document.createElement('div')
+    panel.setAttribute('data-game-tester-panel', '')
+    const button = document.createElement('button')
+    panel.appendChild(button)
+    const input = document.createElement('textarea')
+    document.body.append(panel, input)
+    try {
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })) })
+      expect(result.current.current!.w).toBe(true)
+      act(() => button.focus())
+      expect(result.current.current!.w).toBe(false)
+      act(() => { button.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', bubbles: true })) })
+      expect(result.current.current!.a).toBe(false)
+      act(() => {
+        document.body.focus()
+        button.blur()
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }))
+      })
+      expect(result.current.current!.s).toBe(true)
+      act(() => input.focus())
+      expect(result.current.current!.s).toBe(false)
+    } finally {
+      panel.remove()
+      input.remove()
+    }
+  })
+
+  test('keyup clears held keys even when the event originates in an editable field', () => {
+    const { result } = renderHook(() => useRawKeyboardInput())
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    try {
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })) })
+      expect(result.current.current!.w).toBe(true)
+      act(() => { input.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true })) })
+      expect(result.current.current!.w).toBe(false)
+    } finally {
+      input.remove()
+    }
+  })
+
   test('blur resets all keys', () => {
     const { result } = renderHook(() => useRawKeyboardInput())
 

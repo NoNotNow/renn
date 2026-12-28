@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import SceneView from '@/components/SceneView'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
@@ -11,6 +11,7 @@ import { useScreenWakeLock } from '@/hooks/useScreenWakeLock'
 import { useHudVisibility } from '@/hooks/useHudVisibility'
 import { usePlayModeKeyboardShortcuts } from '@/hooks/usePlayModeKeyboardShortcuts'
 import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
+import PlayGameTesterControls from '@/pages/PlayGameTesterControls'
 
 function normalizeLoadedWorld(data: unknown): RennWorld {
   migrateWorldScripts(data)
@@ -37,6 +38,7 @@ function parseWorldFromSearchParams(searchParams: URLSearchParams): RennWorld {
 }
 
 export default function Play() {
+  const playHostRef = useRef<HTMLDivElement>(null)
   usePlayModeKeyboardShortcuts()
   const { visibility: hudVisibility } = useHudVisibility()
 
@@ -98,7 +100,7 @@ export default function Play() {
     sessionFlag ? (sessionWorld ?? sampleWorld) : (worldFromUrl ?? sampleWorld)
 
   return (
-    <div style={{ height: '100%' }}>
+    <div ref={playHostRef} style={{ height: '100%', position: 'relative', overflow: 'hidden' }}>
       {!ready ? (
         <div
           style={{
@@ -122,7 +124,9 @@ export default function Play() {
             showGameHud
             hudVisibility={hudVisibility}
             playMode
+            fullscreenTargetRef={playHostRef}
           />
+          <PlayGameTesterControls hostRef={playHostRef} />
         </ErrorBoundary>
       )}
     </div>

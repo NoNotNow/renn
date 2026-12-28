@@ -53,6 +53,15 @@ export function elementIsInEditableSurface(el: Element | null): boolean {
   return false
 }
 
+/** The tester owns keyboard interaction while focus is inside its panel. */
+export function elementIsInGameTesterPanel(el: Element | null): boolean {
+  return el?.closest('[data-game-tester-panel]') != null
+}
+
+function isGameInputBlockedTarget(el: Element | null): boolean {
+  return elementIsInEditableSurface(el) || elementIsInGameTesterPanel(el)
+}
+
 /**
  * Prefer this for `keydown`/`keyup` handlers: uses the event target and `composedPath()` so focus
  * and shadow/event paths match what the user is typing into.
@@ -60,9 +69,20 @@ export function elementIsInEditableSurface(el: Element | null): boolean {
 export function isKeyboardEventInEditableContext(e: KeyboardEvent): boolean {
   const path = typeof e.composedPath === 'function' ? e.composedPath() : []
   for (const node of path) {
-    if (node instanceof Element && elementIsInEditableSurface(node)) return true
+    if (node instanceof Element && isGameInputBlockedTarget(node)) return true
   }
-  return elementIsInEditableSurface(document.activeElement as Element | null)
+  return isGameInputBlockedTarget(document.activeElement as Element | null)
+}
+
+/** Clear held game inputs when focus moves to a surface that owns the keyboard. */
+export function installGameInputFocusRelease(release: () => void): () => void {
+  const onFocusIn = (event: FocusEvent): void => {
+    const path = event.composedPath()
+    if (path.some((node) => node instanceof Element && isGameInputBlockedTarget(node)) ||
+      (event.target instanceof Element && isGameInputBlockedTarget(event.target))) release()
+  }
+  document.addEventListener('focusin', onFocusIn, true)
+  return () => document.removeEventListener('focusin', onFocusIn, true)
 }
 
 /**
@@ -121,8 +141,6 @@ export function useRawKeyboardInput(): RefObject<RawKeyboardState> {
     }
 
     const onKeyUp = (e: KeyboardEvent): void => {
-      if (isKeyboardEventInEditableContext(e)) return
-
       switch (e.code) {
         case 'KeyW':
           keys.w = false
@@ -174,11 +192,13 @@ export function useRawKeyboardInput(): RefObject<RawKeyboardState> {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    const removeFocusRelease = installGameInputFocusRelease(onBlur)
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
+      removeFocusRelease()
     }
   }, [])
 

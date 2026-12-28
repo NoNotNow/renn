@@ -1,0 +1,81 @@
+# Renn Game Tester
+
+## Auftrag
+
+Entwickle schrittweise ein optionales HTML-Overlay zum Testen laufender Renn-Spiele. Erster Einsatz ist `self_hunt_rebuild`. Der Tester soll auch für andere Spiele funktionieren. Bestehende Spiele und Standardwerte bleiben bei deaktiviertem Tester unverändert.
+
+## Arbeitsweise
+
+Lies AGENTS.md und agent-context/start-here.md. Für UI-Arbeit lies agent-context/feature-ui-infrastructure.md und ergänze bei gefundener Duplikation den Audit-Backlog. Beachte die dort verlinkten Regeln für Headless-Tests, MCP und Deployment. Verwende vorhandene Komponenten und Runtime-Mechanismen.
+
+Bearbeite jeweils nur die angeforderte Phase. Prüfe deren Abnahmekriterien, dokumentiere Ergebnisse und halte den Fortschritt unten fest. Bei einem Blocker dokumentiere die konkrete Ursache. Führe die Repository-Regeln für abgeschlossene nutzersichtbare Schritte aus. Stage nur eigene Dateien.
+
+## Phase 1 – Grundlagen und Overlay
+
+- Prüfe vorhandene Floating Panels, Runtime-Zustände, Screenshots, Kamera, IndexedDB und lokalen Dev-Export. Dokumentiere verfügbare Schnittstellen und Lücken kurz.
+- Baue ein optionales, frei verschiebbares und skalierbares Overlay mit Transparenz, Minimierung, Ausblenden, Wiederöffnen per Tastenkürzel und Layout-Reset. Nutze möglichst WorkspaceFloatingDrawer.
+- Speichere Position, Größe, Transparenz und Minimierung in kleinen Browser-Cookies. Begrenze das Layout auf den sichtbaren Bereich.
+- Berücksichtige Pointer Lock und Vollbild. Unterbinde Spielaktionen beim Tippen in Formularen. Außerhalb des Overlays bleiben Spieleingaben erhalten.
+- Abnahme: Layout überlebt Reload und Fensteränderung. Deaktivierter Tester verändert das Spielverhalten nicht.
+
+## Phase 2 – Spielstände
+
+- Implementiere Schnellspeichern, Schnellladen, benannte Spielstände, Vorschau, Umbenennen, Löschen, Favoriten und optional pausiertes Laden. Speichere große Daten in IndexedDB.
+- Verwende denselben versionierten Snapshot-Vertrag und Restore für Browser und Agent. Trenne Ausgangswelt, Simulation, Kamera und Diagnose. Speichere World-ID, Inhaltshash und verfügbare Build-ID.
+- Prüfe Positionen, Rotationen, lineare und angulare Geschwindigkeiten, dynamische Entities, Scripts, Inventar, Gesundheit, Missionen, Fahrzeugbelegung, Eingaben, Timer, Tick, Simulationszeit und Zufallszustand. Kennzeichne fehlende Unterstützung sichtbar.
+- Lade für unabhängige Reproduktion die Ausgangswelt neu, initialisiere die Runtime, stelle den Snapshot wieder her und prüfe den Zustand vor dem Fortsetzen. Verhindere doppelte Spawn-Effekte.
+- Zeige Versionskonflikte und unterscheide Wiederholung auf neuer Version von exakter Reproduktion. Dokumentiere numerische Toleranzen.
+- Abnahme: Spieler im fahrenden Auto bleibt nach Reload im richtigen Fahrzeug mit passendem Steuerungs- und Physikzustand. Vergleiche Browser- und Headless-Restore automatisiert. Bei Headless-Läufen vor jedem Run die Welt neu laden.
+
+## Phase 3 – Probleme melden
+
+- Eine Aktion oder Taste sichert sofort Screenshot ohne Tester-Overlay, Game Snapshot, Kamera, Tick und Zeitstempel desselben Spielmoments. Öffne anschließend die Beschreibung. Optional pausieren.
+- Speichere Entwürfe sofort in IndexedDB, auch über Reload hinweg. Typ Fehler oder Verbesserung und Beschreibung genügen für einen normalen Bericht.
+- Ergänze optional Titel, erwartetes und tatsächliches Verhalten, Schritte, Priorität, Häufigkeit und Tags.
+- Erlaube mehrere unveränderliche Aufnahmen je Bericht. Jede Aufnahme verknüpft ihren Screenshot mit eigenem Snapshot und Kameradaten.
+- Speichere pro Kamera Weltposition, Quaternion, lesbare Winkel mit Konvention, Projektion/FOV, Modus, Ziel-Entity und Viewport. Ermögliche das Wiederherstellen der Perspektive. Erfasse das Spiel-HUD nach Möglichkeit mit.
+- Ergänze verfügbare Diagnose mit Spiel, Welt, Version, Build, Browser, FPS, Framezeiten, aktiven Entities, Seed und begrenzten Runtime-Logs sowie spielbezogenen Eingaben. Erfasse keine privaten Texte oder Zugangsdaten.
+- Abnahme: Ein Tastendruck sichert den Moment. Screenshot und Snapshot passen zum selben Tick. Entwurf und Aufnahmen überleben Reload.
+
+## Phase 4 – Berichte und Übergabe
+
+- Biete eine Liste mit Vorschau, Titel, Spiel, Datum, Priorität und Status. Unterstütze Suche, Filter, Bearbeitung, weitere Aufnahmen, Löschen und Export einzelner oder mehrerer Berichte. Status umfasst Entwurf, Offen, Übergeben, Bereit zum Nachtesten und Erledigt.
+- Zeige Speicherverbrauch und behandle Speicherfehler verständlich. Berichte behalten ihre eigenen Snapshot-Daten beim Löschen von Spielständen.
+- Biete „An Agent übergeben“. Nutze vorhandene lokale Dev-Attach- oder MCP-Infrastruktur, sofern geeignet. Exportiere in einen temporären Ordner je Bericht mit README.md, report.json, manifest.json, world.json oder exakter verfügbarer Weltreferenz, diagnostics.json und captures/001/ mit screenshot.png, camera.json und snapshot.json.
+- Die README enthält Beschreibung, erwartetes und beobachtetes Verhalten, Schritte, Ladeanleitung und bekannte Einschränkungen. Verweise auf relevante Dateien nur bei gesicherter Zuordnung.
+- Kopiere nach erfolgreichem Export den tatsächlichen absoluten Pfad. Biete auch einen kurzen Agent-Prompt zum Kopieren. Ohne lokalen Exportdienst biete ZIP-Download oder gewählten Exportordner an. Ein Browser kann nicht beliebig in Systemordner schreiben.
+- Abnahme: Export lässt sich erneut importieren. Ein Agent kann anhand der Dateien Welt, Zustand und Kamera laden. Export löscht den lokalen Bericht nicht.
+
+## Phase 5 – Nachtesten
+
+- Öffne Originalbericht und lade die Situation in einer kompatiblen aktuellen Version. Zeige Originalbild neben neuer Aufnahme.
+- Speichere Behoben, Weiterhin vorhanden oder Nicht reproduzierbar mit Notiz. Originaldaten bleiben unverändert.
+- Abnahme: Versionskonflikte sind sichtbar und technisch unsichere Wiederherstellung wird verhindert.
+
+## Phase 6 – Optionale Erweiterungen
+
+Erst nach erfolgreichem Abschluss der vorherigen Phasen.
+
+- Prüfe einen optionalen Ringpuffer für 10–30 Sekunden mit periodischen Checkpoints und spielbezogenen Eingaben. Miss Aufwand und Replay-Genauigkeit. Kennzeichne Abweichungen.
+- Ergänze bei Bedarf Pause, Tick-Schritte, Zeitlupe, freie Kamera, Entity-Auswahl und Bildmarkierungen. Bewahre Originalbilder und kennzeichne Diagnoseeingriffe.
+
+## Übergreifende Prüfung
+
+Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Aufnahmezuordnung, Versionskonflikte, Export/Import, fehlenden Exportdienst und Eingabefokus. Prüfe self_hunt_rebuild und mindestens ein weiteres bestehendes Spiel mit deaktiviertem Tester. Dokumentiere Architektur, Snapshot-Format und Bedienung. Berichte nach jeder Phase über tatsächliche Tests, Einschränkungen und die Prüfmöglichkeit auf der Live-Seite, sofern nutzersichtbar und deployt.
+
+## Fortschritt
+
+- [x] Phase 1
+- [ ] Phase 2
+- [ ] Phase 3
+- [ ] Phase 4
+- [ ] Phase 5
+- [ ] Phase 6 (optional)
+
+### Phase 1
+
+- Overlay in Play mit Tastenkürzel, Layout-Cookie, Eingabeisolation und Vollbild-Host umgesetzt. Schnittstellen und Grenzen stehen in `feature-game-tester.md`.
+- Chrome-Abnahme mit Standardwelt und `self_hunt_rebuild` durchgeführt. Drag, Minimierung, Transparenz, Reset, Reload und Fensteränderung geprüft.
+- Typecheck erfolgreich. 48 fokussierte Tests in 8 Dateien bestanden. Die projektweite Ausgangsprüfung meldet bereits Fehler in bestehenden Simulations- und weiteren Tests. Die vollständige Auswertung wird getrennt festgehalten.
+
+Weitere Ergebnisse und offene Punkte folgen nach jeder Phase.

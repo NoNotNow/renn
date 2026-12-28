@@ -2,6 +2,41 @@ import { describe, expect, it, vi } from 'vitest'
 import { installSceneRuntimeAvatarCycleKeydown } from './sceneRuntimeSessionFrame'
 
 describe('wake-up keyboard input', () => {
+  it('releases interaction on tester focus and ignores tester keys', () => {
+    const requestCharacterGetUp = vi.fn()
+    const setInteractionDown = vi.fn()
+    const session = {
+      getCurrentAvatarId: () => 'avatar',
+      setInteractionDown,
+    } as unknown as Parameters<typeof installSceneRuntimeAvatarCycleKeydown>[0]
+    const handles = {
+      playModeRef: { current: true },
+      showGameHudRef: { current: false },
+      registryRef: { current: { requestCharacterGetUp } },
+    } as unknown as Parameters<typeof installSceneRuntimeAvatarCycleKeydown>[1]
+    const panel = document.createElement('div')
+    panel.setAttribute('data-game-tester-panel', '')
+    const button = document.createElement('button')
+    panel.append(button)
+    document.body.append(panel)
+    const remove = installSceneRuntimeAvatarCycleKeydown(session, handles)
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }))
+      expect(setInteractionDown).toHaveBeenLastCalledWith(true)
+      requestCharacterGetUp.mockClear()
+      button.focus()
+      expect(setInteractionDown).toHaveBeenLastCalledWith(false)
+      button.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true }))
+      expect(setInteractionDown).toHaveBeenLastCalledWith(false)
+      expect(requestCharacterGetUp).not.toHaveBeenCalled()
+      button.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE', bubbles: true }))
+      expect(setInteractionDown).toHaveBeenLastCalledWith(false)
+    } finally {
+      remove()
+      panel.remove()
+    }
+  })
+
   it('requests wake-up for the current play avatar on a fresh game key press', () => {
     const requestCharacterGetUp = vi.fn()
     const session = {

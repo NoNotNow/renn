@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { DEFAULT_FREE_FLY_KEYS, type FreeFlyKeys } from '@/types/camera'
-import { isKeyboardEventInEditableContext } from '@/input/rawInput'
+import { installGameInputFocusRelease, isKeyboardEventInEditableContext } from '@/input/rawInput'
 
 export { DEFAULT_FREE_FLY_KEYS } from '@/types/camera'
 
@@ -30,7 +30,6 @@ export function useKeyboardInput(): RefObject<FreeFlyKeys> {
     }
 
     const onKeyUp = (e: KeyboardEvent): void => {
-      if (isKeyboardEventInEditableContext(e)) return
       switch (e.code) {
         case 'KeyW': keys.w = false; break
         case 'KeyA': keys.a = false; break
@@ -64,11 +63,13 @@ export function useKeyboardInput(): RefObject<FreeFlyKeys> {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    const removeFocusRelease = installGameInputFocusRelease(onBlur)
 
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
+      removeFocusRelease()
     }
   }, [])
 

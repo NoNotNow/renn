@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom'
 import FloatingDrawerResizeHandles from '@/components/workspace/FloatingDrawerResizeHandles'
 import {
   clampDrawerPosition,
+  FLOATING_DRAWER_HEADER_HEIGHT_PX,
   computeDrawerResizeNext,
   readStoredDrawerLayout,
   type DrawerResizeEdge,
@@ -78,6 +79,19 @@ export interface WorkspaceFloatingDrawerProps {
    * need a dialog-level z-index to layer above the top menu — pass `theme.zIndex.floatingDialog`.
    */
   zIndex?: number
+  /** Optional externally persisted initial geometry, read once per mount. */
+  initialLayout?: StoredDrawerLayout
+  onLayoutChange?: (layout: StoredDrawerLayout) => void
+  /** Keep the entire drawer inside the host, including on host resize. */
+  fitHost?: boolean
+  /** Hide the body while preserving the expanded dimensions. */
+  collapsed?: boolean
+  opacity?: number
+  /** Stop pointer, wheel and key-down bubbling; key-up remains available for input release. */
+  isolateInput?: boolean
+  closeTitle?: string
+  /** Optional data marker name (without data-) for external event guards. */
+  panelDataAttribute?: string
 }
 
 function resolveInitialPosition(
@@ -128,13 +142,21 @@ export default function WorkspaceFloatingDrawer({
   bodyOverflow = 'auto',
   testId,
   zIndex,
+  initialLayout,
+  onLayoutChange,
+  fitHost = false,
+  collapsed = false,
+  opacity,
+  isolateInput = false,
+  closeTitle = 'Close',
+  panelDataAttribute,
 }: WorkspaceFloatingDrawerProps) {
   const storedLayout = useMemo(
     () =>
-      positionStorageKey != null && typeof window !== 'undefined'
+      initialLayout ?? (positionStorageKey != null && typeof window !== 'undefined'
         ? readStoredDrawerLayout(positionStorageKey)
-        : null,
-    [positionStorageKey],
+        : null),
+    [initialLayout, positionStorageKey],
   )
 
   const initialPos = useMemo(() => {
@@ -145,6 +167,7 @@ export default function WorkspaceFloatingDrawer({
       resizable && storedLayout?.width != null ? storedLayout.width : width
     const drawerHeight =
       resizable && storedLayout?.height != null ? storedLayout.height : initialHeight
+    if (fitHost) return raw
     return clampDrawerPosition(
       raw,
       { width: drawerWidth, height: drawerHeight },
@@ -152,6 +175,7 @@ export default function WorkspaceFloatingDrawer({
     )
   }, [
     anchor,
+    fitHost,
     initialHeight,
     initialLeft,
     initialTop,
@@ -196,10 +220,10 @@ export default function WorkspaceFloatingDrawer({
   const getDrawerBounds = useCallback(() => {
     const measuredHeight = drawerRef.current?.offsetHeight
     return {
-      width: effectiveWidth,
-      height: resizable ? size.height : measuredHeight ?? initialHeight,
+      width: fitHost && resizable ? sizeRef.current.width : effectiveWidth,
+      height: collapsed ? FLOATING_DRAWER_HEADER_HEIGHT_PX : resizable ? (fitHost ? sizeRef.current.height : size.height) : measuredHeight ?? initialHeight,
     }
-  }, [effectiveWidth, initialHeight, resizable, size.height])
+  }, [collapsed, effectiveWidth, fitHost, initialHeight, resizable, size.height])
 
   const clampPos = useCallback(
     (next: { x: number; y: number }) => clampDrawerPosition(next, getDrawerBounds(), getHostBounds()),
@@ -208,15 +232,15 @@ export default function WorkspaceFloatingDrawer({
 
   const persistLayout = useCallback(
     (nextPos: { x: number; y: number }, nextSize?: { width: number; height: number }) => {
-      if (positionStorageKey == null) return
       const layout: StoredDrawerLayout = { x: nextPos.x, y: nextPos.y }
       if (resizable && nextSize != null) {
         layout.width = nextSize.width
         layout.height = nextSize.height
       }
-      writeStoredDrawerLayout(positionStorageKey, layout)
+      if (positionStorageKey != null) writeStoredDrawerLayout(positionStorageKey, layout)
+      onLayoutChange?.(layout)
     },
-    [positionStorageKey, resizable],
+    [onLayoutChange, positionStorageKey, resizable],
   )
 
   const handleClose = useCallback(() => {
@@ -225,16 +249,55 @@ export default function WorkspaceFloatingDrawer({
   }, [onClose, persistLayout, pos, resizable, size])
 
   useEffect(() => {
-    if (!resizable) return
+    if (!resizable || fitHost) return
     setSize((s) => (s.width >= width ? s : { ...s, width }))
-  }, [resizable, width])
+  }, [fitHost, resizable, width])
 
   useLayoutEffect(() => {
+    if (fitHost) return
     const clamped = clampPos(posRef.current)
     if (clamped.x === posRef.current.x && clamped.y === posRef.current.y) return
     posRef.current = clamped
     setPos(clamped)
-  }, [clampPos])
+  }, [clampPos, fitHost])
+
+  useLayoutEffect(() => {
+    if (!fitHost) return
+    const fit = () => {
+      const host = getHostBounds()
+      if (host.width <= 0 || host.height <= 0) return
+      const previousSize = sizeRef.current
+      const fittedSize = {
+        width: Math.min(host.width, maxWidth ?? host.width, Math.max(minWidth, previousSize.width)),
+        height: Math.min(host.height, maxResizeHeight, Math.max(minHeight, previousSize.height)),
+      }
+      const previousPos = posRef.current
+      const fittedPos = clampDrawerPosition(previousPos, {
+        width: fittedSize.width,
+        height: collapsed ? FLOATING_DRAWER_HEADER_HEIGHT_PX : fittedSize.height,
+      }, host)
+      if (fittedSize.width !== previousSize.width || fittedSize.height !== previousSize.height) {
+        sizeRef.current = fittedSize
+        setSize(fittedSize)
+      }
+      if (fittedPos.x !== previousPos.x || fittedPos.y !== previousPos.y) {
+        posRef.current = fittedPos
+        setPos(fittedPos)
+      }
+      if (fittedSize.width !== previousSize.width || fittedSize.height !== previousSize.height ||
+          fittedPos.x !== previousPos.x || fittedPos.y !== previousPos.y) {
+        persistLayout(fittedPos, fittedSize)
+      }
+    }
+    fit()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : undefined
+    observer?.observe(portalTarget)
+    window.addEventListener('resize', fit)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', fit)
+    }
+  }, [collapsed, fitHost, getHostBounds, maxResizeHeight, maxWidth, minHeight, minWidth, persistLayout, portalTarget])
 
   const headerDrag = usePointerDrag({
     onStart: (e) => {
@@ -259,7 +322,11 @@ export default function WorkspaceFloatingDrawer({
       const start = resizeStartRef.current
       if (!start) return
       const hostWidth = portalTarget.clientWidth
-      const hostMaxWidth = maxWidth ?? Math.max(minWidth, hostWidth - 20)
+      const hostMaxWidth = fitHost && hostWidth > 0
+        ? Math.min(maxWidth ?? hostWidth, hostWidth)
+        : maxWidth ?? Math.max(minWidth, hostWidth - 20)
+      const hostHeight = portalTarget.clientHeight
+      const hostMaxHeight = fitHost && hostHeight > 0 ? Math.min(hostHeight, maxResizeHeight) : maxResizeHeight
       const next = computeDrawerResizeNext({
         edge: start.edge,
         dx,
@@ -268,10 +335,10 @@ export default function WorkspaceFloatingDrawer({
         startHeight: start.startHeight,
         startPosX: start.startPosX,
         startPosY: start.startPosY,
-        minWidth,
-        minHeight,
+        minWidth: fitHost ? Math.min(minWidth, hostMaxWidth) : minWidth,
+        minHeight: fitHost ? Math.min(minHeight, hostMaxHeight) : minHeight,
         maxWidth: hostMaxWidth,
-        maxHeight: maxResizeHeight,
+        maxHeight: hostMaxHeight,
       })
 
       const nextSize = { width: next.width, height: next.height }
@@ -316,19 +383,31 @@ export default function WorkspaceFloatingDrawer({
     <div
       ref={drawerRef}
       data-testid={testId}
+      {...(panelDataAttribute ? { [`data-${panelDataAttribute}`]: '' } : {})}
+      onPointerDown={isolateInput ? (event) => event.stopPropagation() : undefined}
+      onPointerMove={isolateInput ? (event) => event.stopPropagation() : undefined}
+      onPointerUp={isolateInput ? (event) => event.stopPropagation() : undefined}
+      onMouseDown={isolateInput ? (event) => event.stopPropagation() : undefined}
+      onMouseMove={isolateInput ? (event) => event.stopPropagation() : undefined}
+      onMouseUp={isolateInput ? (event) => event.stopPropagation() : undefined}
+      onClick={isolateInput ? (event) => event.stopPropagation() : undefined}
+      onKeyDown={isolateInput ? (event) => event.stopPropagation() : undefined}
+      onWheel={isolateInput ? (event) => event.stopPropagation() : undefined}
       style={{
         ...WORKSPACE_FLOATING_DRAWER_STYLE,
         position: 'absolute',
         top: pos.y,
         left: pos.x,
         width: effectiveWidth,
-        height: resizable ? size.height : undefined,
+        height: collapsed ? FLOATING_DRAWER_HEADER_HEIGHT_PX : resizable ? size.height : undefined,
         maxHeight: effectiveMaxHeight,
         display: 'flex',
         flexDirection: 'column',
         padding: 0,
         overflow: 'hidden',
         ...(zIndex != null ? { zIndex } : null),
+        ...(opacity != null ? { opacity } : null),
+        ...(isolateInput ? { pointerEvents: 'auto' } : null),
       }}
     >
       <div
@@ -370,16 +449,17 @@ export default function WorkspaceFloatingDrawer({
               alignItems: 'center',
               justifyContent: 'center',
             }}
-            title="Close"
+            title={closeTitle}
+            aria-label={closeTitle}
           >
             ×
           </button>
         </div>
       </div>
-      <div style={{ padding: bodyPadding, overflow: bodyOverflow, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      {!collapsed && <div style={{ padding: bodyPadding, overflow: bodyOverflow, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {children}
-      </div>
-      {resizable ? <FloatingDrawerResizeHandles onResizeHandleProps={resizeHandleProps} /> : null}
+      </div>}
+      {resizable && !collapsed ? <FloatingDrawerResizeHandles onResizeHandleProps={resizeHandleProps} /> : null}
     </div>,
     portalTarget,
   )

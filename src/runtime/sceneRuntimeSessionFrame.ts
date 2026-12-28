@@ -9,7 +9,7 @@ import {
 import {
   installBuilderPickAndGizmo,
 } from '@/editor/transformGizmoController'
-import { isKeyboardEventInEditableContext } from '@/input/rawInput'
+import { installGameInputFocusRelease, isKeyboardEventInEditableContext } from '@/input/rawInput'
 import {
   setVariableOverlayDisplayEntityId,
   getVariableOverlaySlots,
@@ -340,10 +340,12 @@ export function installSceneRuntimeAvatarCycleKeydown(
   window.addEventListener('keydown', onAvatarKeyDown)
   window.addEventListener('keyup', onAvatarKeyUp)
   window.addEventListener('blur', releaseInteraction)
+  const removeFocusRelease = installGameInputFocusRelease(releaseInteraction)
   return () => {
     window.removeEventListener('keydown', onAvatarKeyDown)
     window.removeEventListener('keyup', onAvatarKeyUp)
     window.removeEventListener('blur', releaseInteraction)
+    removeFocusRelease()
     releaseInteraction()
   }
 }
