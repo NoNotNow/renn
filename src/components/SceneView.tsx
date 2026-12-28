@@ -102,6 +102,8 @@ export interface SceneViewProps {
   gameTesterRestore?: GameTesterSnapshot | null
   onGameTesterRestored?: (result: GameTesterRestoreResult) => void
   gameTesterPaused?: boolean
+  /** Tester Zeitlupe: simulated seconds per real second. Omit (or 1) for unchanged gameplay. */
+  gameTesterSpeed?: number
   world: RennWorld
   cameraConfig?: CameraConfig
   assets?: Map<string, Blob>
@@ -188,6 +190,9 @@ export interface SceneViewProps {
 
 export type EntityPhysicsPatch = Partial<Pick<Entity, 'mass' | 'restitution' | 'friction' | 'linearDamping' | 'angularDamping' | 'bodyType' | 'colliderEnabled' | 'vehicleSuspension' | 'vehicleSuspensionSettings' | 'characterController' | 'kinematicVehicleController' | 'collisionGroups' | 'colliderSensor'>>
 
+/** Upper bound of queued tester steps, so holding the key cannot bank seconds of catch-up ticks. */
+const MAX_GAME_TESTER_STEP_REQUESTS = 30
+
 export type { SceneCameraPose } from '@/utils/sceneCameraPose'
 
 export interface SceneViewHandle {
@@ -195,6 +200,11 @@ export interface SceneViewHandle {
   captureGameTesterMoment: (worldId?: string) => Promise<GameTesterMoment>
   restoreGameTesterCamera: (snapshot: NonNullable<GameTesterSnapshot['camera']>) => boolean
   restoreGameTesterSnapshot: (snapshot: GameTesterSnapshot) => GameTesterRestoreResult
+  /**
+   * Tester Schritt: queue exactly one fixed simulation tick (physics + script update) for the next
+   * frame. Returns false while the tester is not paused, where a step has no meaning.
+   */
+  stepGameTesterTick: () => boolean
   setViewPreset: (preset: 'top' | 'front' | 'right') => void
   updateEntityPose: (id: string, pose: { position?: Vec3; rotation?: Rotation; scale?: Vec3 }) => void
   updateEntityPhysics: (id: string, patch: EntityPhysicsPatch) => void
@@ -292,6 +302,7 @@ function SceneViewInner({
   gameTesterRestore,
   onGameTesterRestored,
   gameTesterPaused = false,
+  gameTesterSpeed = 1,
 }: SceneViewProps, ref: Ref<SceneViewHandle>) {
   const sceneKey = useMemo(() => getSceneDependencyKey(world), [world])
   const sceneRootRef = useRef<HTMLDivElement>(null)
@@ -328,6 +339,13 @@ function SceneViewInner({
   const gameTesterPausedRef = useRef(gameTesterPaused)
   gameTesterPausedRef.current = gameTesterPaused
   const gameTesterRestoringRef = useRef(false)
+  /** Tester Schritt: queued single-tick requests; the frame loop consumes one per rAF frame. */
+  const gameTesterStepRequestRef = useRef(0)
+  // A queued step belongs to the paused simulation only — resuming drops it instead of firing later.
+  if (!gameTesterPaused) gameTesterStepRequestRef.current = 0
+  /** Tester Zeitlupe: 1 keeps the frame loop exactly as it is without the tester. */
+  const gameTesterSpeedRef = useRef(gameTesterSpeed)
+  gameTesterSpeedRef.current = gameTesterSpeed
   const gameTesterCaptureQueue = useMemo(() => new GameTesterFrameCaptureQueue(), [])
   const gameTesterFrameMetrics = useMemo(() => playMode ? new GameTesterFrameMetrics() : undefined, [playMode])
   const frameRef = useRef<number>(0)
@@ -779,6 +797,13 @@ function SceneViewInner({
     }),
     restoreGameTesterCamera: (snapshot) => restoreBrowserCamera(sceneRuntimeHandles, camera, snapshot),
     restoreGameTesterSnapshot: (snapshot) => restoreBrowserSnapshot(sceneRuntimeHandles, camera, snapshot, gameTesterSourceWorld),
+    stepGameTesterTick: (): boolean => {
+      // Paused only: the frame loop turns one request into exactly one fixed tick (`fixedDt`).
+      // A running restore owns the simulation, so a step there would race the snapshot apply.
+      if (!gameTesterPausedRef.current || gameTesterRestoringRef.current) return false
+      gameTesterStepRequestRef.current = Math.min(gameTesterStepRequestRef.current + 1, MAX_GAME_TESTER_STEP_REQUESTS)
+      return true
+    },
     setViewPreset: (preset: 'top' | 'front' | 'right') => {
       cameraCtrlRef.current?.setViewPreset(preset)
     },
@@ -917,6 +942,8 @@ function SceneViewInner({
       gameTesterTickRef,
       gameTesterPausedRef,
       gameTesterRestoringRef,
+      gameTesterStepRequestRef,
+      gameTesterSpeedRef,
       gameTesterCaptureQueue,
       gameTesterFrameMetrics,
       recordFrameStatsOverlayRef,
@@ -979,6 +1006,8 @@ function SceneViewInner({
       gameTesterTickRef,
       gameTesterPausedRef,
       gameTesterRestoringRef,
+      gameTesterStepRequestRef,
+      gameTesterSpeedRef,
       gameTesterCaptureQueue,
       gameTesterFrameMetrics,
       recordFrameStatsOverlayRef,

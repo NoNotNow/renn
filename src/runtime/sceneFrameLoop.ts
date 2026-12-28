@@ -113,6 +113,56 @@ export function planSemiFixedPushFrames(input: {
 }
 
 /**
+ * Game tester **Zeitlupe**: simulated seconds per real second, offered in the tester panel.
+ * `1` is the default and is inert. The factor only ever scales the wall time that feeds the
+ * fixed-step accumulator — never `fixedDt` — so physics keeps the world's own step size.
+ */
+export const GAME_TESTER_SPEED_FACTORS = [1, 0.5, 0.25, 0.1] as const
+export type GameTesterSpeedFactor = (typeof GAME_TESTER_SPEED_FACTORS)[number]
+export const GAME_TESTER_SPEED_DEFAULT: GameTesterSpeedFactor = 1
+
+/** Offered tester speed matching `value`; anything unknown falls back to 1x (gameplay untouched). */
+export function resolveGameTesterSpeedFactor(value: number | null | undefined): GameTesterSpeedFactor {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return GAME_TESTER_SPEED_DEFAULT
+  for (const factor of GAME_TESTER_SPEED_FACTORS) {
+    if (Math.abs(factor - value) <= 1e-9) return factor
+  }
+  return GAME_TESTER_SPEED_DEFAULT
+}
+
+/**
+ * Real elapsed seconds → simulated seconds for the tester speed. At 1x the input is returned as is,
+ * so a tester that is closed (or left at 1x) feeds the accumulator exactly what it did before.
+ */
+export function scaleGameTesterElapsed(elapsedSec: number, speed: number | null | undefined): number {
+  const factor = resolveGameTesterSpeedFactor(speed)
+  return factor === GAME_TESTER_SPEED_DEFAULT ? elapsedSec : elapsedSec * factor
+}
+
+/**
+ * Game tester **Schritt**: ask the fixed-step accumulator for exactly **one** tick.
+ *
+ * While the tester pauses the simulation, the loop feeds `elapsedSec = 0`. Feeding exactly `fixedDt`
+ * instead is one step: the accumulator only ever holds a remainder below one tick, so the accumulator
+ * reports `stepsToRun === 1` and hands back the untouched remainder. Nothing is stepped outside the
+ * accumulator, and repeated clicks cannot drift it.
+ */
+export function advanceGameTesterSingleStep(input: {
+  accumulator: number
+  fixedDt: number
+  maxStepsPerFrame: number
+}): { accumulator: number; stepsToRun: number } {
+  const { fixedDt, maxStepsPerFrame } = input
+  if (!(fixedDt > 0) || !(maxStepsPerFrame >= 1)) {
+    return { accumulator: input.accumulator, stepsToRun: 0 }
+  }
+  const finite = Number.isFinite(input.accumulator) ? Math.max(0, input.accumulator) : 0
+  // Clamp a stale value back below one tick so one click is always one tick, never zero or two.
+  const remainder = Math.min(finite, fixedDt * (1 - Number.EPSILON))
+  return advanceSemiFixedAccumulator({ accumulator: remainder, elapsedSec: fixedDt, fixedDt, maxStepsPerFrame })
+}
+
+/**
  * True while the player is asking to drive, which is the signal a camera takeover listens to:
  * holding a drive key or steering on the HUD touch strip hands the camera straight back.
  */

@@ -19,6 +19,7 @@ import { sanitizeGameTesterReportSnapshot } from '@/gameTester/reports/privacy'
 import type { GameTesterReportCaptureInput } from '@/gameTester/reports/types'
 import { resolveHudVisibility } from '@/runtime/hudVisibility'
 import { gameTesterScreenshotThumbnail } from '@/gameTester/saves/thumbnail'
+import { GAME_TESTER_SPEED_DEFAULT, type GameTesterSpeedFactor } from '@/runtime/sceneFrameLoop'
 
 function normalizeLoadedWorld(data: unknown): RennWorld {
   migrateWorldScripts(data)
@@ -56,6 +57,8 @@ export default function Play() {
     world: RennWorld; assets: Map<string, Blob>; snapshot: GameTesterSnapshot | null; generation: number; worldId: string | null
   } | null>(null)
   const [testerPaused, setTesterPaused] = useState(false)
+  /** Tester Zeitlupe; 1x is the default and leaves the simulation exactly as it is. */
+  const [testerSpeed, setTesterSpeed] = useState<GameTesterSpeedFactor>(GAME_TESTER_SPEED_DEFAULT)
   const [restoring, setRestoring] = useState(false)
   usePlayModeKeyboardShortcuts()
   const { visibility: hudVisibility } = useHudVisibility()
@@ -248,12 +251,15 @@ export default function Play() {
             gameTesterSourceWorld={world}
             onGameTesterRestored={onGameTesterRestored}
             gameTesterPaused={testerPaused}
+            gameTesterSpeed={testerSpeed}
           />
           <PlayGameTesterControls hostRef={playHostRef} world={world} assets={playAssets}
             worldId={worldId} captureSnapshot={captureSnapshot} captureWithPreview={captureWithPreview}
             captureMoment={captureMoment} restoreCamera={restoreCamera}
             restore={restore} paused={testerPaused}
-            restoring={restoring} onPausedChange={setTesterPaused} />
+            restoring={restoring} onPausedChange={setTesterPaused}
+            speed={testerSpeed} onSpeedChange={setTesterSpeed}
+            onStep={() => sceneRef.current?.stepGameTesterTick() ?? false} />
         </ErrorBoundary>
       )}
     </div>

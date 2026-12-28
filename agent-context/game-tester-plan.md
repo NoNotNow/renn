@@ -112,3 +112,10 @@ Weitere Ergebnisse und offene Punkte folgen nach jeder Phase.
 - Originaldaten bleiben unverändert. Nachtest-Ergebnisse liegen als eigene, unveränderliche Datensätze in der Objektablage `retests`; Asset- und Weltaufräumen berücksichtigen sie. ZIP-Export und lokale Übergabe schreiben sie unter `retests/00N/`, der Import prüft ihre Zuordnung zum Original.
 - Geprüft: TypeScript, 95 fokussierte Tests in 21 Dateien (dreimal wiederholt ohne Fehlschlag) und der Chrome-Test `e2e/game-tester-retest.spec.ts`. Er lädt eine kompatible Aufnahme, nimmt ein abweichendes neues Bild auf, speichert das Ergebnis, prüft es nach einem Reload und blockiert danach eine inhaltlich geänderte Welt. Zusätzlich bestanden die vorhandenen Spieltester-Chrome-Tests für Overlay, Übergabe, Bericht und Fahrzeug-Restore (sechs Tests).
 - Grenze: Das Speichern eines Ergebnisses ändert den Berichtsstatus nicht automatisch. „Bereit zum Nachtesten“ und „Erledigt“ werden im Bericht gesetzt.
+
+### Phase 6
+
+- Ringpuffer gemessen und verworfen. Ein voller Puffer kostet für 10 bis 30 Sekunden 60 bis 452 MiB und 140 bis 349 ms Aufnahme-CPU je Sekunde, und ein Replay weicht nach einem Tick bereits 0,15 bis 0,20 m vom Referenzlauf ab, weil Character-Controller- und Kontaktzustand nicht im Snapshot liegen. Details und Zahlen stehen in `research-game-tester-replay-buffer.md`, der Messaufbau in `tools/game-tester-replay-probe.ts`.
+- Empfehlung umgesetzt statt Ringpuffer: **Pause**, **Schritt** und **Zeitlupe**. Ein Schritt kostet rund 5 ms und ist exakt, weil er über denselben Akkumulator wie das Spiel läuft; 1x und kein Schritt lassen den Frame-Loop unverändert.
+- Geprüft: 53 fokussierte Testdateien mit 520 Tests bestanden, TypeScript sauber. Zusätzlich belastbar: `self_hunt_rebuild` ist über 35 s bit-identisch, `hunt_repair2` nicht (Wanduhrzeit in 24 Custom-Stages) — dort ist jedes Replay ohne Virtualisierung wertlos.
+- Offen aus Phase 6: freie Kamera, Entity-Auswahl und Bildmarkierungen. Ein reduzierter Ringpuffer für Diagnose bleibt eine Option, braucht aber einen sichtbaren Genauigkeitshinweis und eine vorher gemessene Determinismus-Baseline.

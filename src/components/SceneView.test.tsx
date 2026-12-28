@@ -226,6 +226,22 @@ describe('SceneView', () => {
     expect(() => ref.current?.setViewPreset('right')).not.toThrow()
   })
 
+  it('queues a tester Schritt only while the simulation is paused', () => {
+    const ref = { current: null as SceneViewHandle | null }
+    const scene = (paused: boolean) => (
+      <SceneView ref={ref} world={minimalWorld} runPhysics={false} runScripts={false} playMode gameTesterPaused={paused} />
+    )
+    const { rerender } = render(scene(false))
+    // Closed tester (nothing paused): a step is impossible and changes nothing.
+    expect(ref.current?.stepGameTesterTick()).toBe(false)
+    rerender(scene(true))
+    expect(ref.current?.stepGameTesterTick()).toBe(true)
+    expect(ref.current?.stepGameTesterTick()).toBe(true)
+    // Resuming drops queued steps instead of firing them later.
+    rerender(scene(false))
+    expect(ref.current?.stepGameTesterTick()).toBe(false)
+  })
+
   it('does not reload when only excluded entity fields change (position)', async () => {
     const { rerender } = render(
       <SceneView world={minimalWorld} runPhysics={false} runScripts={false} />,

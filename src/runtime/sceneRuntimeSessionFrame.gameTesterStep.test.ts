@@ -1,0 +1,192 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { scheduleSceneRuntimeFrameLoop, type SceneRuntimeFrameLoopContext } from './sceneRuntimeSessionFrame'
+
+/**
+ * These tests drive the real `scheduleSceneRuntimeFrameLoop` with the real `runSceneFrame` (no mocks):
+ * with no physics world, no registry and no camera the frame only advances the simulation clock and the
+ * tick counter, which is exactly what the tester's **Schritt** and **Zeitlupe** must control.
+ */
+
+const FIXED_DT = 0.02
+
+function createLoop(options: {
+  paused: boolean
+  speed?: number
+}): {
+  handles: Record<string, unknown>
+  stepRequestRef: { current: number }
+  timeRef: { current: number }
+  tickRef: { current: number }
+  frame: (rafTimeMs: number) => void
+  dispose: () => void
+} {
+  let callback: FrameRequestCallback = () => {}
+  const timeRef = { current: 0 }
+  const tickRef = { current: 0 }
+  const stepRequestRef = { current: 0 }
+  const handles: Record<string, unknown> = {
+    worldRef: { current: { entities: [], world: { simulation: { fixedDt: FIXED_DT, maxStepsPerFrame: 4, timeScale: 1 } } } },
+    recordFrameStatsOverlayRef: { current: false },
+    frameTimingRef: { current: null },
+    frameRef: { current: 0 },
+    runPhysicsRef: { current: true },
+    runScriptsRef: { current: true },
+    showGameHudRef: { current: false },
+    playModeRef: { current: true },
+    editNavigationModeRef: { current: false },
+    timeRef,
+    gameTesterTickRef: tickRef,
+    gameTesterPausedRef: { current: options.paused },
+    gameTesterRestoringRef: { current: false },
+    gameTesterStepRequestRef: stepRequestRef,
+    rawWheelRef: { current: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 } },
+    rawKeyboardRef: { current: {} },
+    freeFlyKeysRef: { current: null },
+    rawMouseDragRef: { current: null },
+    touchDriveRef: { current: null },
+    orbitWheelRef: { current: { deltaX: 0, deltaY: 0, zoomLog: 0 } },
+    gizmoDraggingRef: { current: false },
+    gizmoModeRef: { current: 'translate' },
+    selectedEntityIdsRef: { current: [] },
+    editorFreePoseRef: { current: null },
+    lastEditorPoseWriteTimeRef: { current: 0 },
+    activeDebugForcesRef: { current: [] },
+    lastHudDriveRef: { current: null },
+    skyDomeRef: { current: null },
+    physicsRef: { current: null },
+    registryRef: { current: null },
+    scriptRunnerRef: { current: null },
+    cameraCtrlRef: { current: null },
+    css2dRendererRef: { current: null },
+    variableOverlayControllerRef: { current: null },
+    coordinateOverlayControllerRef: { current: null },
+    coordinateOverlayDisplayVidRef: { current: null },
+  }
+  if (options.speed !== undefined) handles.gameTesterSpeedRef = { current: options.speed }
+  const ctx = {
+    handles,
+    requestAnimationFrame: (next: FrameRequestCallback) => {
+      callback = next
+      return 1
+    },
+    host: { setHudDrive: () => {} },
+    isCancelled: () => false,
+    cam: null,
+    rend: null,
+    loadedScene: null,
+  } as unknown as SceneRuntimeFrameLoopContext
+  const dispose = scheduleSceneRuntimeFrameLoop(ctx)
+  let now = 0
+  return {
+    handles,
+    stepRequestRef,
+    timeRef,
+    tickRef,
+    frame: (rafTimeMs: number) => {
+      now = rafTimeMs
+      callback(now)
+    },
+    dispose,
+  }
+}
+
+const disposers: Array<() => void> = []
+afterEach(() => {
+  while (disposers.length) disposers.pop()?.()
+})
+
+function loop(options: { paused: boolean; speed?: number }) {
+  const created = createLoop(options)
+  disposers.push(created.dispose)
+  return created
+}
+
+describe('game tester Schritt and Zeitlupe in the frame loop', () => {
+  it('does not advance the tick or the clock while paused', () => {
+    const scene = loop({ paused: true })
+    scene.frame(0)
+    for (let i = 1; i <= 30; i++) scene.frame(i * 20)
+    expect(scene.tickRef.current).toBe(0)
+    expect(scene.timeRef.current).toBe(0)
+  })
+
+  it('advances exactly three ticks and 3 x fixedDt for three clicks', () => {
+    const scene = loop({ paused: true })
+    scene.frame(0)
+    let raf = 0
+    for (let click = 0; click < 3; click++) {
+      scene.stepRequestRef.current = 1
+      raf += 20
+      scene.frame(raf)
+      // One queued step is consumed by the frame that runs it.
+      expect(scene.stepRequestRef.current).toBe(0)
+      // Paused frames between clicks must not move the simulation.
+      raf += 20
+      scene.frame(raf)
+      expect(scene.tickRef.current).toBe(click + 1)
+      expect(scene.timeRef.current).toBeCloseTo((click + 1) * FIXED_DT, 12)
+    }
+    expect(scene.tickRef.current).toBe(3)
+    expect(scene.timeRef.current).toBeCloseTo(3 * FIXED_DT, 12)
+    expect(3 * FIXED_DT).toBeCloseTo(0.06, 12)
+  })
+
+  it('keeps a queued step back while a snapshot restore owns the simulation', () => {
+    const scene = loop({ paused: true })
+    ;(scene.handles.gameTesterRestoringRef as { current: boolean }).current = true
+    scene.frame(0)
+    scene.stepRequestRef.current = 1
+    scene.frame(20)
+    expect(scene.tickRef.current).toBe(0)
+    expect(scene.timeRef.current).toBe(0)
+    // Once the restore finished, the queued tick runs and is consumed.
+    ;(scene.handles.gameTesterRestoringRef as { current: boolean }).current = false
+    scene.frame(40)
+    expect(scene.tickRef.current).toBe(1)
+    expect(scene.stepRequestRef.current).toBe(0)
+  })
+
+  it('ignores a queued step while the simulation is running', () => {
+    const scene = loop({ paused: false, speed: 1 })
+    scene.frame(0)
+    scene.stepRequestRef.current = 1
+    scene.frame(20)
+    // One wall-clock step of 20 ms — the request must not add a second tick on top.
+    expect(scene.tickRef.current).toBe(1)
+    expect(scene.timeRef.current).toBeCloseTo(FIXED_DT, 12)
+    expect(scene.stepRequestRef.current).toBe(1)
+  })
+
+  it('halves the simulated time at 0,5x for the same real time and leaves 1x untouched', () => {
+    const run = (speed?: number): { ticks: number; seconds: number } => {
+      const scene = loop({ paused: false, speed })
+      scene.frame(0)
+      for (let i = 1; i <= 100; i++) scene.frame(i * 20)
+      return { ticks: scene.tickRef.current, seconds: scene.timeRef.current }
+    }
+    const at1x = run(1)
+    const withoutRef = run(undefined)
+    const atHalf = run(0.5)
+    const atQuarter = run(0.25)
+
+    // 100 real frames x 20 ms = 2 s of real time.
+    expect(at1x.ticks).toBe(100)
+    expect(at1x.seconds).toBeCloseTo(2, 10)
+    // No speed ref at all (Builder, closed tester) must behave like 1x — byte for byte.
+    expect(withoutRef).toEqual(at1x)
+    // 0,5x = half the simulated time for the same real time, with the same fixedDt per tick.
+    expect(atHalf.ticks).toBe(50)
+    expect(atHalf.seconds).toBeCloseTo(1, 10)
+    expect(atHalf.seconds).toBeCloseTo(at1x.seconds / 2, 10)
+    expect(atQuarter.ticks).toBe(25)
+    expect(atQuarter.seconds).toBeCloseTo(0.5, 10)
+  })
+
+  it('keeps the simulation frozen while paused even at 0,5x', () => {
+    const scene = loop({ paused: true, speed: 0.5 })
+    scene.frame(0)
+    for (let i = 1; i <= 60; i++) scene.frame(i * 20)
+    expect(scene.tickRef.current).toBe(0)
+    expect(scene.timeRef.current).toBe(0)
+  })
+})

@@ -143,6 +143,10 @@ export interface SceneRuntimeHandleBag {
   gameTesterTickRef?: MutableRefObject<number>
   gameTesterPausedRef?: MutableRefObject<boolean>
   gameTesterRestoringRef?: MutableRefObject<boolean>
+  /** Tester **Schritt**: queued single-tick requests, one consumed per rAF frame while paused. */
+  gameTesterStepRequestRef?: MutableRefObject<number>
+  /** Tester **Zeitlupe**: simulated seconds per real second, `1` (or absent) leaves the loop unchanged. */
+  gameTesterSpeedRef?: MutableRefObject<number>
   gameTesterCaptureQueue?: GameTesterFrameCaptureQueue
   gameTesterFrameMetrics?: GameTesterFrameMetrics
   recordFrameStatsOverlayRef: MutableRefObject<boolean>

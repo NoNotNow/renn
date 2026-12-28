@@ -8,6 +8,12 @@ Das Fenster verwendet `WorkspaceFloatingDrawer` mit optionaler Eingabeisolation 
 
 Eingaben im Fenster erreichen die Spielsteuerung nicht. Beim Fokuswechsel werden gehaltene Tasten und Interaktionen freigegeben. Außerhalb des Fensters bleibt die normale Steuerung erhalten.
 
+## Simulation anhalten und verlangsamen
+
+**Schritt** führt bei pausiertem Spiel genau einen festen Simulationsschritt aus, wiederholt einen je Klick. Der Schritt läuft über denselben Akkumulator wie das Spiel, daher bleibt der Rest einer Teilstep-Zeit erhalten und das Fortsetzen springt nicht. Während eines laufenden Restores ist der Schritt gesperrt.
+
+**Zeitlupe** bietet 1x, 0,5x, 0,25x und 0,1x und skaliert nur die simulierte Zeit pro echter Sekunde; die Welt behält ihre feste Schrittweite. Beim Schließen des Testers fällt sie auf 1x zurück. Mit 1x und ohne angeforderten Schritt rechnet der Frame-Loop exakt wie ohne Tester.
+
 ## Schnittstellen beim Start von Phase 1
 
 | Bereich | Schnittstelle und Grenze |

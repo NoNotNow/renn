@@ -4,6 +4,7 @@ import GameTesterSaves from '@/components/gameTester/GameTesterSaves'
 import GameTesterReportEditor from '@/components/gameTester/GameTesterReportEditor'
 import GameTesterReportList from '@/components/gameTester/GameTesterReportList'
 import GameTesterRetestPanel, { type GameTesterRetestResultInput } from '@/components/gameTester/GameTesterRetestPanel'
+import GameTesterSimControls from '@/components/gameTester/GameTesterSimControls'
 import { theme } from '@/config/theme'
 import { gameTesterWorldHash, type GameTesterRestoreResult, type GameTesterSavePayload } from '@/gameTester/snapshot'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
@@ -13,6 +14,7 @@ import type { GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTes
 import { gameTesterReportStore } from '@/gameTester/reports/store'
 import { checkGameTesterRetestIdentity, verifyGameTesterRetestCompatibility } from '@/gameTester/reports/retestSafety'
 import { gameTesterError, gameTesterMessage } from '@/gameTester/german'
+import { GAME_TESTER_SPEED_DEFAULT, type GameTesterSpeedFactor } from '@/runtime/sceneFrameLoop'
 import {
   copyGameTesterText, downloadGameTesterArchive, exportGameTesterReports, gameTesterAgentPrompt,
   handoffGameTesterReport, readGameTesterReports,
@@ -31,10 +33,15 @@ interface PlayGameTesterControlsProps {
   paused: boolean
   restoring: boolean
   onPausedChange: (paused: boolean) => void
+  /** Zeitlupe factor, 1x by default; reset when the panel closes so a closed tester is inert. */
+  speed: GameTesterSpeedFactor
+  onSpeedChange: (speed: GameTesterSpeedFactor) => void
+  /** Schritt: advance exactly one fixed simulation tick. */
+  onStep: () => boolean
 }
 
 /** Optional play tools. The game continues normally until the tester is opened. */
-export default function PlayGameTesterControls({ hostRef, world, worldId, assets, captureSnapshot, captureWithPreview, captureMoment, restoreCamera, restore, paused, restoring, onPausedChange }: PlayGameTesterControlsProps) {
+export default function PlayGameTesterControls({ hostRef, world, worldId, assets, captureSnapshot, captureWithPreview, captureMoment, restoreCamera, restore, paused, restoring, onPausedChange, speed, onSpeedChange, onStep }: PlayGameTesterControlsProps) {
   const [target, setTarget] = useState<HTMLDivElement | null>(null)
   const [visible, setVisible] = useState(false)
   const [reportId, setReportId] = useState<string | null>(null)
@@ -78,6 +85,10 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
   }, [assets, captureSnapshot, world])
 
   useEffect(() => { setTarget(hostRef.current) }, [hostRef])
+  // Zeitlupe belongs to the open tester: a closed panel never changes the running simulation speed.
+  useEffect(() => {
+    if (!visible && speed !== GAME_TESTER_SPEED_DEFAULT) onSpeedChange(GAME_TESTER_SPEED_DEFAULT)
+  }, [visible, speed, onSpeedChange])
   useEffect(() => {
     if (!identity) return
     const previous = lastWorldIdentity.current
@@ -286,6 +297,8 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
         <GameTesterOverlay portalTarget={target} visible={visible} onHide={() => setVisible(false)}>
           {restoring && <div role="status">Spiel wird geladen …</div>}
           {paused && !restoring && <button type="button" onClick={() => onPausedChange(false)}>Spiel fortsetzen</button>}
+          <GameTesterSimControls paused={paused} restoring={restoring} speed={speed}
+            onSpeedChange={onSpeedChange} onStep={onStep} />
           <section aria-label="Problem melden" style={{ display: 'grid', gap: 6, marginTop: 10 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
               <button type="button" aria-keyshortcuts="Alt+Shift+R" disabled={capturing || restoring} onClick={() => void recordReport(false)}>
