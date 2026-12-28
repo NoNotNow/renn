@@ -79,7 +79,7 @@ async function waitForGame(page: Page): Promise<void> {
 async function openSavedReport(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Spieltester', exact: true }).click()
   const panel = page.getByTestId('game-tester-panel')
-  await panel.locator('summary').filter({ hasText: /^Berichte$/ }).click()
+  await panel.getByRole('tab', { name: 'Berichte' }).click()
   const list = panel.getByRole('region', { name: 'Berichte im Spieltester' })
   await list.getByRole('textbox', { name: 'Berichte suchen' }).fill('rote Kiste')
   await list.getByRole('button', { name: `Bericht öffnen: ${DESCRIPTION}` }).click({ timeout: 30_000 })

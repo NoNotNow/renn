@@ -217,10 +217,8 @@ test('captures a running game report from the shortcut and restores an immutable
   expect(finalReport.captures[2]).toEqual(paused)
   expect(finalReport.report.description).toBe(DESCRIPTION)
 
-  // Save previews use the same rendered frame. Open the saved-games section
-  // when the longer report editor has collapsed it.
-  const savedGamesSummary = page.locator('summary').filter({ hasText: 'Spielstände' })
-  if (await savedGamesSummary.isVisible()) await savedGamesSummary.click()
+  // Save previews use the same rendered frame.
+  await page.getByRole('tab', { name: 'Spielstände' }).click()
   await page.getByRole('button', { name: 'Schnell speichern' }).click()
   await expect(page.getByText('Gespeichert: Schnellspeicherstand.', { exact: true })).toBeVisible({ timeout: 30_000 })
   const preview = await page.evaluate(async () => {

@@ -83,6 +83,7 @@ test.describe('Game Tester vehicle saves', () => {
 
     await page.goto('/renn/play?session=1')
     await page.getByRole('button', { name: 'Spieltester', exact: true }).click()
+    await page.getByRole('tab', { name: 'Spielstände' }).click()
     const quickSave = page.getByRole('button', { name: 'Schnell speichern' })
     // The overlay can open before the physics registry is ready. Schnellspeicherstand provides the public
     // readiness check and retries without depending on component or runtime internals.
@@ -106,6 +107,7 @@ test.describe('Game Tester vehicle saves', () => {
 
     await page.reload()
     await page.getByRole('button', { name: 'Spieltester', exact: true }).click()
+    await page.getByRole('tab', { name: 'Spielstände' }).click()
     const checkpoint = page.getByRole('button', { name: /Spielstand auswählen: Checkpoint/ })
     await expect(checkpoint).toBeVisible({ timeout: 30_000 })
     await checkpoint.click()

@@ -59,6 +59,35 @@ afterEach(() => {
 })
 
 describe('optional play tester', () => {
+  it('switches between recording, saves and reports without hiding simulation controls', async () => {
+    render(<Host />)
+    fireEvent.click(screen.getByRole('button', { name: 'Spieltester' }))
+    expect(screen.getByRole('tab', { name: 'Aufnahme' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Problem melden' })).toBeVisible()
+    fireEvent.click(screen.getByRole('tab', { name: 'Spielstände' }))
+    expect(screen.getByRole('tab', { name: 'Spielstände' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('combobox', { name: 'Zeitlupe' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Problem melden' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Berichte' }))
+    expect(screen.getByRole('tab', { name: 'Berichte' })).toHaveAttribute('aria-selected', 'true')
+    await screen.findByText('Noch keine Berichte.')
+    fireEvent.click(screen.getByRole('tab', { name: 'Aufnahme' }))
+    expect(screen.getByRole('button', { name: 'Problem melden' })).toBeVisible()
+  })
+
+  it('supports keyboard navigation between the tester tabs', async () => {
+    render(<Host />)
+    fireEvent.click(screen.getByRole('button', { name: 'Spieltester' }))
+    const recording = screen.getByRole('tab', { name: 'Aufnahme' })
+    recording.focus()
+    fireEvent.keyDown(recording, { key: 'End' })
+    expect(screen.getByRole('tab', { name: 'Berichte' })).toHaveFocus()
+    await screen.findByText('Noch keine Berichte.')
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Berichte' }), { key: 'ArrowRight' })
+    expect(recording).toHaveFocus()
+    expect(recording).toHaveAttribute('aria-selected', 'true')
+  })
+
   it('captures a draft with the report shortcut while the panel is hidden and pauses on request', async () => {
     const pause = vi.fn()
     render(<Host onPausedChange={pause} />)

@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import './gameTesterUi.css'
 import GameTesterOverlay from '@/components/gameTester/GameTesterOverlay'
 import GameTesterSaves from '@/components/gameTester/GameTesterSaves'
 import GameTesterReportEditor from '@/components/gameTester/GameTesterReportEditor'
 import GameTesterReportList from '@/components/gameTester/GameTesterReportList'
 import GameTesterRetestPanel, { type GameTesterRetestResultInput } from '@/components/gameTester/GameTesterRetestPanel'
 import GameTesterSimControls from '@/components/gameTester/GameTesterSimControls'
+import GameTesterTabs, { type GameTesterTab } from '@/components/gameTester/GameTesterTabs'
 import type { GameTesterSession } from '@/components/gameTester/useGameTesterSession'
 import { theme } from '@/config/theme'
 import { gameTesterWorldHash, type GameTesterSavePayload } from '@/gameTester/snapshot'
@@ -50,7 +52,12 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
   const [reportMessage, setReportMessage] = useState('')
   const [handoffText, setHandoffText] = useState('')
   const [handoffMessage, setHandoffMessage] = useState('')
-  const [reportsOpen, setReportsOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState<GameTesterTab>('recording')
+  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<GameTesterTab>>(() => new Set(['recording']))
+  const openTab = useCallback((tab: GameTesterTab) => {
+    setActiveTab(tab)
+    setVisitedTabs(previous => previous.has(tab) ? previous : new Set([...previous, tab]))
+  }, [])
   const handoffPaths = useRef(new Map<string, string>())
   const selectReport = useCallback((id: string | null) => {
     if (reportIdRef.current !== id) {
@@ -163,6 +170,7 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
     capturingRef.current = true
     const generation = worldGeneration.current
     setCapturing(true)
+    openTab('recording')
     setVisible(true)
     setReportMessage('')
     if (document.pointerLockElement) document.exitPointerLock?.()
@@ -185,7 +193,7 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
       setVisible(true)
       return false
     } finally { capturingRef.current = false; setCapturing(false) }
-  }, [captureMoment, onPausedChange, pauseAfterCapture, restoring, selectReport, setVisible])
+  }, [captureMoment, onPausedChange, pauseAfterCapture, restoring, selectReport, setVisible, openTab])
 
   const exportReports = async (ids: string[]) => {
     const { blob, filename } = await exportGameTesterReports(ids)
@@ -281,61 +289,70 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
       {target && (
         <GameTesterOverlay portalTarget={target} visible={visible} onHide={() => setVisible(false)}>
           {restoring && <div role="status">Spiel wird geladen …</div>}
-          {paused && !restoring && <button type="button" onClick={() => onPausedChange(false)}>Spiel fortsetzen</button>}
-          <GameTesterSimControls paused={paused} restoring={restoring} speed={speed}
-            onSpeedChange={onSpeedChange} onStep={onStep} />
-          <section aria-label="Problem melden" style={{ display: 'grid', gap: 6, marginTop: 10 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-              <button type="button" aria-keyshortcuts="Alt+Shift+R" disabled={capturing || restoring} onClick={() => void recordReport(false)}>
-                {capturing ? 'Bild wird aufgenommen …' : 'Problem melden'}
-              </button>
-              <label><input type="checkbox" checked={pauseAfterCapture} onChange={(event) => setPauseAfterCapture(event.target.checked)} /> Danach pausieren</label>
-            </div>
-            {reportMessage && <div role="status">{reportMessage}</div>}
-            {reportId && !retestOpen && <>
-              <button type="button" onClick={() => {
-                retestLoaded.current = null
-                setRetestData(null)
-                setReportMessage('')
-                setRetestOpen(true)
-              }}>Nachtesten</button>
-              <GameTesterReportEditor reportId={reportId} captureVersion={captureVersion}
-              onAddCapture={() => void recordReport(true)} onRestoreCamera={(camera) => {
-                onPausedChange(true)
-                setReportMessage(restoreCamera(camera) ? 'Kamera wiederhergestellt. Spiel pausiert.' : 'Kamera konnte nicht wiederhergestellt werden.')
-              }} onClose={() => selectReport(null)} />
-            </>}
-            {reportId && retestOpen && identity && <>
-              {retestError ? <div role="alert">{retestError} <button type="button" onClick={() => setRetestRefresh(v => v + 1)}>Noch einmal versuchen</button>
-                <button type="button" onClick={() => { setRetestOpen(false); retestLoaded.current = null }}>Zurück zum Bericht</button></div>
-                : !retestData ? <div role="status">Nachtest wird geöffnet …</div>
-                : <GameTesterRetestPanel reportId={reportId} originals={retestData.originals} history={retestData.history}
-                  currentIdentity={identity} compatibility={retestCompatibility} disabled={restoring}
-                  onLoadOriginal={loadRetestOriginal} onCapture={captureMoment} onSaveResult={saveRetest}
-                  onClose={() => { setRetestOpen(false); retestLoaded.current = null }} />}
-            </>}
-          </section>
-          {reportId ? <details style={{ marginTop: 10 }}>
-            <summary style={{ cursor: 'pointer' }}>Spielstände</summary>
-            <GameTesterSaves capture={capture} captureWithPreview={captureWithPreview} restore={restore} currentIdentity={identity} />
-          </details> : <GameTesterSaves capture={capture} captureWithPreview={captureWithPreview} restore={restore} currentIdentity={identity} />}
-          <details style={{ marginTop: 10 }} onToggle={(event) => setReportsOpen(event.currentTarget.open)}>
-            <summary style={{ cursor: 'pointer' }}>Berichte</summary>
-            {reportsOpen && <><GameTesterReportList disabled={capturing || restoring} refreshVersion={captureVersion}
-              onOpenReport={(id) => { selectReport(id); setReportMessage('') }}
-              onAddCapture={async (id) => {
-                if (!await recordReport(true, id)) throw new Error('Das Bild konnte nicht gespeichert werden.')
-              }}
-              onExport={exportReports} onImport={importReports} onHandoff={handoffReports}
-              onCopyPrompt={(id) => showCopy(gameTesterAgentPrompt(handoffPaths.current.get(id)))}
-              onDeleted={(ids) => { if (reportIdRef.current && ids.includes(reportIdRef.current)) selectReport(null) }} />
-            {handoffText && <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
-              <label htmlFor="game-tester-handoff-text">Übergabepfad oder Agent-Auftrag</label>
-              <textarea id="game-tester-handoff-text" aria-label="Übergabepfad" readOnly value={handoffText} onFocus={(event) => event.target.select()} rows={3} />
-              <button type="button" onClick={() => void showCopy(handoffText)}>Noch einmal kopieren</button>
-            </div>}
-            {handoffMessage && <div role="status">{handoffMessage}</div>}</>}
-          </details>
+          <div className="game-tester-ui" style={{
+            '--tester-panel': theme.bg.panel, '--tester-surface': theme.bg.surface,
+            '--tester-border': theme.border.default, '--tester-text': theme.text.primary,
+            '--tester-muted': theme.text.muted, '--tester-accent': theme.text.accentBlue,
+            '--tester-primary': theme.button.apply, '--tester-primary-border': theme.button.applyBorder,
+            '--tester-running': theme.status.enabled, '--tester-paused': theme.text.warning,
+          } as CSSProperties}>
+            <GameTesterSimControls paused={paused} restoring={restoring} speed={speed}
+              onPausedChange={onPausedChange} onSpeedChange={onSpeedChange} onStep={onStep} />
+            <GameTesterTabs active={activeTab} visited={visitedTabs} onChange={openTab} panels={{
+              recording: <section aria-label="Problem melden" className="game-tester-recording">
+                <div className="game-tester-intro">
+                  <h3>Problem aufnehmen</h3>
+                  <p>Halte die aktuelle Spielsituation für einen Bericht fest.</p>
+                </div>
+                <div className="game-tester-record-actions">
+                  <button type="button" className="game-tester-primary" aria-keyshortcuts="Alt+Shift+R" disabled={capturing || restoring} onClick={() => void recordReport(false)}>
+                    {capturing ? 'Bild wird aufgenommen …' : 'Problem melden'}
+                  </button>
+                  <label><input type="checkbox" checked={pauseAfterCapture} onChange={(event) => setPauseAfterCapture(event.target.checked)} /> Danach pausieren</label>
+                </div>
+                {reportMessage && <div role="status">{reportMessage}</div>}
+                {reportId && !retestOpen && <>
+                  <button type="button" onClick={() => {
+                    retestLoaded.current = null
+                    setRetestData(null)
+                    setReportMessage('')
+                    setRetestOpen(true)
+                  }}>Nachtesten</button>
+                  <GameTesterReportEditor reportId={reportId} captureVersion={captureVersion}
+                    onAddCapture={() => void recordReport(true)} onRestoreCamera={(camera) => {
+                      onPausedChange(true)
+                      setReportMessage(restoreCamera(camera) ? 'Kamera wiederhergestellt. Spiel pausiert.' : 'Kamera konnte nicht wiederhergestellt werden.')
+                    }} onClose={() => selectReport(null)} />
+                </>}
+                {reportId && retestOpen && identity && <>
+                  {retestError ? <div role="alert">{retestError} <button type="button" onClick={() => setRetestRefresh(v => v + 1)}>Noch einmal versuchen</button>
+                    <button type="button" onClick={() => { setRetestOpen(false); retestLoaded.current = null }}>Zurück zum Bericht</button></div>
+                    : !retestData ? <div role="status">Nachtest wird geöffnet …</div>
+                    : <GameTesterRetestPanel reportId={reportId} originals={retestData.originals} history={retestData.history}
+                      currentIdentity={identity} compatibility={retestCompatibility} disabled={restoring}
+                      onLoadOriginal={loadRetestOriginal} onCapture={captureMoment} onSaveResult={saveRetest}
+                      onClose={() => { setRetestOpen(false); retestLoaded.current = null }} />}
+                </>}
+              </section>,
+              saves: <GameTesterSaves capture={capture} captureWithPreview={captureWithPreview} restore={restore} currentIdentity={identity} />,
+              reports: <>
+                <GameTesterReportList disabled={capturing || restoring} refreshVersion={captureVersion}
+                  onOpenReport={(id) => { selectReport(id); setReportMessage(''); openTab('recording') }}
+                  onAddCapture={async (id) => {
+                    if (!await recordReport(true, id)) throw new Error('Das Bild konnte nicht gespeichert werden.')
+                  }}
+                  onExport={exportReports} onImport={importReports} onHandoff={handoffReports}
+                  onCopyPrompt={(id) => showCopy(gameTesterAgentPrompt(handoffPaths.current.get(id)))}
+                  onDeleted={(ids) => { if (reportIdRef.current && ids.includes(reportIdRef.current)) selectReport(null) }} />
+                {handoffText && <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
+                  <label htmlFor="game-tester-handoff-text">Übergabepfad oder Agent-Auftrag</label>
+                  <textarea id="game-tester-handoff-text" aria-label="Übergabepfad" readOnly value={handoffText} onFocus={(event) => event.target.select()} rows={3} />
+                  <button type="button" onClick={() => void showCopy(handoffText)}>Noch einmal kopieren</button>
+                </div>}
+                {handoffMessage && <div role="status">{handoffMessage}</div>}
+              </>,
+            }} />
+          </div>
         </GameTesterOverlay>
       )}
     </>

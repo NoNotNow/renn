@@ -9,6 +9,7 @@ export interface GameTesterSimControlsProps {
   restoring: boolean
   /** Current Zeitlupe factor; 1x is the default. */
   speed: GameTesterSpeedFactor
+  onPausedChange?: (paused: boolean) => void
   onSpeedChange: (speed: GameTesterSpeedFactor) => void
   /** Queues exactly one fixed simulation tick. */
   onStep: () => boolean
@@ -18,10 +19,17 @@ export interface GameTesterSimControlsProps {
  * Optional tester tools for the running simulation: **Schritt** advances one fixed tick while paused,
  * **Zeitlupe** slows the simulated time per real second (physics step stays the world's `fixedDt`).
  */
-export default function GameTesterSimControls({ paused, restoring, speed, onSpeedChange, onStep }: GameTesterSimControlsProps) {
+export default function GameTesterSimControls({ paused, restoring, speed, onPausedChange, onSpeedChange, onStep }: GameTesterSimControlsProps) {
   const canStep = paused && !restoring
   return (
-    <section aria-label="Simulation" style={{ display: 'grid', gap: 6, marginTop: 10 }}>
+    <section aria-label="Simulation" className="game-tester-simulation">
+      {onPausedChange && <div className="game-tester-simulation-heading">
+        <span className="game-tester-state"><span aria-hidden="true" className={paused ? 'is-paused' : 'is-running'} />
+          {restoring ? 'Wird geladen' : paused ? 'Pausiert' : 'Läuft'}</span>
+        <button type="button" disabled={restoring} onClick={() => onPausedChange(!paused)}>
+          {paused ? 'Spiel fortsetzen' : 'Spiel pausieren'}
+        </button>
+      </div>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <button
           type="button"
@@ -48,7 +56,7 @@ export default function GameTesterSimControls({ paused, restoring, speed, onSpee
           </select>
         </label>
       </div>
-      {!paused && <div style={{ color: theme.text.muted, fontSize: 11 }}>Schritt ist nur bei pausiertem Spiel möglich.</div>}
+      {!paused && <div className="game-tester-hint" style={{ color: theme.text.muted, fontSize: 11 }}>Schritt ist nur bei pausiertem Spiel möglich.</div>}
     </section>
   )
 }

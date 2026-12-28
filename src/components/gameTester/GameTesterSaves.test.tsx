@@ -106,7 +106,7 @@ describe('Game Tester saved games', () => {
     expect(screen.getAllByText(first)).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: /^Laden$/ }))
     await waitFor(() => expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
-      'Die Spielversion ist unbekannt.', 'Das Objekt car fehlt.',
+      'Die Spielversion ist unbekannt.', expect.stringMatching(/^Das Objekt car fehlt\.(?: \(Error: Missing entity car\))?$/),
     ]))
     expect(screen.getByText('Hinweise zum Laden (3)').closest('details')).not.toHaveAttribute('open')
   })

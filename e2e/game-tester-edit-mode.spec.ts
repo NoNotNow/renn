@@ -51,6 +51,7 @@ test('game tester in edit mode: capture, confirmed load, cancel and Schritt', as
   await expect(page.getByTestId('game-tester-panel')).toBeVisible()
 
   // Quick save of the running editor simulation (the panel's readiness check retries while the registry starts).
+  await page.getByRole('tab', { name: 'Spielstände' }).click()
   const quickSave = page.getByRole('button', { name: 'Schnell speichern' })
   await expect(async () => {
     await quickSave.click({ timeout: 10_000 })
@@ -102,7 +103,7 @@ test('game tester in edit mode: capture, confirmed load, cancel and Schritt', as
   await expect(page.getByTestId('game-tester-panel')).toBeVisible()
   await expect(page.locator('canvas[data-renderer]').first()).toBeVisible()
   await page.getByRole('button', { name: 'Spiel fortsetzen' }).click()
-  await expect(page.getByRole('button', { name: 'Spiel fortsetzen' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Spiel pausieren' })).toBeVisible()
   await expect(page.getByText('Schritt ist nur bei pausiertem Spiel möglich.')).toBeVisible()
 
   // The editor is still alive: closing the panel leaves only the launcher.

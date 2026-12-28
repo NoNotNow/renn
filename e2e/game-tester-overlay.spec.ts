@@ -93,8 +93,8 @@ test('keeps dragged, resized, faded and minimized layout across a real reload', 
   await page.getByRole('button', { name: 'Layout zurücksetzen' }).click()
   await expect(restored).toHaveCSS('left', '16px')
   await expect(restored).toHaveCSS('top', '64px')
-  await expect(restored).toHaveCSS('width', '390px')
-  await expect(restored).toHaveCSS('height', '440px')
+  await expect(restored).toHaveCSS('width', '430px')
+  await expect(restored).toHaveCSS('height', '510px')
 })
 
 test('keeps the tester inside the game area when the window shrinks and stores the fitted layout', async ({ page }) => {

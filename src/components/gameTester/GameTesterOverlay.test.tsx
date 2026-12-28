@@ -38,18 +38,18 @@ describe('Game Tester overlay', () => {
     fireEvent.change(screen.getByRole('slider', { name: 'Deckkraft des Fensters' }), { target: { value: '0.55' } })
     fireEvent.click(screen.getByRole('button', { name: 'Spieltester minimieren' }))
     expect(screen.queryByText('Tester content')).toBeNull()
-    expect(readGameTesterLayout()).toEqual({ x: 96, y: 124, width: 420, height: 480, opacity: 0.55, zoom: 1, collapsed: true })
+    expect(readGameTesterLayout()).toEqual({ x: 96, y: 124, width: 460, height: 550, opacity: 0.55, zoom: 1, collapsed: true })
     first.unmount()
 
     render(<GameTesterOverlay {...props}>Tester content</GameTesterOverlay>)
     const restored = screen.getByTestId('game-tester-panel')
-    expect(restored).toHaveStyle({ left: '96px', top: '124px', width: '420px', opacity: '0.55', height: '29px' })
+    expect(restored).toHaveStyle({ left: '96px', top: '124px', width: '460px', opacity: '0.55', height: '29px' })
     fireEvent.click(screen.getByRole('button', { name: 'Spieltester aufklappen' }))
-    expect(restored).toHaveStyle({ height: '480px' })
+    expect(restored).toHaveStyle({ height: '550px' })
     fireEvent.click(screen.getByRole('button', { name: 'Layout einstellen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Layout zurücksetzen' }))
     expect(readGameTesterLayout()).toEqual(DEFAULT_GAME_TESTER_LAYOUT)
-    expect(screen.getByTestId('game-tester-panel')).toHaveStyle({ left: '16px', top: '64px', width: '390px', height: '440px' })
+    expect(screen.getByTestId('game-tester-panel')).toHaveStyle({ left: '16px', top: '64px', width: '430px', height: '510px' })
   })
 
   it('fits a smaller viewport, updates persisted geometry and cannot be dragged outside', () => {

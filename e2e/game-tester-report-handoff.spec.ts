@@ -90,8 +90,7 @@ test('exports, hands off and reimports a report through the game tester', async 
   await panel.getByRole('button', { name: 'Bericht schließen' }).click()
   // Both quick and named saves must display their own real renderer screenshot tiles.
   const saves = panel.getByRole('region', { name: 'Spielstände' })
-  const savesSummary = panel.locator('summary').filter({ hasText: /^Spielstände$/ })
-  if (!await saves.isVisible() && await savesSummary.isVisible()) await savesSummary.click()
+  await panel.getByRole('tab', { name: 'Spielstände' }).click()
   await saves.getByRole('button', { name: 'Schnell speichern' }).click()
   await expect(saves.getByText('Gespeichert: Schnellspeicherstand.', { exact: true })).toBeVisible({ timeout: 30_000 })
   await saves.getByRole('textbox', { name: 'Name des neuen Spielstands' }).fill('Prüfstand')
@@ -109,8 +108,7 @@ test('exports, hands off and reimports a report through the game tester', async 
   await quickTile.click()
   await expect(quickTile).toHaveAttribute('aria-pressed', 'true')
 
-  const reportsSummary = panel.locator('summary').filter({ hasText: /^Berichte$/ })
-  await reportsSummary.click()
+  await panel.getByRole('tab', { name: 'Berichte' }).click()
   const list = panel.getByRole('region', { name: 'Berichte im Spieltester' })
   await list.getByRole('textbox', { name: 'Berichte suchen' }).fill('rote Kiste')
   await expect(list.getByRole('button', { name: `Bericht öffnen: ${DESCRIPTION}` })).toBeVisible({ timeout: 30_000 })
