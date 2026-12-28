@@ -199832,7 +199832,7 @@
       "name": "Explorer walking",
       "params": {
         "walkSpeed": 3.0,
-        "runSpeed": 7.2,
+        "runSpeed": 3.6,
         "runAcceleration": 4.8,
         "walkAcceleration": 12,
         "deceleration": 20,
