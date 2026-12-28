@@ -1,6 +1,8 @@
 # Game Tester
 
-Der optionale Spieltester öffnet sich in **Play** über **Spieltester** oder **Alt+Shift+T**. Er startet geschlossen. Das Schließen lässt das Spiel weiterlaufen. Bei aktivem Pointer Lock gibt das Öffnen die Maus frei. Im Vollbild bleibt das Fenster im Spiel sichtbar.
+Der optionale Spieltester öffnet sich in **Play** und im **Builder** (Edit-Modus) über **Spieltester**, **Alt+Shift+T** oder **Alt+Shift+R**. Er startet geschlossen. Das Schließen lässt das Spiel weiterlaufen. Bei aktivem Pointer Lock gibt das Öffnen die Maus frei. Im Vollbild bleibt das Fenster im Spiel sichtbar.
+
+Beide Seiten teilen sich eine Sitzung (`src/components/gameTester/useGameTesterSession.ts`), daher gelten Aufnahmen, Spielstände, Berichte und Layout in Play und im Editor gleichermaßen. Die Oberfläche liegt in `src/components/gameTester/GameTesterControls.tsx`.
 
 ## Oberfläche und Runtime
 
@@ -87,3 +89,11 @@ Der Ordner enthält README, Bericht, Manifest mit SHA-256-Prüfsummen, Welt, Dia
 Das Laden prüft die Kompatibilität zweimal. Die Liste nutzt `checkGameTesterRetestIdentity` mit Metadaten allein: Snapshot-Version, Takt und Simulationszeit, Build-ID, Welt-Fingerabdruck und die Markierung entfernter Laufzeitzustände. Erst `verifyGameTesterRetestCompatibility` vergleicht vor dem Laden den vollständigen kanonischen Weltinhalt, die Objektliste, die Simulationsschrittweite und die SHA-256-Prüfsummen der benötigten Assets. Eine andere Build-ID oder Welt-ID erzeugt eine Warnung und verlangt eine Bestätigung. Geänderter Weltinhalt, unbekannter Build, entfernte Laufzeitzustände, ungültige Kameradaten oder abweichende Asset-Bytes blockieren das Laden. Die Bestätigung verfällt, sobald sich Build, Welt oder Auswahl ändern.
 
 Nachtest-Ergebnisse liegen als eigene, unveränderliche Datensätze in der Objektablage `retests` der Datenbank `renn-game-tester-reports`, jeweils mit eigenem Screenshot, Snapshot, Kamera und Diagnose. Sie ändern weder die Originalaufnahmen noch den Bericht. Beim ZIP-Export und bei der Übergabe stehen sie unter `retests/00N/`; das Manifest ordnet sie über `originalCaptureId` zu, und der Import prüft diese Zuordnung. Das Aufräumen gelöschter Berichte und Spielstände berücksichtigt geteilte Welten und Assets der Nachtest-Ergebnisse. Der Berichtsstatus bleibt unverändert und wird im Bericht gesetzt.
+
+## Edit-Modus
+
+Im Builder läuft der Tester in derselben Sitzung wie in Play. Sein „pausiert“ ist der Editor-Zustand **Spiel einfrieren**, **Schritt** und **Zeitlupe** wirken auf dieselbe Simulation, und **Problem melden** nimmt den Editor-Canvas mit Snapshot auf. Bei geschlossenem Tester bleibt die Verkabelung des Editors unverändert: gleiche Physik- und Skriptfreigabe, gleiche Kamera, kein zusätzliches DOM außer der Startschaltfläche.
+
+**Spielstand laden** und **Nachtesten** ersetzen im Editor das Dokument. Deshalb fragt ein Dialog vorher nach; **Abbrechen** lässt Welt und Laufzeit unverändert. Nach der Bestätigung wandert die vorherige Fassung in die Rückgängig-Historie, die Szene wird aus der gespeicherten Ausgangswelt neu aufgebaut und der Snapshot darauf angewendet, danach ist die Simulation pausiert. Auswahl und Kameraziel werden auf die neue Welt abgeglichen. Die Welt-ID entspricht der des Play-Sitzungspfads (`project:<id>`, `example:<id>`, sonst der Inhaltshash), damit Spielstände zwischen Editor und Play zusammenpassen.
+
+Grenze: Ein geladener Nachtest markiert das Projekt als geändert und legt einen Rückgängig-Schritt an, auch wenn der Inhalt gleich bleibt — der Neuaufbau braucht beides.

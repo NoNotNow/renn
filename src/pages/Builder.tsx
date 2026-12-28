@@ -12,6 +12,9 @@ import SceneView, { type SceneViewHandle } from '@/components/SceneView'
 import BuilderHeader from '@/components/BuilderHeader'
 import PerformanceBoosterDialog from '@/components/PerformanceBoosterDialog'
 import SaveDialog from '@/components/SaveDialog'
+import Modal from '@/components/Modal'
+import GameTesterControls from '@/components/gameTester/GameTesterControls'
+import { useGameTesterSession, type GameTesterDocument } from '@/components/gameTester/useGameTesterSession'
 import MazeTrainingDialog, { type TrainingLiveRun } from '@/components/MazeTrainingDialog'
 import {
   TRAINING_SETS,
@@ -336,6 +339,60 @@ export default function Builder() {
     },
     [applyEditorSnapshot, bumpHistoryUi, cameraTarget, reconcileAfterSnapshot, setCameraTarget],
   )
+
+  /**
+   * Optional game tester in edit mode. It shares its session with Play, so captures, save names and reports are
+   * the same; only loading a snapshot differs: the editor document is replaced and the scene rebuilds from it.
+   */
+  const sceneHostRef = useRef<HTMLDivElement>(null)
+  const [testerRestorePromptOpen, setTesterRestorePromptOpen] = useState(false)
+  const testerRestoreAnswerRef = useRef<((confirmed: boolean) => void) | null>(null)
+  const confirmTesterRestore = useCallback(() => new Promise<boolean>((resolve) => {
+    testerRestoreAnswerRef.current = resolve
+    setTesterRestorePromptOpen(true)
+  }), [])
+  /** Abbrechen (button, backdrop or Escape) leaves the editor document and its runtime untouched. */
+  const answerTesterRestore = useCallback((confirmed: boolean) => {
+    const resolve = testerRestoreAnswerRef.current
+    testerRestoreAnswerRef.current = null
+    setTesterRestorePromptOpen(false)
+    resolve?.(confirmed)
+  }, [])
+  /** Loading replaces the editor document; the previous one stays reachable through undo. */
+  const applyTesterDocument = useCallback((document: GameTesterDocument) => {
+    pushHistory()
+    initialPosesRef.current = null
+    applyEditorSnapshot({
+      world: document.world,
+      assets: new Map([...worldAssetsRef.current.assets, ...document.assets]),
+    })
+    reconcileAfterSnapshot(document.world)
+    setCameraTarget(
+      cameraTarget && document.world.entities.some((entity) => entity.id === cameraTarget)
+        ? cameraTarget
+        : (document.world.entities[0]?.id ?? ''),
+    )
+    bumpHistoryUi()
+  }, [applyEditorSnapshot, bumpHistoryUi, cameraTarget, pushHistory, reconcileAfterSnapshot, setCameraTarget])
+  const tester = useGameTesterSession({
+    sceneRef: sceneViewRef,
+    world,
+    assets,
+    // Play gets the same identifiers through its play session, so a save from either side lines up.
+    worldId: currentProject.id
+      ? `project:${currentProject.id}`
+      : currentProject.exampleWorldId ? `example:${currentProject.exampleWorldId}` : null,
+    // "pausiert" of the tester is the editor's "Spiel einfrieren".
+    paused: gameFrozen,
+    onPausedChange: setGameFrozen,
+    applyDocument: applyTesterDocument,
+    confirmRestore: confirmTesterRestore,
+  })
+  /**
+   * While the panel is open the runtime keeps its physics, so **Schritt** can advance one tick while
+   * `gameTesterPaused` holds the frame. A closed tester keeps the plain freeze wiring of the editor.
+   */
+  const testerHoldsRuntime = tester.open || tester.restoring
 
   const {
     textureMakerEntityId,
@@ -930,6 +987,28 @@ export default function Builder() {
         />
       )}
 
+      {testerRestorePromptOpen && (
+        <Modal
+          isOpen
+          onClose={() => answerTesterRestore(false)}
+          title="Spielstand im Editor laden"
+          width={440}
+          minHeight={0}
+          portalTarget={getFullscreenElement() ?? undefined}
+          footer={
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" onClick={() => answerTesterRestore(false)}>Abbrechen</button>
+              <button type="button" onClick={() => answerTesterRestore(true)}>Welt ersetzen und laden</button>
+            </div>
+          }
+        >
+          <p style={{ margin: 0, color: theme.text.secondary, lineHeight: 1.5 }}>
+            Die Welt im Editor wird durch den gespeicherten Stand ersetzt. Nicht gespeicherte Änderungen an der
+            Welt gehen verloren; die vorherige Fassung bleibt über „Rückgängig“ erreichbar.
+          </p>
+        </Modal>
+      )}
+
       {avEvolutionOpen && (
         <AvEvolutionPanel onClose={() => setAvEvolutionOpen(false)} selectedEntityId={selectedEntityIds.length === 1 ? selectedEntityIds[0]! : null} />
       )}
@@ -1004,7 +1083,7 @@ export default function Builder() {
               }}
             />
           )}
-          <main style={{ flex: 1, minHeight: 0, width: '100%', position: 'relative' }}>
+          <main ref={sceneHostRef} style={{ flex: 1, minHeight: 0, width: '100%', position: 'relative' }}>
             <ErrorBoundary
               fallback={
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', background: theme.bg.errorFallback, color: theme.text.primary }}>
@@ -1021,8 +1100,8 @@ export default function Builder() {
                 cameraConfig={sceneCameraConfig}
                 assets={assets}
                 version={version}
-                runPhysics={!gameFrozen}
-                runScripts={!gameFrozen}
+                runPhysics={!gameFrozen || testerHoldsRuntime}
+                runScripts={!gameFrozen || testerHoldsRuntime}
                 selectedEntityIds={selectedEntityIds}
                 onSelectEntity={handleSelectEntity}
                 onEntityPoseCommit={handleEntityPoseCommit}
@@ -1067,8 +1146,15 @@ export default function Builder() {
                 fullscreenTargetRef={builderColumnRef}
                 fullscreenChromeControl={{ visible: fsChromeControlVisible, bumpActivity: bumpFsChrome }}
                 shouldExitFullscreenOnEscape={useCallback(() => !workspaceOpen, [workspaceOpen])}
+                gameTesterRestore={tester.snapshot}
+                gameTesterSourceWorld={tester.world}
+                onGameTesterRestored={tester.onSceneRestored}
+                // Open panel: the tester owns the hold, so Schritt can advance while the editor is frozen.
+                gameTesterPaused={tester.open && tester.paused}
+                gameTesterSpeed={tester.speed}
               />
             </ErrorBoundary>
+            <GameTesterControls session={tester} hostRef={sceneHostRef} />
             {saveSnackbarMessage !== null ? <ScriptSnackbar message={saveSnackbarMessage} /> : null}
           </main>
 

@@ -1,9 +1,10 @@
-import { useRef } from 'react'
+import { useCallback, useMemo, useRef, useState, type RefObject } from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import PlayGameTesterControls from './PlayGameTesterControls'
+import GameTesterControls from './GameTesterControls'
+import type { GameTesterSession } from './useGameTesterSession'
 import { sampleWorld } from '@/data/sampleWorld'
-import type { GameTesterSpeedFactor } from '@/runtime/sceneFrameLoop'
+import { GAME_TESTER_SPEED_DEFAULT, type GameTesterSpeedFactor } from '@/runtime/sceneFrameLoop'
 
 vi.mock('@/components/gameTester/GameTesterSaves', () => ({ default: () => null }))
 vi.mock('@/components/gameTester/GameTesterReportEditor', () => ({ default: ({ reportId }: { reportId: string }) => <div>Draft {reportId}</div> }))
@@ -14,25 +15,41 @@ const reportStore = vi.hoisted(() => ({
 }))
 vi.mock('@/gameTester/reports/store', () => ({ gameTesterReportStore: reportStore }))
 
-function Host({
-  onPausedChange = () => {},
-  paused = false,
-  onStep = () => true,
-  speed = 1,
-  onSpeedChange = () => {},
-}: {
+interface HostProps {
   onPausedChange?: (paused: boolean) => void
   paused?: boolean
   onStep?: () => boolean
   speed?: GameTesterSpeedFactor
   onSpeedChange?: (speed: GameTesterSpeedFactor) => void
-}) {
+}
+
+/** Panel host: local session state, the same way Play and the Builder provide it. */
+function Host({
+  onPausedChange = () => {},
+  paused = false,
+  onStep = () => true,
+  speed = GAME_TESTER_SPEED_DEFAULT,
+  onSpeedChange = () => {},
+}: HostProps) {
   const hostRef = useRef<HTMLDivElement>(null)
-  return <div ref={hostRef}><PlayGameTesterControls hostRef={hostRef} world={sampleWorld} worldId={null} assets={new Map()}
-    captureSnapshot={() => null} captureWithPreview={async () => { throw new Error('not ready') }}
-    captureMoment={async () => ({ screenshot: new Blob(['png']) } as never)} restoreCamera={() => true}
-    restore={async () => ({ ok: true, warnings: [] })} paused={paused} restoring={false} onPausedChange={onPausedChange}
-    speed={speed} onSpeedChange={onSpeedChange} onStep={onStep} /></div>
+  const [open, setOpen] = useState(false)
+  // The session (`useGameTesterSession`) owns the toggle, including releasing pointer lock; see its own test.
+  const toggle = useCallback(() => {
+    setOpen((isOpen) => !isOpen)
+    if (document.pointerLockElement) document.exitPointerLock?.()
+  }, [])
+  const session = useMemo<GameTesterSession>(() => ({
+    open, setOpen, toggle, paused, setPaused: onPausedChange, speed, setSpeed: onSpeedChange, restoring: false,
+    world: sampleWorld, assets: new Map(), worldId: null, generation: 0, snapshot: null,
+    onSceneRestored: () => {},
+    captureSnapshot: () => null,
+    captureWithPreview: async () => { throw new Error('not ready') },
+    captureMoment: async () => ({ screenshot: new Blob(['png']) } as never),
+    restoreCamera: () => true,
+    restore: async () => ({ ok: true, warnings: [] }),
+    step: onStep,
+  }), [onPausedChange, onSpeedChange, onStep, open, paused, speed, toggle])
+  return <div ref={hostRef as RefObject<HTMLDivElement>}><GameTesterControls session={session} hostRef={hostRef} /></div>
 }
 
 afterEach(() => {

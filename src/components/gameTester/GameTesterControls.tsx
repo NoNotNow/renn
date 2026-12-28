@@ -5,45 +5,35 @@ import GameTesterReportEditor from '@/components/gameTester/GameTesterReportEdit
 import GameTesterReportList from '@/components/gameTester/GameTesterReportList'
 import GameTesterRetestPanel, { type GameTesterRetestResultInput } from '@/components/gameTester/GameTesterRetestPanel'
 import GameTesterSimControls from '@/components/gameTester/GameTesterSimControls'
+import type { GameTesterSession } from '@/components/gameTester/useGameTesterSession'
 import { theme } from '@/config/theme'
-import { gameTesterWorldHash, type GameTesterRestoreResult, type GameTesterSavePayload } from '@/gameTester/snapshot'
+import { gameTesterWorldHash, type GameTesterSavePayload } from '@/gameTester/snapshot'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
-import type { RennWorld } from '@/types/world'
-import type { GameTesterCameraSnapshot } from '@/gameTester/snapshot'
-import type { GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterReportRetestView } from '@/gameTester/reports/types'
+import type { GameTesterReportCaptureView, GameTesterReportRetestView } from '@/gameTester/reports/types'
 import { gameTesterReportStore } from '@/gameTester/reports/store'
 import { checkGameTesterRetestIdentity, verifyGameTesterRetestCompatibility } from '@/gameTester/reports/retestSafety'
 import { gameTesterError, gameTesterMessage } from '@/gameTester/german'
-import { GAME_TESTER_SPEED_DEFAULT, type GameTesterSpeedFactor } from '@/runtime/sceneFrameLoop'
+import { GAME_TESTER_SPEED_DEFAULT } from '@/runtime/sceneFrameLoop'
 import {
   copyGameTesterText, downloadGameTesterArchive, exportGameTesterReports, gameTesterAgentPrompt,
   handoffGameTesterReport, readGameTesterReports,
 } from '@/gameTester/reports/handoff'
 
-interface PlayGameTesterControlsProps {
+export interface GameTesterControlsProps {
+  /** Shared tester session (panel state, capture helpers, restore state machine). */
+  session: GameTesterSession
+  /** Scene container that hosts and bounds the floating panel; it stays inside fullscreen. */
   hostRef: RefObject<HTMLDivElement>
-  world: RennWorld
-  worldId: string | null
-  assets: Map<string, Blob>
-  captureSnapshot: () => GameTesterSavePayload['snapshot'] | null
-  captureWithPreview: () => Promise<{ payload: GameTesterSavePayload; preview: string | null }>
-  captureMoment: () => Promise<GameTesterReportCaptureInput>
-  restoreCamera: (camera: GameTesterCameraSnapshot) => boolean
-  restore: (payload: GameTesterSavePayload, paused: boolean) => Promise<GameTesterRestoreResult>
-  paused: boolean
-  restoring: boolean
-  onPausedChange: (paused: boolean) => void
-  /** Zeitlupe factor, 1x by default; reset when the panel closes so a closed tester is inert. */
-  speed: GameTesterSpeedFactor
-  onSpeedChange: (speed: GameTesterSpeedFactor) => void
-  /** Schritt: advance exactly one fixed simulation tick. */
-  onStep: () => boolean
 }
 
-/** Optional play tools. The game continues normally until the tester is opened. */
-export default function PlayGameTesterControls({ hostRef, world, worldId, assets, captureSnapshot, captureWithPreview, captureMoment, restoreCamera, restore, paused, restoring, onPausedChange, speed, onSpeedChange, onStep }: PlayGameTesterControlsProps) {
+/** Optional tester tools. The game continues normally until the tester is opened. */
+export default function GameTesterControls({ session, hostRef }: GameTesterControlsProps) {
+  const {
+    world, assets, worldId, captureSnapshot, captureWithPreview, captureMoment, restoreCamera, restore,
+    paused, setPaused: onPausedChange, restoring, speed, setSpeed: onSpeedChange, step: onStep,
+    open: visible, setOpen: setVisible, toggle,
+  } = session
   const [target, setTarget] = useState<HTMLDivElement | null>(null)
-  const [visible, setVisible] = useState(false)
   const [reportId, setReportId] = useState<string | null>(null)
   const reportIdRef = useRef<string | null>(null)
   const [retestOpen, setRetestOpen] = useState(false)
@@ -195,7 +185,7 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
       setVisible(true)
       return false
     } finally { capturingRef.current = false; setCapturing(false) }
-  }, [captureMoment, onPausedChange, pauseAfterCapture, restoring, selectReport])
+  }, [captureMoment, onPausedChange, pauseAfterCapture, restoring, selectReport, setVisible])
 
   const exportReports = async (ids: string[]) => {
     const { blob, filename } = await exportGameTesterReports(ids)
@@ -254,11 +244,6 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
     }
     setCaptureVersion((version) => version + 1)
   }
-
-  const toggle = useCallback(() => {
-    setVisible((open) => !open)
-    if (document.pointerLockElement) document.exitPointerLock?.()
-  }, [])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
