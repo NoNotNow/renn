@@ -18,7 +18,7 @@ const collected = config.partIds.filter(partId => {
 }).length;
 ctx.snackbar("Navigation part collected. " + collected + "/" + config.partIds.length, 4);
 `},"self-hunt-start-objective":{event:"onSpawn",source:'ctx.snackbar("Reach the fox shrine and follow the white fox to the vehicle.", 5);'},"self-hunt-fox-encounter":{event:"onUpdate",source:`
-const config = {"foxId":"self-hunt-fox-guide","keyId":"self-hunt-shrine-key","explorerId":"explorer-player","vehicleId":"plaza-coupe","route":[[-5,1.55,-112],[0,1.55,-103],[0,1.85,-90],[0,2.4,-86],[0,2.97,-81],[0,2.4,-74],[0,1.85,-70],[0,1.45,-60],[-2,1.45,-22]],"speed":3};
+const config = {"foxId":"self-hunt-fox-guide","keyId":"self-hunt-shrine-key","explorerId":"explorer-player","vehicleId":"plaza-coupe","route":[[0,1.34,-114],[0,1.34,-103],[0,1.45,-90],[0,2.4,-86],[0,2.97,-81],[0,2.4,-74],[0,1.85,-70],[0,1.45,-60],[-2,1.45,-22]],"speed":3,"groundOffset":1.245};
 const state = ctx.selfHuntEncounter ??= {
   started: false, waypoint: 0, arrived: false, hasKey: false,
   canBoard: false, nearVehicle: false, boarded: false
@@ -41,17 +41,33 @@ if (state.started && !state.arrived && active === config.explorerId && close(exp
   const points = config.route.length ? config.route : [[vehicle[0] - 3, fox[1], vehicle[2]]];
   const target = points[state.waypoint];
   if (target) {
-    const dx = target[0] - fox[0], dy = target[1] - fox[1], dz = target[2] - fox[2];
-    const d = Math.hypot(dx, dy, dz);
-    const step = Math.max(0, config.speed) * Math.max(0, Math.min(ctx.dt || 0, 0.1));
-    if (d <= step || d < 0.001) {
-      ctx.setPosition(config.foxId, ...target);
-      state.waypoint++;
-      if (state.waypoint >= points.length) state.arrived = true;
-    } else if (step > 0) {
-      ctx.setPosition(config.foxId, fox[0] + dx * step / d, fox[1] + dy * step / d, fox[2] + dz * step / d);
+    const dx = target[0] - fox[0], dz = target[2] - fox[2];
+    const d = Math.hypot(dx, dz);
+    const step = Math.min(d, Math.max(0, config.speed) * Math.max(0, Math.min(ctx.dt || 0, 0.1)));
+    const ground = ctx.raycast([0, -1, 0], config.groundOffset + 1);
+    // Keep the paws on the actual road or bridge deck. If no ground collider
+    // is available, retain the authored elevation of the route as a fallback.
+    const y = ground.hit && ground.distance > 0.01
+      ? fox[1] - ground.distance + config.groundOffset
+      : d > 0.001 ? fox[1] + (target[1] - fox[1]) * step / d : target[1];
+    const heading = Math.atan2(dx, dz);
+    // The guide is a non-colliding kinematic model. Check its forward
+    // clearance before moving, including its broad fan of tails.
+    const blocked = step > 0 && [-Math.PI / 3, -Math.PI / 6, 0, Math.PI / 6, Math.PI / 3].some(angle => {
+      const x = Math.sin(heading + angle), z = Math.cos(heading + angle);
+      return ctx.raycast([x, 0, z], step + 1.65).hit
+        || ctx.raycast([x, -0.3, z], step + 1.65).hit;
+    });
+    if (!blocked) {
+      const nextX = d <= step ? target[0] : fox[0] + dx * step / d;
+      const nextZ = d <= step ? target[2] : fox[2] + dz * step / d;
+      ctx.setPosition(config.foxId, nextX, y, nextZ);
+      if (d <= step) {
+        state.waypoint++;
+        if (state.waypoint >= points.length) state.arrived = true;
+      }
+      if (step > 0) ctx.setRotation(config.foxId, 0, Math.atan2(-dx, -dz), 0);
     }
-    if (Math.hypot(dx, dz) > 0.001) ctx.setRotation(config.foxId, 0, Math.atan2(-dx, -dz), 0);
     if (state.arrived) ctx.snackbar("Find the key at the fox shrine, then return to the vehicle.", 5);
   }
 }
