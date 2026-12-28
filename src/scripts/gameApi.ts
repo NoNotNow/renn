@@ -314,8 +314,18 @@ export function createGameAPI(
       const yaw = Math.atan2(-forward[0], -forward[2])
       const pose = vehicleRootPose(approach, seat, yaw, clip, progress)
       actor.vehicleTransitionLocked = true
-      setPosition(explorerId, pose.position.x, pose.position.y, pose.position.z)
-      setRotation(explorerId, 0, pose.yaw, 0)
+      // A seated astronaut belongs to the car: follow its tilt and its own up axis, so a slope or a
+      // vehicle lying on its side carries him along instead of leaving him upright.
+      const carRotation = clip === 'SeatedDrive' ? getRotation(vehicleId) : null
+      const carUp = clip === 'SeatedDrive' ? getUpVector(vehicleId) : null
+      if (carRotation && carUp) {
+        const onSeat = seat.clone().addScaledVector(new THREE.Vector3(carUp[0], carUp[1], carUp[2]), .925)
+        setPosition(explorerId, onSeat.x, onSeat.y, onSeat.z)
+        setRotation(explorerId, carRotation[0], carRotation[1], carRotation[2])
+      } else {
+        setPosition(explorerId, pose.position.x, pose.position.y, pose.position.z)
+        setRotation(explorerId, 0, pose.yaw, 0)
+      }
       setVehicleDoor(vehicle.mesh, vehicleDoorOpenness(clip, progress))
       const handle = vehicle.mesh.getObjectByName('VehicleDoorHandle')
       if (handle && clip !== 'SeatedDrive') {

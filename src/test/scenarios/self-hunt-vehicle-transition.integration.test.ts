@@ -291,6 +291,30 @@ describe('self hunt vehicle transition', () => {
     } finally { harness.dispose() }
   }, 120_000)
 
+  it('lets the seated astronaut tilt with the car on uneven ground', async () => {
+    const harness = await createHarness()
+    try {
+      harness.standUp()
+      harness.boardAtDoor()
+      expect(harness.session.getCurrentAvatarId()).toBe(CAR)
+      harness.frame(2)
+      const yaw = harness.api.getRotation(CAR)![1]
+      // Park it on its side, the way it ends up on rough ground.
+      harness.physics.setRotation(CAR, [0.5, yaw, 0.2])
+      harness.frame(2)
+      const carTilt = harness.api.getRotation(CAR)!
+      const seated = harness.api.getRotation(EXPLORER)!
+      const carUp = harness.api.getUpVector(CAR)!
+      const seatedUp = harness.api.getUpVector(EXPLORER)!
+      const alignment = carUp[0] * seatedUp[0] + carUp[1] * seatedUp[1] + carUp[2] * seatedUp[2]
+      console.info('seated tilt', { carTilt, seated, alignment })
+      expect(Math.abs(carTilt[0])).toBeGreaterThan(0.2)
+      expect(Math.abs(seated[0] - carTilt[0])).toBeLessThan(0.05)
+      expect(Math.abs(seated[2] - carTilt[2])).toBeLessThan(0.05)
+      expect(alignment).toBeGreaterThan(0.98)
+    } finally { harness.dispose() }
+  }, 120_000)
+
   it('keeps the held keys ignored when the vehicle chain is rebuilt after boarding', async () => {
     const harness = await createHarness()
     try {
