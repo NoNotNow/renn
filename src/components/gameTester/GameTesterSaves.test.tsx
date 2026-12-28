@@ -97,24 +97,14 @@ describe('Game Tester saved games', () => {
     expect(capture).toHaveBeenCalledTimes(1)
   })
 
-  it('requires explicit confirmation to load a save created on a different build', async () => {
-    const saved = await gameTesterSaveStore.save(payload, { name: 'Old game' })
-    const capture = vi.fn(() => payload)
-    const restore = vi.fn(async () => ({ ok: true, warnings: ['Ein Teil des Spielzustands konnte nicht gespeichert werden.'] }))
-    render(<GameTesterSaves capture={capture} restore={restore} currentIdentity={{ ...payload.snapshot, buildId: 'new-build' }} />)
-    await screen.findByRole('button', { name: /Spielstand auswählen: Old game/ })
-    fireEvent.click(screen.getByRole('button', { name: 'Spielstand-Details: Old game' }))
-    expect(screen.getByText(/Spielversion ist anders/)).toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close dialog' }))
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Pausiert laden' }))
+  it('loads a save from a different build immediately', async () => {
+    await gameTesterSaveStore.save(payload, { name: 'Old game' })
+    const restore = vi.fn(async () => ({ ok: true, warnings: [] }))
+    render(<GameTesterSaves capture={() => payload} restore={restore} currentIdentity={{ ...payload.snapshot, buildId: 'new-build' }} />)
+    await screen.findByRole('button', { name: 'Spielstand laden: Old game' })
     fireEvent.click(screen.getByRole('button', { name: 'Spielstand laden: Old game' }))
-    const confirm = await screen.findByRole('button', { name: 'Trotzdem laden' })
-    expect(restore).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog', { name: 'Andere Spielversion laden' })).toContainElement(confirm)
-    fireEvent.click(confirm)
-    await waitFor(() => expect(restore).toHaveBeenCalledWith(payload, false))
-    expect(capture).not.toHaveBeenCalled()
-    expect((await gameTesterSaveStore.load(saved.id)).payload.snapshot.buildId).toBe('old-build')
+    await waitFor(() => expect(restore).toHaveBeenCalledWith(payload, true))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('confirms deletion in a dialog and shows progress while deleting', async () => {

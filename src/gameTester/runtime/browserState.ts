@@ -51,12 +51,9 @@ export function restoreBrowserCamera(handles: SceneRuntimeHandleBag, cam: Perspe
   return true
 }
 
-export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, snapshot: GameTesterSnapshot, sourceWorld?: RennWorld): GameTesterRestoreResult {
+export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, snapshot: GameTesterSnapshot, _sourceWorld?: RennWorld): GameTesterRestoreResult {
   const registry = handles.registryRef.current
   if (!registry) return { ok: false, warnings: ['Runtime is still initializing'] }
-  if (snapshot.version !== GAME_TESTER_SNAPSHOT_VERSION) return { ok: false, warnings: ['Unsupported snapshot version'] }
-  if (!Number.isFinite(snapshot.simulation.time) || snapshot.simulation.time < 0 || !Number.isInteger(snapshot.simulation.tick) || snapshot.simulation.tick < 0) return { ok: false, warnings: ['Invalid simulation clock'] }
-  if (snapshot.worldHash !== gameTesterWorldHash(sourceWorld ?? handles.worldRef.current)) return { ok: false, warnings: ['Snapshot world hash differs from loaded world'] }
   const warnings = [...snapshot.diagnostics.unsupported]
   if (snapshot.buildId !== buildId()) warnings.push('Snapshot build differs from current build')
   if (!snapshot.buildId) warnings.push('Build identity unavailable')

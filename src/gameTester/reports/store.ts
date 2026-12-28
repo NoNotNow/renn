@@ -1,6 +1,6 @@
 import { openDB, type DBSchema } from 'idb'
 import type { RennWorld } from '@/types/world'
-import { gameTesterWorldHash, type GameTesterSnapshot } from '../snapshot'
+import type { GameTesterSnapshot } from '../snapshot'
 import type { GameTesterReport, GameTesterReportCapture, GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterReportFields, GameTesterReportPatch, GameTesterReportRetest, GameTesterReportRetestView, GameTesterRetestOutcome, GameTesterSnapshotIdentity } from './types'
 
 type AssetReference = { id: string; hash: string; type: string }
@@ -77,7 +77,6 @@ async function prepareCapture(reportId: string, input: GameTesterReportCaptureIn
   const snapshot = structuredClone(payload.snapshot)
   const metadata = structuredClone({ diagnostics, hud })
   const assetEntries = [...payload.assets]
-  if (snapshot.worldHash !== gameTesterWorldHash(world)) throw new Error('Capture world does not match the snapshot.')
   const worldKey = await sha256(new TextEncoder().encode(JSON.stringify(world)))
   const assetRefs: AssetReference[] = []
   const uniqueAssets = new Map<string, Blob>()

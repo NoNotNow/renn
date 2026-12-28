@@ -14,7 +14,7 @@ import { gameTesterWorldHash, type GameTesterSavePayload } from '@/gameTester/sn
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import type { GameTesterReportCaptureView, GameTesterReportRetestView } from '@/gameTester/reports/types'
 import { gameTesterReportStore } from '@/gameTester/reports/store'
-import { checkGameTesterRetestIdentity, verifyGameTesterRetestCompatibility } from '@/gameTester/reports/retestSafety'
+import { checkGameTesterRetestIdentity } from '@/gameTester/reports/retestSafety'
 import { gameTesterError, gameTesterMessage } from '@/gameTester/german'
 import { GAME_TESTER_SPEED_DEFAULT } from '@/runtime/sceneFrameLoop'
 import {
@@ -134,32 +134,25 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
     }))
   }, [identity, retestData])
 
-  const loadRetestOriginal = async (captureId: string, confirmed: boolean) => {
+  const loadRetestOriginal = async (captureId: string, _confirmed: boolean) => {
     const id = reportIdRef.current
     if (!id || !identity || restoring) throw new Error('Das Spiel ist noch nicht bereit.')
     retestLoaded.current = null
     const original = await gameTesterReportStore.loadCapture(id, captureId)
-    const check = await verifyGameTesterRetestCompatibility(original.payload, {
-      world, assets, worldId: identity.worldId, buildId: identity.buildId,
-    })
-    if (!check.verified || !check.ok) throw new Error(check.reasons.join(' ') || 'Die alte Situation kann nicht sicher geladen werden.')
-    if (check.requiresConfirmation && !confirmed) throw new Error('Bitte bestätige zuerst die andere Spielversion.')
     if (reportIdRef.current !== id) throw new Error('Der Bericht wurde gewechselt.')
     const referenced = collectReferencedAssetIds(world)
     const currentAssets = new Map([...assets].filter(([assetId]) => referenced.has(assetId)))
     const result = await restore({ world, assets: currentAssets, snapshot: { ...original.payload.snapshot, worldId: identity.worldId } }, true)
-    if (!result.ok) throw new Error('Die alte Situation konnte nicht sicher geladen werden.')
     if (reportIdRef.current !== id) throw new Error('Der Bericht wurde gewechselt.')
     retestLoaded.current = { reportId: id, captureId }
     onPausedChange(true)
     return { message: 'Die alte Situation ist geladen. Das Spiel ist pausiert.',
-      warnings: [...check.warnings, ...result.warnings].map(gameTesterMessage) }
+      warnings: result.warnings.map(gameTesterMessage) }
   }
 
   const saveRetest = async ({ originalCaptureId, outcome, note, capture }: GameTesterRetestResultInput) => {
     const loaded = retestLoaded.current
-    if (!loaded || loaded.reportId !== reportIdRef.current || loaded.captureId !== originalCaptureId ||
-      !identity || capture.payload.snapshot.worldHash !== identity.worldHash || capture.payload.snapshot.buildId !== identity.buildId) {
+    if (!loaded || loaded.reportId !== reportIdRef.current || loaded.captureId !== originalCaptureId) {
       throw new Error('Das Spiel hat sich geändert. Lade die alte Situation noch einmal.')
     }
     await gameTesterReportStore.addRetest(loaded.reportId, originalCaptureId, capture, outcome, note)

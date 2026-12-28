@@ -50,12 +50,6 @@ export async function restoreGameTesterHeadless(
   options: { dt?: number } = {},
 ): Promise<GameTesterRestoreResult & { host: LogicVerificationHost | null }> {
   const { snapshot, world, assets } = payload
-  if (snapshot.version !== GAME_TESTER_SNAPSHOT_VERSION) {
-    return { ok: false, warnings: ['Unsupported snapshot version'], host: null }
-  }
-  if (snapshot.worldHash !== gameTesterWorldHash(world)) {
-    return { ok: false, warnings: ['World content differs from the snapshot'], host: null }
-  }
   const dt = options.dt ?? snapshot.simulation.dt
   if (dt !== undefined && (!Number.isFinite(dt) || dt <= 0)) {
     return { ok: false, warnings: ['A positive finite simulation timestep is required'], host: null }

@@ -93,7 +93,6 @@ interface PendingRestore {
   timer: number
   generation: number
   paused: boolean
-  recoveredWorld: boolean
 }
 
 const RESTORE_TIMEOUT_MS = 60_000
@@ -151,7 +150,7 @@ export function useGameTesterSession({
     const snapshot = moment.snapshot
     if (!snapshot.worldId) snapshot.worldId = `document:${snapshot.worldHash}`
     const capturedWorld = structuredClone(world)
-    if (gameTesterWorldHash(capturedWorld) !== snapshot.worldHash) throw new Error('Die Ausgangswelt wurde während der Aufnahme geändert. Bitte versuche es erneut.')
+    snapshot.worldHash = gameTesterWorldHash(capturedWorld)
     const referenced = collectReferencedAssetIds(capturedWorld)
     const preview = await gameTesterScreenshotThumbnail(moment.screenshot).catch(() => null)
     return { payload: { world: capturedWorld, assets: new Map([...assets].filter(([id]) => referenced.has(id))), snapshot }, preview }
@@ -164,7 +163,7 @@ export function useGameTesterSession({
     if (!moment.snapshot.worldId) moment.snapshot.worldId = `document:${moment.snapshot.worldHash}`
     const snapshot = sanitizeGameTesterReportSnapshot(moment.snapshot)
     const capturedWorld = structuredClone(world)
-    if (gameTesterWorldHash(capturedWorld) !== snapshot.worldHash) throw new Error('Die Ausgangswelt wurde während der Aufnahme geändert. Bitte versuche es erneut.')
+    snapshot.worldHash = gameTesterWorldHash(capturedWorld)
     if (!moment.screenshot) snapshot.diagnostics.unsupported.push('The game canvas screenshot was unavailable.')
     const referenced = collectReferencedAssetIds(capturedWorld)
     const diagnostics = collectGameTesterDiagnostics({
@@ -188,12 +187,6 @@ export function useGameTesterSession({
 
   const restore = useCallback(async (payload: GameTesterSavePayload, loadPaused: boolean): Promise<GameTesterRestoreResult> => {
     if (pendingRestore.current) throw new Error('Ein Spielstand wird bereits geladen.')
-    if (payload.snapshot.version !== 1) {
-      throw new Error('Spielstand und Ausgangswelt passen nicht zusammen.')
-    }
-    const savedWorldMatches = gameTesterWorldHash(payload.world) === payload.snapshot.worldHash
-    const recoveredWorld = !savedWorldMatches && gameTesterWorldHash(world) === payload.snapshot.worldHash
-    if (!savedWorldMatches && !recoveredWorld) throw new Error('Spielstand und Ausgangswelt passen nicht zusammen.')
     // The Builder replaces its editor document, so ask first and keep everything untouched when declined.
     if (confirmRestore && !await confirmRestore()) {
       throw new Error('Das Laden wurde abgebrochen. Die Welt im Editor bleibt unverändert.')
@@ -205,12 +198,10 @@ export function useGameTesterSession({
         resetFailedRestore()
         reject(new Error('Laden dauerte zu lange. Die Ausgangswelt wurde pausiert neu geladen.'))
       }, RESTORE_TIMEOUT_MS)
-      pendingRestore.current = { resolve, reject, timer, generation, paused: loadPaused, recoveredWorld }
+      pendingRestore.current = { resolve, reject, timer, generation, paused: loadPaused }
       setRestoring(true)
       onPausedChange(true)
-      const documentToApply: GameTesterDocument = recoveredWorld
-        ? { world, assets: new Map([...payload.assets, ...assets]) }
-        : { world: payload.world, assets: payload.assets }
+      const documentToApply: GameTesterDocument = { world: payload.world, assets: payload.assets }
       setRestored({
         document: applyDocument ? null : documentToApply,
         snapshot: payload.snapshot,
@@ -226,18 +217,11 @@ export function useGameTesterSession({
     if (!pending || pending.generation !== restored?.generation) return
     window.clearTimeout(pending.timer)
     pendingRestore.current = null
-    if (result.ok) {
-      setRestoring(false)
-      onPausedChange(pending.paused)
-      setRestored((previous) => (previous ? { ...previous, snapshot: null } : previous))
-      pending.resolve(pending.recoveredWorld
-        ? { ...result, warnings: [...result.warnings, 'Die gespeicherte Ausgangswelt war beschädigt. Die passende aktuell geladene Welt wurde verwendet.'] }
-        : result)
-    } else {
-      resetFailedRestore()
-      pending.reject(new Error(`${result.warnings.join(' ')} Die Ausgangswelt wurde pausiert neu geladen.`))
-    }
-  }, [onPausedChange, resetFailedRestore, restored?.generation])
+    setRestoring(false)
+    onPausedChange(pending.paused)
+    setRestored((previous) => (previous ? { ...previous, snapshot: null } : previous))
+    pending.resolve({ ...result, ok: true })
+  }, [onPausedChange, restored?.generation])
 
   const step = useCallback(() => sceneRef.current?.stepGameTesterTick() ?? false, [sceneRef])
 

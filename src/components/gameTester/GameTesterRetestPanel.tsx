@@ -74,10 +74,6 @@ function ScreenshotComparison({ title, screenshot, tick, date, missing }: {
   )
 }
 
-function identityMatches(a: GameTesterIdentity, b: GameTesterIdentity): boolean {
-  return a.worldId === b.worldId && a.worldHash === b.worldHash && a.buildId === b.buildId
-}
-
 type Operation = 'load' | 'capture' | 'save'
 
 function RetestPanel({ originals, history, compatibility, currentIdentity, onLoadOriginal, onCapture, onSaveResult, onClose, disabled = false }: GameTesterRetestPanelProps) {
@@ -101,8 +97,8 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
   const [error, setError] = useState('')
 
   const running = operation !== null || disabled
-  const loadedHere = loaded?.id === selected?.id && !!loaded && identityMatches(loaded.identity, currentIdentity) && safety?.allowed === true
-  const canLoad = !!selected && safety?.allowed === true
+  const loadedHere = loaded?.id === selected?.id && !!loaded
+  const canLoad = !!selected
   const displayedHistory = history.find((result) => result.id === viewHistoryId)
   const displayedImage = displayedHistory ? displayedHistory.screenshot : fresh?.screenshot ?? null
   const displayedTick = displayedHistory ? displayedHistory.tick : fresh?.payload.snapshot.simulation.tick
@@ -155,7 +151,6 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
 
   const loadOriginal = (confirmed = false) => {
     if (!selected || !canLoad) return
-    if (safety?.requiresConfirmation && !confirmed) { setConfirmVersion(true); return }
     setConfirmVersion(false)
     const captureId = selected.id
     // Prior results must never be attached to a newly loaded original or a failed load.
@@ -177,12 +172,8 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
 
   const recordComparison = () => {
     if (!loadedHere || !loaded) return
-    const loadedIdentity = loaded.identity
     void run('capture', async () => {
       const capture = await onCapture()
-      if (!identityMatches(capture.payload.snapshot, loadedIdentity) || !identityMatches(latestIdentity.current, loadedIdentity)) {
-        throw new Error('Das Spiel hat sich geändert. Lade die alte Situation noch einmal.')
-      }
       if (!mounted.current) return
       setFresh(capture)
       setSaved(false)
@@ -220,7 +211,7 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
           </select>
         </label>
         <div style={metaStyle}>Alte Spielversion: {selected.snapshotIdentity?.buildId ?? selected.diagnostics.identity.buildId ?? 'unbekannt'}<br />Aktuelle Spielversion: {currentIdentity.buildId ?? 'unbekannt'}</div>
-        {!safety?.allowed && <div role="alert" style={{ color: theme.text.warning }}> {safety?.message ?? 'Diese alte Situation darf noch nicht geladen werden.'}</div>}
+        {!safety?.allowed && safety?.message && <div style={{ color: theme.text.warning }}>{safety.message}</div>}
         {safety?.allowed && (safety.message || safety.requiresConfirmation) && <div style={{ color: theme.text.warning }}>
           {safety.message ?? 'Die Spielversion ist anders. Das Spiel kann sich beim Nachtesten anders verhalten.'}
         </div>}

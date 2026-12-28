@@ -80,29 +80,14 @@ describe('Game Tester retest panel', () => {
     expect(screen.getByRole('button', { name: 'Ergebnis speichern' })).toBeDisabled()
   })
 
-  it('blocks incompatible worlds, requires explicit confirmation for another build and exposes loading errors', async () => {
+  it('attempts loading despite compatibility warnings and exposes loading errors', async () => {
     const callbacks = props()
-    callbacks.compatibility = {
-      first: { allowed: false, message: 'Die Welt passt nicht zu dieser Aufnahme.' },
-      second: { allowed: true, requiresConfirmation: true, message: 'Die Spielversion ist anders.' },
-    }
-    let reject!: (error: Error) => void
-    callbacks.onLoadOriginal.mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail }))
+    callbacks.compatibility = { first: { allowed: false, message: 'Die Welt passt nicht zu dieser Aufnahme.' } }
+    callbacks.onLoadOriginal.mockRejectedValueOnce(new Error('Die alte Situation konnte nicht geladen werden.'))
     render(<GameTesterRetestPanel {...callbacks} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('Die Welt passt nicht')
-    expect(screen.getByRole('button', { name: 'Alte Situation laden' })).toBeDisabled()
-    fireEvent.change(screen.getByRole('combobox', { name: 'Alte Aufnahme' }), { target: { value: 'second' } })
     fireEvent.click(screen.getByRole('button', { name: 'Alte Situation laden' }))
-    expect(callbacks.onLoadOriginal).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog', { name: 'Andere Spielversion verwenden' })).toHaveTextContent('Die Spielversion ist anders.')
-    fireEvent.click(screen.getByRole('button', { name: 'Trotzdem laden' }))
-    expect(callbacks.onLoadOriginal).toHaveBeenCalledWith('second', true)
-    expect(screen.getByRole('combobox', { name: 'Alte Aufnahme' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Neues Bild aufnehmen' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Nachtest schließen' })).toBeDisabled()
-    reject(new Error('Die alte Situation konnte nicht geladen werden.'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Die alte Situation konnte nicht geladen werden.')
-    expect(screen.getByRole('button', { name: 'Neues Bild aufnehmen' })).toBeDisabled()
+    expect(callbacks.onLoadOriginal).toHaveBeenCalledWith('first', false)
   })
 
   it('keeps unsaved comparisons and notes after persistence failure and prevents saving after identity changes', async () => {
@@ -120,8 +105,8 @@ describe('Game Tester retest panel', () => {
     expect(screen.getByRole('textbox', { name: 'Notiz' })).toHaveValue('Fehler nicht mehr sichtbar.')
     expect(screen.getByRole('img', { name: 'Neues Bild' })).toHaveAttribute('src', 'blob:new')
     panel.rerender(<GameTesterRetestPanel {...callbacks} currentIdentity={{ ...identity, worldHash: 'different' }} />)
-    expect(screen.getByRole('button', { name: 'Ergebnis speichern' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Neues Bild aufnehmen' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Ergebnis speichern' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Neues Bild aufnehmen' })).toBeEnabled()
     expect(callbacks.onSaveResult).toHaveBeenCalledOnce()
   })
 

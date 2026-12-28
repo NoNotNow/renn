@@ -192,11 +192,6 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
       : requested ?? selected
     if (!info) throw new Error(quick ? 'No quick save for this world yet.' : 'Select a save to load.')
     const loaded = await gameTesterSaveStore.load(info.id)
-    const message = gameTesterVersionConflict(loaded.info, current)
-    if (message) {
-      setPendingLoad({ loaded, message })
-      return
-    }
     const result = await restore(loaded.payload, paused)
     setRestoreWarnings(result.warnings)
     if (!result.ok) throw new Error(result.warnings[0] || 'The snapshot could not be restored.')

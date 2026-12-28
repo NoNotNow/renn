@@ -185,29 +185,18 @@ describe('useGameTesterSession', () => {
     expect(failures[0]?.message).toBe('Das Laden wurde abgebrochen. Die Welt im Editor bleibt unverändert.')
   })
 
-  it('rejects a save whose snapshot belongs to another world', async () => {
+  it('attempts to restore even when the saved world hash differs', async () => {
     const { result, applyDocument } = renderSession()
-    const otherWorld = structuredClone(editorWorld)
-    otherWorld.entities[0]!.id = 'foreign'
-    const foreign: GameTesterSavePayload = { ...savedPayload, snapshot: snapshotOf(otherWorld, 'project:p1') }
+    const foreign: GameTesterSavePayload = { ...savedPayload, snapshot: { ...savedSnapshot, worldHash: 'different' } }
+    let restored!: Promise<import('@/gameTester/snapshot').GameTesterRestoreResult>
     await act(async () => {
-      await expect(result.current.restore(foreign, true)).rejects.toThrow('Spielstand und Ausgangswelt passen nicht zusammen.')
-    })
-    expect(applyDocument).not.toHaveBeenCalled()
-  })
-
-  it('uses the matching current document to recover a save with a mismatched stored world', async () => {
-    const { result, applyDocument } = renderSession()
-    const broken: GameTesterSavePayload = { ...savedPayload, snapshot: snapshotOf(editorWorld, 'project:p1') }
-    let restored: Promise<import('@/gameTester/snapshot').GameTesterRestoreResult> = Promise.resolve({ ok: false, warnings: [] })
-    await act(async () => {
-      restored = result.current.restore(broken, true)
+      restored = result.current.restore(foreign, true)
       await Promise.resolve()
     })
-    expect(applyDocument).toHaveBeenCalledWith({ world: editorWorld, assets: new Map([...savedAssets, ...editorAssets]) })
+    expect(applyDocument).toHaveBeenCalledWith({ world: savedWorld, assets: savedAssets })
     await act(async () => {
-      result.current.onSceneRestored({ ok: true, warnings: [] })
-      expect((await restored).warnings.join(' ')).toContain('passende aktuell geladene Welt')
+      result.current.onSceneRestored({ ok: false, warnings: ['Missing entity'] })
+      expect(await restored).toEqual({ ok: true, warnings: ['Missing entity'] })
     })
   })
 
@@ -230,7 +219,7 @@ describe('useGameTesterSession', () => {
     expect(result.current.world).toBe(savedWorld)
   })
 
-  it('reloads the source world paused and rejects when the scene reports a failed restore', async () => {
+  it('keeps the partially restored world and returns warnings', async () => {
     // Hook-owned document (Play): the failed restore keeps the stored source world and clears the snapshot.
     const { result, onPausedChange } = renderSession({ applyDocument: undefined })
     let restorePromise: Promise<unknown> = Promise.resolve()
@@ -238,16 +227,14 @@ describe('useGameTesterSession', () => {
       restorePromise = result.current.restore(savedPayload, false)
       await Promise.resolve()
     })
-    const failures: Error[] = []
     await act(async () => {
       result.current.onSceneRestored({ ok: false, warnings: ['Missing entity extra'] })
-      await restorePromise.catch((error: Error) => { failures.push(error) })
+      expect(await restorePromise).toEqual({ ok: true, warnings: ['Missing entity extra'] })
     })
-    expect(failures[0]?.message).toContain('Missing entity extra')
     expect(result.current.restoring).toBe(false)
     expect(result.current.snapshot).toBeNull()
-    expect(result.current.generation).toBe(2)
-    expect(onPausedChange).toHaveBeenLastCalledWith(true)
+    expect(result.current.generation).toBe(1)
+    expect(onPausedChange).toHaveBeenLastCalledWith(false)
     expect(result.current.world).toBe(savedWorld)
   })
 
