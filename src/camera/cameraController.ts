@@ -34,11 +34,7 @@ const UPRIGHT_PITCH_LIMIT = THREE.MathUtils.degToRad(89)
 /** Edit-navigation dolly floor (Builder): keeps the camera out of the geometry it orbits. */
 const ORBIT_DISTANCE_MIN = 1
 const ORBIT_DISTANCE_MAX = 150
-/**
- * Play-mode zoom floor. Follow modes may be brought right up to their target, so this is not a
- * framing limit — it only keeps the multiplicative zoom reversible (at exactly 0 it could never
- * zoom back out).
- */
+/** Other play modes retain their existing reversible zoom floor. */
 const ORBIT_DISTANCE_FLOOR = 0.01
 /** View-ray focus distance when edit-navigation orbit has no entity pivot. */
 const EDIT_NAV_FOCUS_FALLBACK_DISTANCE = 12
@@ -198,7 +194,8 @@ export class CameraController {
   private clampOrbitPitch(): void {
     const mode = this.config.mode
     const radius = this.orbitDistance * (mode === 'follow' ? 2 : mode === 'tracking' ? 6 : 1)
-    const base = mode === 'firstPerson' ? FIRST_PERSON_PITCH_UP_RAD : Math.atan2(this.config.height ?? 2, radius)
+    const height = mode === 'thirdPerson' ? this.thirdPersonHeight() : (this.config.height ?? 2)
+    const base = mode === 'firstPerson' ? FIRST_PERSON_PITCH_UP_RAD : Math.atan2(height, radius)
     this.orbitPitch = THREE.MathUtils.clamp(this.orbitPitch, -UPRIGHT_PITCH_LIMIT - base, UPRIGHT_PITCH_LIMIT - base)
   }
 
@@ -218,7 +215,7 @@ export class CameraController {
     }
     this.orbitDistance = Math.min(
       ORBIT_DISTANCE_MAX,
-      Math.max(ORBIT_DISTANCE_FLOOR, this.orbitDistance + delta),
+      Math.max(this.orbitDistanceFloor(), this.orbitDistance + delta),
     )
   }
 
@@ -243,8 +240,10 @@ export class CameraController {
       return
     }
     this.orbitDistance = THREE.MathUtils.clamp(
-      this.orbitDistance * Math.exp(logDelta),
-      ORBIT_DISTANCE_FLOOR,
+      this.orbitDistance === 0 && logDelta > 0
+        ? Math.expm1(logDelta)
+        : this.orbitDistance * Math.exp(logDelta),
+      this.orbitDistanceFloor(),
       ORBIT_DISTANCE_MAX,
     )
   }
@@ -393,7 +392,7 @@ export class CameraController {
       }
       case 'thirdPerson': {
         const thirdPersonQ = this.getEntityQuaternion(targetId)
-        this.currentOffset.copy(this.sphericalOffset(this.orbitDistance, height))
+        this.currentOffset.copy(this.sphericalOffset(this.orbitDistance, this.thirdPersonHeight()))
         if (thirdPersonQ) this.currentOffset.applyQuaternion(thirdPersonQ)
         this.placeOrbitFollowCamera(this.currentOffset, dt)
         break
@@ -471,9 +470,18 @@ export class CameraController {
     this.camera.quaternion.copy(this.lookYawQuaternion).multiply(this.lookPitchQuaternion).normalize()
   }
 
+  private orbitDistanceFloor(): number {
+    return this.config.mode === 'thirdPerson' ? 0 : ORBIT_DISTANCE_FLOOR
+  }
+
+  /** Scale the full third-person offset so zoom can reach the target pivot. */
+  private thirdPersonHeight(): number {
+    const startingDistance = this.config.distance ?? 10
+    return (this.config.height ?? 2) * this.orbitDistance / (startingDistance > 0 ? startingDistance : 10)
+  }
+
   /**
-   * Compute a camera offset vector in local space from spherical orbit angles.
-   * The base direction is "behind and above" (positive Z = back, positive Y = up).
+   * Compute a local camera offset from spherical orbit angles.
    * orbitYaw rotates horizontally, orbitPitch tilts vertically.
    */
   private sphericalOffset(radius: number, height: number): THREE.Vector3 {

@@ -43,6 +43,18 @@ describe('upright captured camera look', () => {
     return { camera, controller }
   }
 
+  it('lets third-person zoom reach the target and zoom back out', () => {
+    const { camera, controller } = setup('thirdPerson')
+    controller.update(1 / 60)
+    controller.setOrbitDistanceDelta(-100)
+    controller.update(1 / 60)
+    expect(camera.position.length()).toBeCloseTo(0, 10)
+    controller.zoomByLog(0.2)
+    controller.update(1 / 60)
+    expect(camera.position.length()).toBeGreaterThan(0)
+    expect(camera.position.length()).toBeLessThan(1)
+  })
+
   it('keeps third-person pitch on the same side of both poles and reverses immediately', () => {
     const { camera, controller } = setup('thirdPerson')
     controller.setOrbitDelta(0, -100000)

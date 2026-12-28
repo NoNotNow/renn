@@ -34,6 +34,13 @@ Windows/Linux) = **75 m per notch** against a 1–150 m range. One notch jumped 
 "very far" and "very near" were left. Trackpads send small deltas and hid the bug. `setOrbitDistanceDelta` (additive metres)
 still exists for scripted use; input devices use `zoomByLog`.
 
+## Third-person zoom reaches the target (2026-12-28)
+
+In `thirdPerson` mode the distance floor is `0` instead of `0.01`, and the vertical offset scales with the zoomed radius
+(`thirdPersonHeight()` = `height · distance / startDistance`). Zooming in therefore shrinks the whole offset and lands
+exactly on the pivot; zooming out from `0` starts at `expm1(logDelta)` so the multiplicative step stays reversible.
+`follow`, `tracking`, `firstPerson` and edit navigation keep their previous floors and behaviour.
+
 ## Tests
 
 - [`wheelGesture.test.ts`](../src/input/wheelGesture.test.ts) — device streams: Chrome/Windows ±100 (also ×1.2/1.5 display scaling),
