@@ -108,7 +108,7 @@ export class ExplorerFootPlant {
 
   /** Advance contact state once per physics step, before applying the pose. */
   advance(phase: number, weight: number, groundQuery: FootGroundQuery, dt: number,
-    posture?: { crouch: number; airborne: boolean }): void {
+    posture?: { crouch: number; airborne: boolean }, stanceFraction = 0.6): void {
     if (!Number.isFinite(phase) || !(dt > 0) || !Number.isFinite(dt)) return
     if (posture?.airborne) { this.clear(); return }
     this.crouching = (posture?.crouch ?? 0) > 0.01
@@ -164,7 +164,7 @@ export class ExplorerFootPlant {
       if (leg.anchor && !this.resolve(leg.anchor)) leg.anchor = null
       const cycle = wrapGaitPhase(phase - i * 0.5)
       const offset = Math.min(cycle, 1 - cycle)
-      if (offset >= 0.3) {
+      if (offset >= THREE.MathUtils.clamp(stanceFraction, 0, 1) / 2) {
         leg.anchor = null
         continue
       }

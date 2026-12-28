@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { CharacterAttention, type AttentionActor } from './characterAttention'
 import { CharacterBraking } from './characterBraking'
 import { advanceGaitPhase, wrapGaitPhase } from './explorerGaitMath'
+import explorerGaitProfile from './explorerGaitProfile.json'
 import { ExplorerFootPlant, type FootGroundQuery } from './explorerFootPlant'
 import { ExplorerBodyMotion } from './explorerBodyMotion'
 import { ExplorerVerticalMotion } from './explorerVerticalMotion'
@@ -27,6 +28,7 @@ export class CharacterAnimation {
   private readonly mixer: THREE.AnimationMixer
   private readonly walk?: THREE.AnimationAction
   private readonly run?: THREE.AnimationAction
+  private readonly fastRun?: THREE.AnimationAction
   private readonly idle?: THREE.AnimationAction
   private readonly getUp?: THREE.AnimationAction
   private getUpState: 'waiting' | 'playing' | 'done' = 'done'
@@ -37,6 +39,10 @@ export class CharacterAnimation {
   private readonly bodyMotion: ExplorerBodyMotion | null
   private readonly verticalMotion: ExplorerVerticalMotion | null
   private readonly gaitStride: number
+  private readonly runStride: number
+  private readonly fastRunStride: number
+  private gaitRunBlend = 0
+  private gaitFastBlend = 0
   private gaitPhase = 0
   private readonly gaitForward = new THREE.Vector3()
   private readonly gaitScale = new THREE.Vector3()
@@ -58,9 +64,10 @@ export class CharacterAnimation {
     const walk = data.clips.find((clip) => clip !== getUp && /walk|locomot|move/i.test(clip.name)) ??
       data.clips.find((clip) => clip !== idle && clip !== getUp && !vehicleNames.includes(clip.name) && !/run|sprint/i.test(clip.name))
     if (!walk && !attention && !getUp) return null
-    const run = data.clips.find((clip) => clip !== walk && /run|sprint/i.test(clip.name))
+    const fastRun = data.clips.find(clip => clip.name === 'RunFast')
+    const run = data.clips.find((clip) => clip !== walk && clip !== fastRun && /run|sprint/i.test(clip.name))
     return new CharacterAnimation(entityMesh, data.root, walk, idle, run, attention, getUp,
-      data.clips.filter(clip => vehicleNames.includes(clip.name)))
+      data.clips.filter(clip => vehicleNames.includes(clip.name)), fastRun)
   }
 
   private constructor(
@@ -72,9 +79,12 @@ export class CharacterAnimation {
     private readonly attention: CharacterAttention | null = null,
     getUp?: THREE.AnimationClip,
     vehicleClips: readonly THREE.AnimationClip[] = [],
+    fastRun?: THREE.AnimationClip,
   ) {
     let referenceSpeed = 1.5
     let gaitStride = 0
+    let runStride = 0
+    let fastRunStride = 0
     root.traverse((node) => {
       const value = node.userData.characterRig?.walkReferenceSpeed
       if (typeof value === 'number' && Number.isFinite(value) && value > 0) referenceSpeed = value
@@ -82,10 +92,14 @@ export class CharacterAnimation {
       if (rig?.explorerGait === true && Number.isFinite(rig.strideLength) && rig.strideLength > 0) {
         gaitStride = rig.strideLength
         this.gaitSpace = node
+        if (Number.isFinite(rig.runStrideLength) && rig.runStrideLength > 0) runStride = rig.runStrideLength
+        if (Number.isFinite(rig.fastRunStrideLength) && rig.fastRunStrideLength > 0) fastRunStride = rig.fastRunStrideLength
       }
     })
     this.walkReferenceSpeed = referenceSpeed
     this.gaitStride = gaitStride
+    this.runStride = runStride
+    this.fastRunStride = fastRunStride
     this.footPlant = gaitStride && walk ? ExplorerFootPlant.create(root) : null
     this.bodyMotion = gaitStride && walk ? ExplorerBodyMotion.create(root) : null
     this.verticalMotion = gaitStride && walk ? ExplorerVerticalMotion.create(root) : null
@@ -100,6 +114,7 @@ export class CharacterAnimation {
     }
     this.walk = walk ? this.mixer.clipAction(walk).play() : undefined
     this.run = run ? this.mixer.clipAction(run).setEffectiveWeight(0).play() : undefined
+    this.fastRun = fastRun && fastRunStride ? this.mixer.clipAction(fastRun).setEffectiveWeight(0).play() : undefined
     this.idle = idle ? this.mixer.clipAction(idle).play() : undefined
     if (this.idle) {
       this.walk?.setEffectiveWeight(0)
@@ -190,6 +205,7 @@ export class CharacterAnimation {
       this.vehicleActive?.stop()
       this.walk?.stop()
       this.run?.stop()
+      this.fastRun?.stop()
       this.idle?.stop()
       this.getUp?.stop()
       action.reset().play()
@@ -208,12 +224,15 @@ export class CharacterAnimation {
     this.bodyMotion?.reset()
     this.previousHeading = this.readGaitHeading()
     this.gaitPhase = 0
+    this.gaitRunBlend = 0
+    this.gaitFastBlend = 0
     this.restoreContacts()
     if (!this.vehicleActive) return
     this.vehicleActive.stop()
     this.vehicleActive = null
     this.walk?.play()
     this.run?.play()
+    this.fastRun?.play()
     this.idle?.play()
   }
 
@@ -248,7 +267,7 @@ export class CharacterAnimation {
     if (!this.footPlant || this.vehicleActive) return
     this.footPlant.reset()
     if (this.getUpState === 'done') {
-      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.walk?.getEffectiveWeight() ?? 0, groundQuery)
+      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery)
     }
   }
 
@@ -261,6 +280,15 @@ export class CharacterAnimation {
     const heading = this.footPlant ? this.readGaitHeading() : 0
     const headingChange = Math.atan2(Math.sin(heading - this.previousHeading), Math.cos(heading - this.previousHeading))
     const discontinuity = distance > 2 || dt > 0.25 || Math.abs(headingChange) > Math.PI / 2
+    const speed = distance > 2 ? 0 : distance / dt
+    const blend = 1 - Math.exp(-12 * dt)
+    if (this.runStride && this.run) {
+      const target = THREE.MathUtils.smoothstep(speed, explorerGaitProfile.runBlendStart, explorerGaitProfile.runBlendEnd)
+      this.gaitRunBlend = discontinuity ? 0 : THREE.MathUtils.lerp(this.gaitRunBlend, target, blend)
+      const fastTarget = this.fastRun ? THREE.MathUtils.smoothstep(speed,
+        explorerGaitProfile.runReferenceSpeed, explorerGaitProfile.fastRunReferenceSpeed) : 0
+      this.gaitFastBlend = discontinuity ? 0 : THREE.MathUtils.lerp(this.gaitFastBlend, fastTarget, blend)
+    }
     if (this.footPlant && this.walk) {
       if (discontinuity) {
         this.gaitPhase = 0
@@ -281,18 +309,24 @@ export class CharacterAnimation {
         this.gaitForward.normalize()
         const signedDistance = (position.x - this.previous.x) * this.gaitForward.x + (position.z - this.previous.z) * this.gaitForward.z
         gaitSpace.getWorldScale(this.gaitScale)
-        this.gaitPhase = advanceGaitPhase(this.gaitPhase, signedDistance, this.gaitStride * Math.abs(this.gaitScale.z))
+        const runStride = THREE.MathUtils.lerp(this.runStride || this.gaitStride,
+          this.fastRunStride || this.runStride || this.gaitStride, this.gaitFastBlend)
+        const stride = THREE.MathUtils.lerp(this.gaitStride, runStride, this.gaitRunBlend)
+        this.gaitPhase = advanceGaitPhase(this.gaitPhase, signedDistance, stride * Math.abs(this.gaitScale.z))
       }
       this.walk.time = wrapGaitPhase(this.gaitPhase) * this.walk.getClip().duration
       if (this.run) {
         this.run.paused = true
         this.run.time = wrapGaitPhase(this.gaitPhase) * this.run.getClip().duration
       }
+      if (this.fastRun) {
+        this.fastRun.paused = true
+        this.fastRun.time = wrapGaitPhase(this.gaitPhase) * this.fastRun.getClip().duration
+      }
     }
     this.previous.copy(position)
     this.previousHeading = heading
     // Resets and teleports should not produce a burst of walking.
-    const speed = distance > 2 ? 0 : distance / dt
     const moving = speed > 0.02
     if (this.walk) {
       this.walk.paused = !!this.footPlant || !moving
@@ -302,7 +336,6 @@ export class CharacterAnimation {
       this.run.paused = !!this.footPlant || !moving
       this.run.setEffectiveTimeScale(Math.min(2, speed / 4))
     }
-    const blend = 1 - Math.exp(-12 * dt)
     if (this.getUp && this.getUpState === 'playing' && this.getUp.paused) this.getUpState = 'done'
     let remainingWeight = 1
     if (this.getUp && (this.walk || this.idle)) {
@@ -316,14 +349,24 @@ export class CharacterAnimation {
     if (this.idle || this.run || this.getUp) {
       const runStart = Math.max(2.5, this.walkReferenceSpeed * 1.3)
       const runEnd = Math.max(4, runStart + 0.75)
-      const runTarget = this.run && moving ? THREE.MathUtils.smoothstep(speed, runStart, runEnd) : 0
-      const walkTarget = moving ? 1 - runTarget : (this.idle ? 0 : 1)
-      const walkWeight = this.walk ? THREE.MathUtils.lerp(this.walk.getEffectiveWeight(), walkTarget, blend) : 0
-      const runWeight = THREE.MathUtils.lerp(this.run?.getEffectiveWeight() ?? 0, runTarget, blend)
-      this.walk?.setEffectiveWeight(Math.min(walkWeight, remainingWeight))
-      const availableIdleWeight = remainingWeight - (this.walk?.getEffectiveWeight() ?? 0)
-      this.run?.setEffectiveWeight(Math.min(runWeight, availableIdleWeight))
-      this.idle?.setEffectiveWeight(availableIdleWeight - (this.run?.getEffectiveWeight() ?? 0))
+      if (this.runStride && this.run && this.walk) {
+        const locomotion = Math.min(remainingWeight, THREE.MathUtils.lerp(
+          this.gaitWeight(), moving ? 1 : 0, blend))
+        this.walk.setEffectiveWeight(locomotion * (1 - this.gaitRunBlend))
+        this.run.setEffectiveWeight(locomotion * this.gaitRunBlend * (1 - this.gaitFastBlend))
+        this.fastRun?.setEffectiveWeight(locomotion * this.gaitRunBlend * this.gaitFastBlend)
+        this.idle?.setEffectiveWeight(remainingWeight - locomotion)
+      } else {
+        const runTarget = this.run && moving
+          ? THREE.MathUtils.smoothstep(speed, runStart, runEnd) : 0
+        const walkTarget = moving ? 1 - runTarget : (this.idle ? 0 : 1)
+        const walkWeight = this.walk ? THREE.MathUtils.lerp(this.walk.getEffectiveWeight(), walkTarget, blend) : 0
+        const runWeight = THREE.MathUtils.lerp(this.run?.getEffectiveWeight() ?? 0, runTarget, blend)
+        this.walk?.setEffectiveWeight(Math.min(walkWeight, remainingWeight))
+        const availableIdleWeight = remainingWeight - (this.walk?.getEffectiveWeight() ?? 0)
+        this.run?.setEffectiveWeight(Math.min(runWeight, availableIdleWeight))
+        this.idle?.setEffectiveWeight(availableIdleWeight - (this.run?.getEffectiveWeight() ?? 0))
+      }
     }
     this.verticalMotion?.restoreBase()
     this.bodyMotion?.restoreBase()
@@ -341,11 +384,18 @@ export class CharacterAnimation {
         verticalSpeed: posture.verticalVelocity }, Math.min(dt, 0.25))
     }
     if (this.footPlant && groundQuery && this.getUpState === 'done') {
-      this.footPlant.advance(wrapGaitPhase(this.gaitPhase), this.walk?.getEffectiveWeight() ?? 0, groundQuery, Math.min(dt, 0.25), posture ?? undefined)
-      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.walk?.getEffectiveWeight() ?? 0, groundQuery)
+      this.footPlant.advance(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, Math.min(dt, 0.25), posture ?? undefined,
+        THREE.MathUtils.lerp(0.6, THREE.MathUtils.lerp(explorerGaitProfile.runStanceFraction,
+          explorerGaitProfile.fastRunStanceFraction, this.gaitFastBlend), this.gaitRunBlend))
+      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery)
     }
     this.attention?.captureBase()
     this.attention?.advance(dt, speed)
+  }
+
+  private gaitWeight(): number {
+    return Math.min(1, (this.walk?.getEffectiveWeight() ?? 0) +
+      (this.runStride ? (this.run?.getEffectiveWeight() ?? 0) + (this.fastRun?.getEffectiveWeight() ?? 0) : 0))
   }
 
   dispose(): void {

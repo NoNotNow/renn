@@ -58,8 +58,8 @@ also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
 
 The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
-Shift walks at 1.8 m/s. Releasing Shift runs up to 3.6 m/s. Running accelerates at
-4.8 m/s², reaching full speed from rest in about 0.75 s. Its model is rotated
+Shift walks at 1.8 m/s. Releasing Shift runs up to 5.04 m/s. Running accelerates at
+4.8 m/s², reaching full speed from rest in about 1.05 s. Its model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the
 central shrine until the crashed spacecraft is placed.
@@ -94,8 +94,8 @@ camera restoration. Editor free-flight keeps its existing unrestricted rotation.
 
 ## Running stops
 
-Releasing movement brakes the explorer at 18 m/s². From 3.6 m/s the
-stopping time is approximately 0.2 s and the distance approximately 0.36 m
+Releasing movement brakes the explorer at 18 m/s². From 5.04 m/s the
+stopping time is approximately 0.28 s and the distance approximately 0.71 m
 on unobstructed ground. The character controller still resolves collisions.
 Reversing direction brakes through zero before accelerating the other way.
 
@@ -163,6 +163,12 @@ reapplies the constraint after render interpolation. The foot target is held
 in world space on static ground and in the support's frame on moving bodies. Unreachable
 contacts fade out. Walking blends with idle and run, which can temporarily
 reduce the lock during transitions. Other rigs retain their existing playback.
+The explorer also declares separate `runStrideLength` and `fastRunStrideLength`.
+Its run poses use shorter stance fractions with an airborne interval between
+contacts. The runtime blends the run poses and stride lengths with speed. The
+run swing is shaped by a knee prior fitted to CMU running data. See
+[the running research and parameters](explorer-running-research.md).
+
 Regenerate the assets with `node scripts/generate-explorer.mjs` followed by
 `node scripts/generate-explorer-wakeup.mjs`.
 

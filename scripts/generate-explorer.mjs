@@ -2,10 +2,13 @@
 import * as T from 'three'
 import { vehicleClips } from './explorer-vehicle-clips.mjs'
 import { sampleKneeFlex } from './explorer-gait-reference.mjs'
+import { sampleRunKneeFlex } from './explorer-run-knee-reference.mjs'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { writeFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+const gait = JSON.parse(readFileSync('src/runtime/explorerGaitProfile.json', 'utf8'))
 globalThis.FileReader ??= class { readAsArrayBuffer(blob) { blob.arrayBuffer().then(r=>{this.result=r;this.onloadend?.()}) } }
 
 const V=(x,y,z)=>new T.Vector3(x,y,z), Q=()=>new T.Quaternion()
@@ -24,7 +27,7 @@ mats.beardFade.side=T.DoubleSide
 const parts=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]))
 const bones=[], worldPos=[]
 const scene=new T.Scene()
-scene.userData.characterRig={forwardAxis:'+Z',walkReferenceSpeed:2.5,brakingLean:true,explorerGait:true,strideLength:1.35}
+scene.userData.characterRig={forwardAxis:'+Z',walkReferenceSpeed:2.5,brakingLean:true,explorerGait:true,strideLength:1.35,runStrideLength:gait.runStrideLength,fastRunStrideLength:gait.fastRunStrideLength}
 function bone(name,parent,p){
   const b=new T.Bone();b.name='Explorer_'+name
   const w=V(...p);b.position.copy(parent==null?w:w.clone().sub(worldPos[parent]))
@@ -523,14 +526,19 @@ for(const [k,gs] of Object.entries(parts)){
   mesh.frustumCulled=false
 }
 function animate(name,duration,kind){
+  const running=kind==='run'||kind==='fastRun'
+  const runStride=kind==='fastRun'?gait.fastRunStrideLength:gait.runStrideLength
+  const runStance=kind==='fastRun'?gait.fastRunStanceFraction:gait.runStanceFraction
   const n=32, times=Array.from({length:n+1},(_,i)=>duration*i/n), tracks=[]
   const quaternion=(boneId,fn)=>{const a=[];for(let i=0;i<=n;i++){const p=2*Math.PI*i/n;a.push(...fn(p).toArray())}tracks.push(new T.QuaternionKeyframeTrack(bones[boneId].name+'.quaternion',times,a))}
   const angular=(boneId,fn)=>quaternion(boneId,p=>rot(...fn(p)))
   const vals=[]
-  for(let i=0;i<=n;i++){const p=2*Math.PI*i/n;vals.push(0,.86+(kind==='idle'?.004*Math.sin(p):kind==='walk'?.012*(1-Math.cos(2*p)):.035*(1-Math.cos(2*p))),0)}
+  for(let i=0;i<=n;i++){const p=2*Math.PI*i/n;vals.push(0,running
+    ?gait.runPelvisLow+gait.runPelvisRise*(1-Math.cos(2*p))/2
+    :.86+(kind==='idle'?.004*Math.sin(p):.012*(1-Math.cos(2*p))),0)}
   tracks.push(new T.VectorKeyframeTrack(bones[hips].name+'.position',times,vals))
   angular(hips,p=>[0,(kind==='idle'?.026:.045)*Math.sin(p),.015*Math.sin(p)])
-  angular(spine,p=>[kind==='run'?.095:kind==='idle'?.015+.008*Math.sin(2*p):.012*Math.sin(2*p),-.035*Math.sin(p),kind==='idle'?.033-.008*Math.sin(p):-.015*Math.sin(p)])
+  angular(spine,p=>[running?.095:kind==='idle'?.015+.008*Math.sin(2*p):.012*Math.sin(2*p),-.035*Math.sin(p),kind==='idle'?.033-.008*Math.sin(p):-.015*Math.sin(p)])
   angular(chest,p=>[-.015*Math.sin(p),-.028*Math.sin(p),-.023*Math.sin(p)])
   angular(head,p=>[.012*Math.sin(p),.025*Math.cos(p),.01*Math.sin(p)])
   for(const s of [-1,1]){
@@ -545,26 +553,64 @@ function animate(name,duration,kind){
       const pitch=.32*Math.sin(2*Math.PI*u)
       return [hip,k,pitch-hip-k]
     }
-    angular(thigh,p=>[kind==='idle'?-.035+.012*Math.cos(p+phase):kind==='walk'?walkAngles(p)[0]:.82*Math.sin(p+phase),0,s*(kind==='idle'?.035:kind==='walk'?0:.02)])
-    angular(shin,p=>[kind==='idle'?.075:kind==='walk'?walkAngles(p)[1]:1.28*Math.max(0,Math.sin(p+phase+.3)),0,0])
-    angular(foot,p=>[kind==='idle'?-.02:kind==='walk'?walkAngles(p)[2]:-.20*Math.max(0,Math.sin(p+phase+.3)),0,0])
+    // Phase zero is midstance for this leg. The swing Hermite curve matches
+    // the backward ground velocity at both contact boundaries.
+    const runAngles=p=>{
+      const u=((p+phase)/(2*Math.PI)%1+1)%1, half=runStance/2
+      let z, lift=0, pitch=0
+      if(u<=half || u>=1-half) {
+        z=-runStride*(u>0.5?u-1:u)
+      } else {
+        const t=(u-half)/(1-2*half), t2=t*t, t3=t2*t
+        const tangent=-runStride*(1-2*half)
+        z=(2*t3-3*t2+1)*(-runStride*half)
+          +(-2*t3+3*t2)*(runStride*half)
+          +(2*t3-3*t2+t)*tangent+(t3-t2)*tangent
+        const arc=Math.sin(Math.PI*t)**2
+        const kneePrior=sampleRunKneeFlex(s===1?'L':'R',p/(2*Math.PI))
+        const a=Math.hypot(.405,.026), b=Math.hypot(.34,.026)
+        const distance=Math.sqrt(Math.max(0,a*a+b*b+2*a*b*Math.cos(kneePrior)))
+        const down=Math.sqrt(Math.max(0,distance*distance-z*z))
+        const pelvis=gait.runPelvisLow+gait.runPelvisRise*(1-Math.cos(2*p))/2
+        const measuredLift=Math.max(0,pelvis+.015-.13-down)
+        lift=T.MathUtils.lerp(gait.runSwingHeight*arc,measuredLift,arc)
+        pitch=.25*Math.sin(2*Math.PI*t)*Math.sin(Math.PI*t)**2
+      }
+      const pelvis=gait.runPelvisLow+gait.runPelvisRise*(1-Math.cos(2*p))/2
+      const down=pelvis+.015-.13-lift
+      const a=Math.hypot(.405,.026), b=Math.hypot(.34,.026)
+      const d=T.MathUtils.clamp(Math.hypot(z,down),Math.abs(a-b)+1e-6,a+b-1e-6)
+      const cos=v=>T.MathUtils.clamp(v,-1,1)
+      const aim=Math.atan2(z,down)
+      const upper=aim+Math.acos(cos((d*d+a*a-b*b)/(2*d*a)))
+      const lower=aim-Math.acos(cos((d*d+b*b-a*a)/(2*d*b)))
+      const hip=Math.atan2(.026,.405)-upper
+      const knee=Math.atan2(-.026,.34)-lower-hip
+      return [hip,knee,pitch-hip-knee]
+    }
+    angular(thigh,p=>[kind==='idle'?-.035+.012*Math.cos(p+phase):kind==='walk'?walkAngles(p)[0]:runAngles(p)[0],0,s*(kind==='idle'?.035:0)])
+    angular(shin,p=>[kind==='idle'?.075:kind==='walk'?walkAngles(p)[1]:runAngles(p)[1],0,0])
+    angular(foot,p=>[kind==='idle'?-.02:kind==='walk'?walkAngles(p)[2]:runAngles(p)[2],0,0])
     const swing=p=>Math.sin(p+phase)
     const delayed=p=>Math.sin(p+phase-.48)
     const flex=p=>kind==='idle'?.28+(s===1?.13:0)+.035*delayed(p):kind==='walk'?.50+.35*delayed(p):1.48+.43*delayed(p)
     angular(clavicle,p=>[kind==='idle'?.012*Math.sin(p+phase):-(kind==='walk'?.035:.065)*swing(p),s*.022*swing(p),s*(kind==='idle'?.018:.025)*Math.cos(p+phase)])
     // The thighs and arm swing oppose each other, with elbow flex delayed for follow-through.
     angular(arm,p=>[
-      kind==='idle'?-.035+s*.055+.025*swing(p):-(kind==='walk'?.50:.74)*swing(p)+(kind==='run'?-.18:0),
+      kind==='idle'?-.035+s*.055+.025*swing(p):-(kind==='walk'?.50:.74)*swing(p)+(running?-.18:0),
       s*(kind==='idle'?.035:kind==='walk'?.05:.07),
       -s*(kind==='idle'?.15:kind==='walk'?.13:.10)
     ])
     quaternion(fore,p=>Q().setFromAxisAngle(hinge,flex(p)))
     quaternion(elbow,p=>Q().setFromAxisAngle(hinge,flex(p)*.5))
-    angular(hand,p=>[(kind==='idle'?.025:.055)*Math.cos(p+phase-.52),s*(kind==='run'?1.18:kind==='walk'?1.35:1.28),s*.025])
+    angular(hand,p=>[(kind==='idle'?.025:.055)*Math.cos(p+phase-.52),s*(running?1.18:kind==='walk'?1.35:1.28),s*.025])
   }
   return new T.AnimationClip(name,duration,tracks)
 }
-const clips=[animate('Idle',3,'idle'),animate('Walk',1.14,'walk'),animate('Run',.70,'run'),...vehicleClips({bones,hips,spine,chest,neck,head,limb})]
+const clips=[animate('Idle',3,'idle'),animate('Walk',1.14,'walk'),
+  animate('Run',gait.runStrideLength/gait.runReferenceSpeed,'run'),
+  animate('RunFast',gait.fastRunStrideLength/gait.fastRunReferenceSpeed,'fastRun'),
+  ...vehicleClips({bones,hips,spine,chest,neck,head,limb})]
 scene.updateMatrixWorld(true)
 const bounds=new T.Box3()
 let triangles=0

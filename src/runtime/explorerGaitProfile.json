@@ -1,0 +1,13 @@
+{
+  "runStrideLength": 2.5,
+  "runReferenceSpeed": 3.6,
+  "fastRunStrideLength": 3.5,
+  "fastRunReferenceSpeed": 5.04,
+  "fastRunStanceFraction": 0.21,
+  "runStanceFraction": 0.3,
+  "runBlendStart": 2.0,
+  "runBlendEnd": 2.8,
+  "runPelvisLow": 0.705,
+  "runPelvisRise": 0.075,
+  "runSwingHeight": 0.34
+}

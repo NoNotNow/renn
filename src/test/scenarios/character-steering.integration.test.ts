@@ -38,19 +38,19 @@ describe('explorer steering through physics rotations', () => {
     expect(first.position[2]).toBeCloseTo(0)
     expect(first.rotation[1]).toBe(0)
     for (let i = 0; i < 110; i++) step()
-    expect(step()!.position[0] / dt).toBeCloseTo(3.6)
+    expect(step()!.position[0] / dt).toBeCloseTo(5.04)
     input.actions.forward = 1
     for (let i = 0; i < 110; i++) step()
     const diagonal = step()!
-    expect(diagonal.position[0] / dt).toBeCloseTo(3.6 / Math.sqrt(2))
-    expect(-diagonal.position[2] / dt).toBeCloseTo(3.6 / Math.sqrt(2))
+    expect(diagonal.position[0] / dt).toBeCloseTo(5.04 / Math.sqrt(2))
+    expect(-diagonal.position[2] / dt).toBeCloseTo(5.04 / Math.sqrt(2))
     input.actions.forward = 0
     input.actions.strafe_right = 0
     input.actions.strafe_left = 1
     const reversing = step()!
-    expect(Math.hypot(reversing.position[0], reversing.position[2]) / dt).toBeCloseTo(3.6 - 18 * dt)
+    expect(Math.hypot(reversing.position[0], reversing.position[2]) / dt).toBeCloseTo(5.04 - 18 * dt)
     for (let i = 0; i < 150; i++) step()
-    expect(step()!.position[0] / dt).toBeCloseTo(-3.6)
+    expect(step()!.position[0] / dt).toBeCloseTo(-5.04)
   })
 
   it('publishes jump and crouch even while standing still', () => {
@@ -85,7 +85,7 @@ describe('explorer steering through physics rotations', () => {
     const first = step()!
     expect(-first[2] / dt).toBeCloseTo(4.8 * dt)
     for (let i = 0; i < 110; i++) step()
-    expect(-step()![2] / dt).toBeCloseTo(3.6)
+    expect(-step()![2] / dt).toBeCloseTo(5.04)
     input.actions.walk = 1
     for (let i = 0; i < 40; i++) step()
     expect(-step()![2] / dt).toBeCloseTo(1.8)
@@ -112,7 +112,7 @@ describe('explorer steering through physics rotations', () => {
     const step = () => transform(input, 1 / 60, config.params!, state, {}).setPose?.position
     for (let i = 0; i < 110; i++) step()
     input.actions.forward = 0
-    let distance = 0, previousSpeed = 3.6, frames = 0
+    let distance = 0, previousSpeed = 5.04, frames = 0
     for (; frames < 60; frames++) {
       const pose = step()
       if (!pose) break
@@ -121,9 +121,9 @@ describe('explorer steering through physics rotations', () => {
       previousSpeed = speed
       distance -= pose[2]
     }
-    expect(frames / 60).toBeCloseTo(3.6 / 18, 1)
-    expect(distance).toBeGreaterThan(0.30)
-    expect(distance).toBeLessThan(0.38)
+    expect(frames / 60).toBeCloseTo(5.04 / 18, 1)
+    expect(distance).toBeGreaterThan(0.65)
+    expect(distance).toBeLessThan(0.72)
   })
 
   it('turns repeatedly in both directions and follows an external pose reset', async () => {
