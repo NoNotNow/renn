@@ -55,8 +55,8 @@ also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
 
 The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
-Shift walks at 3 m/s. Releasing Shift runs up to 9.6 m/s. Running accelerates at
-16.8 m/s², reaching full speed from rest in about 0.57 s. Its model is rotated
+Shift walks at 3 m/s. Releasing Shift runs up to 12 m/s. Running accelerates at
+11.76 m/s², reaching full speed from rest in about 1.02 s. Its model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the
 central shrine until the crashed spacecraft is placed.
@@ -88,6 +88,20 @@ directions over two revolutions and seven elevations. Maximum direction-vector
 error is 9.31e-16, with quaternion length error below 2.23e-16. Regression checks
 also cover pitch saturation, immediate reversal, invalid samples, and avatar
 camera restoration. Editor free-flight keeps its existing unrestricted rotation.
+
+## Running stops
+
+Releasing movement brakes the explorer at 18 m/s². From 12 m/s the
+stopping time is approximately 0.67 s and the distance approximately 3.9 m
+on unobstructed ground. The character controller still resolves collisions.
+Reversing direction brakes through zero before accelerating the other way.
+
+Rigs can opt into a small additive recovery lean with
+`characterRig.brakingLean` and tagged `spine`, `chest`, `leftUpperArm` and
+`rightUpperArm` bones. The runtime detects a loss of actual running speed,
+including collisions, and springs the torso and arms back to the mixer pose.
+Walking stops do not trigger the stumble. Tests cover recovery and braking
+distance in `characterBraking.test.ts` and `character-steering.integration.test.ts`.
 
 ## Humanoid arms and attention
 

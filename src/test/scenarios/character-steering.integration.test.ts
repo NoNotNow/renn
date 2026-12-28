@@ -10,7 +10,7 @@ import type { RennWorld } from '@/types/world'
 beforeAll(async () => { await initRapier() })
 
 describe('explorer steering through physics rotations', () => {
-  it('starts running gradually, walks with Shift, and restarts from rest', () => {
+  it('accelerates, walks with Shift, and coasts to a stop', () => {
     const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
     const controls = world.transformers!['explorer-input']!
     expect(controls.inputMapping?.keyboard?.shift).toBe('walk')
@@ -26,17 +26,47 @@ describe('explorer steering through physics rotations', () => {
     const dt = 1 / 60
     const step = () => transform(input, dt, config.params!, state, {}).setPose?.position
     const first = step()!
-    expect(-first[2] / dt).toBeCloseTo(16.8 * dt)
-    for (let i = 0; i < 40; i++) step()
-    expect(-step()![2] / dt).toBeCloseTo(9.6)
+    expect(-first[2] / dt).toBeCloseTo(11.76 * dt)
+    for (let i = 0; i < 80; i++) step()
+    expect(-step()![2] / dt).toBeCloseTo(12)
     input.actions.walk = 1
-    for (let i = 0; i < 20; i++) step()
+    for (let i = 0; i < 40; i++) step()
     expect(-step()![2] / dt).toBeCloseTo(3)
     input.actions.walk = 0
     input.actions.forward = 0
+    const coast = step()!
+    expect(-coast[2] / dt).toBeCloseTo(3 - 18 * dt)
+    for (let i = 0; i < 20; i++) step()
     expect(step()).toBeUndefined()
     input.actions.forward = 1
-    expect(-step()![2] / dt).toBeCloseTo(16.8 * dt)
+    expect(-step()![2] / dt).toBeCloseTo(11.76 * dt)
+  })
+
+  it('brakes over a short distance after releasing a full-speed run', () => {
+    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const config = world.transformers!['explorer-walking']!
+    const transform = new Function(`${config.code}; return transform`)() as (
+      input: object, dt: number, params: object, state: object, api: object,
+    ) => { setPose?: { position: number[] } }
+    const state = {}
+    const input = {
+      isControlled: true, actions: { forward: 1 }, position: [0, 0, 0], quaternion: [0, 0, 0, 1],
+    }
+    const step = () => transform(input, 1 / 60, config.params!, state, {}).setPose?.position
+    for (let i = 0; i < 80; i++) step()
+    input.actions.forward = 0
+    let distance = 0, previousSpeed = 12, frames = 0
+    for (; frames < 60; frames++) {
+      const pose = step()
+      if (!pose) break
+      const speed = -pose[2] * 60
+      expect(speed).toBeLessThan(previousSpeed)
+      previousSpeed = speed
+      distance -= pose[2]
+    }
+    expect(frames / 60).toBeCloseTo(12 / 18, 1)
+    expect(distance).toBeGreaterThan(3.8)
+    expect(distance).toBeLessThan(4.1)
   })
 
   it('turns repeatedly in both directions and follows an external pose reset', async () => {
@@ -97,7 +127,7 @@ describe('explorer steering through physics rotations', () => {
         heading += ((raw.keys.a ? 1 : raw.keys.d ? -1 : 0) * turnRate + raw.lookYaw) * dt
         const params = world.transformers!['explorer-walking']!.params!
         const target = (raw.keys.shift ? params.walkSpeed : params.runSpeed) as number
-        const rate = target < expectedSpeed ? 20 : raw.keys.shift ? 12 : 16.8
+        const rate = target < expectedSpeed ? 20 : raw.keys.shift ? 12 : 11.76
         expectedSpeed += Math.max(-rate * dt, Math.min(rate * dt, target - expectedSpeed))
         expectedX -= Math.sin(heading) * expectedSpeed * dt
         expectedZ -= Math.cos(heading) * expectedSpeed * dt

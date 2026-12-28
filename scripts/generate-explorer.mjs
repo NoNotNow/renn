@@ -22,7 +22,7 @@ mats.beardFade.side=T.DoubleSide
 const parts=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]))
 const bones=[], worldPos=[]
 const scene=new T.Scene()
-scene.userData.characterRig={forwardAxis:'+Z',walkReferenceSpeed:2.5}
+scene.userData.characterRig={forwardAxis:'+Z',walkReferenceSpeed:2.5,brakingLean:true}
 function bone(name,parent,p){
   const b=new T.Bone();b.name='Explorer_'+name
   const w=V(...p);b.position.copy(parent==null?w:w.clone().sub(worldPos[parent]))
@@ -35,6 +35,8 @@ const chest=bone('Chest',spine,[0,1.27,0])
 const neck=bone('Neck',chest,[0,1.48,0])
 const head=bone('Head',neck,[0,1.545,0])
 const headDrop=.025
+bones[spine].userData.characterRole='spine'
+bones[chest].userData.characterRole='chest'
 bones[neck].userData.characterRole='neck'
 bones[head].userData.characterRole='head'
 const face={}, limb={}
@@ -57,6 +59,7 @@ for(const s of [-1,1]){
   const arm=bone(n+'_Arm',clavicle,[s*(.195-shoulderInset(1.39)),1.39,0]), fore=bone(n+'_Forearm',arm,[s*(.315-shoulderInset(1.13)),1.13,.008])
   const elbow=bone(n+'_ElbowSleeve',arm,[s*(.315-shoulderInset(1.13)),1.13,.008])
   const hand=bone(n+'_Hand',fore,[s*.375,.94,.045])
+  bones[arm].userData.characterRole=(s===1?'left':'right')+'UpperArm'
   const hinge=V(-.19,-s*.06,0).normalize()
   limb[s]={thigh,shin,foot,clavicle,arm,fore,elbow,hand,hinge}
 }

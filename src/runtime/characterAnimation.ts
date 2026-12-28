@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CharacterAttention, type AttentionActor } from './characterAttention'
+import { CharacterBraking } from './characterBraking'
 
 type CharacterClips = { root: THREE.Object3D; clips: readonly THREE.AnimationClip[] }
 
@@ -22,6 +23,7 @@ export class CharacterAnimation {
   private readonly idle?: THREE.AnimationAction
   private readonly previous: THREE.Vector3
   private readonly walkReferenceSpeed: number
+  private readonly braking: CharacterBraking | null
 
   static create(entityMesh: THREE.Object3D, taggedOnly = false): CharacterAnimation | null {
     // A tagged rig may have no animation clips. Imported models sit below the
@@ -54,6 +56,7 @@ export class CharacterAnimation {
       if (typeof value === 'number' && Number.isFinite(value) && value > 0) referenceSpeed = value
     })
     this.walkReferenceSpeed = referenceSpeed
+    this.braking = CharacterBraking.create(root)
     this.previous = entityMesh.position.clone()
     this.mixer = new THREE.AnimationMixer(root)
     this.walk = walk ? this.mixer.clipAction(walk).play() : undefined
@@ -109,13 +112,18 @@ export class CharacterAnimation {
       this.idle?.setEffectiveWeight(1 - walkWeight - runWeight)
     }
     this.attention?.restoreBase()
+    this.braking?.restoreBase()
     this.mixer.update(dt)
+    this.braking?.captureBase()
+    if (distance > 2 || dt > 0.25) this.braking?.reset(speed)
+    this.braking?.advance(speed, Math.min(dt, 0.25))
     this.attention?.captureBase()
     this.attention?.advance(dt, speed)
   }
 
   dispose(): void {
     this.attention?.restoreBase()
+    this.braking?.restoreBase()
     this.mixer.stopAllAction()
     this.mixer.uncacheRoot(this.root)
   }
