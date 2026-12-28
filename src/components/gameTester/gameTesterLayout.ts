@@ -9,8 +9,8 @@ export interface GameTesterLayout extends Required<StoredDrawerLayout> {
 export const DEFAULT_GAME_TESTER_LAYOUT: GameTesterLayout = {
   x: 16,
   y: 64,
-  width: 340,
-  height: 240,
+  width: 390,
+  height: 440,
   opacity: 0.95,
   collapsed: false,
 }

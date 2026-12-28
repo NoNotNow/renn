@@ -257,10 +257,12 @@ export async function executeSceneRuntimeLoadPath(
   const scriptRunner = new ScriptRunner(loadedWorld, gameApi, (id) => {
     const obj = loadedScene.getObjectByName(id)
     return obj instanceof THREE.Mesh ? obj : null
-  }, entities)
+  }, entities, Boolean(config.gameTesterSourceWorld || config.gameTesterRestore))
   handles.scriptRunnerRef.current = scriptRunner
-  for (const { entity } of entities) {
-    scriptRunner.runOnSpawn(entity.id)
+  if (!config.gameTesterRestore) {
+    for (const { entity } of entities) {
+      scriptRunner.runOnSpawn(entity.id)
+    }
   }
 
   // Backend choice lives in `sceneRenderer.ts`: WebGL by default, WebGPU when the world (or

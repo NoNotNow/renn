@@ -3,6 +3,8 @@
  */
 
 import type { RennWorld } from '@/types/world'
+import type { GameTesterSnapshot, GameTesterRestoreResult } from '@/gameTester/snapshot'
+import { restoreGameTesterHeadless } from '@/gameTester/headless/gameTesterHeadless'
 import {
   createLogicVerificationHost,
   DEFAULT_LOGIC_VERIFICATION_DT,
@@ -54,6 +56,14 @@ export type LoadWorldJsonInput = {
   dt?: number
   warmupSteps?: number
   controlledEntityId?: string | null
+}
+
+export type LoadGameTesterSnapshotInput = {
+  world: RennWorld
+  snapshot: GameTesterSnapshot
+  dt?: number
+  assetSource?: { exampleWorldId: string } | { bundleId: string }
+  assets?: Record<string, { base64: string; mimeType?: string }>
 }
 
 export type LoadFixtureInput = {
@@ -244,6 +254,62 @@ export class LogicVerificationMcpSession {
       bundleId: null,
     })
     return { loaded: true }
+  }
+
+  async loadGameTesterSnapshot(input: LoadGameTesterSnapshotInput): Promise<GameTesterRestoreResult & {
+    loaded: boolean
+    dt?: number
+    assetCount?: number
+    tick?: number
+    time?: number
+    activeAvatarId?: string | null
+  }> {
+    this.assertHeadlessMode('load_game_tester_snapshot')
+    const dt = input.dt ?? input.snapshot.simulation?.dt
+    if (dt !== undefined && (!Number.isFinite(dt) || dt <= 0)) {
+      return { loaded: false, ok: false, warnings: ['A positive finite simulation timestep is required'] }
+    }
+    const assets = new Map<string, Blob>()
+    const warnings: string[] = []
+    if (input.assetSource) {
+      const source = 'exampleWorldId' in input.assetSource
+        ? await loadAgentExampleWorldFromDisk(input.assetSource.exampleWorldId)
+        : await resolveBundleVerificationProject(input.assetSource.bundleId)
+      for (const [id, blob] of source.assets ?? []) assets.set(id, blob)
+      warnings.push('Assets from the supplied source are not content-hash verified against the snapshot')
+    }
+    for (const [id, asset] of Object.entries(input.assets ?? {})) {
+      const bytes = Buffer.from(asset.base64, 'base64')
+      assets.set(id, new Blob([new Uint8Array(bytes)], { type: asset.mimeType }))
+    }
+    const missingAssets = Object.keys(input.world.assets ?? {}).filter(id => !assets.has(id))
+    if (missingAssets.length) warnings.push(`${missingAssets.length} world assets unavailable; headless model and collider fidelity may differ`)
+    if (input.dt !== undefined && input.snapshot.simulation?.dt !== undefined && input.dt !== input.snapshot.simulation.dt) {
+      warnings.push('Requested dt differs from the saved simulation timestep')
+    }
+    const restored = await restoreGameTesterHeadless({ world: input.world, snapshot: input.snapshot, assets }, { dt })
+    if (!restored.ok || !restored.host) {
+      restored.host?.dispose()
+      return { loaded: false, ok: false, warnings: [...warnings, ...restored.warnings] }
+    }
+    const nextHost = restored.host
+    try {
+      // Preserve the current host when restore fails. Once the replacement is ready,
+      // stop its predecessor's run before releasing its physics and observation state.
+      this.assertHeadlessMode('load_game_tester_snapshot')
+      if (this.host) this.stopRun()
+      await this.disposeHeadlessHost()
+      this.host = nextHost
+      this.dt = nextHost.getDt()
+      return {
+        loaded: true, ok: true, dt: this.dt, assetCount: assets.size,
+        tick: nextHost.getStepCount(), time: nextHost.getSimTime(), activeAvatarId: nextHost.getControlledEntityId(),
+        warnings: [...new Set([...warnings, ...restored.warnings, ...(input.snapshot.diagnostics?.unsupported ?? [])])],
+      }
+    } catch (error) {
+      nextHost.dispose()
+      throw error
+    }
   }
 
   async loadFixture(input: LoadFixtureInput): Promise<{ loaded: true; fixtureId: string }> {

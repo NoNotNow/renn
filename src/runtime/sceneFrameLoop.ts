@@ -313,6 +313,10 @@ export interface SceneFrameLoopInputs {
   isCancelled: () => boolean
   fixedDt: number
   timeRef: MutableRefObject<number>
+  simulationTickRef?: MutableRefObject<number>
+  preserveCamera?: boolean
+  /** Freeze script updates as well as simulation while the tester is paused. */
+  gameTesterPaused?: boolean
   rawWheelRef: RefObject<RawWheelState>
   orbitWheelRef: MutableRefObject<{ deltaX: number; deltaY: number; zoomLog: number }>
   editNavigationModeRef: MutableRefObject<boolean>
@@ -448,6 +452,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
 
   if (simAdvance) {
     timeRef.current += dt
+    if (input.simulationTickRef) input.simulationTickRef.current++
   }
 
   const orbitCtrl = cameraCtrlRef.current
@@ -539,7 +544,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   // Effects run after the physics poses are final and before the camera update, so the shake
   // they request is measured against the launch geometry this frame actually drew.
   const effects = input.effects ?? null
-  if (effects && !isCancelled()) effects.update(logicDt)
+  if (effects && !isCancelled() && !input.preserveCamera) effects.update(logicDt)
   if (timing && effects) {
     const n = performance.now()
     timing.effectsMs = n - prev
@@ -547,7 +552,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   }
 
   const ctrl = cameraCtrlRef.current
-  if (ctrl) {
+  if (ctrl && !input.preserveCamera) {
     ctrl.setForceFreeFlyNavigation(editNavigationModeRef.current)
     const useFreeFlyKeys =
       (ctrl.getConfig().control ?? 'free') === 'free' || editNavigationModeRef.current
@@ -618,7 +623,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   // A camera takeover runs once the controller has placed the camera and before the culling
   // pass, so the cinematic view drives what gets drawn. It has to sit outside the controller
   // block: a scene without a camera controller still has a camera to hand over.
-  if (effects && cam && !isCancelled()) {
+  if (effects && cam && !isCancelled() && !input.preserveCamera) {
     effects.applyCamera(cam, { cancelPressed: sceneCameraCancelPressed(rawKeyboardRef, touchDriveRef) })
   }
   if (cam && !isCancelled()) registryRef.current?.updateCharacterAttention?.(cam)
@@ -757,7 +762,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     }
   }
 
-  if (scriptRunnerRef.current && runScripts && !editNavigationModeRef.current) {
+  if (scriptRunnerRef.current && runScripts && !editNavigationModeRef.current && !input.gameTesterPaused) {
     scriptRunnerRef.current.runOnUpdate(logicDt, scriptSkipIds)
   }
   if (timing) {

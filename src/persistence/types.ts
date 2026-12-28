@@ -14,6 +14,16 @@ export interface LoadedProject {
   entityWorkHistory?: string[]
 }
 
+/** Stable source identifier (when available) and display name of the world handed to Play. */
+export interface PlayWorldIdentity {
+  id: string | null
+  name: string
+}
+
+export interface LoadedPlaySession extends LoadedProject {
+  worldIdentity?: PlayWorldIdentity
+}
+
 export interface PersistenceAPI {
   listProjects(): Promise<ProjectMeta[]>
   loadProject(id: string): Promise<LoadedProject>
@@ -26,9 +36,9 @@ export interface PersistenceAPI {
   exportProject(id: string): Promise<Blob>
   importProject(file: File): Promise<{ id: string }>
   /** Stash current world for `/play?session=1` (large worlds; not a substitute for Save). */
-  savePlaySessionWorld(world: RennWorld, assets?: Map<string, Blob>): Promise<void>
+  savePlaySessionWorld(world: RennWorld, assets?: Map<string, Blob>, worldIdentity?: PlayWorldIdentity): Promise<void>
   loadPlaySessionWorld(): Promise<RennWorld | null>
-  loadPlaySession(): Promise<LoadedProject | null>
+  loadPlaySession(): Promise<LoadedPlaySession | null>
   // Global asset management
   saveAsset(assetId: string, blob: Blob, previewBlob?: Blob | null): Promise<void>
   deleteAsset(assetId: string): Promise<void>

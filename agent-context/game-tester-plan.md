@@ -66,7 +66,7 @@ Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Auf
 ## Fortschritt
 
 - [x] Phase 1
-- [ ] Phase 2
+- [x] Phase 2
 - [ ] Phase 3
 - [ ] Phase 4
 - [ ] Phase 5
@@ -77,5 +77,12 @@ Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Auf
 - Overlay in Play mit Tastenkürzel, Layout-Cookie, Eingabeisolation und Vollbild-Host umgesetzt. Schnittstellen und Grenzen stehen in `feature-game-tester.md`.
 - Chrome-Abnahme mit Standardwelt und `self_hunt_rebuild` durchgeführt. Drag, Minimierung, Transparenz, Reset, Reload und Fensteränderung geprüft.
 - Typecheck erfolgreich. 48 fokussierte Tests in 8 Dateien bestanden. Die projektweite Ausgangsprüfung meldet bereits Fehler in bestehenden Simulations- und weiteren Tests. Die vollständige Auswertung wird getrennt festgehalten.
+
+### Phase 2
+
+- Spielstände mit Vorschau, Favoriten, Umbenennen, Löschen, Versionshinweisen und pausiertem Laden in IndexedDB umgesetzt.
+- Chrome-Fahrt und Restore mit Fahrzeug und Scriptzustand geprüft. Der generische Playwright-Test sowie Browser-/Headless-Parität und MCP-Restore sind abgesichert.
+- 171 fokussierte Tests in 15 Dateien, TypeScript und der Playwright-Test bestanden.
+- Details zu Toleranzen, unterstützten Zuständen und Einschränkungen stehen in `feature-game-tester.md`.
 
 Weitere Ergebnisse und offene Punkte folgen nach jeder Phase.

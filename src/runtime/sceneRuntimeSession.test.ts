@@ -20,6 +20,7 @@ import { disposeSceneRuntimeSession } from './sceneRuntimeSessionTeardown'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { restoreInitialPosesIntoRegistry } from '@/runtime/restoreInitialPoses'
 import type { RennWorld } from '@/types/world'
+import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash } from '@/gameTester/snapshot'
 
 vi.mock('three', async (importOriginal) => {
   const actual = await importOriginal<typeof import('three')>()
@@ -243,6 +244,93 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
     expect(restoreInitialPosesIntoRegistry).toHaveBeenCalled()
     expect(installPickGizmoIfBuilder).toHaveBeenCalled()
     expect(host.setRegistryEpoch).toHaveBeenCalledWith(expect.any(Function))
+  })
+
+  it('waits for transformer initialization before notifying the restore path', async () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    let initialized!: () => void
+    const ready = new Promise<void>(resolve => { initialized = resolve })
+    const onRegistryReady = vi.fn()
+    vi.mocked(RenderItemRegistry.create).mockReturnValueOnce({ waitForTransformerInitialization: () => ready } as never)
+    runSceneRuntimePhysicsAndRegistry({
+      config: {
+        world: minimalWorld, restartKey: 'restore', host, container: document.createElement('div'),
+        handles, runPhysics: false, runScripts: true, shadowsEnabled: false,
+        gameTesterRestore: {
+          version: GAME_TESTER_SNAPSHOT_VERSION, worldHash: gameTesterWorldHash(minimalWorld), worldId: null,
+          capturedAt: new Date().toISOString(), buildId: null,
+          simulation: { tick: 20, time: 1 / 3, entities: [], activeAvatarId: null, scripts: null },
+          camera: null, diagnostics: { unsupported: [] },
+        },
+      },
+      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: false,
+      currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
+      installPickGizmoIfBuilder: vi.fn(), onRegistryReady,
+    })
+    expect(onRegistryReady).not.toHaveBeenCalled()
+    initialized()
+    await ready
+    expect(onRegistryReady).toHaveBeenCalledOnce()
+  })
+
+  it.each(['transformer', 'rapier import', 'rapier world'] as const)('reports %s rejection to active restores', async (failure) => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    const deps = createSessionTestDeps(vi.fn() as never)
+    const error = new Error('restore failed')
+    const onRegistryError = vi.fn()
+    const onRegistryReady = vi.fn()
+    if (failure === 'transformer') vi.mocked(RenderItemRegistry.create).mockReturnValueOnce({ waitForTransformerInitialization: () => Promise.reject(error) } as never)
+    if (failure === 'rapier import') deps.importRapierPhysics = vi.fn().mockRejectedValue(error)
+    if (failure === 'rapier world') deps.importRapierPhysics = vi.fn().mockResolvedValue({ createPhysicsWorld: vi.fn().mockRejectedValue(error) })
+    runSceneRuntimePhysicsAndRegistry({
+      config: {
+        world: minimalWorld, restartKey: 'restore', host, container: document.createElement('div'),
+        handles, runPhysics: failure !== 'transformer', runScripts: true, shadowsEnabled: false,
+        gameTesterRestore: {
+          version: GAME_TESTER_SNAPSHOT_VERSION, worldHash: gameTesterWorldHash(minimalWorld), worldId: null,
+          capturedAt: new Date().toISOString(), buildId: null,
+          simulation: { tick: 20, time: 1 / 3, entities: [], activeAvatarId: null, scripts: null },
+          camera: null, diagnostics: { unsupported: [] },
+        },
+      },
+      host, handles, deps, cancelled: false,
+      currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
+      installPickGizmoIfBuilder: vi.fn(), onRegistryReady, onRegistryError,
+    })
+    await vi.waitFor(() => expect(onRegistryError).toHaveBeenCalledWith(error))
+    expect(onRegistryError).toHaveBeenCalledOnce()
+    expect(onRegistryReady).not.toHaveBeenCalled()
+  })
+
+  it('ignores a transformer failure after a new scene generation starts', async () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    let reject!: (error: Error) => void
+    const ready = new Promise<void>((_resolve, onReject) => { reject = onReject })
+    const onRegistryError = vi.fn()
+    vi.mocked(RenderItemRegistry.create).mockReturnValueOnce({ waitForTransformerInitialization: () => ready } as never)
+    runSceneRuntimePhysicsAndRegistry({
+      config: {
+        world: minimalWorld, restartKey: 'restore', host, container: document.createElement('div'),
+        handles, runPhysics: false, runScripts: true, shadowsEnabled: false,
+        gameTesterRestore: {
+          version: GAME_TESTER_SNAPSHOT_VERSION, worldHash: gameTesterWorldHash(minimalWorld), worldId: null,
+          capturedAt: new Date().toISOString(), buildId: null,
+          simulation: { tick: 20, time: 1 / 3, entities: [], activeAvatarId: null, scripts: null },
+          camera: null, diagnostics: { unsupported: [] },
+        },
+      },
+      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: false,
+      currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
+      installPickGizmoIfBuilder: vi.fn(), onRegistryError,
+    })
+    handles.effectIdRef.current += 1
+    reject(new Error('stale'))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(onRegistryError).not.toHaveBeenCalled()
   })
 
   it('async physics path assigns registry when effect stays active', async () => {

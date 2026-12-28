@@ -128,7 +128,8 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       (!handles.runPhysicsRef.current || !handles.physicsRef.current || handles.editNavigationModeRef.current)) {
       handles.registryRef.current?.advanceCharacterPreviews(Math.min(rawElapsed, 0.1))
     }
-    const elapsedSec = rawElapsed * timeScale
+    const paused = handles.gameTesterPausedRef?.current || handles.gameTesterRestoringRef?.current
+    const elapsedSec = paused ? 0 : rawElapsed * timeScale
 
     const { accumulator: nextAcc, stepsToRun } = advanceSemiFixedAccumulator({
       accumulator: simAccumulator,
@@ -154,7 +155,10 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
         transformerFrameIndex,
         isCancelled: ctx.isCancelled,
         fixedDt: opts.fixedDt,
-        skipSimulation: opts.skipSimulation,
+        skipSimulation: opts.skipSimulation || Boolean(paused),
+        simulationTickRef: handles.gameTesterTickRef,
+        preserveCamera: Boolean(paused),
+        gameTesterPaused: Boolean(paused),
         variableFrameDt: opts.variableFrameDt,
         skipRender: opts.skipRender,
         renderInterpolationAlpha: opts.renderInterpolationAlpha,

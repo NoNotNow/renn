@@ -27,6 +27,8 @@ import {
   type LogicVerificationWorldPatch,
 } from '@/agent/applyLogicVerificationWorldPatch'
 import { resolveMergedTransformerConfigsForEntitySync } from '@/utils/pipeStageResolve'
+import { GameTesterHeadlessScripts } from '@/gameTester/headless/scriptAdapter'
+import type { SnapshotScripts } from '@/gameTester/snapshot'
 
 export { DEFAULT_LOGIC_VERIFICATION_DT }
 
@@ -67,6 +69,8 @@ export interface LogicVerificationHostConfig {
   controlledEntityId?: string | null
   /** Steps to run after load so transformer chains and contact settle (default 0). */
   warmupSteps?: number
+  /** Optional Play script runtime. Restore skips initial onSpawn effects. */
+  gameTesterScripts?: 'run' | 'restore'
 }
 
 /** Live Builder scene: reuse registry + physics instead of headless load. */
@@ -172,6 +176,8 @@ export class LogicVerificationHost {
   private readonly assetResolver: DisposableAssetResolver | null
   private stepCount = 0
   private simTime = 0
+  private restoredInput: RawInput | undefined
+  private gameTesterScripts: GameTesterHeadlessScripts | null = null
 
   private constructor(
     physicsWorld: PhysicsWorld,
@@ -246,8 +252,8 @@ export class LogicVerificationHost {
     const rawInputGetter = (): RawInput => inputState.raw
 
     const controlledRef =
-      config.controlledEntityId !== undefined
-        ? { current: config.controlledEntityId }
+      config.controlledEntityId !== undefined || config.gameTesterScripts
+        ? { current: config.controlledEntityId ?? null }
         : undefined
 
     const registry = RenderItemRegistry.create(
@@ -259,7 +265,22 @@ export class LogicVerificationHost {
       world.transformerPipes,
     )
 
-    await attachTransformerChains(world, entities, registry, rawInputGetter, controlledRef)
+    if (config.gameTesterScripts) {
+      // Match Play's merged transformer stack and wait until all stages exist.
+      try {
+        await registry.waitForTransformerInitialization()
+      } catch (error) {
+        registry.clear()
+        assetResolver?.dispose()
+        physicsWorld.dispose()
+        throw error
+      }
+    } else {
+      // Preserve the established verification chain resolution, but make sure
+      // the registry's asynchronous initialization cannot overwrite it later.
+      await registry.waitForTransformerInitialization().catch(() => undefined)
+      await attachTransformerChains(world, entities, registry, rawInputGetter, controlledRef)
+    }
     registry.setRawInputGetter(rawInputGetter)
 
     const wind = world.world.wind as Vec3 | undefined
@@ -281,6 +302,15 @@ export class LogicVerificationHost {
       true,
       assetResolver,
     )
+    if (config.gameTesterScripts && controlledRef) {
+      host.gameTesterScripts = new GameTesterHeadlessScripts({
+        world, entities, registry, physicsWorld,
+        controlledEntityIdRef: controlledRef,
+        initialAvatarId: config.controlledEntityId,
+        getTime: () => host.getSimTime(),
+        mode: config.gameTesterScripts,
+      })
+    }
     const warmup = config.warmupSteps ?? 0
     if (warmup > 0) {
       host.runSteps(warmup)
@@ -301,15 +331,20 @@ export class LogicVerificationHost {
         simTime: this.simTime,
         dt: this.dt,
       }
+      if (inputScript) this.restoredInput = undefined
       this.inputState.raw = inputScript
         ? inputScript(ctx)
-        : buildScriptedRawInput({})
+        : this.restoredInput ?? buildScriptedRawInput({})
       bindScriptedInput()
       this.registry.executeTransformers(this.dt, this.wind)
       this.physicsWorld.step(this.dt)
       this.registry.syncFromPhysics(this.dt)
+      if (this.restoredInput) {
+        this.restoredInput = { ...this.restoredInput, wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 } }
+      }
       this.stepCount += 1
       this.simTime += this.dt
+      this.gameTesterScripts?.step(this.dt)
       this.observationSession.recordAfterStep({ simTime: this.simTime, dt: this.dt })
     }
 
@@ -344,6 +379,39 @@ export class LogicVerificationHost {
 
   getDt(): number {
     return this.dt
+  }
+
+  /** Current input for an optional game-tester checkpoint. */
+  getGameTesterInput(): RawInput {
+    return structuredClone(this.inputState.raw)
+  }
+
+  getControlledEntityId(): string | null {
+    return this.controlledEntityIdRef?.current ?? null
+  }
+
+  captureGameTesterScripts(): SnapshotScripts | null {
+    return this.gameTesterScripts?.capture() ?? null
+  }
+
+  restoreGameTesterScripts(state: SnapshotScripts): string[] {
+    return this.gameTesterScripts?.restore(state) ?? ['Game Tester script runtime is disabled']
+  }
+
+  /** Restore the clock and input only on a newly created, unstepped host. */
+  restoreGameTesterClock(tick: number, time: number, input?: RawInput): void {
+    if (!this.ownsPhysics || this.stepCount !== 0 || this.simTime !== 0) {
+      throw new Error('Game tester restore requires a fresh headless host')
+    }
+    if (!Number.isSafeInteger(tick) || tick < 0 || !Number.isFinite(time) || time < 0) {
+      throw new Error('Invalid game tester clock')
+    }
+    this.stepCount = tick
+    this.simTime = time
+    if (input) {
+      this.restoredInput = structuredClone(input)
+      this.inputState.raw = this.restoredInput
+    }
   }
 
   /** Snapshot deps for browser attach / integration tests (same registry + physics). */
@@ -392,6 +460,7 @@ export class LogicVerificationHost {
 
     const preservedPoses = this.snapshot().poses
     this.world = result.nextWorld
+    this.gameTesterScripts?.syncWorld(this.world)
     this.registry.setWorldPipeRegistry(
       this.world.transformers ?? {},
       this.world.transformerPipes ?? {},
@@ -448,6 +517,7 @@ export class LogicVerificationHost {
   }
 
   private uninstallEntity(entityId: string): void {
+    this.gameTesterScripts?.removeEntity(entityId)
     this.registry.removeEntity(entityId)
     const idx = this.entities.findIndex((e) => e.entity.id === entityId)
     if (idx >= 0) {
@@ -460,6 +530,7 @@ export class LogicVerificationHost {
     this.entities.push({ entity, mesh })
     this.registry.addLoadedEntity(entity, mesh, this.world.scripts)
     await this.resyncTransformerChainsForEntities([entity.id])
+    this.gameTesterScripts?.addEntity(entity, this.world)
   }
 
   private async resyncTransformerChainsForEntities(entityIds: string[]): Promise<void> {
@@ -493,6 +564,10 @@ export class LogicVerificationHost {
 
   dispose(): void {
     this.observationSession.dispose()
+    if (this.gameTesterScripts && this.ownsPhysics) {
+      this.registry.clear()
+      this.gameTesterScripts = null
+    }
     this.assetResolver?.dispose()
     if (this.ownsPhysics) {
       this.physicsWorld.dispose()

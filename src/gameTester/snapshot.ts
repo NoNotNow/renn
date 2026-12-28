@@ -1,0 +1,69 @@
+import type { GameTesterTransformerState } from './runtime/transformerState'
+import type { RawInput } from '@/types/transformer'
+import type { AvatarFocusSnapshot, RennWorld, Vec3 } from '@/types/world'
+
+export const GAME_TESTER_SNAPSHOT_VERSION = 1
+export type SnapshotQuaternion = [number, number, number, number]
+export interface SnapshotEntity {
+  id: string
+  position: Vec3
+  quaternion: SnapshotQuaternion
+  scale: Vec3
+  linearVelocity: Vec3 | null
+  angularVelocity: Vec3 | null
+  sleeping?: boolean
+  vehicleTransitionLocked?: boolean
+  colliderSensor?: boolean
+}
+export interface SnapshotScripts {
+  timers: { entityId: string; scriptId: string; elapsed: number }[]
+  contexts?: { entityId: string; scriptId: string; values: Record<string, unknown> }[]
+  unsupported?: string[]
+  vehicleAnimations?: { explorerId: string; vehicleId: string; clip: import('@/runtime/characterAnimation').VehicleClip; progress: number }[]
+  score: number
+  damage: number
+}
+export interface GameTesterSnapshot {
+  version: typeof GAME_TESTER_SNAPSHOT_VERSION
+  worldId: string | null
+  worldHash: string
+  buildId: string | null
+  capturedAt: string
+  simulation: {
+    input?: RawInput
+    dt?: number
+    tick: number
+    time: number
+    entities: SnapshotEntity[]
+    activeAvatarId: string | null
+    scripts: SnapshotScripts | null
+    transformers?: GameTesterTransformerState[]
+  }
+  camera: {
+    position: Vec3
+    quaternion: SnapshotQuaternion
+    up: Vec3
+    fov: number
+    aspect: number
+    focus: AvatarFocusSnapshot | null
+  } | null
+  diagnostics: { unsupported: string[] }
+}
+export interface GameTesterSavePayload {
+  world: RennWorld
+  assets: Map<string, Blob>
+  snapshot: GameTesterSnapshot
+}
+export interface GameTesterRestoreResult { ok: boolean; warnings: string[] }
+
+/** Stable document fingerprint independent of object key insertion order. */
+export function gameTesterWorldHash(world: RennWorld): string {
+  const canonical = JSON.stringify(world, (_key, value: unknown) => {
+    if (!value || Array.isArray(value) || typeof value !== 'object') return value
+    const object = value as Record<string, unknown>
+    return Object.fromEntries(Object.keys(object).sort().map(key => [key, object[key]]))
+  })
+  let hash = 2166136261
+  for (let i = 0; i < canonical.length; i++) hash = Math.imul(hash ^ canonical.charCodeAt(i), 16777619)
+  return `fnv1a32:${(hash >>> 0).toString(16).padStart(8, '0')}`
+}

@@ -33,6 +33,8 @@ export interface SceneRuntimePhysicsRegistryContext {
   entities: LoadedEntity[]
   controlledEntityIdRef?: { current: string | null }
   installPickGizmoIfBuilder: () => void
+  onRegistryReady?: () => void
+  onRegistryError?: (error: unknown) => void
 }
 
 /**
@@ -53,10 +55,19 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
     installPickGizmoIfBuilder,
   } = ctx
 
+  const reportRestoreError = (error: unknown): void => {
+    if (canApplySceneRuntimeRegistryGeneration(cancelled, handles.effectIdRef, currentEffectId)) ctx.onRegistryError?.(error)
+  }
+
   const applyRegistryIfActive = (registry: ReturnType<typeof RenderItemRegistry.create>): void => {
     if (canApplySceneRuntimeRegistryGeneration(cancelled, handles.effectIdRef, currentEffectId)) {
       handles.registryRef.current = registry
       restoreInitialPosesIntoRegistry(registry, config.initialPosesRef, config.onPosesRestored)
+      if (config.gameTesterRestore) {
+        void registry.waitForTransformerInitialization().then(() => {
+          if (canApplySceneRuntimeRegistryGeneration(cancelled, handles.effectIdRef, currentEffectId)) ctx.onRegistryReady?.()
+        }).catch(reportRestoreError)
+      } else ctx.onRegistryReady?.()
       installPickGizmoIfBuilder()
       host.setRegistryEpoch((n) => n + 1)
     }
@@ -66,8 +77,8 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
 
   if (config.runPhysics) {
     const gravity = loadedWorld.world.gravity ?? DEFAULT_GRAVITY
-    deps.importRapierPhysics().then((mod) => {
-      mod.createPhysicsWorld(loadedWorld, entities).then((pw) => {
+    const physicsSetup = deps.importRapierPhysics().then((mod) => {
+      return mod.createPhysicsWorld(loadedWorld, entities).then((pw) => {
         // Check if this effect is still active
         if (isStaleSceneRuntimeLoadGeneration(cancelled, handles.effectIdRef, currentEffectId)) {
           pw.dispose()
@@ -86,6 +97,7 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
         applyRegistryIfActive(registry)
       })
     })
+    if (config.gameTesterRestore) void physicsSetup.catch(reportRestoreError)
   } else {
     const registry = RenderItemRegistry.create(
       entities,

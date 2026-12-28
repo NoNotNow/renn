@@ -94,7 +94,13 @@ import {
 import { useLogicVerificationBrowserAttach } from '@/hooks/useLogicVerificationBrowserAttach'
 import { registerAgentBuilderLiveSceneSync } from '@/agent/agentBuilderLiveSceneSync'
 import { readoptLogicVerificationAttachHost } from '@/agent/logicVerificationBrowserAttachHandler'
+import type { GameTesterSnapshot, GameTesterRestoreResult } from '@/gameTester/snapshot'
+import { captureBrowserSnapshot, restoreBrowserSnapshot } from '@/gameTester/runtime/browserState'
 export interface SceneViewProps {
+  gameTesterSourceWorld?: RennWorld
+  gameTesterRestore?: GameTesterSnapshot | null
+  onGameTesterRestored?: (result: GameTesterRestoreResult) => void
+  gameTesterPaused?: boolean
   world: RennWorld
   cameraConfig?: CameraConfig
   assets?: Map<string, Blob>
@@ -184,6 +190,8 @@ export type EntityPhysicsPatch = Partial<Pick<Entity, 'mass' | 'restitution' | '
 export type { SceneCameraPose } from '@/utils/sceneCameraPose'
 
 export interface SceneViewHandle {
+  captureGameTesterSnapshot: (worldId?: string) => GameTesterSnapshot | null
+  restoreGameTesterSnapshot: (snapshot: GameTesterSnapshot) => GameTesterRestoreResult
   setViewPreset: (preset: 'top' | 'front' | 'right') => void
   updateEntityPose: (id: string, pose: { position?: Vec3; rotation?: Rotation; scale?: Vec3 }) => void
   updateEntityPhysics: (id: string, patch: EntityPhysicsPatch) => void
@@ -277,6 +285,10 @@ function SceneViewInner({
   fullscreenChromeControl,
   shouldExitFullscreenOnEscape,
   playMode = false,
+  gameTesterSourceWorld,
+  gameTesterRestore,
+  onGameTesterRestored,
+  gameTesterPaused = false,
 }: SceneViewProps, ref: Ref<SceneViewHandle>) {
   const sceneKey = useMemo(() => getSceneDependencyKey(world), [world])
   const sceneRootRef = useRef<HTMLDivElement>(null)
@@ -309,6 +321,10 @@ function SceneViewInner({
   const entitiesRef = useRef<LoadedEntity[]>([])
   const assetResolverRef = useRef<DisposableAssetResolver | null>(null)
   const timeRef = useRef(0)
+  const gameTesterTickRef = useRef(0)
+  const gameTesterPausedRef = useRef(gameTesterPaused)
+  gameTesterPausedRef.current = gameTesterPaused
+  const gameTesterRestoringRef = useRef(false)
   const frameRef = useRef<number>(0)
   const frameTimingRef = useRef<SceneFrameTiming | null>(null)
   const effectIdRef = useRef(0)
@@ -728,6 +744,8 @@ function SceneViewInner({
   syncWorldEntitiesRef.current = syncWorldEntities
 
   useImperativeHandle(ref, () => ({
+    captureGameTesterSnapshot: (worldId) => captureBrowserSnapshot(sceneRuntimeHandles, camera, worldId, gameTesterSourceWorld),
+    restoreGameTesterSnapshot: (snapshot) => restoreBrowserSnapshot(sceneRuntimeHandles, camera, snapshot, gameTesterSourceWorld),
     setViewPreset: (preset: 'top' | 'front' | 'right') => {
       cameraCtrlRef.current?.setViewPreset(preset)
     },
@@ -809,7 +827,7 @@ function SceneViewInner({
     },
     syncWorldEntities: (prev, next) => syncWorldEntitiesRef.current(prev, next),
     toggleFullscreen: () => fullscreen.toggle(),
-  }), [camera, world.world.camera, editorFreePoseRef, fullscreen])
+  }), [camera, world.world.camera, editorFreePoseRef, fullscreen, gameTesterSourceWorld])
 
   const sceneRuntimeRestartKey = useMemo(
     () =>
@@ -863,6 +881,9 @@ function SceneViewInner({
       rawWheelRef,
       touchDriveRef,
       timeRef,
+      gameTesterTickRef,
+      gameTesterPausedRef,
+      gameTesterRestoringRef,
       recordFrameStatsOverlayRef,
       activeDebugForcesRef,
       freeFlyKeysRef,
@@ -920,6 +941,9 @@ function SceneViewInner({
       rawWheelRef,
       touchDriveRef,
       timeRef,
+      gameTesterTickRef,
+      gameTesterPausedRef,
+      gameTesterRestoringRef,
       recordFrameStatsOverlayRef,
       activeDebugForcesRef,
       freeFlyKeysRef,
@@ -1018,6 +1042,9 @@ function SceneViewInner({
         pixelRatio,
         initialPosesRef,
         onPosesRestored,
+        gameTesterSourceWorld,
+        gameTesterRestore,
+        onGameTesterRestored,
       },
       sceneRuntimeDeps,
     )

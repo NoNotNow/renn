@@ -2,6 +2,8 @@
  * User-authored transformer compiled once from `TransformerConfig.code` (type `custom`).
  */
 import { TransformerExecutionScheduler, usesFrameScheduling } from './transformerExecutionScheduler'
+import type { TransformerSchedulerState } from './transformerExecutionScheduler'
+import { cloneJsonState } from '@/utils/cloneJsonState'
 import type { TransformerScheduling } from '@/types/transformer'
 import type {
   TransformInput,
@@ -842,6 +844,12 @@ export function validateCustomTransformerSource(source: string, configKey = 'cus
 /** While a snapshot records a stage: collects that stage's `api.watch` values (even with the watch panel closed). */
 let _snapshotWatchSink: Record<string, string> | null = null
 
+export interface CustomTransformerRuntimeState {
+  state: Record<string, unknown>
+  params: Record<string, unknown>
+  scheduler: TransformerSchedulerState
+}
+
 export class CustomCodeTransformer implements Transformer {
   readonly type = 'custom' as const
   /** Wake sleeping dynamics when keyboard is held so input-driven custom stages still run (same as car2). */
@@ -873,6 +881,23 @@ export class CustomCodeTransformer implements Transformer {
     const compiled = compileCustomTransform(`custom:p${priority}`, code)
     this.transformFn = compiled.fn
     this.wrapInfo = compiled.wrapInfo
+  }
+
+  captureRuntimeState(): CustomTransformerRuntimeState | null {
+    const scheduler = this.scheduler.captureRuntimeState()
+    if (!scheduler) return null
+    return cloneJsonState({ state: this.state, params: this.liveParams, scheduler })
+  }
+
+  restoreRuntimeState(state: CustomTransformerRuntimeState): boolean {
+    const copy = cloneJsonState(state)
+    if (!copy || !copy.state || !copy.params || !copy.scheduler || !this.scheduler.restoreRuntimeState(copy.scheduler)) return false
+    for (const key of Object.keys(this.state)) delete this.state[key]
+    for (const key of Object.keys(this.liveParams)) delete this.liveParams[key]
+    Object.assign(this.state, copy.state)
+    Object.assign(this.liveParams, copy.params)
+    this.cadence = this.scheduling ? { ...this.liveParams, ...this.scheduling } : this.liveParams
+    return true
   }
 
   setParams(patch: Record<string, unknown>): void {

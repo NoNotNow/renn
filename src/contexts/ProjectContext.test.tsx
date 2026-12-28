@@ -18,12 +18,14 @@ const {
   mockLoadProject,
   mockLoadAllAssets,
   mockListModelPresets,
+  mockSavePlaySessionWorld,
 } = vi.hoisted(() => ({
   mockSaveProject: vi.fn().mockResolvedValue(undefined),
   mockListProjects: vi.fn().mockResolvedValue([]),
   mockLoadProject: vi.fn(),
   mockLoadAllAssets: vi.fn().mockResolvedValue(new Map()),
   mockListModelPresets: vi.fn().mockResolvedValue([]),
+  mockSavePlaySessionWorld: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('@/persistence/indexedDb', () => ({
@@ -34,7 +36,7 @@ vi.mock('@/persistence/indexedDb', () => ({
     deleteProject: vi.fn().mockResolvedValue(undefined),
     exportProject: vi.fn(),
     importProject: vi.fn(),
-    savePlaySessionWorld: vi.fn().mockResolvedValue(undefined),
+    savePlaySessionWorld: mockSavePlaySessionWorld,
     loadPlaySessionWorld: vi.fn().mockResolvedValue(null),
     saveAsset: vi.fn().mockResolvedValue(undefined),
     deleteAsset: vi.fn(),
@@ -491,5 +493,38 @@ describe('ProjectContext – reload world', () => {
     expect(captured.current!.world.entities.find((e) => e.id === CAR_ID)?.position?.[2]).toBe(3)
     expect(captured.current!.version).toBeGreaterThan(versionBefore)
     expect(captured.current!.currentProject.isDirty).toBe(false)
+  })
+})
+
+
+describe('ProjectContext – Play world identity', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockListProjects.mockResolvedValue([])
+    mockLoadAllAssets.mockResolvedValue(new Map())
+    // Observe the handoff before navigation, which is not supported in jsdom.
+    mockSavePlaySessionWorld.mockImplementation(() => new Promise<void>(() => {}))
+    createLocalStorageMock()
+  })
+
+  afterEach(() => { vi.unstubAllGlobals(); mockSavePlaySessionWorld.mockResolvedValue(undefined) })
+
+
+  it('distinguishes untitled worlds, example worlds without repository sync, and saved projects', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    act(() => captured.current!.handlePlay())
+    expect(mockSavePlaySessionWorld).toHaveBeenLastCalledWith(expect.anything(), expect.any(Map), { id: null, name: 'Untitled' })
+
+    act(() => captured.current!.loadExampleWorld(captured.current!.world, 'maze'))
+    expect(captured.current!.currentProject.repositoryWorldId).toBeUndefined()
+    act(() => captured.current!.handlePlay())
+    expect(mockSavePlaySessionWorld).toHaveBeenLastCalledWith(expect.anything(), expect.any(Map), { id: 'example:maze', name: 'maze' })
+
+    mockLoadProject.mockResolvedValue({ world: captured.current!.world, assets: new Map() })
+    mockListProjects.mockResolvedValue([{ id: 'project123', name: 'Saved Maze', updatedAt: 1 }])
+    await act(async () => { await captured.current!.loadProject('project123') })
+    act(() => captured.current!.handlePlay())
+    expect(mockSavePlaySessionWorld).toHaveBeenLastCalledWith(expect.anything(), expect.any(Map), { id: 'project:project123', name: 'Saved Maze' })
   })
 })

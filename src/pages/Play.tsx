@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import SceneView from '@/components/SceneView'
+import SceneView, { type SceneViewHandle } from '@/components/SceneView'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { sampleWorld } from '@/data/sampleWorld'
 import { validateWorldDocument } from '@/schema/validate'
@@ -12,6 +12,7 @@ import { useHudVisibility } from '@/hooks/useHudVisibility'
 import { usePlayModeKeyboardShortcuts } from '@/hooks/usePlayModeKeyboardShortcuts'
 import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
 import PlayGameTesterControls from '@/pages/PlayGameTesterControls'
+import { gameTesterWorldHash, type GameTesterRestoreResult, type GameTesterSavePayload, type GameTesterSnapshot } from '@/gameTester/snapshot'
 
 function normalizeLoadedWorld(data: unknown): RennWorld {
   migrateWorldScripts(data)
@@ -39,6 +40,17 @@ function parseWorldFromSearchParams(searchParams: URLSearchParams): RennWorld {
 
 export default function Play() {
   const playHostRef = useRef<HTMLDivElement>(null)
+  const sceneRef = useRef<SceneViewHandle>(null)
+  const generationRef = useRef(0)
+  const pendingRestore = useRef<{
+    resolve: (result: GameTesterRestoreResult) => void; reject: (error: Error) => void
+    timer: number; generation: number; paused: boolean
+  } | null>(null)
+  const [restoredSession, setRestoredSession] = useState<{
+    world: RennWorld; assets: Map<string, Blob>; snapshot: GameTesterSnapshot | null; generation: number; worldId: string | null
+  } | null>(null)
+  const [testerPaused, setTesterPaused] = useState(false)
+  const [restoring, setRestoring] = useState(false)
   usePlayModeKeyboardShortcuts()
   const { visibility: hudVisibility } = useHudVisibility()
 
@@ -51,6 +63,7 @@ export default function Play() {
   }, [sessionFlag, searchParams])
 
   const [sessionWorld, setSessionWorld] = useState<RennWorld | null>(null)
+  const [sessionWorldId, setSessionWorldId] = useState<string | null>(null)
   const [assets, setAssets] = useState<Map<string, Blob>>(new Map())
   const [ready, setReady] = useState(false)
   useScreenWakeLock(ready)
@@ -69,6 +82,7 @@ export default function Play() {
           if (cancelled) return
           if (session) {
             try {
+              setSessionWorldId(session.worldIdentity?.id ?? null)
               setAssets(new Map([...map, ...session.assets]))
               // Reader tolerance: resolve stage code references against the shipped library, if any
               const resolved = await resolveShippedStageCodeReferences(session.world)
@@ -96,8 +110,70 @@ export default function Play() {
     }
   }, [sessionFlag])
 
-  const world =
+  const initialWorld =
     sessionFlag ? (sessionWorld ?? sampleWorld) : (worldFromUrl ?? sampleWorld)
+  const world = restoredSession?.world ?? initialWorld
+  // Runtime entities can be mutated by scripts and physics. Keep the starting document for saves.
+  const runtimeWorld = useMemo(() => structuredClone(world), [world, restoredSession?.generation])
+  const playAssets = restoredSession?.assets ?? assets
+
+  const resetFailedRestore = useCallback(() => {
+    setTesterPaused(true)
+    setRestoring(false)
+    const generation = ++generationRef.current
+    setRestoredSession((previous) => previous ? { ...previous, snapshot: null, generation } : previous)
+  }, [])
+  const worldId = restoredSession ? restoredSession.worldId : sessionFlag ? sessionWorldId : searchParams.has('world') ? null : 'builtin:sample'
+  const captureSnapshot = useCallback(() => {
+    if (restoring) return null
+    const snapshot = sceneRef.current?.captureGameTesterSnapshot(worldId ?? undefined) ?? null
+    if (snapshot && !snapshot.worldId) snapshot.worldId = `document:${snapshot.worldHash}`
+    return snapshot
+  }, [restoring, worldId])
+  const restore = useCallback(async (payload: GameTesterSavePayload, paused: boolean): Promise<GameTesterRestoreResult> => {
+    if (pendingRestore.current) throw new Error('Ein Spielstand wird bereits geladen.')
+    if (payload.snapshot.version !== 1 || gameTesterWorldHash(payload.world) !== payload.snapshot.worldHash) {
+      throw new Error('Spielstand und Ausgangswelt passen nicht zusammen.')
+    }
+    return await new Promise<GameTesterRestoreResult>((resolve, reject) => {
+      const generation = ++generationRef.current
+      const timer = window.setTimeout(() => {
+        pendingRestore.current = null
+        resetFailedRestore()
+        reject(new Error('Laden dauerte zu lange. Die Ausgangswelt wurde pausiert neu geladen.'))
+      }, 60_000)
+      pendingRestore.current = { resolve, reject, timer, generation, paused }
+      setRestoring(true)
+      setTesterPaused(true)
+      setRestoredSession({
+        world: payload.world, assets: payload.assets, snapshot: payload.snapshot,
+        generation, worldId: payload.snapshot.worldId,
+      })
+    })
+  }, [resetFailedRestore])
+  const onGameTesterRestored = useCallback((result: GameTesterRestoreResult) => {
+    const pending = pendingRestore.current
+    if (!pending || pending.generation !== restoredSession?.generation) return
+    window.clearTimeout(pending.timer)
+    pendingRestore.current = null
+    if (result.ok) {
+      setRestoring(false)
+      setTesterPaused(pending.paused)
+      setRestoredSession((previous) => previous ? { ...previous, snapshot: null } : previous)
+      pending.resolve(result)
+    } else {
+      resetFailedRestore()
+      pending.reject(new Error(`${result.warnings.join(' ')} Die Ausgangswelt wurde pausiert neu geladen.`))
+    }
+  }, [resetFailedRestore, restoredSession?.generation])
+  useEffect(() => () => {
+    const pending = pendingRestore.current
+    if (pending) {
+      window.clearTimeout(pending.timer)
+      pending.reject(new Error('Play wurde geschlossen.'))
+      pendingRestore.current = null
+    }
+  }, [])
 
   return (
     <div ref={playHostRef} style={{ height: '100%', position: 'relative', overflow: 'hidden' }}>
@@ -117,16 +193,24 @@ export default function Play() {
       ) : (
         <ErrorBoundary>
           <SceneView
-            world={world}
-            assets={assets}
+            key={restoredSession?.generation ?? 0}
+            ref={sceneRef}
+            world={runtimeWorld}
+            assets={playAssets}
             runPhysics
             runScripts
             showGameHud
             hudVisibility={hudVisibility}
             playMode
             fullscreenTargetRef={playHostRef}
+            gameTesterRestore={restoredSession?.snapshot ?? null}
+            gameTesterSourceWorld={world}
+            onGameTesterRestored={onGameTesterRestored}
+            gameTesterPaused={testerPaused}
           />
-          <PlayGameTesterControls hostRef={playHostRef} />
+          <PlayGameTesterControls hostRef={playHostRef} world={world} assets={playAssets}
+            worldId={worldId} captureSnapshot={captureSnapshot} restore={restore} paused={testerPaused}
+            restoring={restoring} onPausedChange={setTesterPaused} />
         </ErrorBoundary>
       )}
     </div>

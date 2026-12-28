@@ -332,6 +332,16 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
    * Build registry from loaded entities and physics world. Call after
    * createPhysicsWorld so bodies exist. Bodies are resolved by entity id.
    */
+  private transformerInitialization: Promise<unknown>[] = []
+  private transformerInitializationErrors: string[] = []
+
+  async waitForTransformerInitialization(): Promise<void> {
+    await Promise.all(this.transformerInitialization)
+    if (this.transformerInitializationErrors.length > 0) {
+      throw new Error(this.transformerInitializationErrors.join('; '))
+    }
+  }
+
   static create(
     loadedEntities: LoadedEntity[],
     physicsWorld: PhysicsWorld | null,
@@ -356,7 +366,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       // so callers receive a registry immediately (tests expect sync create()).
       const configs = registry.resolveTransformerConfigs(entity)
       if (configs && configs.length > 0) {
-        createTransformerChain(
+        const initialization = createTransformerChain(
           configs,
           rawInputGetter ?? undefined,
           entity,
@@ -370,8 +380,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
             }
           })
           .catch(error => {
+            registry.transformerInitializationErrors.push(`Transformer ${entity.id}: ${error instanceof Error ? error.message : String(error)}`)
             console.error(`[RenderItemRegistry] Failed to create transformer chain for ${entity.id}:`, error)
           })
+        registry.transformerInitialization.push(initialization)
       }
 
       registry.items.set(entity.id, item)

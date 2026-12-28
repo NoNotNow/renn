@@ -1,6 +1,6 @@
 import { openDB, type IDBPDatabase } from 'idb'
 import type { AssetRef, RennWorld, ModelPreset } from '@/types/world'
-import type { ProjectMeta, LoadedProject, PersistenceAPI } from './types'
+import type { ProjectMeta, LoadedProject, LoadedPlaySession, PlayWorldIdentity, PersistenceAPI } from './types'
 import { generateProjectId } from '@/utils/idGenerator'
 import { DB_CONFIG } from '@/config/constants'
 import { addAssetsToZipFolder } from '@/utils/assetExport'
@@ -46,7 +46,7 @@ function isIndexedDbMissingObjectStoreError(err: unknown): boolean {
 /** Single row in `playSession` store (Builder → Play handoff). */
 const PLAY_SESSION_RECORD_ID = 'play-session' as const
 
-type PlaySessionRow = { id: typeof PLAY_SESSION_RECORD_ID; world: RennWorld; assets?: Map<string, Blob> }
+type PlaySessionRow = { id: typeof PLAY_SESSION_RECORD_ID; world: RennWorld; assets?: Map<string, Blob>; worldIdentity?: PlayWorldIdentity }
 
 /**
  * Returns the ArrayBuffer for a Blob. Uses blob.arrayBuffer() when available (e.g. browser/Node 18+),
@@ -344,9 +344,9 @@ export function createIndexedDbPersistence(): PersistenceAPI {
       return { id }
     },
 
-    async savePlaySessionWorld(world: RennWorld, assets?: Map<string, Blob>): Promise<void> {
+    async savePlaySessionWorld(world: RennWorld, assets?: Map<string, Blob>, worldIdentity?: PlayWorldIdentity): Promise<void> {
       const db = await getDB()
-      const row: PlaySessionRow = { id: PLAY_SESSION_RECORD_ID, world, assets }
+      const row: PlaySessionRow = { id: PLAY_SESSION_RECORD_ID, world, assets, worldIdentity }
       await db.put(STORE_PLAY_SESSION, row)
       db.close()
     },
@@ -358,11 +358,11 @@ export function createIndexedDbPersistence(): PersistenceAPI {
       return row?.world ?? null
     },
 
-    async loadPlaySession(): Promise<LoadedProject | null> {
+    async loadPlaySession(): Promise<LoadedPlaySession | null> {
       const db = await getDB()
       const row = (await db.get(STORE_PLAY_SESSION, PLAY_SESSION_RECORD_ID)) as PlaySessionRow | undefined
       db.close()
-      return row ? { world: row.world, assets: row.assets ?? new Map() } : null
+      return row ? { world: row.world, assets: row.assets ?? new Map(), ...(row.worldIdentity ? { worldIdentity: row.worldIdentity } : {}) } : null
     },
 
     // Global asset management methods

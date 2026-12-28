@@ -305,6 +305,20 @@ describe('IndexedDB Persistence', () => {
     expect((await persistence.loadPlaySession())?.assets.size).toBe(0)
   })
 
+  it('preserves stable Play world metadata and clears it when a legacy caller replaces the session', async () => {
+    const world = createTestWorld()
+    const identity = { id: 'example:maze', name: 'Maze' }
+    await persistence.savePlaySessionWorld(world, undefined, identity)
+    const reopened = await createIndexedDbPersistence().loadPlaySession()
+    expect(reopened?.worldIdentity).toEqual(identity)
+    expect(await persistence.loadPlaySessionWorld()).toEqual(world)
+
+    await persistence.savePlaySessionWorld(world, undefined, { id: null, name: 'Untitled' })
+    expect((await persistence.loadPlaySession())?.worldIdentity).toEqual({ id: null, name: 'Untitled' })
+    await persistence.savePlaySessionWorld(world)
+    expect(await persistence.loadPlaySession()).toEqual({ world, assets: new Map() })
+  })
+
   it('saveGlobalBehaviorLibrary round-trips with loadGlobalBehaviorLibrary', async () => {
     const initial = await persistence.loadGlobalBehaviorLibrary()
     expect(initial.scripts).toEqual({})

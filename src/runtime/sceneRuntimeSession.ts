@@ -44,6 +44,8 @@ import {
   runSceneRuntimeGpuWarmUp,
 } from '@/runtime/sceneRuntimeSessionLoad'
 import { disposeSceneRuntimeSession } from '@/runtime/sceneRuntimeSessionTeardown'
+import type { GameTesterSnapshot, GameTesterRestoreResult } from '@/gameTester/snapshot'
+import { restoreBrowserSnapshot } from '@/gameTester/runtime/browserState'
 import type { AvatarSession } from '@/runtime/avatarSession'
 import type { RendererDiagnostics, SceneRenderer } from '@/runtime/sceneRenderer'
 
@@ -137,6 +139,9 @@ export interface SceneRuntimeHandleBag {
   /** Optional: HUD steering-wheel touch axes (null/ref-with-null when the HUD is hidden). */
   touchDriveRef?: MutableRefObject<RawDriveTouchState | null>
   timeRef: MutableRefObject<number>
+  gameTesterTickRef?: MutableRefObject<number>
+  gameTesterPausedRef?: MutableRefObject<boolean>
+  gameTesterRestoringRef?: MutableRefObject<boolean>
   recordFrameStatsOverlayRef: MutableRefObject<boolean>
   activeDebugForcesRef: MutableRefObject<ActiveDebugForce[]>
   freeFlyKeysRef: RefObject<FreeFlyKeys | null>
@@ -195,6 +200,9 @@ export interface SceneRuntimeSessionConfig {
   initialPosesRef?: MutableRefObject<
     Map<string, { position: Vec3; rotation: Rotation; scale?: Vec3 }> | null
   >
+  gameTesterSourceWorld?: RennWorld
+  gameTesterRestore?: GameTesterSnapshot | null
+  onGameTesterRestored?: (result: GameTesterRestoreResult) => void
   onPosesRestored?: (poses: Map<string, { position: Vec3; rotation: Rotation; scale?: Vec3 }>) => void
 }
 
@@ -295,6 +303,8 @@ export function createSceneRuntimeSession(
       }
 
       cancelled = false
+      if (handles.gameTesterTickRef) handles.gameTesterTickRef.current = 0
+      if (handles.gameTesterRestoringRef) handles.gameTesterRestoringRef.current = Boolean(config.gameTesterRestore)
       scriptSnackbarTimer.id = undefined
       cam = null
       sessionScene = null
@@ -309,6 +319,17 @@ export function createSceneRuntimeSession(
       host.setWorldLoadError(null)
       host.setHudScore(0)
       host.setHudDamage(0)
+
+      let restoreReported = false
+      const reportRestore = (result: GameTesterRestoreResult): void => {
+        if (!config.gameTesterRestore || restoreReported || cancelled || handles.effectIdRef.current !== currentEffectId) return
+        restoreReported = true
+        if (result.ok && handles.gameTesterRestoringRef) handles.gameTesterRestoringRef.current = false
+        config.onGameTesterRestored?.(result)
+      }
+      const reportRestoreError = (error: unknown): void => {
+        reportRestore({ ok: false, warnings: [error instanceof Error ? error.message : String(error)] })
+      }
 
       // Load world asynchronously with assets (getter keeps blob URLs valid for VideoTextures after load)
       deps.loadWorld(config.world, () => handles.assetsRef.current).then(async (loadResult) => {
@@ -356,6 +377,12 @@ export function createSceneRuntimeSession(
           entities,
           controlledEntityIdRef,
           installPickGizmoIfBuilder,
+          onRegistryReady: () => {
+            if (!config.gameTesterRestore || cancelled) return
+            const result = restoreBrowserSnapshot(handles, cam, config.gameTesterRestore, config.gameTesterSourceWorld)
+            reportRestore(result)
+          },
+          onRegistryError: reportRestoreError,
         })
 
         prefetchDisposer = runSceneRuntimeGpuWarmUp({
@@ -398,6 +425,7 @@ export function createSceneRuntimeSession(
                 : 'Unknown error while loading the world.'
           host.setWorldLoadError(msg)
           host.setSceneBootstrapPending(false)
+          reportRestoreError(err)
         }
       })
     },

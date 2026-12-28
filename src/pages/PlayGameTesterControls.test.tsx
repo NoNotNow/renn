@@ -2,10 +2,14 @@ import { useRef } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PlayGameTesterControls from './PlayGameTesterControls'
+import { sampleWorld } from '@/data/sampleWorld'
+
+vi.mock('@/components/gameTester/GameTesterSaves', () => ({ default: () => null }))
 
 function Host() {
   const hostRef = useRef<HTMLDivElement>(null)
-  return <div ref={hostRef}><PlayGameTesterControls hostRef={hostRef} /></div>
+  return <div ref={hostRef}><PlayGameTesterControls hostRef={hostRef} world={sampleWorld} worldId={null} assets={new Map()}
+    captureSnapshot={() => null} restore={async () => ({ ok: true, warnings: [] })} paused={false} restoring={false} onPausedChange={() => {}} /></div>
 }
 
 afterEach(() => {

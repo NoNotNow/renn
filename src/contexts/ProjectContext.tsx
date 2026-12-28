@@ -54,6 +54,8 @@ interface CurrentProject {
   id: string | null
   name: string
   isDirty: boolean
+  /** Example identity remains available in production even when repository sync is unavailable. */
+  exampleWorldId?: string
   repositoryWorldId?: string
 }
 
@@ -286,6 +288,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       id: null,
       name,
       isDirty: false,
+      exampleWorldId: name,
       ...(import.meta.env.DEV && options?.syncToRepository ? { repositoryWorldId: name } : {}),
     })
     clearLastProjectId()
@@ -677,8 +680,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     const worldToPlay = getWorldToSave()
     const referenced = collectReferencedAssetIds({ ...worldToPlay, assets: {} })
     const playAssets = new Map([...assets].filter(([id]) => referenced.has(id)))
+    const worldIdentity = {
+      id: currentProject.id
+        ? `project:${currentProject.id}`
+        : currentProject.exampleWorldId ? `example:${currentProject.exampleWorldId}` : null,
+      name: currentProject.name,
+    }
     persistence
-      .savePlaySessionWorld(worldToPlay, playAssets)
+      .savePlaySessionWorld(worldToPlay, playAssets, worldIdentity)
       .then(() => {
         window.location.href = `${BASE_URL}play?session=1`
       })
@@ -686,7 +695,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         console.error('Failed to start play mode:', err)
         alert('Could not start play mode. Please try again.')
       })
-  }, [getWorldToSave, assets])
+  }, [getWorldToSave, assets, currentProject.id, currentProject.exampleWorldId, currentProject.name])
   
   // Memoize context value to prevent unnecessary re-renders
   const value: ProjectContextValue = useMemo(() => ({

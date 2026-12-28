@@ -8,7 +8,7 @@ Das Fenster verwendet `WorkspaceFloatingDrawer` mit optionaler Eingabeisolation 
 
 Eingaben im Fenster erreichen die Spielsteuerung nicht. Beim Fokuswechsel werden gehaltene Tasten und Interaktionen freigegeben. Außerhalb des Fensters bleibt die normale Steuerung erhalten.
 
-## Verfügbare Schnittstellen
+## Schnittstellen beim Start von Phase 1
 
 | Bereich | Schnittstelle und Grenze |
 | --- | --- |
@@ -18,8 +18,38 @@ Eingaben im Fenster erreichen die Spielsteuerung nicht. Beim Fokuswechsel werden
 | Speicherung | `defaultPersistence` verwendet IndexedDB für Projekte und Spielsitzungen. Tester-Daten benötigen eigene Datensätze. |
 | Agenten | Die lokale Dev-Brücke kann Beispielwelten exportieren. Sie unterstützt noch keinen allgemeinen Berichtexport. |
 
-Die Headless-Prüfung lädt vor jedem Vergleich eine frische Welt aus ihren Dokumentposen. Siehe `.cursor/rules/agent-headless-defined-start.mdc`.
+Die folgenden Abschnitte beschreiben die inzwischen ergänzten Schnittstellen. Die Headless-Prüfung lädt vor jedem Vergleich eine frische Welt aus ihren Dokumentposen. Siehe `.cursor/rules/agent-headless-defined-start.mdc`.
 
 ## Abnahme Phase 1
 
 Layout, Fokus und Tastenkürzel sind durch fokussierte Vitest-Tests abgesichert. In Chrome wurden Öffnen, Verschieben, Minimieren, Transparenz, Reset, Ausblenden, Reload und Fensteränderung sowie das Öffnen in `self_hunt_rebuild` geprüft.
+
+## Spielstände
+
+Unter **Game Tester → Saved games** stehen Quick save/load und benannte Spielstände bereit. Die Liste bietet Vorschau, Umbenennen, Favoriten und Löschen. **Load paused** lädt mit angehaltener Simulation. **Resume game** setzt sie fort. Bei abweichendem Weltinhalt oder Build erscheint vor dem Laden eine Bestätigung. Dabei wird die gespeicherte Ausgangswelt auf dem aktuellen Build geladen. Eine exakte Reproduktion ist bei Abweichungen nicht zugesichert.
+
+Die getrennte IndexedDB `renn-game-tester-saves` enthält Metadaten, Snapshots, Vorschauen und gemeinsam genutzte Assets. Assets werden anhand ihres SHA-256-Inhalts geteilt und nach dem Löschen der letzten Referenz entfernt. Das erste Speichern großer Welten benötigt Zeit und freien Browser-Speicher. SHA-256 erfordert HTTPS oder localhost.
+
+## Snapshot-Vertrag, Version 1
+
+Der Vertrag liegt in `src/gameTester/snapshot.ts`. Ein Spielstand enthält die unveränderte Ausgangswelt und ihre referenzierten Assets getrennt vom Snapshot. Der Snapshot enthält Welt-ID, Inhaltsfingerabdruck, Build-ID, Aufnahmezeit, Tick, Simulationszeit, Eingaben, Entity-Positionen, Quaternionen, Skalierung und Geschwindigkeiten. Avatar, Fahrzeugübergänge, Skript-Kontexte, Timer, HUD-Werte und serialisierbarer Zustand eigener Transformer werden erfasst. Kamera und Diagnose sind eigene Felder.
+
+Die Welt-ID stammt nach Möglichkeit aus dem Projekt oder der Beispielwelt. Ohne ID dient der Inhaltsfingerabdruck als Kennung. Der Weltfingerabdruck ist ein deterministischer FNV-1a-32-Hash des kanonisch sortierten JSON-Dokuments. Er umfasst keine separat gespeicherten Binärdaten. Die Asset-Inhalte selbst werden beim Speichern per SHA-256 adressiert.
+
+Beim Laden wird die Ausgangswelt neu initialisiert. Spawn-Hooks werden für den Restore ausgelassen, damit bereits gespeicherte Effekte nicht doppelt auftreten. Erst nach Initialisierung der Physik und Transformer werden Zustände angewendet und geprüft. Ein fehlgeschlagener Restore lädt die Ausgangswelt erneut pausiert. Gehaltene Hardwaretasten werden im Browser beim Restore freigegeben.
+
+Die numerische Prüfung verwendet eine absolute Toleranz von `1e-4` je Komponente für Position, Skalierung, Quaternion und Geschwindigkeiten. Quaternionen mit umgekehrtem Vorzeichen gelten als gleich. Physikkontakte und Federungsinternas, Zufallszustand, beliebige nicht serialisierbare Skriptdaten, Kameraglättung und bestimmte eingebaute Transformer-Zustände sind noch nicht vollständig wiederherstellbar. Der Tester zeigt diese Einschränkungen an. Auch bei gleichem Build ist deshalb keine bitgenaue Fortsetzung zugesichert.
+
+Der Headless-Adapter in `src/gameTester/headless/gameTesterHeadless.ts` nutzt denselben Vertrag und dieselbe physische Restore-Funktion. Er erstellt vor jedem Restore einen frischen `LogicVerificationHost`. Der optionale Script-Adapter stellt Kontexte, Timer, HUD-Werte und Avatarzustand wieder her. Headless besitzt keine gerenderte Kamera und keinen echten Interaktions-Tastendruck. Physikkontakte und interne Zustände einiger eingebauter Transformer bleiben eingeschränkt. Diese Grenzen werden im Ergebnis ausgewiesen.
+
+Das authentifizierte MCP-Tool `load_game_tester_snapshot` akzeptiert `world` und `snapshot` sowie optional `dt`, `assets` mit Base64-Daten oder eine erlaubte `assetSource`. Fehlende oder nicht verifizierte Assets erzeugen Warnungen. Ein fehlgeschlagener Restore erhält den bisherigen Host. Anschließend können die bestehenden Tools `step`, `run_for_sim_time` und `get_observation` verwendet werden.
+
+## Abnahme Phase 2
+
+Ein Chrome-Test mit Fahrzeug und Spieler aus `self_hunt_rebuild` prüfte eine Fahrt mit gedrückter W-Taste, Speichern, Seitenreload und pausiertes Laden. Die verwendete Szene enthält das tatsächliche Fahrzeug und das Begegnungsskript mit vorbereitetem Belegungszustand. Die Stadt wurde für diesen Test verkleinert. Der Test vergleicht Tick, Zeit, Avatar, Skriptzustand, Entity-Posen, Skalierung und Geschwindigkeiten. Der dauerhafte Browser-Test liegt unter `e2e/game-tester.spec.ts`.
+
+Ein separater Lauf erreichte vor dem Speichern rund 14,49 m/s. Bei der Wiederherstellung erkannte die Prüfung zunächst eine Abweichung der kinematischen Fahrergeschwindigkeit. Der Restore stellt diese nun vor dem nächsten Physikschritt wieder her. Ein Regressionstest deckt das Verhalten von Rapier ab.
+
+Der permanente Playwright-Test verwendet eine generische Fahrzeug-Fixture. Automatisierte Tests übertragen außerdem einen Browser-Snapshot in einen frisch initialisierten Headless-Host und vergleichen Physik, Eingaben, Skriptzustand und weitere Skriptschritte. Ein separater Test prüft die Fortsetzung eigener Transformer. Die MCP-Integration prüft Berechtigung, Restore und Erhalt des bisherigen Hosts bei Fehlern.
+
+Die projektweite Prüfung des sauberen Stands nach Phase 1 ergab bereits 40 fehlgeschlagene, 448 bestandene und 22 übersprungene Testdateien mit 239 fehlgeschlagenen Tests. Die fokussierten Prüfungen für den Tester werden je Phase separat ausgeführt.

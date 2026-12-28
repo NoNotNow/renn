@@ -140,6 +140,20 @@ describe('captured character look', () => {
 })
 
 describe('runSceneFrame — time advance', () => {
+  it('does not run scripts while the game tester is paused', () => {
+    const runOnUpdate = vi.fn()
+    const input = makeBaseInput({
+      scriptRunnerRef: { current: { runOnUpdate } as unknown as ScriptRunner },
+      runScripts: true,
+      skipSimulation: true,
+      gameTesterPaused: true,
+    })
+    runSceneFrame(input)
+    expect(runOnUpdate).not.toHaveBeenCalled()
+    runSceneFrame({ ...input, gameTesterPaused: false })
+    expect(runOnUpdate).toHaveBeenCalledOnce()
+  })
+
   it('advances timeRef by fixedDt when simAdvance', () => {
     const input = makeBaseInput({ timeRef: { current: 1 } })
     runSceneFrame(input)

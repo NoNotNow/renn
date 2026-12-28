@@ -557,3 +557,41 @@ describe('ScriptRunner', () => {
     expect(game.addVectorToPosition).toHaveBeenCalledWith('player', 10, 20, 30, true)
   })
 })
+
+describe('game tester script checkpoint', () => {
+  it('leaves default script sessions uninstrumented', () => {
+    const world = createMockWorld({ entities: [{ id: 'actor', scripts: ['update'] }], scripts: { update: { event: 'onUpdate', source: 'ctx.log(ctx.entity.id)' } } })
+    const game = createMockGameAPI()
+    const animate = game.setVehicleAnimation
+    const clear = game.clearVehicleAnimation
+    const runner = new ScriptRunner(world, game, vi.fn(), createLoadedEntities(world))
+    runner.runOnUpdate(.1)
+    expect(game.log).toHaveBeenCalledWith('actor')
+    expect(game.setVehicleAnimation).toBe(animate)
+    expect(game.clearVehicleAnimation).toBe(clear)
+    expect(runner.captureGameTesterState()).toBeNull()
+  })
+
+  it('restores custom context and timer phase into a fresh runner without replaying onSpawn', () => {
+    const world = createMockWorld({
+      entities: [{ id: 'actor', scripts: ['spawn', 'update', 'timer'] }],
+      scripts: {
+        spawn: { event: 'onSpawn', source: 'ctx.log("spawn")' },
+        update: { event: 'onUpdate', source: 'ctx.encounter ??= { boarded: true, steps: 0 }; ctx.encounter.steps++; ctx.log(ctx.encounter.steps)' },
+        timer: { event: 'onTimer', interval: 1, source: 'ctx.log("timer")' },
+      },
+    })
+    const original = new ScriptRunner(world, createMockGameAPI(), vi.fn(), createLoadedEntities(world), true)
+    original.runOnSpawn('actor')
+    original.runOnUpdate(.7)
+    const state = original.captureGameTesterState()!
+    const log = vi.fn()
+    const restoredGame = createMockGameAPI({ log })
+    const restored = new ScriptRunner(world, restoredGame, vi.fn(), createLoadedEntities(world), true)
+    expect(restored.restoreGameTesterState(state)).toEqual([])
+    restored.runOnUpdate(.4)
+    expect(log.mock.calls).toEqual([[2], ['timer']])
+    expect(restored.captureGameTesterState()?.contexts?.find(item => item.scriptId === 'update')?.values).toEqual({ encounter: { boarded: true, steps: 2 } })
+    expect(state.contexts?.find(item => item.scriptId === 'update')?.values).toEqual({ encounter: { boarded: true, steps: 1 } })
+  })
+})

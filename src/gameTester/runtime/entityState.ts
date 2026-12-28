@@ -1,0 +1,89 @@
+import { Quaternion } from 'three'
+import type { RigidBodyType } from '@dimforge/rapier3d-compat'
+import type { SnapshotEntity } from '../snapshot'
+import type { PhysicsWorld } from '@/physics/rapierPhysics'
+import type { RenderItemRegistry } from '@/runtime/renderItemRegistry'
+import { quaternionToEuler } from '@/utils/rotationUtils'
+import type { Vec3 } from '@/types/world'
+
+const vec = ({ x, y, z }: { x: number; y: number; z: number }): Vec3 => [x, y, z]
+// Rapier's public RigidBodyType.KinematicVelocityBased enum value. Keep the WASM
+// module lazily loaded by the scene's existing physics bootstrap.
+const KINEMATIC_VELOCITY_BASED: RigidBodyType = 3
+export const SNAPSHOT_NUMERIC_TOLERANCE = 1e-4
+const close = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]!) <= SNAPSHOT_NUMERIC_TOLERANCE)
+
+export function captureSnapshotEntities(registry: RenderItemRegistry, physics: PhysicsWorld | null): SnapshotEntity[] {
+  return Array.from(registry.getAllPoses(), ([id, pose]) => {
+    const body = physics?.getBody(id)
+    const q = body?.rotation() ?? registry.getRotationAsQuaternion(id) ?? new Quaternion()
+    return {
+      id, position: body ? vec(body.translation()) : [...pose.position], quaternion: [q.x, q.y, q.z, q.w],
+      scale: [...pose.scale], linearVelocity: body ? vec(body.linvel()) : null,
+      angularVelocity: body ? vec(body.angvel()) : null,
+      sleeping: body?.isDynamic() ? body.isSleeping() : undefined,
+      vehicleTransitionLocked: registry.get(id)?.vehicleTransitionLocked,
+      colliderSensor: body && body.numColliders() ? body.collider(0).isSensor() : undefined,
+    }
+  })
+}
+
+export function restoreSnapshotEntities(registry: RenderItemRegistry, physics: PhysicsWorld | null, entities: SnapshotEntity[]): string[] {
+  const warnings: string[] = []
+  const live = registry.getAllPoses()
+  for (const entity of entities) {
+    const current = live.get(entity.id)
+    if (!current) { warnings.push(`Missing entity ${entity.id}`); continue }
+    if (![...entity.position, ...entity.quaternion, ...entity.scale, ...(entity.linearVelocity ?? []), ...(entity.angularVelocity ?? [])].every(Number.isFinite)) {
+      warnings.push(`Invalid pose for ${entity.id}`); continue
+    }
+    if (!close(current.scale, entity.scale)) registry.setScale(entity.id, entity.scale)
+    registry.setPosition(entity.id, entity.position)
+    registry.setRotation(entity.id, quaternionToEuler(new Quaternion(...entity.quaternion)))
+    const body = physics?.getBody(entity.id)
+    const item = registry.get(entity.id)
+    if (item && entity.vehicleTransitionLocked !== undefined) item.vehicleTransitionLocked = entity.vehicleTransitionLocked
+    if (entity.colliderSensor !== undefined) physics?.setColliderSensor(entity.id, entity.colliderSensor)
+    if (body && entity.linearVelocity && entity.angularVelocity) {
+      const rotation = new Quaternion(...entity.quaternion)
+      body.setRotation(rotation, true)
+      if (body.isKinematic()) {
+        body.setNextKinematicTranslation({ x: entity.position[0], y: entity.position[1], z: entity.position[2] })
+        body.setNextKinematicRotation(rotation)
+      }
+      // Rapier computes position-driven kinematic velocities during stepping and
+      // ignores the public velocity setters on that body type. Set the saved
+      // instantaneous velocities in velocity mode, then restore its original mode
+      // without stepping the world in between.
+      const originalType = body.bodyType()
+      const changeKinematicMode = body.isKinematic() && originalType !== KINEMATIC_VELOCITY_BASED
+      if (changeKinematicMode) body.setBodyType(KINEMATIC_VELOCITY_BASED, true)
+      try {
+        body.setLinvel({ x: entity.linearVelocity[0], y: entity.linearVelocity[1], z: entity.linearVelocity[2] }, true)
+        body.setAngvel({ x: entity.angularVelocity[0], y: entity.angularVelocity[1], z: entity.angularVelocity[2] }, true)
+      } finally {
+        if (changeKinematicMode) body.setBodyType(originalType, true)
+      }
+      if (body.isDynamic() && entity.sleeping !== undefined) {
+        if (entity.sleeping) body.sleep()
+        else body.wakeUp()
+      }
+      physics?.syncBodyToCache(entity.id)
+    }
+    live.delete(entity.id)
+  }
+  for (const id of live.keys()) warnings.push(`Unexpected runtime entity ${id}`)
+  const restored = new Map(captureSnapshotEntities(registry, physics).map(entity => [entity.id, entity]))
+  for (const entity of entities) {
+    const actual = restored.get(entity.id)
+    if (!actual) continue
+    const qMatches = close(actual.quaternion, entity.quaternion) || close(actual.quaternion.map(v => -v), entity.quaternion)
+    if (!close(actual.position, entity.position) || !qMatches || !close(actual.scale, entity.scale) ||
+      (entity.colliderSensor !== undefined && actual.colliderSensor !== entity.colliderSensor) ||
+      (entity.sleeping !== undefined && actual.sleeping !== entity.sleeping) ||
+      (entity.vehicleTransitionLocked !== undefined && actual.vehicleTransitionLocked !== entity.vehicleTransitionLocked) ||
+      (entity.linearVelocity && (!actual.linearVelocity || !close(actual.linearVelocity, entity.linearVelocity))) ||
+      (entity.angularVelocity && (!actual.angularVelocity || !close(actual.angularVelocity, entity.angularVelocity)))) warnings.push(`Pose or velocity mismatch for ${entity.id}`)
+  }
+  return warnings
+}

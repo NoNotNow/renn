@@ -1,4 +1,5 @@
 import type { TransformInput, TransformOutput } from '@/types/transformer'
+import { cloneJsonState } from '@/utils/cloneJsonState'
 
 export type Cadence = { tickEvery?: unknown; tickEveryFrame?: unknown; tickMaxDt?: unknown }
 
@@ -7,6 +8,15 @@ type HeldResult = {
   av: Record<string, unknown>
   actions?: { written: Record<string, number>; deleted: string[] }
   out: TransformOutput
+}
+
+export interface TransformerSchedulerState {
+  tickN: number
+  tickDt: number
+  held: HeldResult | null
+  phase: number
+  lastFrame?: number
+  mode: string
 }
 
 export function usesFrameScheduling(cadence: Cadence): boolean {
@@ -22,6 +32,26 @@ export class TransformerExecutionScheduler {
   private phase = -1
   private lastFrame: number | undefined
   private mode = ''
+
+  captureRuntimeState(): TransformerSchedulerState | null {
+    return cloneJsonState({ tickN: this.tickN, tickDt: this.tickDt, held: this.held,
+      phase: this.phase, lastFrame: this.lastFrame, mode: this.mode })
+  }
+
+  restoreRuntimeState(state: TransformerSchedulerState): boolean {
+    const copy = cloneJsonState(state)
+    if (!copy || !Number.isFinite(copy.tickN) || !Number.isFinite(copy.tickDt) ||
+      !Number.isFinite(copy.phase) || typeof copy.mode !== 'string' ||
+      (copy.lastFrame !== undefined && !Number.isFinite(copy.lastFrame)) ||
+      (copy.held !== null && (!copy.held || !copy.held.top || !copy.held.av || !copy.held.out))) return false
+    this.tickN = copy.tickN
+    this.tickDt = copy.tickDt
+    this.held = copy.held
+    this.phase = copy.phase
+    this.lastFrame = copy.lastFrame
+    this.mode = copy.mode
+    return true
+  }
 
   invalidate(): void {
     this.held = null
