@@ -379,9 +379,12 @@ export class CharacterAnimation {
     this.bodyMotion?.captureBase()
     if (this.getUpState === 'done') this.bodyMotion?.advance({ lateralSpeed, forwardSpeed, yawRate }, Math.min(dt, 0.25))
     this.verticalMotion?.captureBase()
-    if (posture && this.getUpState === 'done') {
-      this.verticalMotion?.advance({ crouch: posture.crouch, airborne: posture.airborne,
-        verticalSpeed: posture.verticalVelocity }, Math.min(dt, 0.25))
+    if (this.getUpState === 'done') {
+      const lateral = THREE.MathUtils.smoothstep(Math.abs(lateralSpeed), 0.05, 0.4) *
+        THREE.MathUtils.smoothstep(Math.abs(lateralSpeed) / Math.max(0.01, Math.abs(forwardSpeed)), 0.85, 1.5) *
+        THREE.MathUtils.lerp(0.55, 1, THREE.MathUtils.smoothstep(Math.abs(lateralSpeed), 0.9, 2.52))
+      this.verticalMotion?.advance({ crouch: posture?.crouch ?? 0, airborne: posture?.airborne ?? false,
+        verticalSpeed: posture?.verticalVelocity ?? 0, lateral }, Math.min(dt, 0.25))
     }
     if (this.footPlant && groundQuery && this.getUpState === 'done') {
       this.footPlant.advance(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, Math.min(dt, 0.25), posture ?? undefined,

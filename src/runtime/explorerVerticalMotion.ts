@@ -4,6 +4,7 @@ export interface ExplorerVerticalInput {
   crouch: number
   airborne: boolean
   verticalSpeed: number
+  lateral?: number
 }
 
 type Pose = { node: THREE.Object3D; rotation: THREE.Quaternion }
@@ -14,6 +15,7 @@ export class ExplorerVerticalMotion {
   private crouch = 0
   private air = 0
   private airPitch = 0
+  private lateral = 0
   private applied = false
   private readonly hipPosition = new THREE.Vector3()
   private readonly offset = new THREE.Quaternion()
@@ -78,7 +80,7 @@ export class ExplorerVerticalMotion {
 
   reset(): void {
     this.restoreBase()
-    this.crouch = this.air = this.airPitch = 0
+    this.crouch = this.air = this.airPitch = this.lateral = 0
   }
 
   /** Apply before the final foot constraint pass. */
@@ -91,8 +93,9 @@ export class ExplorerVerticalMotion {
     this.crouch = approach(this.crouch, THREE.MathUtils.clamp(input.crouch, 0, 1))
     this.air = approach(this.air, input.airborne ? 1 : 0)
     this.airPitch = approach(this.airPitch, input.airborne ? THREE.MathUtils.clamp(input.verticalSpeed / 5, -1, 1) : 0)
+    this.lateral = approach(this.lateral, THREE.MathUtils.clamp(input.lateral ?? 0, 0, 1))
     const crouch = this.crouch * (1 - this.air)
-    this.hips.position.y = this.hipPosition.y - 0.18 * crouch
+    this.hips.position.y = this.hipPosition.y - 0.18 * crouch - 0.26 * this.lateral * (1 - this.air) * (1 - crouch)
     const rotate = (pose: Pose, x: number, y = 0, z = 0) => {
       this.angles.set(x, y, z)
       this.offset.setFromEuler(this.angles)

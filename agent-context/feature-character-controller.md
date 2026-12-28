@@ -200,3 +200,20 @@ See [body motion source](explorer-body-motion-source.md) for the fitting
 procedure and limitations, and [the Motion VAE experiment](research-explorer-motion-vae-evaluation.md)
 for the pretrained comparison. The neural experiment and motion-matching
 selector remain offline and do not control the explorer.
+
+## Seitliche Explorer-Schritte
+
+Im Beispiel `self_hunt_rebuild` steuern die linken und rechten Pfeiltasten die
+Seitwärtsbewegung. Die seitliche Zielgeschwindigkeit beträgt die Hälfte der
+entsprechenden Vorwärtsgeschwindigkeit. Bei diagonaler Eingabe bleibt das
+Vorwärtstempo entsprechend der Eingabenormierung begrenzt.
+
+Bei überwiegend seitlicher Bewegung wechseln Führungs- und Nachstellbein
+streckenabhängig ab. Die Fußziele liegen seitlich versetzt und werden über die
+Standzeit am Boden gehalten. Die Hüfte sinkt abhängig vom Seitentempo ab,
+damit die Beine die Ziele erreichen. Beim Anhalten setzen sich die Füße
+nacheinander zurück, beim Wechsel zum Vorwärtsgang werden die Kontakte
+überblendet. Die Berechnung berücksichtigt bewegliche Standflächen.
+
+Die Regressionstests laufen mit
+`npx vitest run src/runtime/explorerLateral.integration.test.ts src/runtime/explorerFootPlant.test.ts src/test/scenarios/character-steering.integration.test.ts`.

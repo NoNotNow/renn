@@ -34,23 +34,23 @@ describe('explorer steering through physics rotations', () => {
     const dt = 1 / 60
     const step = () => transform(input, dt, config.params!, state, {}).setPose
     const first = step()!
-    expect(first.position[0] / dt).toBeCloseTo(4.8 * dt)
+    expect(first.position[0] / dt).toBeCloseTo(0.5 * 4.8 * dt)
     expect(first.position[2]).toBeCloseTo(0)
     expect(first.rotation[1]).toBe(0)
     for (let i = 0; i < 110; i++) step()
-    expect(step()!.position[0] / dt).toBeCloseTo(5.04)
+    expect(step()!.position[0] / dt).toBeCloseTo(2.52)
     input.actions.forward = 1
     for (let i = 0; i < 110; i++) step()
     const diagonal = step()!
-    expect(diagonal.position[0] / dt).toBeCloseTo(5.04 / Math.sqrt(2))
+    expect(diagonal.position[0] / dt).toBeCloseTo(2.52 / Math.sqrt(2))
     expect(-diagonal.position[2] / dt).toBeCloseTo(5.04 / Math.sqrt(2))
     input.actions.forward = 0
     input.actions.strafe_right = 0
     input.actions.strafe_left = 1
     const reversing = step()!
-    expect(Math.hypot(reversing.position[0], reversing.position[2]) / dt).toBeCloseTo(5.04 - 18 * dt)
+    expect(Math.hypot(reversing.position[0], reversing.position[2]) / dt).toBeCloseTo(Math.hypot(2.52, 5.04) / Math.sqrt(2) - 18 * dt)
     for (let i = 0; i < 150; i++) step()
-    expect(step()!.position[0] / dt).toBeCloseTo(-5.04)
+    expect(step()!.position[0] / dt).toBeCloseTo(-2.52)
   })
 
   it('publishes jump and crouch even while standing still', () => {
