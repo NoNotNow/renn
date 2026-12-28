@@ -23,6 +23,8 @@ const MAX_RESULT_JSON_BYTES = 64 * 1024
 export const MAX_RESULT_NOTE_LENGTH = 2000
 export const MAX_RESULT_COMMIT_LENGTH = 80
 export const GAME_TESTER_RESULT_FILE = 'result.json'
+export const GAME_TESTER_ASSET_LISTING_FILE = 'assets.json'
+export const GAME_TESTER_ASSET_LISTING_FORMAT = 'renn.game-tester-assets'
 export const GAME_TESTER_REPORT_INDEX_FILE = 'index.md'
 export const GAME_TESTER_REPORT_WORKFLOW_FILE = 'WORKFLOW.md'
 const MAX_FOLDER_DEPTH = 8
@@ -31,16 +33,25 @@ const MAX_FOLDER_SLUG_LENGTH = 100
 export type GameTesterResultStatus = 'readyForRetest' | 'resolved'
 const RESULT_STATUSES: readonly GameTesterResultStatus[] = ['readyForRetest', 'resolved']
 
+interface ManifestAsset {
+  id: string; path: string; mimeType: string
+  /** SHA-256 of the asset bytes. Older archives omit it; the path then carries the digest. */
+  sha256?: string
+  /** False marks an asset whose bytes stay in the world source. */
+  included?: boolean
+}
 interface ManifestCapture {
   id: string; tick: number; capturedAt: string; worldHash: string
   worldPath: string; snapshotPath: string; cameraPath: string; diagnosticsPath: string
   hudPath?: string; screenshotPath?: string
-  assets: { id: string; path: string; mimeType: string }[]
+  assets: ManifestAsset[]
 }
 interface Manifest {
   format: 'renn.game-tester-report'; version: 1; reportId: string
   reportPath: string; worldPath: string; diagnosticsPath: string
   files: Record<string, { bytes: number; sha256: string }>; captures: ManifestCapture[]
+  /** Root listing of assets whose bytes are not part of the archive. */
+  assetManifestPath?: 'assets.json'
   retests?: (ManifestCapture & { originalCaptureId: string; outcome: string; note: string; createdAt: string })[]
 }
 
@@ -206,7 +217,13 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
   parseJson(files.get(requireFile(manifest.worldPath)), 'world')
   parseJson(files.get(requireFile(manifest.diagnosticsPath)), 'diagnostics')
   const expected = new Set(['README.md', 'report.json', 'world.json', 'diagnostics.json'])
+  if (manifest.assetManifestPath !== undefined) {
+    if (manifest.assetManifestPath !== GAME_TESTER_ASSET_LISTING_FILE) throw new Error('Invalid report manifest')
+    expected.add(GAME_TESTER_ASSET_LISTING_FILE)
+  }
   const ids = new Set<string>()
+  /** Assets the archive only names; their bytes must be taken from the world source. */
+  const excluded: { id: string; sha256: string }[] = []
   const validateCapture = (capture: ManifestCapture, folder: string, first: boolean) => {
     if (!isRecord(capture) || typeof capture.id !== 'string' || !Number.isSafeInteger(capture.tick) || capture.tick < 0 ||
       !capture.id || ids.has(capture.id) || !Number.isFinite(Date.parse(capture.capturedAt)) ||
@@ -227,10 +244,20 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
       if (!isRecord(asset) || typeof asset.id !== 'string' || !asset.id || assetIds.has(asset.id) ||
         typeof asset.mimeType !== 'string' || !/^[\x20-\x7e]{0,255}$/.test(asset.mimeType) ||
         typeof asset.path !== 'string' || !/^assets\/[a-f0-9]{64}\.bin$/.test(asset.path) ||
-        manifest.files[asset.path]?.sha256 !== asset.path.slice(7, -4)) throw new Error('Invalid asset reference')
+        (asset.included !== undefined && typeof asset.included !== 'boolean')) throw new Error('Invalid asset reference')
+      const digest = typeof asset.sha256 === 'string' ? asset.sha256 : asset.path.slice(7, -4)
+      if (!/^[a-f0-9]{64}$/.test(digest) || digest !== asset.path.slice(7, -4)) throw new Error('Invalid asset hash')
       assetIds.add(asset.id)
+      // An excluded asset must not carry a file; an included one must, with matching bytes.
+      if (asset.included === false) {
+        if (files.has(asset.path) || manifest.files[asset.path]) throw new Error('Excluded asset bytes are present')
+        excluded.push({ id: asset.id, sha256: digest })
+        continue
+      }
+      if (!files.has(asset.path)) throw new Error(`Missing asset bytes: ${asset.path}`)
       expected.add(asset.path)
       requireFile(asset.path)
+      if (manifest.files[asset.path]?.sha256 !== digest) throw new Error('Invalid asset reference')
     }
   }
   for (const [index, capture] of manifest.captures.entries()) validateCapture(capture, `captures/${String(index + 1).padStart(3, '0')}`, index === 0)
@@ -244,8 +271,33 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
       validateCapture(retest, `retests/${String(index + 1).padStart(3, '0')}`, false)
     }
   }
+  if (manifest.assetManifestPath === GAME_TESTER_ASSET_LISTING_FILE) {
+    validateAssetListing(parseJson(files.get(requireFile(GAME_TESTER_ASSET_LISTING_FILE)), 'asset list'), manifest, excluded)
+  }
   if (entries.length !== expected.size || entries.some(([name]) => !expected.has(name))) throw new Error('Unexpected report files')
   return manifest
+}
+
+/**
+ * `assets.json` names the assets whose bytes stay in the world source. Every excluded asset of the
+ * manifest must appear there with the same digest, so a reader can reconstruct the file list.
+ */
+function validateAssetListing(raw: unknown, manifest: Manifest, excluded: { id: string; sha256: string }[]): void {
+  if (!isRecord(raw) || raw.format !== GAME_TESTER_ASSET_LISTING_FORMAT || raw.version !== 1 ||
+    raw.reportId !== manifest.reportId || !Array.isArray(raw.assets) || raw.assets.length > MAX_FILES) {
+    throw new Error('Invalid asset list')
+  }
+  const listed = new Set<string>()
+  for (const entry of raw.assets) {
+    if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id || typeof entry.sha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(entry.sha256) || typeof entry.path !== 'string' ||
+      !/^assets\/[a-f0-9]{64}\.bin$/.test(entry.path) || entry.path.slice(7, -4) !== entry.sha256 ||
+      typeof entry.mimeType !== 'string') throw new Error('Invalid asset list entry')
+    listed.add(`${entry.id} ${entry.sha256}`)
+  }
+  for (const asset of excluded) {
+    if (!listed.has(`${asset.id} ${asset.sha256}`)) throw new Error(`Asset ${asset.id} is missing from the asset list`)
+  }
 }
 
 function reportManifest(files: Map<string, Buffer>): Manifest {
@@ -464,6 +516,8 @@ async function assertReportFolderFiles(folder: string, allowed: Set<string>): Pr
 /** Load only directories created by the local exporter. Never follow links from the report. */
 export async function loadGameTesterReportDirectory(directory: string, captureId?: string): Promise<{
   world: RennWorld; snapshot: GameTesterSnapshot; assets: Map<string, Blob>; captureId: string
+  /** Empty asset map and a note where the bytes come from when the report embeds no assets. */
+  warnings: string[]
 }> {
   const root = await readVerifiedReportRoot()
   const requested = path.resolve(directory)
@@ -510,8 +564,22 @@ export async function loadGameTesterReportDirectory(directory: string, captureId
   const camera = parseJson(files.get(capture.cameraPath), 'camera')
   if (JSON.stringify(camera) !== JSON.stringify(snapshot.camera)) throw new Error('Report camera differs from snapshot')
   const assets = new Map<string, Blob>()
-  for (const asset of capture.assets) assets.set(asset.id, new Blob([new Uint8Array(files.get(asset.path)!)], { type: asset.mimeType }))
-  return { world, snapshot, assets, captureId: capture.id }
+  let excluded = 0
+  for (const asset of capture.assets) {
+    if (asset.included === false) { excluded += 1; continue }
+    const data = files.get(asset.path)
+    if (!data) throw new Error(`Report asset data is missing (${asset.path})`)
+    assets.set(asset.id, new Blob([new Uint8Array(data)], { type: asset.mimeType }))
+  }
+  const warnings: string[] = []
+  if (excluded) {
+    // A report without asset bytes is valid: the world source still holds them.
+    const listing = validated.assetManifestPath
+      ? await readBoundedJson(path.join(resolved, validated.assetManifestPath), MAX_INDEX_JSON_BYTES) : undefined
+    const source = isRecord(listing) && typeof listing.source === 'string' && listing.source ? listing.source : null
+    warnings.push(`${excluded} asset file(s) are not part of this report; take them from the world source${source ? ` ${source}` : ''}`)
+  }
+  return { world, snapshot, assets, captureId: capture.id, warnings }
 }
 
 function parseResultEntry(raw: unknown, folder: string, fallbackReportId: string, fallbackUpdatedAt: string): GameTesterResultEntry | null {

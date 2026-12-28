@@ -5,7 +5,8 @@ import { gameTesterWorldHash, type GameTesterSavePayload } from '../snapshot'
 import { collectGameTesterDiagnostics } from './diagnostics'
 import { gameTesterReportStore } from './store'
 import {
-  exportGameTesterReports, handoffGameTesterReport, readGameTesterReportResults, readGameTesterReports, syncGameTesterReports,
+  exportGameTesterReports, forgetGameTesterReportSync, gameTesterReportSyncFingerprint, handoffGameTesterReport,
+  readGameTesterReportResults, readGameTesterReportSyncFingerprints, readGameTesterReports, syncGameTesterReports,
 } from './handoff'
 import { readGameTesterReportZip } from '../../agent/gameTesterReportExportServer'
 
@@ -25,6 +26,19 @@ afterEach(async () => {
   vi.unstubAllGlobals()
   for (const report of await gameTesterReportStore.list()) await gameTesterReportStore.remove(report.id)
 })
+
+/** Minimal localStorage so the fingerprint skip works in the node test environment. */
+function fakeStorage(): Storage {
+  const entries = new Map<string, string>()
+  return {
+    get length() { return entries.size },
+    clear: () => { entries.clear() },
+    getItem: (key: string) => entries.get(key) ?? null,
+    key: (index: number) => [...entries.keys()][index] ?? null,
+    removeItem: (key: string) => { entries.delete(key) },
+    setItem: (key: string, value: string) => { entries.set(key, String(value)) },
+  }
+}
 
 describe('Spieltester-Berichtsübergabe', () => {
   it('exports and imports a selection without changing the original reports', async () => {
@@ -76,8 +90,10 @@ describe('Spiegeln und Ergebnis-Rücklesen', () => {
     const fetchMock = vi.fn(async (url: string, init: RequestInit) => { requests.push(url); inits.push(init); return responses.shift()! })
     vi.stubGlobal('fetch', fetchMock)
     const progress: string[] = []
-    const summary = await syncGameTesterReports([fresh.id, broken.id, same.id], (done, total) => progress.push(`${done}/${total}`))
-    expect(summary).toMatchObject({ synced: 1, unchanged: 1, paths: ['/projekt/a', '/projekt/b'] })
+    const summary = await syncGameTesterReports([fresh.id, broken.id, same.id], {
+      onProgress: (done, total) => progress.push(`${done}/${total}`),
+    })
+    expect(summary).toMatchObject({ synced: 1, unchanged: 1, skipped: 0, cancelled: false, paths: ['/projekt/a', '/projekt/b'] })
     expect(summary.entries).toEqual([
       { id: fresh.id, path: '/projekt/a', unchanged: false },
       { id: same.id, path: '/projekt/b', unchanged: true },
@@ -121,5 +137,98 @@ describe('Spiegeln und Ergebnis-Rücklesen', () => {
     await expect(readGameTesterReportResults()).rejects.toThrow('nicht verfügbar')
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('kein JSON', { status: 200 })))
     await expect(readGameTesterReportResults()).rejects.toThrow('keine gültige Antwort')
+  })
+})
+
+describe('Spiegeln mit kleinen Archiven und ohne Hänger', () => {
+  it('ships no asset bytes unless they are requested', async () => {
+    const withAsset = {
+      ...capture,
+      payload: { ...capture.payload, assets: new Map([['baum', new Blob(['asset bytes'], { type: 'image/png' })]]) },
+    }
+    const report = await gameTesterReportStore.createDraft(withAsset, { description: 'Mit Asset' })
+    const plain = readGameTesterReportZip(Buffer.from(await (await exportGameTesterReports([report.id])).blob.arrayBuffer()))
+    const manifest = JSON.parse(plain.get('manifest.json')!.toString('utf8')) as {
+      assetManifestPath?: string; captures: { assets: { id: string; included: boolean; sha256: string }[] }[]
+    }
+    expect(manifest.assetManifestPath).toBe('assets.json')
+    expect(manifest.captures[0]!.assets).toEqual([{ id: 'baum', sha256: expect.stringMatching(/^[a-f0-9]{64}$/), mimeType: 'image/png', path: expect.stringMatching(/^assets\/[a-f0-9]{64}\.bin$/), included: false }])
+    expect([...plain.keys()].some(name => /^assets\/[a-f0-9]{64}\.bin$/.test(name))).toBe(false)
+    expect(plain.has('assets.json')).toBe(true)
+    expect(JSON.parse(plain.get('assets.json')!.toString('utf8'))).toMatchObject({ source: 'project:fixture' })
+
+    const embedded = readGameTesterReportZip(Buffer.from(await (await exportGameTesterReports([report.id], { includeAssets: true })).blob.arrayBuffer()))
+    expect([...embedded.keys()].filter(name => /^assets\/[a-f0-9]{64}\.bin$/.test(name))).toHaveLength(1)
+    expect(embedded.has('assets.json')).toBe(false)
+  })
+
+  it('names the preparation and sending step of every report', async () => {
+    const report = await gameTesterReportStore.createDraft(capture, { description: 'Schritte' })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ path: '/projekt/schritte' }), { status: 200 })))
+    const steps: string[] = []
+    await syncGameTesterReports([report.id], {
+      onPrepare: ({ index, total }) => steps.push(`vorbereiten ${index}/${total}`),
+      onSend: ({ index, total }) => steps.push(`senden ${index}/${total}`),
+      onProgress: (done, total) => steps.push(`fertig ${done}/${total}`),
+    })
+    expect(steps).toEqual(['vorbereiten 1/1', 'senden 1/1', 'fertig 1/1'])
+  })
+
+  it('skips a report whose fingerprint matches and sends it again on force', async () => {
+    vi.stubGlobal('localStorage', fakeStorage())
+    const report = await gameTesterReportStore.createDraft(capture, { description: 'Gemerkt' })
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ path: '/projekt/gemerkt' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await syncGameTesterReports([report.id])).toMatchObject({ synced: 1, unchanged: 0, skipped: 0 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(readGameTesterReportSyncFingerprints()[report.id]).toBe(gameTesterReportSyncFingerprint(report))
+
+    expect(await syncGameTesterReports([report.id])).toMatchObject({ synced: 0, unchanged: 1, skipped: 1, paths: [], entries: [] })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    expect(await syncGameTesterReports([report.id], { force: true })).toMatchObject({ synced: 1, unchanged: 0, skipped: 0 })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+
+    forgetGameTesterReportSync([report.id])
+    expect(readGameTesterReportSyncFingerprints()[report.id]).toBeUndefined()
+    await syncGameTesterReports([report.id])
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('ends a stuck request with a German timeout error and keeps the batch going', async () => {
+    const hanging = new Promise<Response>(() => { /* never answers */ })
+    const fetchMock = vi.fn()
+      .mockReturnValueOnce(hanging)
+      .mockResolvedValueOnce(new Response(JSON.stringify({ path: '/projekt/danach' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const stuck = await gameTesterReportStore.createDraft(capture, { description: 'Hängt' })
+    const next = await gameTesterReportStore.createDraft(capture, { description: 'Läuft weiter' })
+    const summary = await syncGameTesterReports([stuck.id, next.id], { requestTimeoutMs: 20 })
+    expect(summary.synced).toBe(1)
+    expect(summary.paths).toEqual(['/projekt/danach'])
+    expect(summary.failed).toHaveLength(1)
+    expect(summary.failed[0]?.id).toBe(stuck.id)
+    expect(summary.failed[0]?.error).toContain('zu lange gedauert')
+  })
+
+  it('stops after the current report when the caller aborts', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ path: '/projekt/eins' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const first = await gameTesterReportStore.createDraft(capture, { description: 'Erster' })
+    const second = await gameTesterReportStore.createDraft(capture, { description: 'Zweiter' })
+    const controller = new AbortController()
+    const summary = await syncGameTesterReports([first.id, second.id], {
+      signal: controller.signal,
+      onSend: ({ index }) => { if (index === 1) controller.abort() },
+    })
+    expect(summary).toMatchObject({ synced: 1, cancelled: true })
+    expect(summary.failed).toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    const already = new AbortController()
+    already.abort()
+    const aborted = await syncGameTesterReports([second.id], { signal: already.signal })
+    expect(aborted).toMatchObject({ synced: 0, cancelled: true, paths: [] })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

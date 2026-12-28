@@ -1,13 +1,15 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto'
+import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import type { RennWorld } from '@/types/world'
+import { validateWorldDocument } from '@/schema/validate'
 import { gameTesterWorldHash } from '../snapshot'
 import { collectGameTesterDiagnostics } from './diagnostics'
 import {
   buildGameTesterReportArchive, readGameTesterReportArchive, GAME_TESTER_REPORT_ARCHIVE_FORMAT,
-  type GameTesterReportArchiveManifest,
+  type GameTesterReportArchiveAssets, type GameTesterReportArchiveManifest,
 } from './archive'
 import type { GameTesterReport, GameTesterReportCapture } from './types'
 
@@ -63,7 +65,7 @@ function fixture(): { report: GameTesterReport; captures: GameTesterReportCaptur
 
 async function archive() {
   const { report, captures } = fixture()
-  return buildGameTesterReportArchive(report, captures)
+  return buildGameTesterReportArchive(report, captures, [], { includeAssets: true })
 }
 
 async function zipFromArchive() {
@@ -77,7 +79,7 @@ async function blobFromZip(zip: JSZip): Promise<Blob> {
 describe('game tester report archive', () => {
   it('round-trips an immutable multi-capture report with independent world versions and asset bytes/MIME', async () => {
     const original = fixture()
-    const result = await buildGameTesterReportArchive(original.report, original.captures)
+    const result = await buildGameTesterReportArchive(original.report, original.captures, [], { includeAssets: true })
     expect(result.filename).toBe('game-tester-report-report-fixture.zip')
     const zip = await JSZip.loadAsync(await result.blob.arrayBuffer())
     const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as GameTesterReportArchiveManifest
@@ -154,5 +156,94 @@ describe('game tester report archive', () => {
     const missing = await zipFromArchive()
     missing.remove('captures/001/camera.json')
     await expect(readGameTesterReportArchive(await blobFromZip(missing))).rejects.toThrow('file list differs')
+  })
+
+  it('names the referenced assets in assets.json instead of embedding their bytes by default', async () => {
+    const { report, captures } = fixture()
+    const result = await buildGameTesterReportArchive(report, captures)
+    const zip = await JSZip.loadAsync(await result.blob.arrayBuffer())
+    const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as GameTesterReportArchiveManifest
+    expect(manifest.assetManifestPath).toBe('assets.json')
+    const assets = manifest.captures.flatMap((capture) => capture.assets)
+    expect(assets.map((asset) => asset.id)).toEqual(['asset/id', 'asset-alias', 'asset/id', 'asset-alias'])
+    for (const asset of assets) {
+      expect(asset.included).toBe(false)
+      expect(asset.sha256).toMatch(/^[a-f0-9]{64}$/)
+      expect(asset.path).toBe(`assets/${asset.sha256}.bin`)
+      expect(manifest.files[asset.path]).toBeUndefined()
+      expect(zip.file(asset.path)).toBeNull()
+    }
+    const listing = JSON.parse(await zip.file('assets.json')!.async('string')) as GameTesterReportArchiveAssets
+    expect(listing).toMatchObject({
+      format: 'renn.game-tester-assets', version: 1, reportId: 'report-fixture', worldId: 'project:fixture', source: 'project:fixture',
+    })
+    // One entry per distinct asset id and digest: the shared bytes of `asset-alias` appear once.
+    expect(listing.assets.map((entry) => `${entry.id}:${entry.path.slice(7, 15)}`)).toHaveLength(3)
+    expect(listing.assets.every((entry) => entry.path === `assets/${entry.sha256}.bin`)).toBe(true)
+    expect(await zip.file('README.md')!.async('string')).toContain('assets.json')
+    // Importing such an archive is valid: it carries no asset bytes but names their source.
+    const imported = await readGameTesterReportArchive(result.blob)
+    expect(imported.captures.map((capture) => capture.payload.assets.size)).toEqual([0, 0, 0])
+  })
+
+  it('embeds asset bytes only when includeAssets is set and still lists them in the manifest', async () => {
+    const { report, captures } = fixture()
+    const result = await buildGameTesterReportArchive(report, captures, [], { includeAssets: true })
+    const zip = await JSZip.loadAsync(await result.blob.arrayBuffer())
+    const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as GameTesterReportArchiveManifest
+    expect(manifest.assetManifestPath).toBeUndefined()
+    expect(zip.file('assets.json')).toBeNull()
+    const assets = manifest.captures.flatMap((capture) => capture.assets)
+    expect(assets.every((asset) => asset.included)).toBe(true)
+    for (const asset of assets) expect(zip.file(asset.path)).not.toBeNull()
+    const imported = await readGameTesterReportArchive(result.blob)
+    expect(imported.captures[0]!.payload.assets.size).toBe(2)
+    expect(await imported.captures[1]!.payload.assets.get('asset/id')!.text()).toBe('replacement bytes')
+  })
+
+  it('keeps a report of the real self_hunt_rebuild world small and fast without assets', async () => {
+    const world = JSON.parse(await readFile('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    validateWorldDocument(world)
+    const worldHash = gameTesterWorldHash(world)
+    const capturedAt = '2026-01-01T00:00:00.000Z'
+    const tick = 600
+    const capture: GameTesterReportCapture = {
+      id: 'capture', reportId: 'self-hunt', tick, capturedAt, screenshot: null,
+      payload: {
+        world, assets: new Map(),
+        snapshot: {
+          version: 1, worldId: 'example:self_hunt_rebuild', worldHash, buildId: 'build', capturedAt,
+          simulation: {
+            tick, time: tick / 60, dt: 1 / 60, activeAvatarId: null, scripts: null,
+            entities: world.entities.filter((entity) => Array.isArray(entity.position)).map((entity) => ({
+              id: entity.id, position: [...entity.position!], quaternion: [0, 0, 0, 1], scale: [1, 1, 1],
+              linearVelocity: null, angularVelocity: null,
+            })),
+          },
+          camera: { position: [0, 10, -5], quaternion: [0, 0, 0, 1], up: [0, 1, 0], fov: 60, aspect: 1.5, focus: null },
+          diagnostics: { unsupported: [] },
+        },
+      },
+      diagnostics: collectGameTesterDiagnostics({ worldId: 'example:self_hunt_rebuild', worldHash, buildId: 'build', fps: 60 }),
+    }
+    const report: GameTesterReport = {
+      id: 'self-hunt', type: 'bug', description: 'Fahrzeug bleibt an der Mauer hängen', status: 'open',
+      createdAt: capturedAt, updatedAt: capturedAt, worldId: 'example:self_hunt_rebuild', worldHash, buildId: 'build',
+      captureIds: [capture.id],
+    }
+    const started = performance.now()
+    const { blob } = await buildGameTesterReportArchive(report, [capture])
+    const elapsedMs = performance.now() - started
+    // Budget readout for the acceptance report; the bounds below keep it honest.
+    console.log(`self_hunt_rebuild ohne Assets: ${(blob.size / 1024 ** 2).toFixed(2)} MB in ${Math.round(elapsedMs)} ms`)
+    expect(blob.size).toBeLessThan(2 * 1024 * 1024)
+    expect(elapsedMs).toBeLessThan(1500)
+    const zip = await JSZip.loadAsync(await blob.arrayBuffer())
+    const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as GameTesterReportArchiveManifest
+    expect(manifest.captures[0]!.assets).toEqual([])
+    expect(Object.keys(manifest.files)).toEqual([
+      'README.md', 'report.json', 'diagnostics.json', 'world.json', 'captures/001/snapshot.json',
+      'captures/001/camera.json', 'captures/001/diagnostics.json', 'assets.json',
+    ])
   })
 })

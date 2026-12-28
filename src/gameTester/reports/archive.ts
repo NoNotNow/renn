@@ -7,6 +7,10 @@ import type { GameTesterReport, GameTesterReportCapture, GameTesterReportDiagnos
 
 export const GAME_TESTER_REPORT_ARCHIVE_FORMAT = 'renn.game-tester-report'
 export const GAME_TESTER_REPORT_ARCHIVE_VERSION = 1
+/** Root file that names the referenced assets when their bytes stay in the world source. */
+export const GAME_TESTER_REPORT_ASSET_MANIFEST = 'assets.json'
+export const GAME_TESTER_REPORT_ASSET_MANIFEST_FORMAT = 'renn.game-tester-assets'
+export const GAME_TESTER_REPORT_ASSET_MANIFEST_VERSION = 1
 
 const MIB = 1024 * 1024
 const MAX_ARCHIVE_BYTES = 1024 * MIB
@@ -21,8 +25,28 @@ const STATUSES = new Set<GameTesterReportStatus>(['draft', 'open', 'handedOff', 
 
 export interface GameTesterReportArchiveAsset {
   id: string
+  /** SHA-256 of the asset bytes; also the file name of `path`. */
+  sha256: string
   path: string
   mimeType: string
+  /** False when the archive only names the asset and its bytes stay in the world source. */
+  included: boolean
+}
+
+/** Root-level listing written when asset bytes are not embedded. */
+export interface GameTesterReportArchiveAssets {
+  format: typeof GAME_TESTER_REPORT_ASSET_MANIFEST_FORMAT
+  version: typeof GAME_TESTER_REPORT_ASSET_MANIFEST_VERSION
+  reportId: string
+  worldId: string | null
+  /** Where to take the bytes from: `example:<id>`, `project:<id>` or null when unknown. */
+  source: string | null
+  assets: { id: string; sha256: string; mimeType: string; path: string }[]
+}
+
+export interface GameTesterReportArchiveOptions {
+  /** Embed every referenced asset. Off by default so a report stays small. */
+  includeAssets?: boolean
 }
 
 export interface GameTesterReportArchiveCapture {
@@ -48,6 +72,8 @@ export interface GameTesterReportArchiveManifest {
   diagnosticsPath: 'diagnostics.json'
   /** SHA-256 digests of the exact bytes stored under each path; manifest.json is excluded. */
   files: Record<string, { bytes: number; sha256: string }>
+  /** Present when the asset bytes are not embedded and listed in `assets.json` instead. */
+  assetManifestPath?: typeof GAME_TESTER_REPORT_ASSET_MANIFEST
   captures: GameTesterReportArchiveCapture[]
   retests?: GameTesterReportArchiveRetest[]
 }
@@ -94,7 +120,7 @@ function captureFolder(index: number): string {
   return `captures/${String(index + 1).padStart(3, '0')}`
 }
 
-function readme(report: GameTesterReport, captures: GameTesterReportCapture[], retests: GameTesterReportRetest[]): string {
+function readme(report: GameTesterReport, captures: GameTesterReportCapture[], retests: GameTesterReportRetest[], assetsEmbedded: boolean): string {
   const statuses: Record<GameTesterReportStatus, string> = {
     draft: 'Entwurf', open: 'Offen', handedOff: 'Übergeben', readyForRetest: 'Bereit zum Nachtesten', resolved: 'Erledigt',
   }
@@ -107,6 +133,9 @@ function readme(report: GameTesterReport, captures: GameTesterReportCapture[], r
     `## Beobachtetes Verhalten\n\n${report.actual || 'Nicht angegeben.'}`,
     `## Schritte zur Reproduktion\n\n${report.steps || 'Nicht angegeben.'}`,
     '## Aufnahme laden\n\nIn manifest.json findest du für jede nummerierte Aufnahme die ursprüngliche Welt, ihren Snapshot und die Zuordnung der Asset-IDs zu den jeweiligen Dateien. Die erste Welt liegt in world.json. Weitere Aufnahmen können auf andere Weltdokumente verweisen. Lade die gewünschte Welt und den Snapshot mit dem authentifizierten Headless-MCP-Tool load_game_tester_snapshot. Übergebe bei Bedarf die zugehörigen Assets mit ihren IDs und MIME-Typen als Base64-Daten. Kameraparameter und Screenshots liegen im jeweiligen Aufnahmeordner. Verwende nach Möglichkeit denselben Build. Das Werkzeug meldet Einschränkungen beim Wiederherstellen des Zustands.',
+    assetsEmbedded
+      ? '## Assets\n\nAlle referenzierten Assets liegen als Datei unter assets/ im Archiv; manifest.json nennt je Aufnahme ID, MIME-Typ und Pfad.'
+      : `## Assets\n\nDieses Archiv enthält keine Asset-Dateien. assets.json nennt je Asset ID, SHA-256, MIME-Typ, Pfad und die Quelle${assetSource(report) ? ` (${assetSource(report)})` : ''}. Nimm die Bytes aus dieser Weltquelle; manifest.json markiert sie mit included: false.`,
     '## Einschränkungen der Aufnahmen',
   ]
   captures.forEach((capture, index) => {
@@ -130,9 +159,34 @@ function assertPng(bytes: Uint8Array): void {
   if (!width || !height || width > 32768 || height > 32768 || width * height > 128 * 1024 * 1024) invalid('screenshot dimensions exceed limit')
 }
 
-/** Build one self-contained report archive; ZIP paths are generated rather than derived from user input. */
-export async function buildGameTesterReportArchive(report: GameTesterReport, captures: GameTesterReportCapture[], retests: GameTesterReportRetest[] = []): Promise<{ blob: Blob; filename: string }> {
+/** Where the referenced assets of a report come from: `example:<id>`, `project:<id>` or unknown. */
+function assetSource(report: GameTesterReport): string | null {
+  const worldId = report.worldId
+  return typeof worldId === 'string' && /^(?:example|project):/.test(worldId) ? worldId : null
+}
+
+// A Blob is immutable, so its digest is stable. Repeated exports then hash each asset once.
+const shaByBlob = new WeakMap<Blob, Promise<string>>()
+
+function blobSha256(blob: Blob): Promise<string> {
+  const cached = shaByBlob.get(blob)
+  if (cached) return cached
+  const hash = blobBytes(blob).then(bytes => sha256(new Uint8Array(bytes))).catch(error => { shaByBlob.delete(blob); throw error })
+  shaByBlob.set(blob, hash)
+  return hash
+}
+
+/**
+ * Build one report archive; ZIP paths are generated rather than derived from user input.
+ * Asset bytes are opt-in: by default the manifest and `assets.json` only name them, which keeps
+ * a report of a large world small enough to send in a second.
+ */
+export async function buildGameTesterReportArchive(
+  report: GameTesterReport, captures: GameTesterReportCapture[], retests: GameTesterReportRetest[] = [],
+  options: GameTesterReportArchiveOptions = {},
+): Promise<{ blob: Blob; filename: string }> {
   if (!captures.length || captures.length > MAX_CAPTURES || captures.length !== report.captureIds.length || retests.length > MAX_CAPTURES) invalid('capture count differs from report')
+  const includeAssets = options.includeAssets === true
   const { default: Zip } = await import('jszip')
   const zip = new Zip()
   const manifest: GameTesterReportArchiveManifest = {
@@ -151,10 +205,23 @@ export async function buildGameTesterReportArchive(report: GameTesterReport, cap
   }
   const addJson = (path: string, value: unknown) => addFile(path, jsonBytes(value))
   const worldPathsByHash = new Map<string, string>()
-  const assetsByBlob = new WeakMap<Blob, string>()
-  await addFile('README.md', new TextEncoder().encode(readme(report, captures, retests)))
+  // Assets are listed once per id and digest, so `assets.json` names every referenced file.
+  const assetIndex = new Map<string, GameTesterReportArchiveAssets['assets'][number]>()
+  await addFile('README.md', new TextEncoder().encode(readme(report, captures, retests, includeAssets)))
   await addJson('report.json', report)
   await addJson('diagnostics.json', captures[0]!.diagnostics)
+  const writeAsset = async (id: string, blob: Blob): Promise<GameTesterReportArchiveAsset> => {
+    if (blob.size > MAX_FILE_BYTES) invalid('asset exceeds size limit')
+    const hash = await blobSha256(blob)
+    const assetPath = `assets/${hash}.bin`
+    if (includeAssets) {
+      if (!manifest.files[assetPath]) await addFile(assetPath, new Uint8Array(await blobBytes(blob)), hash)
+    } else {
+      const key = `${id}\u0000${hash}`
+      if (!assetIndex.has(key)) assetIndex.set(key, { id, sha256: hash, mimeType: blob.type, path: assetPath })
+    }
+    return { id, sha256: hash, path: assetPath, mimeType: blob.type, included: includeAssets }
+  }
   const writeCapture = async (capture: GameTesterReportCapture, index: number, folder: string): Promise<GameTesterReportArchiveCapture> => {
     const { world, snapshot, assets } = capture.payload
     if (capture.reportId !== report.id || snapshot.version !== GAME_TESTER_SNAPSHOT_VERSION ||
@@ -185,18 +252,7 @@ export async function buildGameTesterReportArchive(report: GameTesterReport, cap
       entry.screenshotPath = `${folder}/screenshot.png`
       await addFile(entry.screenshotPath, bytes)
     }
-    for (const [id, blob] of assets) {
-      if (blob.size > MAX_FILE_BYTES) invalid('asset exceeds size limit')
-      let assetPath = assetsByBlob.get(blob)
-      if (!assetPath) {
-        const bytes = new Uint8Array(await blobBytes(blob))
-        const hash = await sha256(bytes)
-        assetPath = `assets/${hash}.bin`
-        if (!manifest.files[assetPath]) await addFile(assetPath, bytes, hash)
-        assetsByBlob.set(blob, assetPath)
-      }
-      entry.assets.push({ id, path: assetPath, mimeType: blob.type })
-    }
+    for (const [id, blob] of assets) entry.assets.push(await writeAsset(id, blob))
     return entry
   }
   for (const [index, capture] of captures.entries()) {
@@ -212,6 +268,15 @@ export async function buildGameTesterReportArchive(report: GameTesterReport, cap
       manifest.retests.push({ ...entry, originalCaptureId: retest.originalCaptureId, outcome: retest.outcome, note: retest.note, createdAt: retest.createdAt })
     }
   }
+  if (!includeAssets) {
+    manifest.assetManifestPath = GAME_TESTER_REPORT_ASSET_MANIFEST
+    const listing: GameTesterReportArchiveAssets = {
+      format: GAME_TESTER_REPORT_ASSET_MANIFEST_FORMAT, version: GAME_TESTER_REPORT_ASSET_MANIFEST_VERSION,
+      reportId: report.id, worldId: report.worldId ?? null, source: assetSource(report),
+      assets: [...assetIndex.values()].sort((a, b) => a.path.localeCompare(b.path) || a.id.localeCompare(b.id)),
+    }
+    await addJson(GAME_TESTER_REPORT_ASSET_MANIFEST, listing)
+  }
   const manifestBytes = jsonBytes(manifest)
   if (manifestBytes.length > MAX_JSON_BYTES || total + manifestBytes.length > MAX_ARCHIVE_BYTES) invalid('manifest exceeds size limit')
   zip.file('manifest.json', manifestBytes, { createFolders: false, compression: 'DEFLATE' })
@@ -221,10 +286,10 @@ export async function buildGameTesterReportArchive(report: GameTesterReport, cap
   return { blob, filename: `game-tester-report-${safeId || 'export'}.zip` }
 }
 
-export async function exportGameTesterReport(reportId: string): Promise<{ blob: Blob; filename: string }> {
+export async function exportGameTesterReport(reportId: string, options: GameTesterReportArchiveOptions = {}): Promise<{ blob: Blob; filename: string }> {
   const { report, captures } = await gameTesterReportStore.load(reportId)
   const retests = await gameTesterReportStore.loadRetests(reportId)
-  return buildGameTesterReportArchive(report, captures, retests)
+  return buildGameTesterReportArchive(report, captures, retests, options)
 }
 
 function safePath(path: unknown): path is string {
@@ -330,8 +395,10 @@ function parseJson(bytes: Uint8Array, path: string): unknown {
 function validateManifest(value: unknown, entries: Map<string, number>): GameTesterReportArchiveManifest {
   if (!object(value) || value.format !== GAME_TESTER_REPORT_ARCHIVE_FORMAT || value.version !== GAME_TESTER_REPORT_ARCHIVE_VERSION ||
     !nonempty(value.reportId) || value.reportPath !== 'report.json' || value.worldPath !== 'world.json' || value.diagnosticsPath !== 'diagnostics.json' ||
-    !object(value.files) || !Array.isArray(value.captures) || !value.captures.length || value.captures.length > MAX_CAPTURES) invalid('unsupported manifest format or version')
+    !object(value.files) || !Array.isArray(value.captures) || !value.captures.length || value.captures.length > MAX_CAPTURES ||
+    (value.assetManifestPath !== undefined && value.assetManifestPath !== GAME_TESTER_REPORT_ASSET_MANIFEST)) invalid('unsupported manifest format or version')
   const expected = new Set(['README.md', 'report.json', 'world.json', 'diagnostics.json'])
+  if (value.assetManifestPath === GAME_TESTER_REPORT_ASSET_MANIFEST) expected.add(GAME_TESTER_REPORT_ASSET_MANIFEST)
   const ids = new Set<string>()
   const validateCapture = (capture: unknown, folder: string, first: boolean) => {
     if (!object(capture) || !nonempty(capture.id) || ids.has(capture.id) || !tick(capture.tick) || !timestamp(capture.capturedAt) ||
@@ -345,9 +412,14 @@ function validateManifest(value: unknown, entries: Map<string, number>): GameTes
     const assetIds = new Set<string>()
     for (const asset of capture.assets) {
       if (!object(asset) || !nonempty(asset.id) || assetIds.has(asset.id) || typeof asset.path !== 'string' || !ASSET_PATH_PATTERN.test(asset.path) ||
-        typeof asset.mimeType !== 'string' || !/^[\x20-\x7e]{0,255}$/.test(asset.mimeType)) invalid('invalid asset manifest')
+        typeof asset.mimeType !== 'string' || !/^[\x20-\x7e]{0,255}$/.test(asset.mimeType) ||
+        (asset.included !== undefined && typeof asset.included !== 'boolean')) invalid('invalid asset manifest')
+      // Archives written before assets became opt-in carry no digest of their own; the path is the digest.
+      const assetSha = typeof asset.sha256 === 'string' ? asset.sha256 : asset.path.slice(7, -4)
+      if (!SHA256_PATTERN.test(assetSha) || assetSha !== asset.path.slice(7, -4)) invalid(`invalid asset hash for ${asset.path}`)
       assetIds.add(asset.id)
-      expected.add(asset.path)
+      // An excluded asset must not ship bytes, and an included one must.
+      if (asset.included !== false) expected.add(asset.path)
     }
   }
   for (const [index, capture] of value.captures.entries()) validateCapture(capture, captureFolder(index), index === 0)
@@ -418,6 +490,23 @@ function validateDiagnostics(value: unknown): GameTesterReportDiagnostics {
   return value as unknown as GameTesterReportDiagnostics
 }
 
+/** The optional listing must name every asset whose bytes are not part of the archive. */
+function validateAssetListing(value: unknown, manifest: GameTesterReportArchiveManifest): void {
+  if (!object(value) || value.format !== GAME_TESTER_REPORT_ASSET_MANIFEST_FORMAT || value.version !== GAME_TESTER_REPORT_ASSET_MANIFEST_VERSION ||
+    value.reportId !== manifest.reportId || !Array.isArray(value.assets)) invalid('invalid asset listing')
+  for (const asset of value.assets) {
+    if (!object(asset) || !nonempty(asset.id) || typeof asset.sha256 !== 'string' || !SHA256_PATTERN.test(asset.sha256) ||
+      typeof asset.path !== 'string' || !ASSET_PATH_PATTERN.test(asset.path) || asset.path.slice(7, -4) !== asset.sha256) invalid('invalid asset listing entry')
+  }
+  const listed = new Set(value.assets.map(asset => `${(asset as { id: string }).id}\u0000${(asset as { sha256: string }).sha256}`))
+  const entries = [...manifest.captures, ...(manifest.retests ?? [])]
+  for (const entry of entries) {
+    for (const asset of entry.assets) {
+      if (asset.included === false && !listed.has(`${asset.id}\u0000${asset.sha256}`)) invalid(`asset ${asset.id} is missing from the asset listing`)
+    }
+  }
+}
+
 /** Verify every file and every capture relation before returning anything to persistence. */
 export async function readGameTesterReportArchive(blob: Blob): Promise<ReadGameTesterReportArchive> {
   if (!blob.size || blob.size > MAX_ARCHIVE_BYTES) invalid('compressed archive exceeds size limit or is empty')
@@ -441,6 +530,7 @@ export async function readGameTesterReportArchive(blob: Blob): Promise<ReadGameT
   const readJson = async (path: string): Promise<unknown> => parseJson(await readVerified(path), path)
   const report = validateReport(await readJson(manifest.reportPath), manifest)
   await readVerified('README.md')
+  if (manifest.assetManifestPath) validateAssetListing(await readJson(manifest.assetManifestPath), manifest)
   const rootDiagnostics = validateDiagnostics(await readJson(manifest.diagnosticsPath))
   const worlds = new Map<string, RennWorld>()
   const assets = new Map<string, Blob>()
@@ -466,6 +556,8 @@ export async function readGameTesterReportArchive(blob: Blob): Promise<ReadGameT
     const hud = entry.hudPath ? await readJson(entry.hudPath) : undefined
     const captureAssets = new Map<string, Blob>()
     for (const asset of entry.assets) {
+      // An excluded asset carries no bytes; its source is named in assets.json.
+      if (asset.included === false) continue
       let blob = assets.get(asset.path)
       if (!blob) {
         blob = new Blob([await readVerified(asset.path)])

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { sectionStyle, sectionTitleStyle, sidebarTextInputStyle } from '@/components/sharedStyles'
 import { theme } from '@/config/theme'
 import { gameTesterReportStore } from '@/gameTester/reports/store'
-import { readGameTesterReportResults, syncGameTesterReports } from '@/gameTester/reports/handoff'
+import { readGameTesterReportResults, syncGameTesterReports, type GameTesterReportSyncSummary } from '@/gameTester/reports/handoff'
 import { gameTesterError } from '@/gameTester/german'
 import type { GameTesterReport, GameTesterReportStatus, GameTesterReportType } from '@/gameTester/reports/types'
 
@@ -37,6 +37,13 @@ function errorMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'name' in error && error.name === 'QuotaExceededError') return 'Der Speicher im Browser ist voll. Lösche alte Berichte oder Spielstände und versuche es noch einmal.'
   const message = error instanceof Error ? error.message : String(error)
   return /^(Die |Der |Das |Wähle |Bitte |ZIP )/.test(message) ? message : gameTesterError(error)
+}
+
+/** Summary line of a mirror run, including the reports nobody had to export again. */
+function syncSummaryMessage(summary: GameTesterReportSyncSummary): string {
+  const skipped = summary.skipped ? ` Davon ${summary.skipped} übersprungen, weil sie sich nicht geändert haben.` : ''
+  const cancelled = summary.cancelled ? ' Nach dem aktuellen Bericht abgebrochen.' : ''
+  return `Spiegelung: ${summary.synced} neu geschrieben, ${summary.unchanged} unverändert.${skipped}${cancelled}`
 }
 
 function formatBytes(bytes: number): string {
@@ -81,6 +88,8 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
   const [loadError, setLoadError] = useState('')
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
+  const [cancelable, setCancelable] = useState(false)
+  const abortRef = useRef<AbortController | null>(null)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [progress, setProgress] = useState('')
@@ -135,21 +144,36 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
   const hiddenSelection = selectedIds.length - visible.filter(({ id }) => selected.has(id)).length
   const priorities = [...new Set([...priorityOptions, ...reports.flatMap(({ priority }) => priority ? [priority] : [])])]
 
-  const run = async (action: () => void | Promise<void>, success?: string) => {
+  const run = async (action: (signal?: AbortSignal) => void | Promise<void>, success?: string, cancelableAction = false) => {
     if (busyRef.current || disabled) return
     busyRef.current = true
     setBusy(true)
     setError('')
     setMessage('')
     setProgress('')
+    // A long mirror can be stopped, and every step of it ends in an error instead of a frozen panel.
+    const controller = cancelableAction ? new AbortController() : null
+    abortRef.current = controller
+    setCancelable(controller !== null)
     try {
-      await action()
+      await action(controller?.signal)
       if (success && mounted.current) setMessage(success)
     } catch (failure) { if (mounted.current) setError(errorMessage(failure)) }
     finally {
       busyRef.current = false
-      if (mounted.current) { setBusy(false); setProgress(''); await refresh() }
+      abortRef.current = null
+      if (mounted.current) {
+        setBusy(false)
+        setCancelable(false)
+        setProgress('')
+        await refresh()
+      }
     }
+  }
+
+  const cancelRun = () => {
+    abortRef.current?.abort()
+    if (mounted.current) setProgress('Wird nach diesem Bericht abgebrochen …')
   }
 
   const toggleSelected = (id: string) => setSelected((previous) => {
@@ -183,21 +207,25 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
   }
 
   // Mirror every report the tester has not closed yet, so an agent sees the whole backlog in the project folder.
-  const mirrorOpenReports = () => {
+  // `force` ignores the remembered fingerprints and sends every report again.
+  const mirrorOpenReports = (force = false) => {
     const open = reports.filter((report) => report.status !== 'resolved')
     if (!open.length) { setError(''); setMessage('Alle Berichte sind bereits erledigt.'); return }
     const titles = new Map(open.map((report) => [report.id, reportTitle(report)]))
-    void run(async () => {
-      const summary = await syncGameTesterReports(open.map((report) => report.id), (done, total) => {
-        if (mounted.current) setProgress(`Spiegle ${done} von ${total} …`)
+    void run(async (signal) => {
+      const summary = await syncGameTesterReports(open.map((report) => report.id), {
+        force,
+        signal,
+        onPrepare: ({ index, total }) => { if (mounted.current) setProgress(`Bereite Bericht ${index} von ${total} vor …`) },
+        onSend: ({ index, total }) => { if (mounted.current) setProgress(`Sende ${index} von ${total} …`) },
       })
       if (!mounted.current) return
-      setMessage(`Spiegelung: ${summary.synced} neu geschrieben, ${summary.unchanged} unverändert.`)
+      setMessage(syncSummaryMessage(summary))
       if (summary.failed.length) {
         const details = summary.failed.map(({ id, error: reason }) => `${titles.get(id) ?? id}: ${reason}`).join(' ')
         setError(`${summary.failed.length} Bericht${summary.failed.length === 1 ? '' : 'e'} nicht gespiegelt. ${details}`)
       }
-    })
+    }, undefined, true)
   }
 
   // Read the agents' result.json files back into the local reports.
@@ -225,8 +253,12 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
     <section aria-label="Berichte im Spieltester" style={{ ...sectionStyle, display: 'grid', gap: 8 }}>
       <div style={{ ...rowStyle, justifyContent: 'space-between' }}>
         <h3 style={sectionTitleStyle}>Berichte ({reports.length})</h3>
-        <button type="button" disabled={actionDisabled || !reports.length} onClick={mirrorOpenReports}
+        <button type="button" disabled={actionDisabled || !reports.length} onClick={() => mirrorOpenReports()}
           title="Spiegelt alle Berichte, die nicht erledigt sind, in den Projektordner.">Alle offenen spiegeln</button>
+        <button type="button" disabled={actionDisabled || !reports.length} onClick={() => mirrorOpenReports(true)}
+          title="Ignoriert die gemerkten Fingerabdrücke und spiegelt alle offenen Berichte erneut.">Erneut senden</button>
+        {busy && cancelable && <button type="button" onClick={cancelRun}
+          title="Beendet die Spiegelung nach dem Bericht, der gerade läuft.">Abbrechen</button>}
         <button type="button" disabled={actionDisabled} onClick={loadResults}
           title="Liest die Ergebnisse der Agenten aus dem Projektordner ein.">Ergebnisse einlesen</button>
         <button type="button" disabled={actionDisabled} onClick={() => importRef.current?.click()}>ZIP öffnen</button>

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameTesterReport, GameTesterReportPatch } from '@/gameTester/reports/types'
-import type { GameTesterAgentResult, GameTesterReportSyncSummary } from '@/gameTester/reports/handoff'
+import type { GameTesterAgentResult, GameTesterReportSyncOptions, GameTesterReportSyncSummary } from '@/gameTester/reports/handoff'
 import GameTesterReportList from './GameTesterReportList'
 
 const store = vi.hoisted(() => ({ list: vi.fn(), loadEditor: vi.fn(), update: vi.fn(), remove: vi.fn() }))
@@ -9,7 +9,7 @@ const handoff = vi.hoisted(() => ({ syncGameTesterReports: vi.fn(), readGameTest
 vi.mock('@/gameTester/reports/store', () => ({ gameTesterReportStore: store }))
 vi.mock('@/gameTester/reports/handoff', () => handoff)
 const summary = (patch: Partial<GameTesterReportSyncSummary> = {}): GameTesterReportSyncSummary => ({
-  synced: 0, unchanged: 0, failed: [], paths: [], entries: [], ...patch,
+  synced: 0, unchanged: 0, skipped: 0, failed: [], paths: [], entries: [], cancelled: false, includeAssets: false, ...patch,
 })
 const agentResult = (patch: Partial<GameTesterAgentResult>): GameTesterAgentResult => ({
   reportId: 'one', status: 'readyForRetest', note: '', commit: '', updatedAt: '2026-02-03T04:05:06.000Z', folder: 'one-123456789012', ...patch,
@@ -165,7 +165,13 @@ describe('Game Tester report list sync buttons', () => {
     await waitFor(() => expect(mirror).toBeEnabled())
     fireEvent.click(mirror)
     await waitFor(() => expect(mirror).toBeDisabled())
-    expect(handoff.syncGameTesterReports).toHaveBeenCalledWith(['one', 'two'], expect.any(Function))
+    const options = handoff.syncGameTesterReports.mock.calls[0][1] as GameTesterReportSyncOptions
+    expect(handoff.syncGameTesterReports).toHaveBeenCalledWith(['one', 'two'], expect.objectContaining({ force: false }))
+    expect(options.signal?.aborted).toBe(false)
+    // A running batch stops after the current report instead of freezing the panel.
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    expect(options.signal?.aborted).toBe(true)
+    expect(screen.getByRole('status')).toHaveTextContent('Wird nach diesem Bericht abgebrochen …')
     finish!(summary({
       synced: 1, unchanged: 1, paths: ['/projekt/one', '/projekt/two'],
       entries: [{ id: 'one', path: '/projekt/one', unchanged: false }, { id: 'two', path: '/projekt/two', unchanged: true }],
@@ -186,6 +192,19 @@ describe('Game Tester report list sync buttons', () => {
     fireEvent.click(mirror)
     expect(await screen.findByText('Alle Berichte sind bereits erledigt.')).toBeVisible()
     expect(handoff.syncGameTesterReports).not.toHaveBeenCalled()
+  })
+
+  it('sends unchanged reports again on demand and names them as skipped', async () => {
+    const callbacks = props()
+    handoff.syncGameTesterReports.mockResolvedValue(summary({ unchanged: 2, skipped: 2 }))
+    render(<GameTesterReportList {...callbacks} />)
+    const again = await screen.findByRole('button', { name: 'Erneut senden' })
+    await waitFor(() => expect(again).toBeEnabled())
+    fireEvent.click(again)
+    await waitFor(() => expect(handoff.syncGameTesterReports)
+      .toHaveBeenCalledWith(['one', 'two'], expect.objectContaining({ force: true })))
+    expect(await screen.findByText(
+      'Spiegelung: 0 neu geschrieben, 2 unverändert. Davon 2 übersprungen, weil sie sich nicht geändert haben.')).toBeVisible()
   })
 
   it('reads results into status, note and date without reopening a resolved report', async () => {

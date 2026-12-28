@@ -19,21 +19,43 @@ import {
 
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
-async function makeZip(world: unknown, snapshot: { worldHash: string; camera: unknown; simulation: { tick: number } }, reportId = 'report') {
+async function makeZip(
+  world: unknown, snapshot: { worldHash: string; camera: unknown; simulation: { tick: number } }, reportId = 'report',
+  options: {
+    worldId?: string
+    /** Assets the manifest references; `withFile: false` keeps their bytes out of the ZIP. */
+    assets?: { id: string; bytes: Buffer; mimeType: string; included: boolean; withFile?: boolean }[]
+    /** Writes the asset list with a digest that does not belong to its file path. */
+    breakAssetPathHash?: boolean
+  } = {},
+) {
   const contents: Record<string, Buffer> = {}
   const add = (name: string, value: unknown) => { contents[name] = Buffer.from(JSON.stringify(value)) }
   contents['README.md'] = Buffer.from('Report')
   add('world.json', world)
-  add('report.json', { id: reportId, captureIds: ['capture'], type: 'bug', description: 'test', status: 'open', title: `Titel ${reportId}`, worldId: 'game-a' })
+  add('report.json', { id: reportId, captureIds: ['capture'], type: 'bug', description: 'test', status: 'open', title: `Titel ${reportId}`, worldId: options.worldId ?? 'game-a' })
   add('diagnostics.json', {})
   add('captures/001/snapshot.json', snapshot)
   add('captures/001/camera.json', snapshot.camera)
   add('captures/001/diagnostics.json', {})
+  const assets = (options.assets ?? []).map((asset) => {
+    const digest = hash(asset.bytes)
+    const path = `assets/${digest}.bin`
+    if (asset.withFile ?? asset.included) contents[path] = asset.bytes
+    return { id: asset.id, path, mimeType: asset.mimeType, sha256: digest, included: asset.included }
+  })
+  const excluded = assets.filter(asset => !asset.included)
+  if (excluded.length) {
+    add('assets.json', { format: 'renn.game-tester-assets', version: 1, reportId,
+      worldId: options.worldId ?? 'game-a', source: options.worldId ?? 'game-a',
+      assets: excluded.map(asset => options.breakAssetPathHash ? { ...asset, sha256: 'a'.repeat(64) } : asset) })
+  }
   const files = Object.fromEntries(Object.entries(contents).map(([name, data]) => [name, { bytes: data.length, sha256: hash(data) }]))
   const manifest = { format: 'renn.game-tester-report', version: 1, reportId, reportPath: 'report.json',
-    worldPath: 'world.json', diagnosticsPath: 'diagnostics.json', files, captures: [{ id: 'capture', tick: snapshot.simulation.tick,
+    worldPath: 'world.json', diagnosticsPath: 'diagnostics.json', files,
+    ...(excluded.length ? { assetManifestPath: 'assets.json' } : {}), captures: [{ id: 'capture', tick: snapshot.simulation.tick,
       capturedAt: '2026-01-01T00:00:00.000Z', worldHash: snapshot.worldHash, worldPath: 'world.json', snapshotPath: 'captures/001/snapshot.json',
-      cameraPath: 'captures/001/camera.json', diagnosticsPath: 'captures/001/diagnostics.json', assets: [] }] }
+      cameraPath: 'captures/001/camera.json', diagnosticsPath: 'captures/001/diagnostics.json', assets }] }
   const zip = new JSZip()
   for (const [name, data] of Object.entries(contents)) zip.file(name, data)
   zip.file('manifest.json', JSON.stringify(manifest))
@@ -108,6 +130,71 @@ describe('local report handoff', () => {
       await expect(loadGameTesterReportDirectory(directory)).rejects.toThrow('links')
     } finally {
       await session.dispose()
+      host.dispose()
+    }
+  })
+
+  it('accepts a report that only names its assets, loads it with an empty map and a warning', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const zip = await makeZip(host.getWorld(), snapshot, 'ohne-assets', {
+        worldId: 'example:self_hunt_rebuild',
+        assets: [{ id: 'asset-1', bytes: Buffer.from('asset bytes'), mimeType: 'image/png', included: false }],
+      })
+      const written = await writeGameTesterReport(zip)
+      const entries = await fs.readdir(written.path)
+      expect(entries).toContain('assets.json')
+      expect(entries).not.toContain('assets')
+      const listing = JSON.parse(await fs.readFile(path.join(written.path, 'assets.json'), 'utf8'))
+      expect(listing.source).toBe('example:self_hunt_rebuild')
+      expect(listing.assets[0].sha256).toBe(hash(Buffer.from('asset bytes')))
+
+      const loaded = await loadGameTesterReportDirectory(written.path)
+      expect(loaded.snapshot.worldHash).toBe(snapshot.worldHash)
+      expect(loaded.assets.size).toBe(0)
+      expect(loaded.warnings.join(' ')).toContain('world source example:self_hunt_rebuild')
+
+      // The MCP path keeps working: missing assets stay a warning, not a failure.
+      const session = new LogicVerificationMcpSession()
+      try {
+        const result = await session.loadGameTesterReport({ path: written.path })
+        expect(result.loaded, result.warnings.join(', ')).toBe(true)
+        expect(result.warnings.some(warning => /not part of this report/.test(warning))).toBe(true)
+      } finally { await session.dispose() }
+
+      // The same report with embedded bytes still loads its asset.
+      const embedded = await makeZip(host.getWorld(), snapshot, 'mit-assets', {
+        assets: [{ id: 'asset-1', bytes: Buffer.from('asset bytes'), mimeType: 'image/png', included: true }],
+      })
+      const withBytes = await writeGameTesterReport(embedded)
+      const embeddedLoaded = await loadGameTesterReportDirectory(withBytes.path)
+      expect(embeddedLoaded.assets.size).toBe(1)
+      expect(await embeddedLoaded.assets.get('asset-1')!.text()).toBe('asset bytes')
+      expect(embeddedLoaded.warnings).toEqual([])
+    } finally {
+      host.dispose()
+    }
+  })
+
+  it('rejects a manifest that claims asset bytes are included but ships none', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const lying = await makeZip(host.getWorld(), snapshot, 'luegt', {
+        assets: [{ id: 'asset-1', bytes: Buffer.from('asset bytes'), mimeType: 'image/png', included: true, withFile: false }],
+      })
+      expect(() => readGameTesterReportZip(lying)).toThrow('Missing asset bytes')
+      await expect(writeGameTesterReport(lying)).rejects.toThrow('Missing asset bytes')
+      expect(await fs.readdir(root)).toEqual([])
+
+      // A digest that does not belong to the path is refused as well.
+      const wrongDigest = await makeZip(host.getWorld(), snapshot, 'falscher-hash', {
+        assets: [{ id: 'asset-1', bytes: Buffer.from('asset bytes'), mimeType: 'image/png', included: false }],
+        breakAssetPathHash: true,
+      })
+      expect(() => readGameTesterReportZip(wrongDigest)).toThrow('Invalid asset list entry')
+    } finally {
       host.dispose()
     }
   })

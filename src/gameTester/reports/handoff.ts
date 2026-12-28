@@ -1,5 +1,7 @@
 import { resolveBrowserDevToken } from '@/agent/logicVerificationBrowserAttachClient'
-import { exportGameTesterReport, inspectGameTesterZip, readGameTesterZipEntry, readGameTesterReportArchive, type ReadGameTesterReportArchive } from './archive'
+import { exportGameTesterReport, inspectGameTesterZip, readGameTesterZipEntry, readGameTesterReportArchive, type GameTesterReportArchiveOptions, type ReadGameTesterReportArchive } from './archive'
+import { gameTesterReportStore } from './store'
+import type { GameTesterReport } from './types'
 
 const BUNDLE_FORMAT = 'renn.game-tester-report-bundle'
 const MAX_BUNDLE_REPORTS = 32
@@ -16,16 +18,21 @@ function bytesOf(blob: Blob): Promise<ArrayBuffer> {
   })
 }
 
-/** Multiple reports are packaged as independently importable, self-contained archives. */
-export async function exportGameTesterReports(ids: string[]): Promise<{ blob: Blob; filename: string }> {
+/**
+ * Multiple reports are packaged as independently importable archives. Reports carry no asset bytes
+ * unless `includeAssets` asks for them, so a batch stays small and fast.
+ */
+export async function exportGameTesterReports(
+  ids: string[], options: GameTesterReportArchiveOptions = {},
+): Promise<{ blob: Blob; filename: string }> {
   if (!ids.length || ids.length > MAX_BUNDLE_REPORTS) throw new Error('Wähle höchstens 32 Berichte aus.')
-  if (ids.length === 1) return exportGameTesterReport(ids[0]!)
+  if (ids.length === 1) return exportGameTesterReport(ids[0]!, options)
   const { default: Zip } = await import('jszip')
   const zip = new Zip()
   const entries: string[] = []
   let total = 0
   for (const [index, id] of ids.entries()) {
-    const { blob } = await exportGameTesterReport(id)
+    const { blob } = await exportGameTesterReport(id, options)
     total += blob.size
     // The shared ZIP reader limits individual entries to 512 MiB.
     if (blob.size > 512 * 1024 ** 2 || total > MAX_BUNDLE_BYTES - 1024 * 1024) throw new Error('Die Auswahl ist zu groß. Speichere die Berichte einzeln.')
@@ -98,43 +105,164 @@ export interface GameTesterReportSyncFailure {
   error: string
 }
 
+/** One report of the running batch, named so the panel can show real progress. */
+export interface GameTesterReportSyncStep {
+  id: string
+  /** 1-based position within the batch. */
+  index: number
+  total: number
+}
+
+export interface GameTesterReportSyncOptions {
+  /** Embed asset bytes. Off by default: the world source stays the place to take them from. */
+  includeAssets?: boolean
+  /** Ignore the remembered fingerprints and send every report again. */
+  force?: boolean
+  /** Stop after the current report; the report already in flight still finishes. */
+  signal?: AbortSignal
+  exportTimeoutMs?: number
+  requestTimeoutMs?: number
+  /** Called before the archive of a report is built. */
+  onPrepare?: (step: GameTesterReportSyncStep) => void
+  /** Called before a built archive is sent to the local service. */
+  onSend?: (step: GameTesterReportSyncStep) => void
+  /** Called after each report, whether it succeeded, was skipped or failed. */
+  onProgress?: (done: number, total: number) => void
+}
+
 export interface GameTesterReportSyncSummary {
   /** Reports written into the project folder with new content. */
   synced: number
-  /** Reports whose folder already held exactly this report. */
+  /** Reports whose content an earlier sync already wrote, including the skipped ones. */
   unchanged: number
+  /** Reports left out because nothing changed since their last successful sync. */
+  skipped: number
   /** Reports the service refused or could not be reached for, with the German reason. */
   failed: GameTesterReportSyncFailure[]
-  /** Absolute folder paths of every successful sync. */
+  /** Absolute folder paths of every report this run actually wrote or re-used. */
   paths: string[]
   entries: GameTesterReportSyncEntry[]
+  /** True when the caller stopped the batch after the current report. */
+  cancelled: boolean
+  includeAssets: boolean
 }
 
 const SYNC_UNAVAILABLE = 'Die lokale Übergabe ist nicht verfügbar. Berichte lassen sich als ZIP speichern.'
+/** A report of a large world must never freeze the panel: each step ends in a clear error. */
+export const GAME_TESTER_REPORT_EXPORT_TIMEOUT_MS = 120_000
+export const GAME_TESTER_REPORT_REQUEST_TIMEOUT_MS = 60_000
+const SYNC_FINGERPRINTS_KEY = 'rennGameTesterReportSync'
+const MAX_FINGERPRINT_LENGTH = 4096
 
 function isAbsolutePath(value: unknown): value is string {
   return typeof value === 'string' && /^(?:\/|[a-zA-Z]:[\\/])/.test(value)
 }
 
+/** Fingerprint of the report state a sync wrote; a match means there is nothing to send. */
+export function gameTesterReportSyncFingerprint(
+  report: Pick<GameTesterReport, 'id' | 'updatedAt' | 'captureIds' | 'worldHash'>,
+): string {
+  return [report.id, report.updatedAt, String(report.captureIds.length), report.worldHash].join('|')
+}
+
+function syncStorage(): Storage | null {
+  try { return typeof localStorage === 'undefined' ? null : localStorage } catch { return null }
+}
+
+/** Remembered fingerprints per report id. Storage may be blocked; then nothing is skipped. */
+export function readGameTesterReportSyncFingerprints(): Record<string, string> {
+  const storage = syncStorage()
+  if (!storage) return {}
+  try {
+    const raw = storage.getItem(SYNC_FINGERPRINTS_KEY)
+    if (!raw) return {}
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    const fingerprints: Record<string, string> = {}
+    for (const [id, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === 'string' && value.length <= MAX_FINGERPRINT_LENGTH) fingerprints[id] = value
+    }
+    return fingerprints
+  } catch { return {} }
+}
+
+function writeGameTesterReportSyncFingerprints(fingerprints: Record<string, string>): void {
+  const storage = syncStorage()
+  if (!storage) return
+  try { storage.setItem(SYNC_FINGERPRINTS_KEY, JSON.stringify(fingerprints)) } catch { /* Storage may be full or blocked. */ }
+}
+
+/** Forget fingerprints so the next sync sends these reports again ("Erneut senden"). */
+export function forgetGameTesterReportSync(reportIds?: string[]): void {
+  const fingerprints = readGameTesterReportSyncFingerprints()
+  if (!reportIds) { writeGameTesterReportSyncFingerprints({}); return }
+  for (const id of reportIds) delete fingerprints[id]
+  writeGameTesterReportSyncFingerprints(fingerprints)
+}
+
+function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms)
+    work.then(value => { clearTimeout(timer); resolve(value) }, error => { clearTimeout(timer); reject(error) })
+  })
+}
+
+function seconds(ms: number): number {
+  return Math.max(1, Math.round(ms / 1000))
+}
+
 /**
  * Mirror reports into the project folder one by one so an agent can fix them in bulk and repeatedly.
- * A failure is reported per report instead of aborting the whole batch.
+ * Unchanged reports are skipped from the client side, every step has a timeout and the caller can
+ * stop the batch; a failure is reported per report instead of aborting the whole batch.
  */
 export async function syncGameTesterReports(
-  ids: string[], onProgress?: (done: number, total: number) => void,
+  ids: string[], options: GameTesterReportSyncOptions = {},
 ): Promise<GameTesterReportSyncSummary> {
-  const summary: GameTesterReportSyncSummary = { synced: 0, unchanged: 0, failed: [], paths: [], entries: [] }
+  const includeAssets = options.includeAssets === true
+  const exportTimeoutMs = options.exportTimeoutMs ?? GAME_TESTER_REPORT_EXPORT_TIMEOUT_MS
+  const requestTimeoutMs = options.requestTimeoutMs ?? GAME_TESTER_REPORT_REQUEST_TIMEOUT_MS
+  const summary: GameTesterReportSyncSummary = {
+    synced: 0, unchanged: 0, skipped: 0, failed: [], paths: [], entries: [], cancelled: false, includeAssets,
+  }
   if (!ids.length) throw new Error('Wähle mindestens einen Bericht aus.')
   if (!import.meta.env.DEV) throw new Error(SYNC_UNAVAILABLE)
+  const fingerprints = readGameTesterReportSyncFingerprints()
+  const known = new Map((await gameTesterReportStore.list()).map(report => [report.id, report]))
   for (const [index, id] of ids.entries()) {
+    if (options.signal?.aborted) { summary.cancelled = true; break }
+    const step: GameTesterReportSyncStep = { id, index: index + 1, total: ids.length }
+    const report = known.get(id)
+    const fingerprint = report ? gameTesterReportSyncFingerprint(report) : null
+    if (!options.force && fingerprint && fingerprints[id] === fingerprint) {
+      summary.skipped += 1
+      summary.unchanged += 1
+      options.onProgress?.(index + 1, ids.length)
+      continue
+    }
     try {
-      const { blob } = await exportGameTesterReports([id])
+      options.onPrepare?.(step)
+      const archive = await withTimeout(exportGameTesterReports([id], { includeAssets }), exportTimeoutMs,
+        `Die Vorbereitung hat zu lange gedauert (${seconds(exportTimeoutMs)} s). Versuche es erneut.`)
+      options.onSend?.(step)
+      const controller = new AbortController()
+      const request = (async () => {
+        try {
+          return await fetch(GAME_TESTER_REPORT_ENDPOINT, {
+            method: 'POST', headers: { 'Content-Type': 'application/zip', 'X-Renn-Mcp-Dev-Token': resolveBrowserDevToken() },
+            body: archive.blob, signal: controller.signal,
+          })
+        } catch { throw new Error(SYNC_UNAVAILABLE) }
+      })()
       let response: Response
       try {
-        response = await fetch(GAME_TESTER_REPORT_ENDPOINT, {
-          method: 'POST', headers: { 'Content-Type': 'application/zip', 'X-Renn-Mcp-Dev-Token': resolveBrowserDevToken() }, body: blob,
-        })
-      } catch { throw new Error(SYNC_UNAVAILABLE) }
+        response = await withTimeout(request, requestTimeoutMs,
+          `Das Senden hat zu lange gedauert (${seconds(requestTimeoutMs)} s). Versuche es erneut.`)
+      } catch (error) {
+        // Free the connection of a request that never answered.
+        controller.abort()
+        throw error
+      }
       if (!response.ok) {
         let reason = ''
         try {
@@ -150,10 +278,14 @@ export async function syncGameTesterReports(
       summary.paths.push(result.path)
       if (unchanged) summary.unchanged += 1
       else summary.synced += 1
+      if (fingerprint) {
+        fingerprints[id] = fingerprint
+        writeGameTesterReportSyncFingerprints(fingerprints)
+      }
     } catch (error) {
       summary.failed.push({ id, error: error instanceof Error && error.message ? error.message : SYNC_UNAVAILABLE })
     } finally {
-      onProgress?.(index + 1, ids.length)
+      options.onProgress?.(index + 1, ids.length)
     }
   }
   return summary

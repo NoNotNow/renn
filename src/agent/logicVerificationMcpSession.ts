@@ -266,7 +266,7 @@ export class LogicVerificationMcpSession {
     }
     const result = await this.loadGameTesterSnapshot({ world: report.world, snapshot: report.snapshot, assets })
     return { ...result, captureId: report.captureId, camera: report.snapshot.camera,
-      warnings: [...result.warnings, ...(report.snapshot.camera ? ['Camera is returned as data for perspective restoration.'] : [])] }
+      warnings: [...result.warnings, ...report.warnings, ...(report.snapshot.camera ? ['Camera is returned as data for perspective restoration.'] : [])] }
   }
 
   async loadGameTesterSnapshot(input: LoadGameTesterSnapshotInput): Promise<GameTesterRestoreResult & {
