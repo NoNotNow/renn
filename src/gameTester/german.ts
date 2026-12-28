@@ -1,5 +1,6 @@
 /** User-facing messages for the Game Tester. Stored diagnostics stay language independent. */
 export function gameTesterMessage(message: string): string {
+  if (/^(Der |Die |Das |Ein |Eine |Bei |Mindestens |Für |Es |Mit |Bei dieser )/.test(message)) return message
   const exact: Record<string, string> = {
     'World ID differs': 'Die Welt ist eine andere',
     'World content differs': 'Der Inhalt der Welt ist anders',

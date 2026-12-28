@@ -3,13 +3,16 @@ import GameTesterOverlay from '@/components/gameTester/GameTesterOverlay'
 import GameTesterSaves from '@/components/gameTester/GameTesterSaves'
 import GameTesterReportEditor from '@/components/gameTester/GameTesterReportEditor'
 import GameTesterReportList from '@/components/gameTester/GameTesterReportList'
+import GameTesterRetestPanel, { type GameTesterRetestResultInput } from '@/components/gameTester/GameTesterRetestPanel'
 import { theme } from '@/config/theme'
 import { gameTesterWorldHash, type GameTesterRestoreResult, type GameTesterSavePayload } from '@/gameTester/snapshot'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import type { RennWorld } from '@/types/world'
 import type { GameTesterCameraSnapshot } from '@/gameTester/snapshot'
-import type { GameTesterReportCaptureInput } from '@/gameTester/reports/types'
+import type { GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterReportRetestView } from '@/gameTester/reports/types'
 import { gameTesterReportStore } from '@/gameTester/reports/store'
+import { checkGameTesterRetestIdentity, verifyGameTesterRetestCompatibility } from '@/gameTester/reports/retestSafety'
+import { gameTesterError, gameTesterMessage } from '@/gameTester/german'
 import {
   copyGameTesterText, downloadGameTesterArchive, exportGameTesterReports, gameTesterAgentPrompt,
   handoffGameTesterReport, readGameTesterReports,
@@ -36,17 +39,31 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
   const [visible, setVisible] = useState(false)
   const [reportId, setReportId] = useState<string | null>(null)
   const reportIdRef = useRef<string | null>(null)
+  const [retestOpen, setRetestOpen] = useState(false)
+  const [retestData, setRetestData] = useState<{ originals: GameTesterReportCaptureView[]; history: GameTesterReportRetestView[] } | null>(null)
+  const [retestError, setRetestError] = useState('')
+  const [retestRefresh, setRetestRefresh] = useState(0)
+  const retestLoaded = useRef<{ reportId: string; captureId: string } | null>(null)
   const [captureVersion, setCaptureVersion] = useState(0)
   const [pauseAfterCapture, setPauseAfterCapture] = useState(true)
   const [capturing, setCapturing] = useState(false)
   const capturingRef = useRef(false)
   const worldGeneration = useRef(0)
+  const lastWorldIdentity = useRef<{ worldId: string; worldHash: string } | null>(null)
   const [reportMessage, setReportMessage] = useState('')
   const [handoffText, setHandoffText] = useState('')
   const [handoffMessage, setHandoffMessage] = useState('')
   const [reportsOpen, setReportsOpen] = useState(false)
   const handoffPaths = useRef(new Map<string, string>())
-  const selectReport = useCallback((id: string | null) => { reportIdRef.current = id; setReportId(id) }, [])
+  const selectReport = useCallback((id: string | null) => {
+    if (reportIdRef.current !== id) {
+      setRetestOpen(false)
+      setRetestData(null)
+      retestLoaded.current = null
+    }
+    reportIdRef.current = id
+    setReportId(id)
+  }, [])
   const identity = useMemo(() => {
     if (!visible) return undefined
     const worldHash = gameTesterWorldHash(world)
@@ -62,10 +79,14 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
 
   useEffect(() => { setTarget(hostRef.current) }, [hostRef])
   useEffect(() => {
+    if (!identity) return
+    const previous = lastWorldIdentity.current
+    lastWorldIdentity.current = { worldId: identity.worldId, worldHash: identity.worldHash }
+    if (!previous || (previous.worldId === identity.worldId && previous.worldHash === identity.worldHash)) return
     worldGeneration.current++
     selectReport(null)
     setReportMessage('')
-  }, [world, worldId, selectReport])
+  }, [identity, selectReport])
 
   // Open the latest draft after a reload when the tester is actually opened.
   useEffect(() => {
@@ -79,6 +100,62 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
     }).catch(() => { /* Storage errors are shown when a report is requested. */ })
     return () => { active = false }
   }, [visible, identity, selectReport])
+
+  useEffect(() => {
+    if (!retestOpen || !reportId || !visible) return
+    let active = true
+    setRetestError('')
+    void Promise.all([gameTesterReportStore.loadEditor(reportId), gameTesterReportStore.listRetests(reportId)])
+      .then(([{ captures }, history]) => { if (active) setRetestData({ originals: captures, history }) })
+      .catch(error => { if (active) setRetestError(`Nachtest konnte nicht geöffnet werden. ${gameTesterError(error)}`) })
+    return () => { active = false }
+  }, [retestOpen, reportId, visible, captureVersion, retestRefresh])
+
+  const retestCompatibility = useMemo(() => {
+    if (!identity || !retestData) return {}
+    return Object.fromEntries(retestData.originals.map(original => {
+      const saved = original.snapshotIdentity
+      if (!saved) return [original.id, { allowed: false, message: 'Die alte Aufnahme enthält keine prüfbaren Angaben.' }]
+      const check = checkGameTesterRetestIdentity({
+        worldId: saved.worldId, worldHash: saved.worldHash, buildId: saved.buildId, version: saved.version,
+        tick: original.tick, runtimeStateRedacted: saved.privacyRedacted,
+      }, identity)
+      return [original.id, { allowed: check.ok, requiresConfirmation: check.requiresConfirmation,
+        message: [...check.reasons, ...check.warnings].join(' ') || undefined }]
+    }))
+  }, [identity, retestData])
+
+  const loadRetestOriginal = async (captureId: string, confirmed: boolean) => {
+    const id = reportIdRef.current
+    if (!id || !identity || restoring) throw new Error('Das Spiel ist noch nicht bereit.')
+    retestLoaded.current = null
+    const original = await gameTesterReportStore.loadCapture(id, captureId)
+    const check = await verifyGameTesterRetestCompatibility(original.payload, {
+      world, assets, worldId: identity.worldId, buildId: identity.buildId,
+    })
+    if (!check.verified || !check.ok) throw new Error(check.reasons.join(' ') || 'Die alte Situation kann nicht sicher geladen werden.')
+    if (check.requiresConfirmation && !confirmed) throw new Error('Bitte bestätige zuerst die andere Spielversion.')
+    if (reportIdRef.current !== id) throw new Error('Der Bericht wurde gewechselt.')
+    const referenced = collectReferencedAssetIds(world)
+    const currentAssets = new Map([...assets].filter(([assetId]) => referenced.has(assetId)))
+    const result = await restore({ world, assets: currentAssets, snapshot: { ...original.payload.snapshot, worldId: identity.worldId } }, true)
+    if (!result.ok) throw new Error('Die alte Situation konnte nicht sicher geladen werden.')
+    if (reportIdRef.current !== id) throw new Error('Der Bericht wurde gewechselt.')
+    retestLoaded.current = { reportId: id, captureId }
+    onPausedChange(true)
+    return { message: 'Die alte Situation ist geladen. Das Spiel ist pausiert.',
+      warnings: [...check.warnings, ...result.warnings].map(gameTesterMessage) }
+  }
+
+  const saveRetest = async ({ originalCaptureId, outcome, note, capture }: GameTesterRetestResultInput) => {
+    const loaded = retestLoaded.current
+    if (!loaded || loaded.reportId !== reportIdRef.current || loaded.captureId !== originalCaptureId ||
+      !identity || capture.payload.snapshot.worldHash !== identity.worldHash || capture.payload.snapshot.buildId !== identity.buildId) {
+      throw new Error('Das Spiel hat sich geändert. Lade die alte Situation noch einmal.')
+    }
+    await gameTesterReportStore.addRetest(loaded.reportId, originalCaptureId, capture, outcome, note)
+    setCaptureVersion(version => version + 1)
+  }
 
   const recordReport = useCallback(async (append: boolean, requestedId?: string): Promise<boolean> => {
     if (capturingRef.current || restoring) return false
@@ -118,8 +195,15 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
     const reports = await readGameTesterReports(file)
     const imported: string[] = []
     try {
-      for (const { report, captures } of reports) {
-        imported.push((await gameTesterReportStore.importReport(report, captures)).id)
+      for (const { report, captures, retests } of reports) {
+        const copy = await gameTesterReportStore.importReport(report, captures)
+        imported.push(copy.id)
+        for (const retest of retests) {
+          const index = report.captureIds.indexOf(retest.originalCaptureId)
+          const originalId = copy.captureIds[index]
+          if (!originalId) throw new Error('Das Original für den Nachtest fehlt.')
+          await gameTesterReportStore.addRetest(copy.id, originalId, retest, retest.outcome, retest.note, { createdAt: retest.createdAt })
+        }
       }
     } catch (error) {
       await Promise.all(imported.map((id) => gameTesterReportStore.remove(id).catch(() => undefined)))
@@ -210,11 +294,28 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
               <label><input type="checkbox" checked={pauseAfterCapture} onChange={(event) => setPauseAfterCapture(event.target.checked)} /> Danach pausieren</label>
             </div>
             {reportMessage && <div role="status">{reportMessage}</div>}
-            {reportId && <GameTesterReportEditor reportId={reportId} captureVersion={captureVersion}
+            {reportId && !retestOpen && <>
+              <button type="button" onClick={() => {
+                retestLoaded.current = null
+                setRetestData(null)
+                setReportMessage('')
+                setRetestOpen(true)
+              }}>Nachtesten</button>
+              <GameTesterReportEditor reportId={reportId} captureVersion={captureVersion}
               onAddCapture={() => void recordReport(true)} onRestoreCamera={(camera) => {
                 onPausedChange(true)
                 setReportMessage(restoreCamera(camera) ? 'Kamera wiederhergestellt. Spiel pausiert.' : 'Kamera konnte nicht wiederhergestellt werden.')
-              }} onClose={() => selectReport(null)} />}
+              }} onClose={() => selectReport(null)} />
+            </>}
+            {reportId && retestOpen && identity && <>
+              {retestError ? <div role="alert">{retestError} <button type="button" onClick={() => setRetestRefresh(v => v + 1)}>Noch einmal versuchen</button>
+                <button type="button" onClick={() => { setRetestOpen(false); retestLoaded.current = null }}>Zurück zum Bericht</button></div>
+                : !retestData ? <div role="status">Nachtest wird geöffnet …</div>
+                : <GameTesterRetestPanel reportId={reportId} originals={retestData.originals} history={retestData.history}
+                  currentIdentity={identity} compatibility={retestCompatibility} disabled={restoring}
+                  onLoadOriginal={loadRetestOriginal} onCapture={captureMoment} onSaveResult={saveRetest}
+                  onClose={() => { setRetestOpen(false); retestLoaded.current = null }} />}
+            </>}
           </section>
           {reportId ? <details style={{ marginTop: 10 }}>
             <summary style={{ cursor: 'pointer' }}>Spielstände</summary>

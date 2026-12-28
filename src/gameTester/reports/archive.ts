@@ -3,7 +3,7 @@ import type { RennWorld } from '@/types/world'
 import { validateWorldDocument } from '@/schema/validate'
 import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterSnapshot } from '../snapshot'
 import { gameTesterReportStore } from './store'
-import type { GameTesterReport, GameTesterReportCapture, GameTesterReportDiagnostics, GameTesterReportFields, GameTesterReportStatus } from './types'
+import type { GameTesterReport, GameTesterReportCapture, GameTesterReportDiagnostics, GameTesterReportFields, GameTesterReportStatus, GameTesterReportRetest, GameTesterRetestOutcome } from './types'
 
 export const GAME_TESTER_REPORT_ARCHIVE_FORMAT = 'renn.game-tester-report'
 export const GAME_TESTER_REPORT_ARCHIVE_VERSION = 1
@@ -49,6 +49,14 @@ export interface GameTesterReportArchiveManifest {
   /** SHA-256 digests of the exact bytes stored under each path; manifest.json is excluded. */
   files: Record<string, { bytes: number; sha256: string }>
   captures: GameTesterReportArchiveCapture[]
+  retests?: GameTesterReportArchiveRetest[]
+}
+
+export interface GameTesterReportArchiveRetest extends GameTesterReportArchiveCapture {
+  originalCaptureId: string
+  outcome: GameTesterRetestOutcome
+  note: string
+  createdAt: string
 }
 
 export interface ReadGameTesterReportArchive {
@@ -56,6 +64,7 @@ export interface ReadGameTesterReportArchive {
   fields: GameTesterReportFields
   status: GameTesterReportStatus
   captures: GameTesterReportCapture[]
+  retests: GameTesterReportRetest[]
 }
 
 function invalid(message: string): never {
@@ -85,7 +94,7 @@ function captureFolder(index: number): string {
   return `captures/${String(index + 1).padStart(3, '0')}`
 }
 
-function readme(report: GameTesterReport, captures: GameTesterReportCapture[]): string {
+function readme(report: GameTesterReport, captures: GameTesterReportCapture[], retests: GameTesterReportRetest[]): string {
   const statuses: Record<GameTesterReportStatus, string> = {
     draft: 'Entwurf', open: 'Offen', handedOff: 'Übergeben', readyForRetest: 'Bereit zum Nachtesten', resolved: 'Erledigt',
   }
@@ -104,6 +113,10 @@ function readme(report: GameTesterReport, captures: GameTesterReportCapture[]): 
     const { snapshot } = capture.payload
     sections.push(`- ${captureFolder(index)} (Tick ${capture.tick}, Zeit ${snapshot.simulation.time}s, Build ${snapshot.buildId ?? 'unbekannt'}): ${capture.screenshot ? 'Screenshot enthalten.' : 'Screenshot nicht verfügbar.'} ${snapshot.diagnostics.unsupported.join(' ')}`.trim())
   })
+  if (retests.length) {
+    sections.push('## Nachtests')
+    retests.forEach((retest, index) => sections.push(`- retests/${String(index + 1).padStart(3, '0')} · ${retest.outcome} · ${retest.createdAt} · ${retest.note}`))
+  }
   return `${sections.join('\n\n')}\n`
 }
 
@@ -118,8 +131,8 @@ function assertPng(bytes: Uint8Array): void {
 }
 
 /** Build one self-contained report archive; ZIP paths are generated rather than derived from user input. */
-export async function buildGameTesterReportArchive(report: GameTesterReport, captures: GameTesterReportCapture[]): Promise<{ blob: Blob; filename: string }> {
-  if (!captures.length || captures.length > MAX_CAPTURES || captures.length !== report.captureIds.length) invalid('capture count differs from report')
+export async function buildGameTesterReportArchive(report: GameTesterReport, captures: GameTesterReportCapture[], retests: GameTesterReportRetest[] = []): Promise<{ blob: Blob; filename: string }> {
+  if (!captures.length || captures.length > MAX_CAPTURES || captures.length !== report.captureIds.length || retests.length > MAX_CAPTURES) invalid('capture count differs from report')
   const { default: Zip } = await import('jszip')
   const zip = new Zip()
   const manifest: GameTesterReportArchiveManifest = {
@@ -139,12 +152,12 @@ export async function buildGameTesterReportArchive(report: GameTesterReport, cap
   const addJson = (path: string, value: unknown) => addFile(path, jsonBytes(value))
   const worldPathsByHash = new Map<string, string>()
   const assetsByBlob = new WeakMap<Blob, string>()
-  await addFile('README.md', new TextEncoder().encode(readme(report, captures)))
+  await addFile('README.md', new TextEncoder().encode(readme(report, captures, retests)))
   await addJson('report.json', report)
   await addJson('diagnostics.json', captures[0]!.diagnostics)
-  for (const [index, capture] of captures.entries()) {
+  const writeCapture = async (capture: GameTesterReportCapture, index: number, folder: string): Promise<GameTesterReportArchiveCapture> => {
     const { world, snapshot, assets } = capture.payload
-    if (capture.id !== report.captureIds[index] || capture.reportId !== report.id || snapshot.version !== GAME_TESTER_SNAPSHOT_VERSION ||
+    if (capture.reportId !== report.id || snapshot.version !== GAME_TESTER_SNAPSHOT_VERSION ||
       snapshot.worldHash !== gameTesterWorldHash(world) || snapshot.simulation.tick !== capture.tick || snapshot.capturedAt !== capture.capturedAt) invalid('capture metadata differs from snapshot or report')
     const worldBytes = jsonBytes(world)
     const worldSha = await sha256(worldBytes)
@@ -154,7 +167,6 @@ export async function buildGameTesterReportArchive(report: GameTesterReport, cap
       await addFile(worldPath, worldBytes, worldSha)
       worldPathsByHash.set(worldSha, worldPath)
     }
-    const folder = captureFolder(index)
     const entry: GameTesterReportArchiveCapture = {
       id: capture.id, tick: capture.tick, capturedAt: capture.capturedAt, worldHash: snapshot.worldHash, worldPath,
       snapshotPath: `${folder}/snapshot.json`, cameraPath: `${folder}/camera.json`, diagnosticsPath: `${folder}/diagnostics.json`, assets: [],
@@ -185,7 +197,20 @@ export async function buildGameTesterReportArchive(report: GameTesterReport, cap
       }
       entry.assets.push({ id, path: assetPath, mimeType: blob.type })
     }
-    manifest.captures.push(entry)
+    return entry
+  }
+  for (const [index, capture] of captures.entries()) {
+    if (capture.id !== report.captureIds[index]) invalid('capture ID differs from report')
+    manifest.captures.push(await writeCapture(capture, index, captureFolder(index)))
+  }
+  if (retests.length) {
+    manifest.retests = []
+    for (const [index, retest] of retests.entries()) {
+      if (!report.captureIds.includes(retest.originalCaptureId)) invalid('retest references an unknown capture')
+      const folder = `retests/${String(index + 1).padStart(3, '0')}`
+      const entry = await writeCapture(retest, captures.length + index, folder)
+      manifest.retests.push({ ...entry, originalCaptureId: retest.originalCaptureId, outcome: retest.outcome, note: retest.note, createdAt: retest.createdAt })
+    }
   }
   const manifestBytes = jsonBytes(manifest)
   if (manifestBytes.length > MAX_JSON_BYTES || total + manifestBytes.length > MAX_ARCHIVE_BYTES) invalid('manifest exceeds size limit')
@@ -198,7 +223,8 @@ export async function buildGameTesterReportArchive(report: GameTesterReport, cap
 
 export async function exportGameTesterReport(reportId: string): Promise<{ blob: Blob; filename: string }> {
   const { report, captures } = await gameTesterReportStore.load(reportId)
-  return buildGameTesterReportArchive(report, captures)
+  const retests = await gameTesterReportStore.loadRetests(reportId)
+  return buildGameTesterReportArchive(report, captures, retests)
 }
 
 function safePath(path: unknown): path is string {
@@ -307,11 +333,10 @@ function validateManifest(value: unknown, entries: Map<string, number>): GameTes
     !object(value.files) || !Array.isArray(value.captures) || !value.captures.length || value.captures.length > MAX_CAPTURES) invalid('unsupported manifest format or version')
   const expected = new Set(['README.md', 'report.json', 'world.json', 'diagnostics.json'])
   const ids = new Set<string>()
-  for (const [index, capture] of value.captures.entries()) {
-    const folder = captureFolder(index)
+  const validateCapture = (capture: unknown, folder: string, first: boolean) => {
     if (!object(capture) || !nonempty(capture.id) || ids.has(capture.id) || !tick(capture.tick) || !timestamp(capture.capturedAt) ||
       typeof capture.worldHash !== 'string' || !/^fnv1a32:[0-9a-f]{8}$/.test(capture.worldHash) || typeof capture.worldPath !== 'string' ||
-      !WORLD_PATH_PATTERN.test(capture.worldPath) || (index === 0 && capture.worldPath !== 'world.json') || capture.snapshotPath !== `${folder}/snapshot.json` ||
+      !WORLD_PATH_PATTERN.test(capture.worldPath) || (first && capture.worldPath !== 'world.json') || capture.snapshotPath !== `${folder}/snapshot.json` ||
       capture.cameraPath !== `${folder}/camera.json` || capture.diagnosticsPath !== `${folder}/diagnostics.json` ||
       (capture.screenshotPath !== undefined && capture.screenshotPath !== `${folder}/screenshot.png`) ||
       (capture.hudPath !== undefined && capture.hudPath !== `${folder}/hud.json`) || !Array.isArray(capture.assets)) invalid('invalid capture manifest')
@@ -323,6 +348,17 @@ function validateManifest(value: unknown, entries: Map<string, number>): GameTes
         typeof asset.mimeType !== 'string' || !/^[\x20-\x7e]{0,255}$/.test(asset.mimeType)) invalid('invalid asset manifest')
       assetIds.add(asset.id)
       expected.add(asset.path)
+    }
+  }
+  for (const [index, capture] of value.captures.entries()) validateCapture(capture, captureFolder(index), index === 0)
+  if (value.retests !== undefined) {
+    if (!Array.isArray(value.retests) || value.retests.length > MAX_CAPTURES) invalid('invalid retest list')
+    const originalIds = new Set(value.captures.map(capture => capture.id))
+    for (const [index, retest] of value.retests.entries()) {
+      if (!object(retest) || typeof retest.originalCaptureId !== 'string' || !originalIds.has(retest.originalCaptureId) ||
+        !['fixed', 'stillPresent', 'notReproducible'].includes(String(retest.outcome)) || typeof retest.note !== 'string' ||
+        !retest.note.trim() || retest.note.length > 10000 || !timestamp(retest.createdAt)) invalid('invalid retest result')
+      validateCapture(retest, `retests/${String(index + 1).padStart(3, '0')}`, false)
     }
   }
   const files = Object.entries(value.files)
@@ -408,8 +444,7 @@ export async function readGameTesterReportArchive(blob: Blob): Promise<ReadGameT
   const rootDiagnostics = validateDiagnostics(await readJson(manifest.diagnosticsPath))
   const worlds = new Map<string, RennWorld>()
   const assets = new Map<string, Blob>()
-  const captures: GameTesterReportCapture[] = []
-  for (const entry of manifest.captures) {
+  const readCapture = async (entry: GameTesterReportArchiveCapture): Promise<GameTesterReportCapture> => {
     let world = worlds.get(entry.worldPath)
     if (!world) {
       const loaded = await readJson(entry.worldPath)
@@ -421,7 +456,7 @@ export async function readGameTesterReportArchive(blob: Blob): Promise<ReadGameT
     const camera = await readJson(entry.cameraPath)
     if (JSON.stringify(camera) !== JSON.stringify(snapshot.camera)) invalid('camera file differs from snapshot')
     const diagnostics = validateDiagnostics(await readJson(entry.diagnosticsPath))
-    if (!captures.length && (JSON.stringify(diagnostics) !== JSON.stringify(rootDiagnostics) || snapshot.worldId !== report.worldId || snapshot.buildId !== report.buildId)) invalid('first capture differs from report metadata')
+    if (entry.id === manifest.captures[0]!.id && (JSON.stringify(diagnostics) !== JSON.stringify(rootDiagnostics) || snapshot.worldId !== report.worldId || snapshot.buildId !== report.buildId)) invalid('first capture differs from report metadata')
     let screenshot: Blob | null = null
     if (entry.screenshotPath) {
       const bytes = await readVerified(entry.screenshotPath)
@@ -438,9 +473,17 @@ export async function readGameTesterReportArchive(blob: Blob): Promise<ReadGameT
       }
       captureAssets.set(asset.id, blob.slice(0, blob.size, asset.mimeType))
     }
-    captures.push({ id: entry.id, reportId: report.id, capturedAt: entry.capturedAt, tick: entry.tick,
-      payload: { world: structuredClone(world), assets: captureAssets, snapshot }, diagnostics, screenshot, ...(hud !== undefined && { hud }) })
+    return { id: entry.id, reportId: report.id, capturedAt: entry.capturedAt, tick: entry.tick,
+      payload: { world: structuredClone(world), assets: captureAssets, snapshot }, diagnostics, screenshot, ...(hud !== undefined && { hud }) }
+  }
+  const captures: GameTesterReportCapture[] = []
+  for (const entry of manifest.captures) captures.push(await readCapture(entry))
+  const retests: GameTesterReportRetest[] = []
+  for (const entry of manifest.retests ?? []) {
+    const capture = await readCapture(entry)
+    retests.push({ ...capture, originalCaptureId: entry.originalCaptureId, outcome: entry.outcome, note: entry.note,
+      createdAt: entry.createdAt, buildId: capture.payload.snapshot.buildId, worldHash: capture.payload.snapshot.worldHash })
   }
   if (verified.size !== Object.keys(manifest.files).length) invalid('unverified archive files')
-  return { report, fields: editableFields(report), status: report.status, captures }
+  return { report, fields: editableFields(report), status: report.status, captures, retests }
 }

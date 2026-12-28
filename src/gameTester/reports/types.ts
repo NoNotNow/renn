@@ -48,6 +48,16 @@ export interface GameTesterReportCaptureView {
   screenshot: Blob | null
   camera: GameTesterCameraSnapshot | null
   diagnostics: GameTesterReportDiagnostics
+  snapshotIdentity?: GameTesterSnapshotIdentity
+}
+
+export interface GameTesterSnapshotIdentity {
+  version: number
+  worldId: string | null
+  worldHash: string
+  buildId: string | null
+  privacyRedacted: boolean
+  hasUnsupported: boolean
 }
 
 /** The snapshot contains the camera and simulation time for this specific capture. */
@@ -56,4 +66,20 @@ export interface GameTesterReportCapture extends GameTesterReportCaptureInput {
   reportId: string
   capturedAt: string
   tick: number
+}
+
+export type GameTesterRetestOutcome = 'fixed' | 'stillPresent' | 'notReproducible'
+
+/** An independent observation of an original capture, with its own immutable payload. */
+export interface GameTesterReportRetest extends GameTesterReportCapture {
+  originalCaptureId: string
+  outcome: GameTesterRetestOutcome
+  note: string
+  createdAt: string
+  buildId: string | null
+  worldHash: string
+}
+
+export type GameTesterReportRetestView = Omit<GameTesterReportRetest, 'payload'> & {
+  snapshotIdentity: GameTesterSnapshotIdentity
 }

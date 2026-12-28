@@ -55,7 +55,11 @@ export interface GameTesterSnapshot {
     transformers?: GameTesterTransformerState[]
   }
   camera: GameTesterCameraSnapshot | null
-  diagnostics: { unsupported: string[] }
+  diagnostics: {
+    unsupported: string[]
+    /** Present on privacy-processed report captures; distinguish removed runtime values from warning text normalization. */
+    reportPrivacy?: { runtimeStateRedacted: boolean }
+  }
 }
 export interface GameTesterSavePayload {
   world: RennWorld
@@ -64,13 +68,18 @@ export interface GameTesterSavePayload {
 }
 export interface GameTesterRestoreResult { ok: boolean; warnings: string[] }
 
-/** Stable document fingerprint independent of object key insertion order. */
-export function gameTesterWorldHash(world: RennWorld): string {
-  const canonical = JSON.stringify(world, (_key, value: unknown) => {
+/** Canonical JSON representation, independent of object key insertion order. */
+export function gameTesterCanonicalWorldJson(world: RennWorld): string {
+  return JSON.stringify(world, (_key, value: unknown) => {
     if (!value || Array.isArray(value) || typeof value !== 'object') return value
     const object = value as Record<string, unknown>
     return Object.fromEntries(Object.keys(object).sort().map(key => [key, object[key]]))
   })
+}
+
+/** Stable document fingerprint independent of object key insertion order. */
+export function gameTesterWorldHash(world: RennWorld): string {
+  const canonical = gameTesterCanonicalWorldJson(world)
   let hash = 2166136261
   for (let i = 0; i < canonical.length; i++) hash = Math.imul(hash ^ canonical.charCodeAt(i), 16777619)
   return `fnv1a32:${(hash >>> 0).toString(16).padStart(8, '0')}`

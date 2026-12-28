@@ -1,7 +1,7 @@
 import { openDB, type DBSchema } from 'idb'
 import type { RennWorld } from '@/types/world'
 import { gameTesterWorldHash, type GameTesterSnapshot } from '../snapshot'
-import type { GameTesterReport, GameTesterReportCapture, GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterReportFields, GameTesterReportPatch } from './types'
+import type { GameTesterReport, GameTesterReportCapture, GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterReportFields, GameTesterReportPatch, GameTesterReportRetest, GameTesterReportRetestView, GameTesterRetestOutcome, GameTesterSnapshotIdentity } from './types'
 
 type AssetReference = { id: string; hash: string; type: string }
 
@@ -11,10 +11,12 @@ type StoredCapture = Omit<GameTesterReportCapture, 'payload'> & {
   assetRefs: AssetReference[]
   assetHashes: string[]
 }
+type StoredRetest = StoredCapture & Pick<GameTesterReportRetest, 'originalCaptureId' | 'outcome' | 'note' | 'createdAt' | 'buildId' | 'worldHash'>
 
 interface ReportDatabase extends DBSchema {
   reports: { key: string; value: GameTesterReport }
   captures: { key: string; value: StoredCapture; indexes: { byWorld: string; byAsset: string } }
+  retests: { key: string; value: StoredRetest; indexes: { byReport: string; byWorld: string; byAsset: string } }
   worlds: { key: string; value: RennWorld }
   assets: { key: string; value: Blob }
 }
@@ -88,15 +90,47 @@ async function prepareCapture(reportId: string, input: GameTesterReportCaptureIn
   return { capture, world, uniqueAssets }
 }
 
+function snapshotIdentity(snapshot: GameTesterSnapshot): GameTesterSnapshotIdentity {
+  return {
+    version: snapshot.version, worldId: snapshot.worldId, worldHash: snapshot.worldHash, buildId: snapshot.buildId,
+    privacyRedacted: snapshot.diagnostics.unsupported.some(warning => warning.startsWith('Report privacy filtering removed')),
+    hasUnsupported: snapshot.diagnostics.unsupported.length > 0 || (snapshot.simulation.scripts?.unsupported?.length ?? 0) > 0,
+  }
+}
+
+async function hydratePayload(
+  entry: StoredCapture, readWorld: (key: string) => Promise<RennWorld | undefined>, readAsset: (key: string) => Promise<Blob | undefined>,
+) {
+  const world = await readWorld(entry.worldKey)
+  if (!world) throw new Error('Report world data is missing.')
+  const assets = new Map<string, Blob>()
+  for (const { id, hash, type } of entry.assetRefs) {
+    const blob = await readAsset(hash)
+    if (!blob) throw new Error('Report asset data is missing.')
+    const typed = blob.type === type ? blob : blob.slice(0, blob.size, type)
+    hashesByBlob.set(typed, Promise.resolve(hash))
+    assets.set(id, typed)
+  }
+  return { world: structuredClone(world), assets, snapshot: entry.snapshot }
+}
+
 export function createGameTesterReportStore(databaseName = 'renn-game-tester-reports') {
-  const getDb = () => openDB<ReportDatabase>(databaseName, 1, {
-    upgrade(db) {
-      db.createObjectStore('reports', { keyPath: 'id' })
-      const captures = db.createObjectStore('captures', { keyPath: 'id' })
-      captures.createIndex('byWorld', 'worldKey')
-      captures.createIndex('byAsset', 'assetHashes', { multiEntry: true })
-      db.createObjectStore('worlds')
-      db.createObjectStore('assets')
+  const getDb = () => openDB<ReportDatabase>(databaseName, 2, {
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore('reports', { keyPath: 'id' })
+        const captures = db.createObjectStore('captures', { keyPath: 'id' })
+        captures.createIndex('byWorld', 'worldKey')
+        captures.createIndex('byAsset', 'assetHashes', { multiEntry: true })
+        db.createObjectStore('worlds')
+        db.createObjectStore('assets')
+      }
+      if (oldVersion < 2) {
+        const retests = db.createObjectStore('retests', { keyPath: 'id' })
+        retests.createIndex('byReport', 'reportId')
+        retests.createIndex('byWorld', 'worldKey')
+        retests.createIndex('byAsset', 'assetHashes', { multiEntry: true })
+      }
     },
   })
 
@@ -142,6 +176,101 @@ export function createGameTesterReportStore(databaseName = 'renn-game-tester-rep
     return persistCapture(reportId, capture)
   }
 
+  async function addRetest(
+    reportId: string, originalCaptureId: string, input: GameTesterReportCaptureInput,
+    outcome: GameTesterRetestOutcome, note: string, metadata?: { createdAt?: string },
+  ): Promise<GameTesterReportRetest> {
+    if (!['fixed', 'stillPresent', 'notReproducible'].includes(outcome)) throw new Error('Invalid retest outcome.')
+    if (typeof note !== 'string' || !note.trim()) throw new Error('A retest note is required.')
+    if (metadata?.createdAt !== undefined && (!Number.isFinite(Date.parse(metadata.createdAt)) ||
+      new Date(metadata.createdAt).toISOString() !== metadata.createdAt)) throw new Error('Invalid retest creation date.')
+    const cleanNote = note.trim()
+    const { capture, world, uniqueAssets } = await prepareCapture(reportId, input)
+    const updatedAt = new Date().toISOString()
+    const createdAt = metadata?.createdAt ?? updatedAt
+    const retest: StoredRetest = { ...capture, originalCaptureId, outcome, note: cleanNote, createdAt,
+      buildId: capture.snapshot.buildId, worldHash: capture.snapshot.worldHash }
+    const db = await getDb()
+    const tx = db.transaction(['reports', 'captures', 'retests', 'worlds', 'assets'], 'readwrite')
+    void tx.done.catch(() => {})
+    try {
+      const report = await tx.objectStore('reports').get(reportId)
+      const original = await tx.objectStore('captures').get(originalCaptureId)
+      if (!report || !report.captureIds.includes(originalCaptureId) || original?.reportId !== reportId) {
+        throw new Error('The original report capture is no longer available.')
+      }
+      const worlds = tx.objectStore('worlds')
+      const assets = tx.objectStore('assets')
+      if (await worlds.getKey(capture.worldKey) === undefined) await worlds.put(world, capture.worldKey)
+      for (const [hash, blob] of uniqueAssets) if (await assets.getKey(hash) === undefined) await assets.put(blob, hash)
+      await tx.objectStore('retests').add(retest)
+      await tx.objectStore('reports').put({ ...report, updatedAt })
+      await tx.done
+      const { snapshot, worldKey: _worldKey, assetRefs, assetHashes: _assetHashes, ...metadata } = retest
+      const assetsById = new Map(assetRefs.map(({ id, hash, type }) => {
+        const blob = uniqueAssets.get(hash)!
+        return [id, blob.type === type ? blob : blob.slice(0, blob.size, type)] as const
+      }))
+      return { ...metadata, payload: { world, assets: assetsById, snapshot } }
+    } catch (error) {
+      try { tx.abort() } catch { /* IndexedDB may already have aborted. */ }
+      await tx.done.catch(() => {})
+      throw error
+    } finally { db.close() }
+  }
+
+  async function listRetests(reportId: string): Promise<GameTesterReportRetestView[]> {
+    const db = await getDb()
+    const tx = db.transaction(['reports', 'retests'], 'readonly')
+    void tx.done.catch(() => {})
+    try {
+      if (!await tx.objectStore('reports').get(reportId)) return []
+      const stored = await tx.objectStore('retests').index('byReport').getAll(reportId)
+      const results: GameTesterReportRetestView[] = []
+      for (const entry of stored) {
+        const { snapshot, worldKey: _worldKey, assetRefs: _assetRefs, assetHashes: _assetHashes, ...metadata } = entry
+        results.push({ ...metadata, snapshotIdentity: snapshotIdentity(snapshot) })
+      }
+      await tx.done
+      return results.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    } finally { db.close() }
+  }
+
+  async function loadCapture(reportId: string, captureId: string): Promise<GameTesterReportCapture> {
+    const db = await getDb()
+    const tx = db.transaction(['reports', 'captures', 'worlds', 'assets'], 'readonly')
+    void tx.done.catch(() => {})
+    try {
+      const report = await tx.objectStore('reports').get(reportId)
+      const entry = await tx.objectStore('captures').get(captureId)
+      if (!report?.captureIds.includes(captureId) || entry?.reportId !== reportId) throw new Error('The original report capture is no longer available.')
+      const payload = await hydratePayload(entry, key => tx.objectStore('worlds').get(key), key => tx.objectStore('assets').get(key))
+      const { snapshot: _snapshot, worldKey: _worldKey, assetRefs: _assetRefs, assetHashes: _assetHashes, ...metadata } = entry
+      await tx.done
+      return { ...metadata, payload }
+    } finally { db.close() }
+  }
+
+  async function loadRetest(reportId: string, retestId: string): Promise<GameTesterReportRetest> {
+    const db = await getDb()
+    const tx = db.transaction(['reports', 'retests', 'worlds', 'assets'], 'readonly')
+    void tx.done.catch(() => {})
+    try {
+      const report = await tx.objectStore('reports').get(reportId)
+      const entry = await tx.objectStore('retests').get(retestId)
+      if (!report || entry?.reportId !== reportId) throw new Error('The retest is no longer available.')
+      const payload = await hydratePayload(entry, key => tx.objectStore('worlds').get(key), key => tx.objectStore('assets').get(key))
+      const { snapshot: _snapshot, worldKey: _worldKey, assetRefs: _assetRefs, assetHashes: _assetHashes, ...metadata } = entry
+      await tx.done
+      return { ...metadata, payload }
+    } finally { db.close() }
+  }
+
+  async function loadRetests(reportId: string): Promise<GameTesterReportRetest[]> {
+    const views = await listRetests(reportId)
+    return Promise.all(views.map(view => loadRetest(reportId, view.id)))
+  }
+
   async function list(): Promise<GameTesterReport[]> {
     const db = await getDb()
     try {
@@ -176,7 +305,7 @@ export function createGameTesterReportStore(databaseName = 'renn-game-tester-rep
         const stored = await tx.objectStore('captures').get(captureId)
         if (!stored || stored.reportId !== reportId) throw new Error(`Report capture data is missing (${captureId}).`)
         const { id, tick, capturedAt, screenshot, diagnostics, snapshot } = stored
-        captures.push({ id, tick, capturedAt, screenshot, diagnostics, camera: snapshot.camera })
+        captures.push({ id, tick, capturedAt, screenshot, diagnostics, camera: snapshot.camera, snapshotIdentity: snapshotIdentity(snapshot) })
       }
       await tx.done
       return { report, captures }
@@ -226,7 +355,7 @@ export function createGameTesterReportStore(databaseName = 'renn-game-tester-rep
 
   async function remove(reportId: string): Promise<void> {
     const db = await getDb()
-    const tx = db.transaction(['reports', 'captures', 'worlds', 'assets'], 'readwrite')
+    const tx = db.transaction(['reports', 'captures', 'retests', 'worlds', 'assets'], 'readwrite')
     void tx.done.catch(() => {})
     try {
       const reports = tx.objectStore('reports')
@@ -242,12 +371,19 @@ export function createGameTesterReportStore(databaseName = 'renn-game-tester-rep
         capture.assetHashes.forEach((hash) => assetHashes.add(hash))
         await captures.delete(id)
       }
+      const retests = tx.objectStore('retests')
+      const reportRetests = await retests.index('byReport').getAll(reportId)
+      for (const retest of reportRetests) {
+        worldKeys.add(retest.worldKey)
+        retest.assetHashes.forEach(hash => assetHashes.add(hash))
+        await retests.delete(retest.id)
+      }
       await reports.delete(reportId)
       for (const key of worldKeys) {
-        if (await captures.index('byWorld').count(key) === 0) await tx.objectStore('worlds').delete(key)
+        if (await captures.index('byWorld').count(key) === 0 && await retests.index('byWorld').count(key) === 0) await tx.objectStore('worlds').delete(key)
       }
       for (const hash of assetHashes) {
-        if (await captures.index('byAsset').count(hash) === 0) await tx.objectStore('assets').delete(hash)
+        if (await captures.index('byAsset').count(hash) === 0 && await retests.index('byAsset').count(hash) === 0) await tx.objectStore('assets').delete(hash)
       }
       await tx.done
     } catch (error) {
@@ -277,7 +413,7 @@ export function createGameTesterReportStore(databaseName = 'renn-game-tester-rep
     }
   }
 
-  return { createDraft, addCapture, list, update, loadEditor, load, remove, importReport }
+  return { createDraft, addCapture, addRetest, listRetests, loadRetest, loadRetests, loadCapture, list, update, loadEditor, load, remove, importReport }
 }
 
 export const gameTesterReportStore = createGameTesterReportStore()

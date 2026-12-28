@@ -5,6 +5,7 @@ import { gameTesterWorldHash, type GameTesterSavePayload } from '../snapshot'
 import { collectGameTesterDiagnostics } from './diagnostics'
 import { gameTesterReportStore } from './store'
 import { exportGameTesterReports, handoffGameTesterReport, readGameTesterReports } from './handoff'
+import { readGameTesterReportZip } from '../../agent/gameTesterReportExportServer'
 
 const world: GameTesterSavePayload['world'] = { version: '1.0', world: { gravity: [0, -9.81, 0] }, entities: [] }
 const worldHash = gameTesterWorldHash(world)
@@ -42,5 +43,18 @@ describe('Spieltester-Berichtsübergabe', () => {
     expect(await handoffGameTesterReport(new Blob(['zip']))).toBeNull()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ path: '/tmp/report-123456' }), { status: 200 })))
     expect(await handoffGameTesterReport(new Blob(['zip']))).toBe('/tmp/report-123456')
+  })
+
+  it('exports retest observations with their original capture references and dates', async () => {
+    const report = await gameTesterReportStore.createDraft(capture, { description: 'Kamera prüfen' })
+    const createdAt = '2026-01-02T00:00:00.000Z'
+    await gameTesterReportStore.addRetest(report.id, report.captureIds[0]!, capture, 'fixed', 'Jetzt sichtbar', { createdAt })
+    const { blob } = await exportGameTesterReports([report.id])
+    const bytes = Buffer.from(await blob.arrayBuffer())
+    const files = readGameTesterReportZip(bytes)
+    expect(files.has('retests/001/snapshot.json')).toBe(true)
+    const [imported] = await readGameTesterReports(blob)
+    expect(imported?.retests[0]).toMatchObject({ originalCaptureId: report.captureIds[0], outcome: 'fixed', note: 'Jetzt sichtbar', createdAt })
+    expect(imported?.retests[0]?.payload.snapshot).toEqual(capture.payload.snapshot)
   })
 })

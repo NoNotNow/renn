@@ -69,7 +69,7 @@ Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Auf
 - [x] Phase 2
 - [x] Phase 3
 - [x] Phase 4
-- [ ] Phase 5
+- [x] Phase 5
 - [ ] Phase 6 (optional)
 
 ### Phase 1
@@ -80,7 +80,7 @@ Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Auf
 - Nachprüfung nach dem abgebrochenen Lauf: Die Abnahmekriterien sind jetzt automatisch abgesichert. `e2e/game-tester-overlay.spec.ts` prüft in echtem Chrome Drag, Resize, Deckkraft, Minimierung, Reload mit Cookie, Begrenzung nach Verkleinern des Fensters sowie unveränderte Spieleingaben bei geschlossenem Tester (3 von 3 Tests bestanden, `npx playwright test e2e/game-tester-overlay.spec.ts`).
 - Der Vitest-Test der Steuerung prüfte noch englische Beschriftungen und eine dauerhaft sichtbare Einstellungsleiste. Er wurde an die deutsche Oberfläche und das Menü „…“ angepasst; Layout-Reset benötigt dort ein vorheriges Öffnen. Die sechs Phase-1-Tests in `GameTesterOverlay.test.tsx` und `PlayGameTesterControls.test.tsx` bestehen.
 - Gefundene Grenze: Die 24 px großen Resize-Griffe ragen über das Fenster hinaus und werden von dessen `overflow: hidden` beschnitten. Nutzbar bleibt die innere Hälfte (rund 12 px) je Griffkante. Das betrifft alle `WorkspaceFloatingDrawer` und ist nicht auf den Tester beschränkt.
-- Offen aus dem abgebrochenen Lauf (nicht Phase 1): `src/gameTester/reports/privacy.test.ts` erzeugt einen Typecheck-Fehler (`scripts` ist möglicherweise `null`), und `GameTesterReportEditor.test.tsx` schlägt unter paralleler Last sporadisch fehl (allein dreimal bestanden). Beides gehört zur laufenden Arbeit an Phase 5.
+- Zwei Punkte aus dem abgebrochenen Lauf betrafen die Prüfbarkeit und sind mit Phase 5 erledigt: Der Typecheck-Fehler in `privacy.test.ts` ist behoben, und der sporadische Fehlschlag in `GameTesterReportEditor.test.tsx` ist beseitigt (die Bildvorschau wurde synchron statt wartend abgefragt).
 
 ### Phase 2
 
@@ -104,3 +104,11 @@ Weitere Ergebnisse und offene Punkte folgen nach jeder Phase.
 - Berichte lassen sich suchen, filtern, bearbeiten, löschen, ergänzen und einzeln oder gemeinsam als ZIP exportieren und importieren. Der Browser zeigt den gesamten Speicherverbrauch der Webseite, soweit verfügbar.
 - Die lokale Übergabe erstellt geprüfte Berichtsordner im temporären Verzeichnis und kopiert den absoluten Pfad. Das MCP-Werkzeug lädt einen ausgewählten Ordner samt Kamera. Ohne lokalen Dienst steht der ZIP-Download bereit. Die Berichte bleiben erhalten.
 - TypeScript, 78 fokussierte Tests in 19 Dateien sowie die Chrome-Prüfung für Übergabe und Import wurden bestanden. Die weiteren Chrome-Regressionstests sind im Abschlusslauf dokumentiert.
+
+### Phase 5
+
+- **Nachtesten** öffnet die alte Aufnahme eines Berichts, zeigt altes und neues Bild nebeneinander, lädt die gespeicherte Situation pausiert und speichert **Behoben**, **Weiterhin vorhanden** oder **Nicht reproduzierbar** mit Pflichtnotiz. Frühere Ergebnisse bleiben mit Datum, Version und Notiz abrufbar.
+- Unsichere Wiederherstellung wird verhindert: geänderter Weltinhalt, anderes Snapshot-Format, unbekannte oder fehlende Build-ID, für den Datenschutz entfernte Laufzeitzustände, fehlende Simulationsschrittweite und abweichende Asset-Bytes blockieren das Laden. Eine andere Build-ID oder Welt-ID verlangt eine bewusste Bestätigung. Der Grund steht direkt an der Aufnahme.
+- Originaldaten bleiben unverändert. Nachtest-Ergebnisse liegen als eigene, unveränderliche Datensätze in der Objektablage `retests`; Asset- und Weltaufräumen berücksichtigen sie. ZIP-Export und lokale Übergabe schreiben sie unter `retests/00N/`, der Import prüft ihre Zuordnung zum Original.
+- Geprüft: TypeScript, 95 fokussierte Tests in 21 Dateien (dreimal wiederholt ohne Fehlschlag) und der Chrome-Test `e2e/game-tester-retest.spec.ts`. Er lädt eine kompatible Aufnahme, nimmt ein abweichendes neues Bild auf, speichert das Ergebnis, prüft es nach einem Reload und blockiert danach eine inhaltlich geänderte Welt. Zusätzlich bestanden die vorhandenen Spieltester-Chrome-Tests für Overlay, Übergabe, Bericht und Fahrzeug-Restore (sechs Tests).
+- Grenze: Das Speichern eines Ergebnisses ändert den Berichtsstatus nicht automatisch. „Bereit zum Nachtesten“ und „Erledigt“ werden im Bericht gesetzt.

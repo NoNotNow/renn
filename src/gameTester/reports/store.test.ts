@@ -35,7 +35,7 @@ function fixture(tick = 32): GameTesterReportCaptureInput {
 const databaseName = () => `game-tester-report-test-${crypto.randomUUID()}`
 
 async function storedCounts(name: string) {
-  const db = await openDB(name, 1)
+  const db = await openDB(name, 2)
   try { return { worlds: await db.count('worlds'), assets: await db.count('assets'), captures: await db.count('captures') } }
   finally { db.close() }
 }
@@ -141,7 +141,7 @@ describe('game tester report drafts', () => {
     const report = await store.createDraft(input)
     // Simulate unavailable large asset storage. The report editor can still read its own capture
     // metadata and screenshot; complete reproduction must fail on the missing data.
-    const db = await openDB(name, 1)
+    const db = await openDB(name, 2)
     await db.clear('assets')
     await db.clear('worlds')
     db.close()
@@ -164,5 +164,65 @@ describe('game tester report drafts', () => {
     await expect(store.addCapture('deleted-report', fixture())).rejects.toThrow('no longer available')
     expect(await store.list()).toEqual([])
     expect(await storedCounts(name)).toEqual({ worlds: 0, assets: 0, captures: 0 })
+  })
+
+  it('stores independent retests and cleans up only unreferenced data on deletion', async () => {
+    const name = databaseName()
+    const store = createGameTesterReportStore(name)
+    const report = await store.createDraft(fixture(1))
+    const originalId = report.captureIds[0]!
+    const retest = fixture(2)
+    retest.payload.world.world.gravity![0] = 4
+    retest.payload.snapshot.worldHash = gameTesterWorldHash(retest.payload.world)
+    retest.payload.snapshot.buildId = 'new-build'
+    retest.payload.assets.set('asset', new Blob(['new bytes']))
+    const created = await store.addRetest(report.id, originalId, retest, 'fixed', '  Verified  ', { createdAt: '2026-01-02T00:00:00.000Z' })
+    retest.payload.snapshot.simulation.tick = 999
+    const reloaded = createGameTesterReportStore(name)
+    const views = await reloaded.listRetests(report.id)
+    expect(views).toHaveLength(1)
+    expect(views[0]).toMatchObject({ id: created.id, originalCaptureId: originalId, outcome: 'fixed', note: 'Verified',
+      buildId: 'new-build', tick: 2, createdAt: '2026-01-02T00:00:00.000Z' })
+    expect(views[0]).not.toHaveProperty('payload')
+    expect((await reloaded.loadRetest(report.id, created.id)).payload.snapshot.simulation.tick).toBe(2)
+    expect((await reloaded.loadCapture(report.id, originalId)).tick).toBe(1)
+    expect((await reloaded.loadEditor(report.id)).report.captureIds).toEqual([originalId])
+    expect((await reloaded.loadEditor(report.id)).captures[0]?.snapshotIdentity).toMatchObject({ version: 1, buildId: 'build', hasUnsupported: true })
+    expect(await storedCounts(name)).toEqual({ worlds: 2, assets: 2, captures: 1 })
+    const other = await store.createDraft(fixture(1))
+    await store.remove(report.id)
+    expect(await store.listRetests(report.id)).toEqual([])
+    expect(await storedCounts(name)).toEqual({ worlds: 1, assets: 1, captures: 1 })
+    await store.remove(other.id)
+    expect(await storedCounts(name)).toEqual({ worlds: 0, assets: 0, captures: 0 })
+  })
+
+  it('rejects invalid retests without creating orphaned data', async () => {
+    const name = databaseName()
+    const store = createGameTesterReportStore(name)
+    const report = await store.createDraft(fixture())
+    await expect(store.addRetest(report.id, report.captureIds[0]!, fixture(), 'fixed', ' ')).rejects.toThrow('note')
+    await expect(store.addRetest(report.id, 'missing', fixture(), 'fixed', 'note')).rejects.toThrow('original')
+    await expect(store.addRetest(report.id, report.captureIds[0]!, fixture(), 'fixed', 'note', { createdAt: 'yesterday' })).rejects.toThrow('date')
+    await expect(store.loadCapture(report.id, 'missing')).rejects.toThrow('original')
+    expect(await store.listRetests(report.id)).toEqual([])
+    expect(await storedCounts(name)).toEqual({ worlds: 1, assets: 1, captures: 1 })
+  })
+
+  it('upgrades a version-one database without replacing existing reports', async () => {
+    const name = databaseName()
+    const legacy = await openDB(name, 1, { upgrade(db) {
+      db.createObjectStore('reports', { keyPath: 'id' })
+      const captures = db.createObjectStore('captures', { keyPath: 'id' })
+      captures.createIndex('byWorld', 'worldKey')
+      captures.createIndex('byAsset', 'assetHashes', { multiEntry: true })
+      db.createObjectStore('worlds')
+      db.createObjectStore('assets')
+    } })
+    await legacy.put('reports', { id: 'legacy', updatedAt: '2026-01-01', captureIds: [] })
+    legacy.close()
+    const store = createGameTesterReportStore(name)
+    expect((await store.list())[0]?.id).toBe('legacy')
+    expect(await store.listRetests('legacy')).toEqual([])
   })
 })

@@ -66,7 +66,7 @@ describe('Bericht bearbeiten', () => {
     const description = await screen.findByRole('textbox', { name: 'Beschreibung' })
     expect(description).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Als offen markieren' })).toBeDisabled()
-    expect(screen.getByRole('img', { name: 'Bild der Aufnahme 1' })).toHaveAttribute('src', 'blob:test-capture')
+    expect(await screen.findByRole('img', { name: 'Bild der Aufnahme 1' })).toHaveAttribute('src', 'blob:test-capture')
     fireEvent.change(screen.getByRole('combobox', { name: 'Art des Berichts' }), { target: { value: 'improvement' } })
     fireEvent.change(description, { target: { value: 'Improve visibility' } })
     fireEvent.click(screen.getByRole('button', { name: 'Weitere Angaben' }))

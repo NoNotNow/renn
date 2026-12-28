@@ -54,6 +54,7 @@ describe('report snapshot privacy', () => {
     expect(custom?.scheduler.held?.top).toEqual({ note: null, speed: 2 })
     expect(clean.diagnostics.unsupported).toHaveLength(1)
     expect(clean.diagnostics.unsupported[0]).toContain('Exact replay')
+    expect(clean.diagnostics.reportPrivacy).toEqual({ runtimeStateRedacted: true })
   })
 
   it('bounds nested values and rejects unexpected scheduler modes', () => {
@@ -73,7 +74,20 @@ describe('report snapshot privacy', () => {
     const snapshot = makeSnapshot()
     snapshot.simulation.scripts = null
     snapshot.simulation.transformers = []
-    expect(sanitizeGameTesterReportSnapshot(snapshot)).toEqual(snapshot)
+    expect(sanitizeGameTesterReportSnapshot(snapshot)).toEqual({ ...snapshot, diagnostics: { ...snapshot.diagnostics, reportPrivacy: { runtimeStateRedacted: false } } })
+  })
+
+  it('does not mark safe runtime values as redacted when only diagnostic wording changes', () => {
+    const snapshot = makeSnapshot()
+    snapshot.simulation.scripts!.contexts = [{ entityId: 'car', scriptId: 'script', values: { health: 9, target: 'car' } }]
+    snapshot.simulation.transformers = []
+    snapshot.diagnostics.unsupported = ['Uncaptured physics state']
+    const clean = sanitizeGameTesterReportSnapshot(snapshot)
+    expect(clean.diagnostics).toEqual({
+      unsupported: ['Some runtime state is unsupported or could not be captured.'],
+      reportPrivacy: { runtimeStateRedacted: false },
+    })
+    expect(clean.simulation.scripts?.contexts).toEqual(snapshot.simulation.scripts!.contexts)
   })
 
   it('replaces raw unsupported warnings with generic notices and preserves privacy notices', () => {

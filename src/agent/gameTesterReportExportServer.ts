@@ -24,6 +24,7 @@ interface Manifest {
   format: 'renn.game-tester-report'; version: 1; reportId: string
   reportPath: string; worldPath: string; diagnosticsPath: string
   files: Record<string, { bytes: number; sha256: string }>; captures: ManifestCapture[]
+  retests?: (ManifestCapture & { originalCaptureId: string; outcome: string; note: string; createdAt: string })[]
 }
 
 export function gameTesterReportRoot(): string {
@@ -126,12 +127,11 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
   parseJson(files.get(requireFile(manifest.diagnosticsPath)), 'diagnostics')
   const expected = new Set(['README.md', 'report.json', 'world.json', 'diagnostics.json'])
   const ids = new Set<string>()
-  for (const [index, capture] of manifest.captures.entries()) {
-    const folder = `captures/${String(index + 1).padStart(3, '0')}`
+  const validateCapture = (capture: ManifestCapture, folder: string, first: boolean) => {
     if (!isRecord(capture) || typeof capture.id !== 'string' || !Number.isSafeInteger(capture.tick) || capture.tick < 0 ||
       !capture.id || ids.has(capture.id) || !Number.isFinite(Date.parse(capture.capturedAt)) ||
       typeof capture.worldHash !== 'string' || !/^fnv1a32:[0-9a-f]{8}$/.test(capture.worldHash) ||
-      !/^(?:world\.json|worlds\/\d{3}\.json)$/.test(capture.worldPath) || (index === 0 && capture.worldPath !== 'world.json') ||
+      !/^(?:world\.json|worlds\/\d{3}\.json)$/.test(capture.worldPath) || (first && capture.worldPath !== 'world.json') ||
       capture.snapshotPath !== `${folder}/snapshot.json` || capture.cameraPath !== `${folder}/camera.json` ||
       capture.diagnosticsPath !== `${folder}/diagnostics.json` || (capture.hudPath !== undefined && capture.hudPath !== `${folder}/hud.json`) ||
       (capture.screenshotPath !== undefined && capture.screenshotPath !== `${folder}/screenshot.png`) || !Array.isArray(capture.assets)) throw new Error('Invalid report capture')
@@ -151,6 +151,17 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
       assetIds.add(asset.id)
       expected.add(asset.path)
       requireFile(asset.path)
+    }
+  }
+  for (const [index, capture] of manifest.captures.entries()) validateCapture(capture, `captures/${String(index + 1).padStart(3, '0')}`, index === 0)
+  if (manifest.retests !== undefined) {
+    if (!Array.isArray(manifest.retests) || manifest.retests.length > 100) throw new Error('Invalid retest list')
+    const originals = new Set(manifest.captures.map(capture => capture.id))
+    for (const [index, retest] of manifest.retests.entries()) {
+      if (!isRecord(retest) || typeof retest.originalCaptureId !== 'string' || !originals.has(retest.originalCaptureId) ||
+        !['fixed', 'stillPresent', 'notReproducible'].includes(retest.outcome) || typeof retest.note !== 'string' ||
+        !retest.note.trim() || retest.note.length > 10000 || !Number.isFinite(Date.parse(retest.createdAt))) throw new Error('Invalid retest result')
+      validateCapture(retest, `retests/${String(index + 1).padStart(3, '0')}`, false)
     }
   }
   if (entries.length !== expected.size || entries.some(([name]) => !expected.has(name))) throw new Error('Unexpected report files')
@@ -211,7 +222,7 @@ export async function loadGameTesterReportDirectory(directory: string, captureId
     await read(name)
   }
   const validated = validateGameTesterReportFiles(files)
-  const capture = captureId ? validated.captures.find(item => item.id === captureId) : validated.captures[0]
+  const capture = captureId ? [...validated.captures, ...(validated.retests ?? [])].find(item => item.id === captureId) : validated.captures[0]
   if (!capture) throw new Error('Report capture not found')
   const world = parseJson(files.get(capture.worldPath), 'world') as RennWorld
   const snapshot = parseJson(files.get(capture.snapshotPath), 'snapshot') as GameTesterSnapshot
