@@ -237,7 +237,8 @@ it('applies timed contact damage only to the controlled explorer and returns to 
   expect(damage).toBe(10)
   damage = 90
   run(ctx)
-  expect(ctx.setPosition).toHaveBeenCalledWith('explorer-player', 0, 1.055, -15)
+  const landingPosition = world.entities.find(entity => entity.id === 'explorer-player')!.position!
+  expect(ctx.setPosition).toHaveBeenCalledWith('explorer-player', ...landingPosition)
   expect(damage).toBe(0)
   positions['myth-landmark-vine-emissary'] = [4.5, 100, 0]
   run(ctx)

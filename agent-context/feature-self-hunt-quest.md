@@ -24,3 +24,4 @@ Progress is held in the running world and resets on reload. Map labels identify 
 - `npx tsc --noEmit -p tsconfig.app.json --incremental false` checks application types.
 - The fox was visually inspected from front and side using Chromium with Renn's articulated-model normalization. [Front](../docs/self-hunt/white-kitsune-preview.png) and [side](../docs/self-hunt/white-kitsune-side.png) previews show the white coat, red tips and gold details. These are isolated model renders.
 - The full Vitest baseline before this change reported 43 failed files, 434 passed and 22 skipped, with 251 failed tests, 4403 passed and 86 skipped. Failures included existing policy evolution, AV scenarios and a dropdown test.
+- The full rerun added one failure from the guard test expecting the old landing coordinates. The test now checks the authored spawn position and passes in the focused rerun.
