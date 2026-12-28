@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { createPhysicsWorld, initRapier } from '@/physics/rapierPhysics'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
@@ -113,7 +113,7 @@ it('moves the Nox guard toward the explorer through the physics pipeline', async
   const controlled = { current: explorer.id as string | null }
   const physics = await createPhysicsWorld(testWorld, loaded)
   const registry = RenderItemRegistry.create(loaded, physics, () => null, controlled, world.transformers)
-  const configs = ['nox-guard-detection', 'guard-wake', 'nox-guard-running'].map(id => world.transformers![id]!)
+  const configs = nox.transformers!.map(id => world.transformers![id]!)
   try {
     const chain = await createTransformerChain(configs, () => null, nox,
       (id) => (registry as unknown as { getEntityWorldPoseForTransformers: EntityWorldPoseGetter })
@@ -136,4 +136,110 @@ it('moves the Nox guard toward the explorer through the physics pipeline', async
       mesh.material.dispose()
     }
   }
+})
+
+it.each(['myth-landmark-vine-emissary', 'nocturne_district_00147'])(
+  'follows the explorer in the authored scene: %s', async (guardId) => {
+    await initRapier()
+    const original = world.entities.find(e => e.id === guardId)!
+    const [gx, gy, gz] = original.position!
+    const yaw = original.rotation![1]
+    const height = guardId === 'myth-landmark-vine-emissary' ? 12.48 : 7.5
+    const start: [number, number, number] = [gx + 16 * Math.sin(yaw), gy - height / 2 + 0.925, gz + 16 * Math.cos(yaw)]
+    const explorer = { ...world.entities.find(e => e.id === 'explorer-player')!, position: start }
+    const scenery = world.entities.filter(e => {
+      if ((e.bodyType ?? 'static') !== 'static' || !e.position) return false
+      const shape = e.shape as { width?: number; depth?: number }
+      return Math.hypot(e.position[0] - gx, e.position[2] - gz) < 130 ||
+        Math.max(shape.width ?? 0, shape.depth ?? 0) > 250
+    })
+    const car = world.entities.find(e => e.id === 'plaza-coupe')!
+    const entities = [...scenery, original, explorer, car]
+    const geometry = new THREE.BoxGeometry()
+    const material = new THREE.MeshBasicMaterial()
+    const loaded = entities.map(entity => {
+      const mesh = new THREE.Mesh(geometry, material)
+      if (entity.position) mesh.position.fromArray(entity.position)
+      if (entity.rotation) mesh.rotation.set(...entity.rotation)
+      return { entity, mesh }
+    })
+    const testWorld: RennWorld = {
+      version: '1.0', world: world.world, entities, transformers: world.transformers,
+    }
+    const controlled = { current: explorer.id as string | null }
+    const physics = await createPhysicsWorld(testWorld, loaded)
+    const registry = RenderItemRegistry.create(loaded, physics, () => null, controlled, world.transformers)
+    try {
+      const chain = await createTransformerChain(original.transformers!.map(id => world.transformers![id]!),
+        () => null, original,
+        (id) => (registry as unknown as { getEntityWorldPoseForTransformers: EntityWorldPoseGetter })
+          .getEntityWorldPoseForTransformers(id), controlled)
+      let followedExplorer = false
+      let lastTarget = ''
+      const execute = chain!.execute.bind(chain!)
+      chain!.execute = (input, dt, trace) => {
+        const output = execute(input, dt, trace)
+        lastTarget = input.target?.label ?? ''
+        if (lastTarget === 'explorer' && !input.modelFrozen) followedExplorer = true
+        return output
+      }
+      registry.get(guardId)!.transformerChain = chain!
+      registry.markTransformerSetDirty()
+      const dt = 1 / 60
+      physics.step(dt)
+      registry.syncFromPhysics(dt)
+      for (let i = 0; i < 900; i++) {
+        registry.executeTransformers(dt)
+        physics.step(dt)
+        registry.syncFromPhysics(dt)
+      }
+      expect(followedExplorer, `last target: ${lastTarget}`).toBe(true)
+      const p = physics.getBody(guardId)!.translation()
+      const before = Math.hypot(gx - start[0], gz - start[2])
+      const contactRadius = guardId === 'myth-landmark-vine-emissary' ? 5.3 : 5.8
+      expect(Math.hypot(p.x - start[0], p.z - start[2])).toBeLessThan(contactRadius + 1)
+      expect(Math.hypot(p.x - start[0], p.z - start[2])).toBeLessThan(before - 1)
+    } finally {
+      physics.dispose()
+      geometry.dispose()
+      material.dispose()
+    }
+  },
+)
+
+it('applies timed contact damage only to the controlled explorer and returns to landing at 100', () => {
+  const script = world.scripts!['explorer-guard-contact']!
+  expect(script.event).toBe('onTimer')
+  if (script.event !== 'onTimer') throw new Error('Expected timer')
+  expect(script.interval).toBe(0.75)
+  const run = new Function('ctx', script.source) as (ctx: object) => void
+  let damage = 0
+  let avatar = 'explorer-player'
+  const positions: Record<string, number[]> = {
+    'explorer-player': [0, 1, 0],
+    'myth-landmark-vine-emissary': [4.5, 6, 0],
+    'nocturne_district_00147': [100, 4, 0],
+  }
+  const ctx = {
+    entity: { id: 'explorer-player' },
+    getCurrentAvatar: () => avatar,
+    getPosition: (id: string) => positions[id] ?? null,
+    getDamage: () => damage,
+    setDamage: (value: number) => { damage = value },
+    setPosition: vi.fn(),
+    snackbar: vi.fn(),
+  }
+  avatar = 'plaza-coupe'
+  run(ctx)
+  expect(damage).toBe(0)
+  avatar = 'explorer-player'
+  run(ctx)
+  expect(damage).toBe(10)
+  damage = 90
+  run(ctx)
+  expect(ctx.setPosition).toHaveBeenCalledWith('explorer-player', 0, 1.055, -15)
+  expect(damage).toBe(0)
+  positions['myth-landmark-vine-emissary'] = [4.5, 100, 0]
+  run(ctx)
+  expect(damage).toBe(0)
 })
