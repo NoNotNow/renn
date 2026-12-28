@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import GameTesterOverlay from '@/components/gameTester/GameTesterOverlay'
 import GameTesterSaves from '@/components/gameTester/GameTesterSaves'
 import GameTesterReportEditor from '@/components/gameTester/GameTesterReportEditor'
+import GameTesterReportList from '@/components/gameTester/GameTesterReportList'
 import { theme } from '@/config/theme'
 import { gameTesterWorldHash, type GameTesterRestoreResult, type GameTesterSavePayload } from '@/gameTester/snapshot'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
@@ -9,6 +10,10 @@ import type { RennWorld } from '@/types/world'
 import type { GameTesterCameraSnapshot } from '@/gameTester/snapshot'
 import type { GameTesterReportCaptureInput } from '@/gameTester/reports/types'
 import { gameTesterReportStore } from '@/gameTester/reports/store'
+import {
+  copyGameTesterText, downloadGameTesterArchive, exportGameTesterReports, gameTesterAgentPrompt,
+  handoffGameTesterReport, readGameTesterReports,
+} from '@/gameTester/reports/handoff'
 
 interface PlayGameTesterControlsProps {
   hostRef: RefObject<HTMLDivElement>
@@ -37,6 +42,10 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
   const capturingRef = useRef(false)
   const worldGeneration = useRef(0)
   const [reportMessage, setReportMessage] = useState('')
+  const [handoffText, setHandoffText] = useState('')
+  const [handoffMessage, setHandoffMessage] = useState('')
+  const [reportsOpen, setReportsOpen] = useState(false)
+  const handoffPaths = useRef(new Map<string, string>())
   const selectReport = useCallback((id: string | null) => { reportIdRef.current = id; setReportId(id) }, [])
   const identity = useMemo(() => {
     if (!visible) return undefined
@@ -71,8 +80,8 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
     return () => { active = false }
   }, [visible, identity, selectReport])
 
-  const recordReport = useCallback(async (append: boolean) => {
-    if (capturingRef.current || restoring) return
+  const recordReport = useCallback(async (append: boolean, requestedId?: string): Promise<boolean> => {
+    if (capturingRef.current || restoring) return false
     capturingRef.current = true
     const generation = worldGeneration.current
     setCapturing(true)
@@ -82,20 +91,74 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
     try {
       const capture = await captureMoment()
       if (pauseAfterCapture) onPausedChange(true)
-      const existing = append ? reportIdRef.current : null
+      const existing = append ? requestedId ?? reportIdRef.current : null
       const report = existing
         ? await gameTesterReportStore.addCapture(existing, capture)
         : await gameTesterReportStore.createDraft(capture)
-      if (generation !== worldGeneration.current) return
+      if (generation !== worldGeneration.current) return false
       selectReport(report.id)
       setCaptureVersion((version) => version + 1)
-      setReportMessage(capture.screenshot ? 'Capture saved.' : 'Capture saved without a screenshot.')
+      setReportMessage(capture.screenshot ? 'Bild gespeichert.' : 'Aufnahme ohne Bild gespeichert.')
       setVisible(true)
+      return true
     } catch (error) {
-      setReportMessage(`Could not save capture. ${error instanceof Error ? error.message : String(error)}`)
+      const { gameTesterError } = await import('@/gameTester/german')
+      setReportMessage(`Aufnahme konnte nicht gespeichert werden. ${gameTesterError(error)}`)
       setVisible(true)
+      return false
     } finally { capturingRef.current = false; setCapturing(false) }
   }, [captureMoment, onPausedChange, pauseAfterCapture, restoring, selectReport])
+
+  const exportReports = async (ids: string[]) => {
+    const { blob, filename } = await exportGameTesterReports(ids)
+    downloadGameTesterArchive(blob, filename)
+  }
+
+  const importReports = async (file: File) => {
+    const reports = await readGameTesterReports(file)
+    const imported: string[] = []
+    try {
+      for (const { report, captures } of reports) {
+        imported.push((await gameTesterReportStore.importReport(report, captures)).id)
+      }
+    } catch (error) {
+      await Promise.all(imported.map((id) => gameTesterReportStore.remove(id).catch(() => undefined)))
+      throw error
+    }
+    setCaptureVersion((version) => version + 1)
+  }
+
+  const showCopy = async (text: string) => {
+    setHandoffText(text)
+    const copied = await copyGameTesterText(text)
+    setHandoffMessage(copied ? 'In die Zwischenablage kopiert.' : 'Bitte den Text im Feld kopieren.')
+  }
+
+  const handoffReports = async (ids: string[]) => {
+    setHandoffText('')
+    setHandoffMessage('')
+    const paths: string[] = []
+    const unavailable: string[] = []
+    for (const id of ids) {
+      const { blob } = await exportGameTesterReports([id])
+      const path = await handoffGameTesterReport(blob)
+      if (!path) { unavailable.push(id); continue }
+      handoffPaths.current.set(id, path)
+      paths.push(path)
+      await gameTesterReportStore.update(id, { status: 'handedOff' })
+    }
+    if (unavailable.length) {
+      await exportReports(unavailable)
+      setHandoffMessage('Die lokale Übergabe ist nicht verfügbar. Du kannst die Berichte als ZIP herunterladen.')
+    }
+    if (paths.length) {
+      const text = paths.join('\n')
+      setHandoffText(text)
+      const copied = await copyGameTesterText(text)
+      setHandoffMessage(copied ? 'Übergabepfad kopiert.' : 'Bitte den Übergabepfad aus dem Feld kopieren.')
+    }
+    setCaptureVersion((version) => version + 1)
+  }
 
   const toggle = useCallback(() => {
     setVisible((open) => !open)
@@ -122,7 +185,7 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
         <button
           type="button"
           aria-keyshortcuts="Alt+Shift+T"
-          title="Game Tester öffnen (Alt+Shift+T)"
+          title="Spieltester öffnen (Alt+Umschalt+T)"
           onClick={toggle}
           onKeyDown={(event) => event.stopPropagation()}
           style={{
@@ -132,31 +195,48 @@ export default function PlayGameTesterControls({ hostRef, world, worldId, assets
             border: `1px solid ${theme.border.default}`, fontSize: 12,
           }}
         >
-          Game Tester{paused ? ' · Paused' : ''}
+          Spieltester{paused ? ' · Pausiert' : ''}
         </button>
       )}
       {target && (
         <GameTesterOverlay portalTarget={target} visible={visible} onHide={() => setVisible(false)}>
-          {restoring && <div role="status">Restoring game…</div>}
-          {paused && !restoring && <button type="button" onClick={() => onPausedChange(false)}>Resume game</button>}
-          <section aria-label="Problem reporting" style={{ display: 'grid', gap: 6, marginTop: 10 }}>
+          {restoring && <div role="status">Spiel wird geladen …</div>}
+          {paused && !restoring && <button type="button" onClick={() => onPausedChange(false)}>Spiel fortsetzen</button>}
+          <section aria-label="Problem melden" style={{ display: 'grid', gap: 6, marginTop: 10 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
               <button type="button" aria-keyshortcuts="Alt+Shift+R" disabled={capturing || restoring} onClick={() => void recordReport(false)}>
-                {capturing ? 'Capturing…' : 'Report problem'}
+                {capturing ? 'Bild wird aufgenommen …' : 'Problem melden'}
               </button>
-              <label><input type="checkbox" checked={pauseAfterCapture} onChange={(event) => setPauseAfterCapture(event.target.checked)} /> Pause after capture</label>
+              <label><input type="checkbox" checked={pauseAfterCapture} onChange={(event) => setPauseAfterCapture(event.target.checked)} /> Danach pausieren</label>
             </div>
             {reportMessage && <div role="status">{reportMessage}</div>}
             {reportId && <GameTesterReportEditor reportId={reportId} captureVersion={captureVersion}
               onAddCapture={() => void recordReport(true)} onRestoreCamera={(camera) => {
                 onPausedChange(true)
-                setReportMessage(restoreCamera(camera) ? 'Perspective restored. Game paused.' : 'Could not restore this perspective.')
+                setReportMessage(restoreCamera(camera) ? 'Kamera wiederhergestellt. Spiel pausiert.' : 'Kamera konnte nicht wiederhergestellt werden.')
               }} onClose={() => selectReport(null)} />}
           </section>
           {reportId ? <details style={{ marginTop: 10 }}>
-            <summary style={{ cursor: 'pointer' }}>Saved games</summary>
+            <summary style={{ cursor: 'pointer' }}>Spielstände</summary>
             <GameTesterSaves capture={capture} captureWithPreview={captureWithPreview} restore={restore} currentIdentity={identity} />
           </details> : <GameTesterSaves capture={capture} captureWithPreview={captureWithPreview} restore={restore} currentIdentity={identity} />}
+          <details style={{ marginTop: 10 }} onToggle={(event) => setReportsOpen(event.currentTarget.open)}>
+            <summary style={{ cursor: 'pointer' }}>Berichte</summary>
+            {reportsOpen && <><GameTesterReportList disabled={capturing || restoring} refreshVersion={captureVersion}
+              onOpenReport={(id) => { selectReport(id); setReportMessage('') }}
+              onAddCapture={async (id) => {
+                if (!await recordReport(true, id)) throw new Error('Das Bild konnte nicht gespeichert werden.')
+              }}
+              onExport={exportReports} onImport={importReports} onHandoff={handoffReports}
+              onCopyPrompt={(id) => showCopy(gameTesterAgentPrompt(handoffPaths.current.get(id)))}
+              onDeleted={(ids) => { if (reportIdRef.current && ids.includes(reportIdRef.current)) selectReport(null) }} />
+            {handoffText && <div style={{ display: 'grid', gap: 4, marginTop: 6 }}>
+              <label htmlFor="game-tester-handoff-text">Übergabepfad oder Agent-Auftrag</label>
+              <textarea id="game-tester-handoff-text" aria-label="Übergabepfad" readOnly value={handoffText} onFocus={(event) => event.target.select()} rows={3} />
+              <button type="button" onClick={() => void showCopy(handoffText)}>Noch einmal kopieren</button>
+            </div>}
+            {handoffMessage && <div role="status">{handoffMessage}</div>}</>}
+          </details>
         </GameTesterOverlay>
       )}
     </>

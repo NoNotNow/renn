@@ -257,7 +257,27 @@ export function createGameTesterReportStore(databaseName = 'renn-game-tester-rep
     } finally { db.close() }
   }
 
-  return { createDraft, addCapture, list, update, loadEditor, load, remove }
+  /** Import as a new local report, preserving capture contents and the original dates. */
+  async function importReport(source: GameTesterReport, captures: GameTesterReportCaptureInput[]): Promise<GameTesterReport> {
+    if (!captures.length) throw new Error('The report contains no captures.')
+    let imported: GameTesterReport | null = null
+    try {
+      imported = await createDraft(captures[0], source)
+      for (const capture of captures.slice(1)) imported = await addCapture(imported.id, capture)
+      const db = await getDb()
+      try {
+        const tx = db.transaction('reports', 'readwrite')
+        const report = { ...imported, status: source.status, createdAt: source.createdAt, updatedAt: source.updatedAt }
+        await Promise.all([tx.store.put(report), tx.done])
+        return report
+      } finally { db.close() }
+    } catch (error) {
+      if (imported) await remove(imported.id).catch(() => undefined)
+      throw error
+    }
+  }
+
+  return { createDraft, addCapture, list, update, loadEditor, load, remove, importReport }
 }
 
 export const gameTesterReportStore = createGameTesterReportStore()

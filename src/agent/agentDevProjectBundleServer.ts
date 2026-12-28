@@ -13,6 +13,7 @@ import { loadAgentExampleWorldFromDisk } from './loadAgentExampleWorldFromDisk'
 import { writeAgentExampleWorldFromExportZip } from './writeAgentExampleWorldFromExportZip'
 import { resolveMcpDevToken, verifyMcpDevToken } from './logicVerificationMcpAuth'
 import type { RennWorld } from '@/types/world'
+import { GAME_TESTER_REPORT_ENDPOINT, handleGameTesterReportExport } from './gameTesterReportExportServer'
 
 export type AgentDevProjectPayload = {
   kind: 'bundle' | 'fixture' | 'exampleWorld'
@@ -90,6 +91,10 @@ export async function handleAgentDevProjectMiddleware(
   const path = req.url.split('?')[0] ?? ''
 
   if (req.method === 'POST') {
+    if (path === GAME_TESTER_REPORT_ENDPOINT) {
+      await handleGameTesterReportExport(req, res)
+      return
+    }
     const importMatch = path.match(EXAMPLE_WORLD_IMPORT_PATH_RE)
     if (importMatch) {
       const exampleWorldId = decodeURIComponent(importMatch[1])

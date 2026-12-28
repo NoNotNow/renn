@@ -5,6 +5,7 @@
 import type { RennWorld } from '@/types/world'
 import type { GameTesterSnapshot, GameTesterRestoreResult } from '@/gameTester/snapshot'
 import { restoreGameTesterHeadless } from '@/gameTester/headless/gameTesterHeadless'
+import { loadGameTesterReportDirectory } from './gameTesterReportExportServer'
 import {
   createLogicVerificationHost,
   DEFAULT_LOGIC_VERIFICATION_DT,
@@ -254,6 +255,18 @@ export class LogicVerificationMcpSession {
       bundleId: null,
     })
     return { loaded: true }
+  }
+
+  async loadGameTesterReport(input: { path: string; captureId?: string }) {
+    this.assertHeadlessMode('load_game_tester_report')
+    const report = await loadGameTesterReportDirectory(input.path, input.captureId)
+    const assets: Record<string, { base64: string; mimeType: string }> = {}
+    for (const [id, blob] of report.assets) {
+      assets[id] = { base64: Buffer.from(await blob.arrayBuffer()).toString('base64'), mimeType: blob.type }
+    }
+    const result = await this.loadGameTesterSnapshot({ world: report.world, snapshot: report.snapshot, assets })
+    return { ...result, captureId: report.captureId, camera: report.snapshot.camera,
+      warnings: [...result.warnings, ...(report.snapshot.camera ? ['Camera is returned as data for perspective restoration.'] : [])] }
   }
 
   async loadGameTesterSnapshot(input: LoadGameTesterSnapshotInput): Promise<GameTesterRestoreResult & {

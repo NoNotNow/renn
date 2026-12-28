@@ -1,10 +1,10 @@
 # Game Tester
 
-Der optionale Game Tester öffnet sich in **Play** über **Game Tester** oder **Alt+Shift+T**. Er startet geschlossen. Das Schließen lässt das Spiel weiterlaufen. Bei aktivem Pointer Lock gibt das Öffnen die Maus frei. Im Vollbild bleibt das Fenster im Spiel sichtbar.
+Der optionale Spieltester öffnet sich in **Play** über **Spieltester** oder **Alt+Shift+T**. Er startet geschlossen. Das Schließen lässt das Spiel weiterlaufen. Bei aktivem Pointer Lock gibt das Öffnen die Maus frei. Im Vollbild bleibt das Fenster im Spiel sichtbar.
 
 ## Oberfläche und Runtime
 
-Das Fenster verwendet `WorkspaceFloatingDrawer` mit optionaler Eingabeisolation und Begrenzung auf den Spielbereich. Position, Größe, Transparenz und Minimierung liegen in einem kleinen Cookie (`rennGameTesterLayout`). Über **Reset layout** lässt sich das Layout zurücksetzen. Bei deaktivierten Cookies funktioniert das Fenster bis zum nächsten Laden weiter.
+Das Fenster verwendet `WorkspaceFloatingDrawer` mit optionaler Eingabeisolation und Begrenzung auf den Spielbereich. Position, Größe, Anzeigegröße, Deckkraft und Minimierung liegen in einem kleinen Cookie (`rennGameTesterLayout`). Das Menü **…** enthält Anzeigeeinstellungen und **Layout zurücksetzen**. Bei deaktivierten Cookies funktioniert das Fenster bis zum nächsten Laden weiter.
 
 Eingaben im Fenster erreichen die Spielsteuerung nicht. Beim Fokuswechsel werden gehaltene Tasten und Interaktionen freigegeben. Außerhalb des Fensters bleibt die normale Steuerung erhalten.
 
@@ -26,7 +26,7 @@ Layout, Fokus und Tastenkürzel sind durch fokussierte Vitest-Tests abgesichert.
 
 ## Spielstände
 
-Unter **Game Tester → Saved games** stehen Quick save/load und benannte Spielstände bereit. Die Liste bietet Vorschau, Umbenennen, Favoriten und Löschen. **Load paused** lädt mit angehaltener Simulation. **Resume game** setzt sie fort. Bei abweichendem Weltinhalt oder Build erscheint vor dem Laden eine Bestätigung. Dabei wird die gespeicherte Ausgangswelt auf dem aktuellen Build geladen. Eine exakte Reproduktion ist bei Abweichungen nicht zugesichert.
+Unter **Spieltester → Spielstände** stehen schnelles Speichern und Laden sowie benannte Spielstände bereit. Kleine Kacheln zeigen die gespeicherten Screenshots. Fehlt ein Bild, erscheint ein entsprechender Hinweis. Die Auswahl bietet Umbenennen, Favoriten und Löschen. **Pausiert laden** hält die Simulation an. **Spiel fortsetzen** setzt sie fort. Bei abweichendem Weltinhalt oder Build erscheint vor dem Laden eine Bestätigung. Dabei wird die gespeicherte Ausgangswelt auf dem aktuellen Build geladen. Eine exakte Reproduktion ist bei Abweichungen nicht zugesichert.
 
 Die getrennte IndexedDB `renn-game-tester-saves` enthält Metadaten, Snapshots, Vorschauen und gemeinsam genutzte Assets. Assets werden anhand ihres SHA-256-Inhalts geteilt und nach dem Löschen der letzten Referenz entfernt. Das erste Speichern großer Welten benötigt Zeit und freien Browser-Speicher. SHA-256 erfordert HTTPS oder localhost.
 
@@ -56,10 +56,18 @@ Die projektweite Prüfung des sauberen Stands nach Phase 1 ergab bereits 40 fehl
 
 ## Problemmeldungen
 
-**Alt+Shift+R** oder **Game Tester → Report problem** nimmt den aktuellen Renderdurchlauf auf. Der Editor öffnet einen lokal gespeicherten Entwurf. Typ und Beschreibung genügen. Weitere Angaben stehen unter **Optional details**. Änderungen werden automatisch gespeichert. **Add capture** fügt eine unveränderliche Aufnahme hinzu. **Restore perspective** stellt die Kamera ein und pausiert das Spiel, ohne die Simulation zurückzusetzen.
+**Alt+Shift+R** oder **Spieltester → Problem melden** nimmt den aktuellen Renderdurchlauf auf. Der Editor öffnet einen lokal gespeicherten Entwurf. Art und Beschreibung genügen. Weitere Angaben stehen unter **Weitere Angaben**. Änderungen werden automatisch gespeichert. **Aufnahme hinzufügen** fügt eine unveränderliche Aufnahme hinzu. **Gespeicherte Kamera laden** stellt die Kamera ein und pausiert das Spiel, ohne die Simulation zurückzusetzen.
 
 PNG und Snapshot entstehen im selben Renderdurchlauf. Das HTML-Overlay und HTML-HUD sind im Canvas-Bild nicht enthalten. Verfügbare HUD-Werte werden separat gespeichert. Die Kamera enthält Weltposition, Quaternion, Euler-Winkel in Grad mit Three.js-Rotationsreihenfolge, Projektion, Ziel, Modus und Viewport. Bei fehlendem Canvas-Readback bleibt der Snapshot erhalten und der fehlende Screenshot wird angezeigt.
 
 Diagnosen enthalten nur erlaubte Spielsteuerungen, begrenzte numerische Framezeiten und strukturierte Ereignisse. Freie Zeichenketten und sensible Felder in Skript- und eigenen Transformer-Zuständen werden für Berichte gefiltert. Ein entsprechender Hinweis kennzeichnet eingeschränkte Reproduzierbarkeit. Die Ausgangswelt und ihre vom Projekt bereitgestellten Assets bleiben für die Reproduktion erhalten und können selbst vom Autor eingetragene Inhalte enthalten.
 
-Neue Spielstände erhalten eine verkleinerte Bildvorschau. Ältere Spielstände ohne Bild behalten ihre schematische Vorschau. Technische Einschränkungen sind unter **Partial snapshot limitations** aufklappbar.
+Neue Spielstände erhalten eine verkleinerte Bildvorschau. Schematische Vorschaubilder älterer Spielstände werden ausgeblendet. Technische Einschränkungen sind unter **Was fehlt beim Speichern?** aufklappbar.
+
+## Berichte und Übergabe
+
+Unter **Berichte** lassen sich Berichte suchen, filtern, öffnen und gemeinsam auswählen. **ZIP speichern** exportiert einzelne Berichte oder eine Auswahl. **ZIP öffnen** importiert geprüfte Archive als neue lokale Berichte. Vorhandene Berichte bleiben erhalten. Die Speicheranzeige bezieht sich auf die gesamte Webseite.
+
+**An Agent übergeben** erstellt auf dem lokalen Vite-Server einen geprüften temporären Ordner je Bericht und kopiert dessen absoluten Pfad. Der Agent kann ihn mit `load_game_tester_report` laden. Auf einer statischen Webseite oder bei fehlendem Dienst wird stattdessen ein ZIP-Download angeboten. Ein kurzer Agent-Auftrag lässt sich kopieren. Browser dürfen keine beliebigen lokalen Ordner beschreiben.
+
+Der Ordner enthält README, Bericht, Manifest mit SHA-256-Prüfsummen, Welt, Diagnose und je Aufnahme Snapshot, Kamera und sofern vorhanden PNG sowie optional HUD-Daten. Weitere Weltversionen und referenzierte Assets werden separat abgelegt. Das Manifest ordnet die Dateien eindeutig zu. Export und Löschen von Spielständen verändern die Berichtsdaten nicht.

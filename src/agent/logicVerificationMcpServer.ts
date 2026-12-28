@@ -398,6 +398,19 @@ export function createLogicVerificationMcpServer(
   )
 
   server.registerTool(
+    'load_game_tester_report',
+    {
+      description: 'Headless only: Load a validated locally exported Game Tester report capture. Returns camera data and restore limitations.',
+      inputSchema: {
+        devToken: devTokenSchema,
+        path: z.string().describe('Absolute directory returned by the local report export'),
+        captureId: z.string().optional().describe('Capture ID, defaults to the first capture'),
+      },
+    },
+    withAuth(async input => jsonText(await session.loadGameTesterReport(input))),
+  )
+
+  server.registerTool(
     'load_game_tester_snapshot',
     {
       description: 'Headless only: Restore a Game Tester checkpoint into a freshly initialized world. Returns warnings for unsupported state or missing assets; a failed restore preserves the current host.',

@@ -94,6 +94,7 @@ Track status here when consolidating. Update this table whenever a row is fixed 
 
 | Item                                            | Status             | Notes                                                                                                                                                                             |
 | ----------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Spieltester-Vorschaubilder | **Offen (niedrig)** | Spielstände und Berichte zeigen kleine Bildvorschauen aus unterschiedlichen Speicherformaten. Beide verwenden den vorhandenen Floating Drawer. Bei einem dritten Verbraucher eine gemeinsame Vorschau prüfen. |
 | Project loading progress | **Done** | Example World menu downloads reuse `Modal` and the shared `IndeterminateLoadingBar`, which also supports determinate progress. |
 | Mobile Builder menu | **Done** | `MobileBuilderMenu` reuses `Modal` and the desktop `MenuItemConfig` actions for touch navigation. |
 | Modal corner resize vs. drawer edge resize      | **Done (partial)** | `useCornerBrResize` shared by `Modal` + `TextureMaker`; drawer uses `floatingDrawerLayout` + `FloatingDrawerResizeHandles`. Full edge resize on `Modal` still optional follow-up. |

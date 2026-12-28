@@ -15,6 +15,7 @@ export default function GameTesterOverlay({ portalTarget, visible, onHide, child
   const [layout, setLayout] = useState(readGameTesterLayout)
   const layoutRef = useRef(layout)
   const [resetVersion, setResetVersion] = useState(0)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const updateLayout = useCallback((patch: Partial<GameTesterLayout>) => {
     const next = { ...layoutRef.current, ...patch }
@@ -37,12 +38,12 @@ export default function GameTesterOverlay({ portalTarget, visible, onHide, child
   return (
     <WorkspaceFloatingDrawer
       key={resetVersion}
-      title="Game Tester"
+      title="Spieltester"
       testId="game-tester-panel"
       panelDataAttribute="game-tester-panel"
       portalTarget={portalTarget}
       onClose={onHide}
-      closeTitle="Hide Game Tester"
+      closeTitle="Spieltester ausblenden"
       width={DEFAULT_GAME_TESTER_LAYOUT.width}
       initialLayout={layout}
       onLayoutChange={updateGeometry}
@@ -55,23 +56,29 @@ export default function GameTesterOverlay({ portalTarget, visible, onHide, child
       minHeight={110}
       maxResizeHeight={100000}
       zIndex={theme.zIndex.overlay}
-      headerExtra={(
+      headerExtra={<>
+        <button type="button" aria-label="Layout einstellen" aria-expanded={settingsOpen}
+          title="Layout einstellen" onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => setSettingsOpen((open) => !open)}
+          style={{ background: 'transparent', color: theme.text.muted, border: 0, cursor: 'pointer', fontSize: 16, padding: '0 4px' }}>…</button>
         <button
           type="button"
-          aria-label={layout.collapsed ? 'Expand Game Tester' : 'Minimize Game Tester'}
+          aria-label={layout.collapsed ? 'Spieltester aufklappen' : 'Spieltester minimieren'}
           aria-expanded={!layout.collapsed}
+          onPointerDown={(event) => event.stopPropagation()}
           style={{ background: 'transparent', color: theme.text.muted, border: 0, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 4px' }}
           onClick={() => updateLayout({ collapsed: !layout.collapsed })}
         >
           {layout.collapsed ? '+' : '−'}
         </button>
-      )}
+      </>}
     >
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+      {settingsOpen && <div aria-label="Layout einstellen" onKeyDown={(event) => { if (event.key === 'Escape') setSettingsOpen(false) }}
+        style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingBottom: 8 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          Opacity
+          Deckkraft
           <input
-            aria-label="Overlay opacity"
+            aria-label="Deckkraft des Fensters"
             type="range"
             min={0.35}
             max={1}
@@ -80,9 +87,15 @@ export default function GameTesterOverlay({ portalTarget, visible, onHide, child
             onChange={(event) => updateLayout({ opacity: Number(event.target.value) })}
           />
         </label>
-        <button type="button" onClick={resetLayout}>Reset layout</button>
-      </div>
-      {children}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          Schriftgröße
+          <input aria-label="Größe der Anzeige" type="range" min={0.8} max={1.5} step={0.1} value={layout.zoom}
+            onChange={(event) => updateLayout({ zoom: Number(event.target.value) })} />
+        </label>
+        <button type="button" onClick={resetLayout}>Layout zurücksetzen</button>
+        <button type="button" onClick={() => setSettingsOpen(false)}>Fertig</button>
+      </div>}
+      <div style={{ zoom: layout.zoom, minWidth: 0 }}>{children}</div>
     </WorkspaceFloatingDrawer>
   )
 }

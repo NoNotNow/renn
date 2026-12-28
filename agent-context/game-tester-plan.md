@@ -68,7 +68,7 @@ Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Auf
 - [x] Phase 1
 - [x] Phase 2
 - [x] Phase 3
-- [ ] Phase 4
+- [x] Phase 4
 - [ ] Phase 5
 - [ ] Phase 6 (optional)
 
@@ -93,3 +93,10 @@ Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Auf
 - 158 fokussierte Tests in 19 Dateien, zwei Chrome-End-to-End-Tests und TypeScript bestanden.
 
 Weitere Ergebnisse und offene Punkte folgen nach jeder Phase.
+
+### Phase 4
+
+- Die Oberfläche ist vollständig auf Deutsch. Spielstände erscheinen als kleine Screenshot-Kacheln. Ohne gespeichertes Bild erscheint ein kurzer Hinweis. Das Menü „…“ enthält Anzeigegröße, Deckkraft und Layout-Reset.
+- Berichte lassen sich suchen, filtern, bearbeiten, löschen, ergänzen und einzeln oder gemeinsam als ZIP exportieren und importieren. Der Browser zeigt den gesamten Speicherverbrauch der Webseite, soweit verfügbar.
+- Die lokale Übergabe erstellt geprüfte Berichtsordner im temporären Verzeichnis und kopiert den absoluten Pfad. Das MCP-Werkzeug lädt einen ausgewählten Ordner samt Kamera. Ohne lokalen Dienst steht der ZIP-Download bereit. Die Berichte bleiben erhalten.
+- TypeScript, 78 fokussierte Tests in 19 Dateien sowie die Chrome-Prüfung für Übergabe und Import wurden bestanden. Die weiteren Chrome-Regressionstests sind im Abschlusslauf dokumentiert.

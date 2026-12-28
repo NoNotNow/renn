@@ -82,43 +82,40 @@ test.describe('Game Tester vehicle saves', () => {
     await seedVehicleSession(page)
 
     await page.goto('/renn/play?session=1')
-    await page.getByRole('button', { name: 'Game Tester', exact: true }).click()
-    const quickSave = page.getByRole('button', { name: 'Quick save' })
-    // The overlay can open before the physics registry is ready. Quick save provides the public
+    await page.getByRole('button', { name: 'Spieltester', exact: true }).click()
+    const quickSave = page.getByRole('button', { name: 'Schnell speichern' })
+    // The overlay can open before the physics registry is ready. Schnellspeicherstand provides the public
     // readiness check and retries without depending on component or runtime internals.
     await expect(async () => {
       await quickSave.click({ timeout: 10_000 })
-      await expect(page.getByText('Saved Quick save.', { exact: true })).toBeVisible({ timeout: 2000 })
+      await expect(page.getByText('Gespeichert: Schnellspeicherstand.', { exact: true })).toBeVisible({ timeout: 2000 })
     }).toPass({ timeout: 90_000, intervals: [500, 1000, 2000] })
 
-    await page.getByRole('textbox', { name: 'New save name' }).fill('Checkpoint')
+    await page.getByRole('textbox', { name: 'Name des neuen Spielstands' }).fill('Checkpoint')
     await page.mouse.click(750, 350)
     await page.keyboard.down('w')
     try {
       // Hold the real game key for three seconds so the saved car has non-zero velocity.
       await page.waitForTimeout(3000)
     } finally { await page.keyboard.up('w') }
-    await page.getByRole('button', { name: 'Save game' }).click()
-    await expect(page.getByText('Saved Checkpoint.', { exact: true })).toBeVisible({ timeout: 30_000 })
+    await page.getByRole('button', { name: 'Spiel speichern' }).click()
+    await expect(page.getByText('Gespeichert: Checkpoint.', { exact: true })).toBeVisible({ timeout: 30_000 })
     const original = await readSavedSnapshot(page, 'Checkpoint')
     expectVehicleState(original)
     expect(Math.hypot(...vehicle(original).linearVelocity!)).toBeGreaterThan(0.2)
 
     await page.reload()
-    await page.getByRole('button', { name: 'Game Tester', exact: true }).click()
-    const select = page.getByRole('combobox', { name: 'Select saved game' })
-    const checkpoint = select.locator('option').filter({ hasText: 'Checkpoint' })
-    await expect(checkpoint).toHaveCount(1, { timeout: 30_000 })
-    const value = await checkpoint.getAttribute('value')
-    expect(value).toBeTruthy()
-    await select.selectOption(value!)
-    await page.getByRole('button', { name: 'Load', exact: true }).click()
-    await expect(page.getByText('Loaded Checkpoint paused.', { exact: true })).toBeVisible({ timeout: 70_000 })
-    await expect(page.getByRole('button', { name: 'Resume game' })).toBeVisible()
+    await page.getByRole('button', { name: 'Spieltester', exact: true }).click()
+    const checkpoint = page.getByRole('button', { name: /Spielstand auswählen: Checkpoint/ })
+    await expect(checkpoint).toBeVisible({ timeout: 30_000 })
+    await checkpoint.click()
+    await page.getByRole('button', { name: 'Laden', exact: true }).click()
+    await expect(page.getByText('Geladen: Checkpoint (pausiert).', { exact: true })).toBeVisible({ timeout: 70_000 })
+    await expect(page.getByRole('button', { name: 'Spiel fortsetzen' })).toBeVisible()
 
-    await page.getByRole('textbox', { name: 'New save name' }).fill('Restored')
-    await page.getByRole('button', { name: 'Save game' }).click()
-    await expect(page.getByText('Saved Restored.', { exact: true })).toBeVisible({ timeout: 30_000 })
+    await page.getByRole('textbox', { name: 'Name des neuen Spielstands' }).fill('Restored')
+    await page.getByRole('button', { name: 'Spiel speichern' }).click()
+    await expect(page.getByText('Gespeichert: Restored.', { exact: true })).toBeVisible({ timeout: 30_000 })
     const restored = await readSavedSnapshot(page, 'Restored')
     expectVehicleState(restored)
     expect(restored.worldHash).toBe(original.worldHash)

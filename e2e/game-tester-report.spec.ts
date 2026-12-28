@@ -143,20 +143,20 @@ test('captures a running game report from the shortcut and restores an immutable
   const canvasSize = await canvas.evaluate(element => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }))
 
   await page.keyboard.press('Alt+Shift+R')
-  const editor = page.getByRole('region', { name: 'Game Tester report editor' })
+  const editor = page.getByRole('region', { name: 'Bericht bearbeiten' })
   await expect(editor).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Capture saved.', { exact: true })).toBeVisible()
-  await expect(editor.getByRole('img', { name: 'Screenshot of capture 1' })).toBeVisible()
-  const description = editor.getByRole('textbox', { name: 'Description' })
+  await expect(page.getByText('Bild gespeichert.', { exact: true })).toBeVisible()
+  await expect(editor.getByRole('img', { name: 'Bild der Aufnahme 1' })).toBeVisible()
+  const description = editor.getByRole('textbox', { name: 'Beschreibung' })
   await expect(description).toBeFocused()
   const initial = await readReport(page)
   expect(initial.report.status).toBe('draft')
   expect(initial.captures).toHaveLength(1)
   expectCoherentFrame(initial.captures[0]!, canvasSize)
 
-  await editor.getByRole('combobox', { name: 'Report type' }).selectOption('improvement')
+  await editor.getByRole('combobox', { name: 'Art des Berichts' }).selectOption('improvement')
   await description.fill(DESCRIPTION)
-  await expect(editor.getByText('Saved locally', { exact: true })).toBeVisible()
+  await expect(editor.getByText('Auf diesem Gerät gespeichert', { exact: true })).toBeVisible()
   const artifactDir = process.env.RENN_REPORT_E2E_ARTIFACT_DIR
   if (artifactDir) {
     await mkdir(artifactDir, { recursive: true })
@@ -172,9 +172,9 @@ test('captures a running game report from the shortcut and restores an immutable
   }
   await page.reload()
   await expect(status).toContainText(String(DAMAGE), { timeout: 60_000 })
-  await page.getByRole('button', { name: 'Game Tester', exact: true }).click()
+  await page.getByRole('button', { name: 'Spieltester', exact: true }).click()
   await expect(description).toHaveValue(DESCRIPTION, { timeout: 30_000 })
-  await expect(editor.getByRole('combobox', { name: 'Report type' })).toHaveValue('improvement')
+  await expect(editor.getByRole('combobox', { name: 'Art des Berichts' })).toHaveValue('improvement')
   const afterReload = await readReport(page)
   expect(afterReload.report.id).toBe(initial.report.id)
   expect(afterReload.report.description).toBe(DESCRIPTION)
@@ -184,10 +184,10 @@ test('captures a running game report from the shortcut and restores an immutable
   await page.mouse.click(900, 300)
   await page.keyboard.down('d')
   try { await page.waitForTimeout(1000) } finally { await page.keyboard.up('d') }
-  const addCapture = editor.getByRole('button', { name: 'Add capture' })
+  const addCapture = editor.getByRole('button', { name: 'Aufnahme hinzufügen' })
   await addCapture.click()
-  await expect(editor.getByRole('heading', { name: 'Captures (2)' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('button', { name: 'Resume game' })).toBeVisible()
+  await expect(editor.getByRole('heading', { name: 'Aufnahmen (2)' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Spiel fortsetzen' })).toBeVisible()
   const appended = await readReport(page)
   expect(appended.captures[0]).toEqual(initial.captures[0])
   expect(appended.captures[1]!.id).not.toBe(initial.captures[0]!.id)
@@ -198,12 +198,12 @@ test('captures a running game report from the shortcut and restores an immutable
   // Capture the now-paused state, restore only the original perspective, then capture
   // again. The simulation clock and all entity poses must remain exactly the same.
   await addCapture.click()
-  await expect(editor.getByRole('heading', { name: 'Captures (3)' })).toBeVisible({ timeout: 30_000 })
+  await expect(editor.getByRole('heading', { name: 'Aufnahmen (3)' })).toBeVisible({ timeout: 30_000 })
   const paused = (await readReport(page)).captures[2]!
-  await editor.getByRole('button', { name: 'Restore perspective' }).first().click()
-  await expect(page.getByText('Perspective restored. Game paused.', { exact: true })).toBeVisible()
+  await editor.getByRole('button', { name: 'Gespeicherte Kamera laden' }).first().click()
+  await expect(page.getByText('Kamera wiederhergestellt. Spiel pausiert.', { exact: true })).toBeVisible()
   await addCapture.click()
-  await expect(editor.getByRole('heading', { name: 'Captures (4)' })).toBeVisible({ timeout: 30_000 })
+  await expect(editor.getByRole('heading', { name: 'Aufnahmen (4)' })).toBeVisible({ timeout: 30_000 })
   const finalReport = await readReport(page)
   const restored = finalReport.captures[3]!
   expect(restored.snapshot.simulation.tick).toBe(paused.snapshot.simulation.tick)
@@ -219,14 +219,14 @@ test('captures a running game report from the shortcut and restores an immutable
 
   // Save previews use the same rendered frame. Open the saved-games section
   // when the longer report editor has collapsed it.
-  const savedGamesSummary = page.locator('summary').filter({ hasText: 'Saved games' })
+  const savedGamesSummary = page.locator('summary').filter({ hasText: 'Spielstände' })
   if (await savedGamesSummary.isVisible()) await savedGamesSummary.click()
-  await page.getByRole('button', { name: 'Quick save' }).click()
-  await expect(page.getByText('Saved Quick save.', { exact: true })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Schnell speichern' }).click()
+  await expect(page.getByText('Gespeichert: Schnellspeicherstand.', { exact: true })).toBeVisible({ timeout: 30_000 })
   const preview = await page.evaluate(async () => {
     const url = '/renn/src/gameTester/saves/store.ts'
     const { gameTesterSaveStore } = await import(/* @vite-ignore */ url) as typeof import('../src/gameTester/saves/store')
-    const info = (await gameTesterSaveStore.list()).find(item => item.name === 'Quick save')
+    const info = (await gameTesterSaveStore.list()).find(item => item.name === 'Schnellspeicherstand')
     if (!info) throw new Error('Missing quick-save preview.')
     const loaded = await gameTesterSaveStore.load(info.id)
     if (!loaded.preview) throw new Error('Missing persisted thumbnail.')

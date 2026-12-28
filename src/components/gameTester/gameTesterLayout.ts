@@ -3,6 +3,7 @@ import type { StoredDrawerLayout } from '@/components/workspace/floatingDrawerLa
 export const GAME_TESTER_LAYOUT_COOKIE = 'rennGameTesterLayout'
 export interface GameTesterLayout extends Required<StoredDrawerLayout> {
   opacity: number
+  zoom: number
   collapsed: boolean
 }
 
@@ -12,6 +13,7 @@ export const DEFAULT_GAME_TESTER_LAYOUT: GameTesterLayout = {
   width: 390,
   height: 440,
   opacity: 0.95,
+  zoom: 1,
   collapsed: false,
 }
 
@@ -28,6 +30,7 @@ export function readGameTesterLayout(): GameTesterLayout {
       width: finite(parsed.width, DEFAULT_GAME_TESTER_LAYOUT.width, 1, 100000),
       height: finite(parsed.height, DEFAULT_GAME_TESTER_LAYOUT.height, 1, 100000),
       opacity: finite(parsed.opacity, DEFAULT_GAME_TESTER_LAYOUT.opacity, 0.35, 1),
+      zoom: finite(parsed.zoom, DEFAULT_GAME_TESTER_LAYOUT.zoom, 0.8, 1.5),
       collapsed: parsed.collapsed === true,
     }
   } catch {

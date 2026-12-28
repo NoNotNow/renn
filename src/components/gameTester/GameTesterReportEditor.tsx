@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { sectionStyle, sectionTitleStyle, sidebarTextInputStyle } from '@/components/sharedStyles'
 import { theme } from '@/config/theme'
+import { gameTesterError } from '@/gameTester/german'
 import type { GameTesterCameraSnapshot } from '@/gameTester/snapshot'
 import { gameTesterReportStore } from '@/gameTester/reports/store'
 import type {
@@ -22,7 +23,7 @@ const fieldStyle: CSSProperties = { ...sidebarTextInputStyle, boxSizing: 'border
 const labelStyle: CSSProperties = { display: 'grid', gap: 3, fontSize: 12, color: theme.text.secondary }
 
 const statusLabels: Record<GameTesterReportStatus, string> = {
-  draft: 'Draft', open: 'Open', handedOff: 'Handed off', readyForRetest: 'Ready for retest', resolved: 'Resolved',
+  draft: 'Entwurf', open: 'Offen', handedOff: 'Übergeben', readyForRetest: 'Bereit zum Nachtesten', resolved: 'Erledigt',
 }
 
 // A per-report queue also survives closing or switching the editor while a write is pending.
@@ -40,9 +41,9 @@ function queueReportPatch(reportId: string, patch: GameTesterReportPatch): Promi
 
 function errorMessage(error: unknown): string {
   if (error && typeof error === 'object' && 'name' in error && error.name === 'QuotaExceededError') {
-    return 'Browser storage is full. Free storage and retry saving the report.'
+    return 'Der Browserspeicher ist voll. Lösche alte Spielstände oder Berichte und versuche es erneut.'
   }
-  return error instanceof Error ? error.message : String(error)
+  return gameTesterError(error)
 }
 
 function CapturePreview({ capture, index, onRestoreCamera }: { capture: GameTesterReportCaptureView; index: number; onRestoreCamera: GameTesterReportEditorProps['onRestoreCamera'] }) {
@@ -57,12 +58,12 @@ function CapturePreview({ capture, index, onRestoreCamera }: { capture: GameTest
   const camera = capture.camera
   return (
     <div style={{ ...sectionStyle, display: 'grid', gap: 4 }}>
-      <div style={{ fontSize: 12 }}>Capture {index + 1} · Tick {capture.tick}</div>
-      <div style={{ fontSize: 11, color: theme.text.muted }}>{new Date(capture.capturedAt).toLocaleString()}</div>
-      {url && <img alt={`Screenshot of capture ${index + 1}`} src={url} style={{ maxWidth: '100%', maxHeight: 180, objectFit: 'contain' }} />}
-      {!capture.screenshot && <div style={{ fontSize: 12, color: theme.text.warning }}>Screenshot unavailable</div>}
-      {camera ? <button type="button" onClick={() => onRestoreCamera(camera)}>Restore perspective</button>
-        : <div style={{ fontSize: 12, color: theme.text.muted }}>Camera unavailable</div>}
+      <div style={{ fontSize: 12 }}>Aufnahme {index + 1} · Schritt {capture.tick}</div>
+      <div style={{ fontSize: 11, color: theme.text.muted }}>{new Date(capture.capturedAt).toLocaleString('de-DE')}</div>
+      {url && <img alt={`Bild der Aufnahme ${index + 1}`} src={url} style={{ maxWidth: '100%', maxHeight: 180, objectFit: 'contain' }} />}
+      {!capture.screenshot && <div style={{ fontSize: 12, color: theme.text.warning }}>Bild nicht verfügbar</div>}
+      {camera ? <button type="button" onClick={() => onRestoreCamera(camera)}>Gespeicherte Kamera laden</button>
+        : <div style={{ fontSize: 12, color: theme.text.muted }}>Kamera nicht verfügbar</div>}
     </div>
   )
 }
@@ -143,51 +144,51 @@ function ReportEditor({ reportId, onAddCapture, onRestoreCamera, onClose, captur
   }
 
   return (
-    <section aria-label="Game Tester report editor" style={{ ...sectionStyle, display: 'grid', gap: 8 }}>
+    <section aria-label="Bericht bearbeiten" style={{ ...sectionStyle, display: 'grid', gap: 8 }}>
       <div style={{ ...rowStyle, justifyContent: 'space-between' }}>
-        <h3 style={sectionTitleStyle}>Problem report</h3>
-        <button type="button" onClick={onClose}>Close report</button>
+        <h3 style={sectionTitleStyle}>Problembericht</h3>
+        <button type="button" onClick={onClose}>Bericht schließen</button>
       </div>
       {loadError && <div role="alert" style={{ color: theme.text.destructive }}>
-        Could not load report. {loadError} <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry load</button>
+        Bericht konnte nicht geladen werden. {loadError} <button type="button" onClick={() => setRefresh((value) => value + 1)}>Erneut laden</button>
       </div>}
-      {!fields && !loadError && <div role="status">Loading report…</div>}
+      {!fields && !loadError && <div role="status">Bericht wird geladen …</div>}
       {fields && <>
         <div style={{ ...rowStyle, justifyContent: 'space-between' }}>
           <span style={{ fontSize: 12, color: theme.text.muted }}>{statusLabels[status]}</span>
-          <span role="status" style={{ fontSize: 12, color: theme.text.muted }}>{saving ? 'Saving report…' : saveError ? 'Unsaved changes' : 'Saved locally'}</span>
+          <span role="status" style={{ fontSize: 12, color: theme.text.muted }}>{saving ? 'Bericht wird gespeichert …' : saveError ? 'Änderungen nicht gespeichert' : 'Auf diesem Gerät gespeichert'}</span>
         </div>
-        <label style={labelStyle}>Report type
+        <label style={labelStyle}>Art des Berichts
           <select value={fields.type} onChange={(event) => changeField('type', event.target.value as GameTesterReportFields['type'])}>
-            <option value="bug">Bug</option>
-            <option value="improvement">Improvement</option>
+            <option value="bug">Fehler</option>
+            <option value="improvement">Verbesserung</option>
           </select>
         </label>
-        <label style={labelStyle}>Description
-          <textarea ref={descriptionRef} rows={4} style={fieldStyle} required value={fields.description} onChange={(event) => changeField('description', event.target.value)} placeholder="Describe the issue or improvement" />
+        <label style={labelStyle}>Beschreibung
+          <textarea ref={descriptionRef} rows={4} style={fieldStyle} required value={fields.description} onChange={(event) => changeField('description', event.target.value)} placeholder="Was ist passiert oder was möchtest du verbessern?" />
         </label>
-        <button type="button" aria-expanded={additionalFields} onClick={() => setAdditionalFields(!additionalFields)}>{additionalFields ? 'Hide optional details' : 'Optional details'}</button>
+        <button type="button" aria-expanded={additionalFields} onClick={() => setAdditionalFields(!additionalFields)}>{additionalFields ? 'Weitere Angaben ausblenden' : 'Weitere Angaben'}</button>
         {additionalFields && <div style={{ display: 'grid', gap: 6 }}>
-          <label style={labelStyle}>Title<input style={fieldStyle} value={fields.title ?? ''} onChange={(event) => changeField('title', event.target.value)} /></label>
-          <label style={labelStyle}>Expected behavior<textarea style={fieldStyle} rows={2} value={fields.expected ?? ''} onChange={(event) => changeField('expected', event.target.value)} /></label>
-          <label style={labelStyle}>Actual behavior<textarea style={fieldStyle} rows={2} value={fields.actual ?? ''} onChange={(event) => changeField('actual', event.target.value)} /></label>
-          <label style={labelStyle}>Steps<textarea style={fieldStyle} rows={2} value={fields.steps ?? ''} onChange={(event) => changeField('steps', event.target.value)} /></label>
-          <label style={labelStyle}>Priority<select value={fields.priority ?? ''} onChange={(event) => changeField('priority', event.target.value)}>
-            <option value="">Unspecified</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option>
+          <label style={labelStyle}>Titel<input style={fieldStyle} value={fields.title ?? ''} onChange={(event) => changeField('title', event.target.value)} /></label>
+          <label style={labelStyle}>Was sollte passieren?<textarea style={fieldStyle} rows={2} value={fields.expected ?? ''} onChange={(event) => changeField('expected', event.target.value)} /></label>
+          <label style={labelStyle}>Was ist passiert?<textarea style={fieldStyle} rows={2} value={fields.actual ?? ''} onChange={(event) => changeField('actual', event.target.value)} /></label>
+          <label style={labelStyle}>So kann man es wiederholen<textarea style={fieldStyle} rows={2} value={fields.steps ?? ''} onChange={(event) => changeField('steps', event.target.value)} /></label>
+          <label style={labelStyle}>Wichtigkeit<select value={fields.priority ?? ''} onChange={(event) => changeField('priority', event.target.value)}>
+            <option value="">Keine Angabe</option><option value="low">Niedrig</option><option value="medium">Mittel</option><option value="high">Hoch</option><option value="critical">Sehr hoch</option>
           </select></label>
-          <label style={labelStyle}>Frequency<input style={fieldStyle} value={fields.frequency ?? ''} onChange={(event) => changeField('frequency', event.target.value)} placeholder="e.g. always, sometimes" /></label>
-          <label style={labelStyle}>Tags<input style={fieldStyle} value={tagsText} onChange={(event) => {
+          <label style={labelStyle}>Wie oft?<input style={fieldStyle} value={fields.frequency ?? ''} onChange={(event) => changeField('frequency', event.target.value)} placeholder="z. B. immer, manchmal" /></label>
+          <label style={labelStyle}>Stichwörter<input style={fieldStyle} value={tagsText} onChange={(event) => {
             setTagsText(event.target.value)
             changeField('tags', event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean))
-          }} placeholder="Comma-separated" /></label>
+          }} placeholder="Mit Kommas trennen" /></label>
         </div>}
         {saveError && <div role="alert" style={{ color: theme.text.destructive }}>
-          Could not save report. {saveError} <button type="button" onClick={() => autosave({})}>Retry save</button>
+          Bericht konnte nicht gespeichert werden. {saveError} <button type="button" onClick={() => autosave({})}>Erneut speichern</button>
         </div>}
-        {status === 'draft' && <button type="button" disabled={!fields.description.trim() || saving} onClick={() => autosave({ status: 'open' })}>Mark open</button>}
+        {status === 'draft' && <button type="button" disabled={!fields.description.trim() || saving} onClick={() => autosave({ status: 'open' })}>Als offen markieren</button>}
         <div style={{ ...rowStyle, justifyContent: 'space-between' }}>
-          <h3 style={sectionTitleStyle}>Captures ({captures.length})</h3>
-          <button type="button" onClick={onAddCapture}>Add capture</button>
+          <h3 style={sectionTitleStyle}>Aufnahmen ({captures.length})</h3>
+          <button type="button" onClick={onAddCapture}>Aufnahme hinzufügen</button>
         </div>
         {captures.map((capture, index) => <CapturePreview key={capture.id} capture={capture} index={index} onRestoreCamera={onRestoreCamera} />)}
       </>}
