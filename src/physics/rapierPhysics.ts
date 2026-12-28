@@ -1432,6 +1432,19 @@ export class PhysicsWorld {
     return { hit: true, distance: hit.timeOfImpact, entityId }
   }
 
+  /** Surface sample for opt-in character foot placement. Ignore triggers and the actor. */
+  sampleGround(point: THREE.Vector3, excludeEntityId: string): { point: THREE.Vector3; normal: THREE.Vector3 } | null {
+    const origin = { x: point.x, y: point.y + 0.5, z: point.z }
+    const ray = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 })
+    const hit = this.world.castRayAndGetNormal(ray, 1.25, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined, this.colliderMap.get(excludeEntityId), this.bodyMap.get(excludeEntityId))
+    if (!hit || hit.normal.y < 0.4) return null
+    return {
+      point: new THREE.Vector3(point.x, origin.y - hit.timeOfImpact, point.z),
+      normal: new THREE.Vector3(hit.normal.x, hit.normal.y, hit.normal.z),
+    }
+  }
+
   dispose(): void {
     if (this.disposed) {
       console.warn('[PhysicsWorld] Already disposed, skipping')

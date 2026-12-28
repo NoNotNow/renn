@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { CharacterAttention, type AttentionActor } from './characterAttention'
 import { CharacterBraking } from './characterBraking'
+import { advanceGaitPhase, wrapGaitPhase } from './explorerGaitMath'
+import { ExplorerFootPlant, type FootGroundQuery } from './explorerFootPlant'
 
 type CharacterClips = { root: THREE.Object3D; clips: readonly THREE.AnimationClip[] }
 export type VehicleClip = 'EnterVehicle' | 'SeatedDrive' | 'ExitVehicle'
@@ -28,6 +30,13 @@ export class CharacterAnimation {
   private readonly previous: THREE.Vector3
   private readonly walkReferenceSpeed: number
   private readonly braking: CharacterBraking | null
+  private readonly footPlant: ExplorerFootPlant | null
+  private readonly gaitStride: number
+  private gaitPhase = 0
+  private readonly gaitForward = new THREE.Vector3()
+  private readonly gaitScale = new THREE.Vector3()
+  private readonly gaitRotation = new THREE.Quaternion()
+  private gaitSpace: THREE.Object3D | null = null
 
   static create(entityMesh: THREE.Object3D, taggedOnly = false): CharacterAnimation | null {
     // A tagged rig may have no animation clips. Imported models sit below the
@@ -59,11 +68,19 @@ export class CharacterAnimation {
     vehicleClips: readonly THREE.AnimationClip[] = [],
   ) {
     let referenceSpeed = 1.5
+    let gaitStride = 0
     root.traverse((node) => {
       const value = node.userData.characterRig?.walkReferenceSpeed
       if (typeof value === 'number' && Number.isFinite(value) && value > 0) referenceSpeed = value
+      const rig = node.userData.characterRig
+      if (rig?.explorerGait === true && Number.isFinite(rig.strideLength) && rig.strideLength > 0) {
+        gaitStride = rig.strideLength
+        this.gaitSpace = node
+      }
     })
     this.walkReferenceSpeed = referenceSpeed
+    this.gaitStride = gaitStride
+    this.footPlant = gaitStride && walk ? ExplorerFootPlant.create(root) : null
     this.braking = CharacterBraking.create(root)
     this.previous = entityMesh.position.clone()
     this.mixer = new THREE.AnimationMixer(root)
@@ -143,6 +160,7 @@ export class CharacterAnimation {
 
   /** Sample an authored vehicle clip at an externally controlled normalized time. */
   setVehiclePose(clip: VehicleClip, progress: number): boolean {
+    this.footPlant?.clear()
     this.restoreContacts()
     const action = this.vehicleActions.get(clip)
     if (!action || !Number.isFinite(progress)) return false
@@ -164,6 +182,8 @@ export class CharacterAnimation {
   }
 
   clearVehiclePose(): void {
+    this.footPlant?.clear()
+    this.gaitPhase = 0
     this.restoreContacts()
     if (!this.vehicleActive) return
     this.vehicleActive.stop()
@@ -197,20 +217,52 @@ export class CharacterAnimation {
   }
 
   /** Position must be the authoritative physics position, before render interpolation. */
-  advance(position: THREE.Vector3, dt: number): void {
+  get usesFootPlant(): boolean { return this.footPlant !== null }
+
+  /** Reproject contacts after the display root is interpolated between physics steps. */
+  refreshFootPlant(groundQuery: FootGroundQuery): void {
+    if (!this.footPlant || this.vehicleActive) return
+    this.footPlant.reset()
+    if (this.getUpState === 'done') {
+      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.walk?.getEffectiveWeight() ?? 0, groundQuery)
+    }
+  }
+
+  advance(position: THREE.Vector3, dt: number, groundQuery?: FootGroundQuery): void {
     if (!(dt > 0) || !Number.isFinite(dt)) return
     if (this.vehicleActive) return
+    this.footPlant?.reset()
     const distance = Math.hypot(position.x - this.previous.x, position.z - this.previous.z)
+    if (this.footPlant && this.walk) {
+      if (distance > 2 || dt > 0.25) {
+        this.gaitPhase = 0
+        this.footPlant.clear()
+      } else {
+        const gaitSpace = this.gaitSpace ?? this.root
+        gaitSpace.getWorldQuaternion(this.gaitRotation)
+        this.gaitForward.set(0, 0, 1).applyQuaternion(this.gaitRotation)
+        this.gaitForward.y = 0
+        this.gaitForward.normalize()
+        const signedDistance = (position.x - this.previous.x) * this.gaitForward.x + (position.z - this.previous.z) * this.gaitForward.z
+        gaitSpace.getWorldScale(this.gaitScale)
+        this.gaitPhase = advanceGaitPhase(this.gaitPhase, signedDistance, this.gaitStride * Math.abs(this.gaitScale.z))
+      }
+      this.walk.time = wrapGaitPhase(this.gaitPhase) * this.walk.getClip().duration
+      if (this.run) {
+        this.run.paused = true
+        this.run.time = wrapGaitPhase(this.gaitPhase) * this.run.getClip().duration
+      }
+    }
     this.previous.copy(position)
     // Resets and teleports should not produce a burst of walking.
     const speed = distance > 2 ? 0 : distance / dt
     const moving = speed > 0.02
     if (this.walk) {
-      this.walk.paused = !moving
+      this.walk.paused = !!this.footPlant || !moving
       this.walk.setEffectiveTimeScale(Math.min(2, speed / this.walkReferenceSpeed))
     }
     if (this.run) {
-      this.run.paused = !moving
+      this.run.paused = !!this.footPlant || !moving
       this.run.setEffectiveTimeScale(Math.min(2, speed / 4))
     }
     const blend = 1 - Math.exp(-12 * dt)
@@ -242,11 +294,15 @@ export class CharacterAnimation {
     this.braking?.captureBase()
     if (distance > 2 || dt > 0.25) this.braking?.reset(speed)
     this.braking?.advance(speed, Math.min(dt, 0.25))
+    if (this.footPlant && groundQuery && this.getUpState === 'done') {
+      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.walk?.getEffectiveWeight() ?? 0, groundQuery)
+    }
     this.attention?.captureBase()
     this.attention?.advance(dt, speed)
   }
 
   dispose(): void {
+    this.footPlant?.reset()
     this.restoreContacts()
     this.attention?.restoreBase()
     this.braking?.restoreBase()

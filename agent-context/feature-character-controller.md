@@ -149,3 +149,19 @@ keeps different characters from blinking together.
 target selection, occlusion, running attenuation, camera glances, blink recovery,
 and compatibility with mixer-authored head tracks. Closed-lid coverage and elbow
 deformation are also inspected on the exported model in local renders.
+
+## Explorer gait and foot contact
+
+The explorer opts into distance-driven walking through `characterRig.explorerGait`
+and a local-space `strideLength`. Resolved displacement along the rig's +Z
+forward axis advances or reverses the same phase. The generated walk uses a
+CMU-derived knee flexion curve and geometric hip and ankle angles. See
+[the motion source](explorer-motion-source.md) for attribution and limits.
+
+The runtime locks the sole during reachable stance on sampled surfaces and
+reapplies the constraint after render interpolation. The foot target is held
+in world space, so moving supports are currently unsupported. Unreachable
+contacts fade out. Walking blends with idle and run, which can temporarily
+reduce the lock during transitions. Other rigs retain their existing playback.
+Regenerate the assets with `node scripts/generate-explorer.mjs` followed by
+`node scripts/generate-explorer-wakeup.mjs`.

@@ -25,9 +25,12 @@ describe('exported explorer locomotion', () => {
     it(`lifts the ${side} knee as the leg swings forward during walking`, () => {
       const thigh = rotations('Walk', `Explorer_${side}_Thigh`).map(q => 2 * Math.atan2(q.x, q.w))
       const shin = rotations('Walk', `Explorer_${side}_Shin`)
-      const crossing = thigh.findIndex((angle, i) => i > 0 && Math.abs(angle) < 0.12 && thigh[i - 1] > angle)
-      expect(crossing).toBeGreaterThan(0)
-      expect(shin[crossing].angleTo(new Quaternion())).toBeGreaterThan(0.90)
+      const flex = shin.map(q => q.angleTo(new Quaternion()))
+      const peak = flex.indexOf(Math.max(...flex))
+      expect(flex[peak]).toBeGreaterThan(0.90)
+      // Positive X rotation moves the +Z-forward leg backward.
+      const count = thigh.length - 1
+      expect(thigh[(peak + 1) % count]).toBeLessThan(thigh[(peak + count - 1) % count])
     })
   }
   for (const [clip, minExcursion] of [['Walk', 0.60], ['Run', 0.75]] as const) {

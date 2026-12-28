@@ -1,6 +1,7 @@
 /** Original stylized expedition character, generated locally. Y-up, +Z forward. */
 import * as T from 'three'
 import { vehicleClips } from './explorer-vehicle-clips.mjs'
+import { sampleKneeFlex } from './explorer-gait-reference.mjs'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
@@ -23,7 +24,7 @@ mats.beardFade.side=T.DoubleSide
 const parts=Object.fromEntries(Object.keys(mats).map(k=>[k,[]]))
 const bones=[], worldPos=[]
 const scene=new T.Scene()
-scene.userData.characterRig={forwardAxis:'+Z',walkReferenceSpeed:2.5,brakingLean:true}
+scene.userData.characterRig={forwardAxis:'+Z',walkReferenceSpeed:2.5,brakingLean:true,explorerGait:true,strideLength:1.35}
 function bone(name,parent,p){
   const b=new T.Bone();b.name='Explorer_'+name
   const w=V(...p);b.position.copy(parent==null?w:w.clone().sub(worldPos[parent]))
@@ -534,9 +535,19 @@ function animate(name,duration,kind){
   angular(head,p=>[.012*Math.sin(p),.025*Math.cos(p),.01*Math.sin(p)])
   for(const s of [-1,1]){
     const {thigh,shin,foot,clavicle,arm,fore,elbow,hand,hinge}=limb[s],phase=s===1?0:Math.PI
-    angular(thigh,p=>[kind==='idle'?-.035+.012*Math.cos(p+phase):kind==='walk'?.60*Math.sin(p+phase)-.14*Math.max(0,-Math.sin(p+phase)):.82*Math.sin(p+phase),0,s*(kind==='idle'?.035:.02)])
-    angular(shin,p=>[kind==='idle'?.075:kind==='walk'?1.12*Math.max(0,-Math.cos(p+phase-.08)):1.28*Math.max(0,Math.sin(p+phase+.3)),0,0])
-    angular(foot,p=>[kind==='idle'?-.02:kind==='walk'?-.18*Math.sin(p+phase)+.12*Math.max(0,-Math.cos(p+phase)):-.20*Math.max(0,Math.sin(p+phase+.3)),0,0])
+    const walkAngles=p=>{
+      const u=(p+phase)/(2*Math.PI), k=sampleKneeFlex(s===1?'L':'R',p/(2*Math.PI))-Math.atan2(.026,.405)+Math.atan2(-.026,.34)
+      const a=Math.hypot(.405,.026), b=Math.hypot(.34,.026)
+      const t1=Math.atan2(.026,.405), t2=Math.atan2(-.026,.34)-k
+      const z=a*Math.sin(t1)+b*Math.sin(t2), down=a*Math.cos(t1)+b*Math.cos(t2)
+      const desired=-.24*Math.sin(2*Math.PI*u)
+      const hip=Math.atan2(z,down)-Math.asin(T.MathUtils.clamp(desired/Math.hypot(z,down),-1,1))
+      const pitch=.32*Math.sin(2*Math.PI*u)
+      return [hip,k,pitch-hip-k]
+    }
+    angular(thigh,p=>[kind==='idle'?-.035+.012*Math.cos(p+phase):kind==='walk'?walkAngles(p)[0]:.82*Math.sin(p+phase),0,s*(kind==='idle'?.035:kind==='walk'?0:.02)])
+    angular(shin,p=>[kind==='idle'?.075:kind==='walk'?walkAngles(p)[1]:1.28*Math.max(0,Math.sin(p+phase+.3)),0,0])
+    angular(foot,p=>[kind==='idle'?-.02:kind==='walk'?walkAngles(p)[2]:-.20*Math.max(0,Math.sin(p+phase+.3)),0,0])
     const swing=p=>Math.sin(p+phase)
     const delayed=p=>Math.sin(p+phase-.48)
     const flex=p=>kind==='idle'?.28+(s===1?.13:0)+.035*delayed(p):kind==='walk'?.50+.35*delayed(p):1.48+.43*delayed(p)
