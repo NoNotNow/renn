@@ -53,3 +53,33 @@ it('holds controlled movement until the requested get-up clip finishes', async (
     physics.dispose()
   }
 })
+
+it('previews get-up in Builder without a physics world', () => {
+  const entity = {
+    id: 'avatar', bodyType: 'kinematic' as const,
+    shape: { type: 'capsule' as const, radius: 0.28, height: 1.85 },
+    characterController: {},
+  }
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+  const model = new THREE.Group()
+  const body = new THREE.Group()
+  body.name = 'body'
+  model.add(body)
+  mesh.add(model)
+  registerCharacterClips(mesh, model, [
+    new THREE.AnimationClip('GetUp', 1, [
+      new THREE.NumberKeyframeTrack('body.rotation[x]', [0, 1], [1.5, 0]),
+    ]),
+  ])
+  const registry = RenderItemRegistry.create([{ entity, mesh }], null)
+  try {
+    expect(body.rotation.x).toBeCloseTo(1.5)
+    expect(registry.requestCharacterGetUp('avatar', true)).toBe(true)
+    registry.advanceCharacterPreviews(0.5)
+    expect(body.rotation.x).toBeCloseTo(0.75)
+    registry.advanceCharacterPreviews(0.6)
+    expect(body.rotation.x).toBeCloseTo(0)
+  } finally {
+    registry.clear()
+  }
+})

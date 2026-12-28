@@ -38,3 +38,11 @@ The explorer starts west of the wreck at `[21, 1.055, 68]`, facing the crash sit
 - `node --test scripts/self-hunt-wakeup.test.mjs` checks the spawn, respawn and animation bindings.
 - `npx vitest run src/runtime/characterWakeUp.test.ts src/runtime/characterAnimation.test.ts src/runtime/characterAttention.test.ts` checks playback and blending. `npx vitest run src/runtime/sceneRuntimeWakeUpKey.test.ts` checks keyboard handling.
 - `npx vitest run src/runtime/characterWakeUp.integration.test.ts` checks the movement lock with Rapier.
+
+## Builder preview and wreck orientation
+
+In Builder, select the astronaut and press a key to preview GetUp. If no character is selected, the current avatar or the world camera target is used. Preview works with physics disabled. Text fields and browser shortcuts do not trigger it.
+
+The wreck declares its authored Y-up axis so import preserves its horizontal hull. [Chromium comparison](../docs/self-hunt/wreck-orientation-preview.png) shows the old and corrected imports using Renn's axis conversion. The preview uses an isolated scene with a ground grid.
+
+Run `npx vitest run src/runtime/characterWakeUp.integration.test.ts src/runtime/sceneRuntimeWakeUpKey.test.ts src/test/scenarios/self-hunt-wreck-orientation.test.ts` to verify Builder playback and the imported bounds.

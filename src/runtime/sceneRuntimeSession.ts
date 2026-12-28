@@ -379,9 +379,7 @@ export function createSceneRuntimeSession(
           loadedScene,
         })
 
-        if (avatarSession) {
-          removeAvatarKeydown = installSceneRuntimeAvatarCycleKeydown(avatarSession, handles)
-        }
+        removeAvatarKeydown = installSceneRuntimeAvatarCycleKeydown(avatarSession, handles)
 
         ro = installSceneRuntimeResizeHandling({
           container: config.container,

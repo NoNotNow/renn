@@ -124,6 +124,10 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
 
     const rawElapsed = lastRafTime == null ? 0 : Math.max(0, (rafTime - lastRafTime) / 1000)
     lastRafTime = rafTime
+    if (handles.playModeRef && !handles.playModeRef.current &&
+      (!handles.runPhysicsRef.current || !handles.physicsRef.current || handles.editNavigationModeRef.current)) {
+      handles.registryRef.current?.advanceCharacterPreviews(Math.min(rawElapsed, 0.1))
+    }
     const elapsedSec = rawElapsed * timeScale
 
     const { accumulator: nextAcc, stepsToRun } = advanceSemiFixedAccumulator({
@@ -296,15 +300,25 @@ export function installSceneRuntimeResizeHandling(ctx: SceneRuntimeResizeContext
 
 /** Handle play-avatar wake-up and cycling keys. */
 export function installSceneRuntimeAvatarCycleKeydown(
-  avatarSession: AvatarSession,
+  avatarSession: AvatarSession | null,
   handles: SceneRuntimeHandleBag,
 ): () => void {
   const onAvatarKeyDown = (e: KeyboardEvent): void => {
-    if (handles.playModeRef.current && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+    const registry = handles.registryRef?.current
+    if (registry && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
       !isKeyboardEventInEditableContext(e)) {
-      const avatarId = avatarSession.getCurrentAvatarId()
-      if (avatarId) handles.registryRef.current?.requestCharacterGetUp(avatarId)
+      if (handles.playModeRef.current) {
+        const avatarId = avatarSession?.getCurrentAvatarId()
+        if (avatarId) registry.requestCharacterGetUp(avatarId)
+      } else {
+        const selected = handles.selectedEntityIdsRef.current
+        const selectedId = selected.length === 1 ? selected[0] : null
+        const fallbackId = avatarSession?.getCurrentAvatarId() ?? handles.worldRef.current.world.camera?.target
+        const targetId = selectedId && registry.get(selectedId)?.characterAnimation ? selectedId : fallbackId
+        if (targetId) registry.requestCharacterGetUp(targetId, true)
+      }
     }
+    if (!avatarSession) return
     if (!handles.showGameHudRef.current) return
     if (avatarSession.getRosterEntityIds().length < 2) return
     if (isKeyboardEventInEditableContext(e)) return

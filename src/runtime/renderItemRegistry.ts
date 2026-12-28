@@ -641,8 +641,24 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     syncAllShapeWireframeOverlaysForItems(entities, (id) => this.items.get(id))
   }
 
-  requestCharacterGetUp(id: string): boolean {
-    return this.items.get(id)?.characterAnimation?.requestGetUp() ?? false
+  private readonly characterPreviews = new Set<string>()
+
+  requestCharacterGetUp(id: string, preview = false): boolean {
+    const started = this.items.get(id)?.characterAnimation?.requestGetUp() ?? false
+    if (started && preview) this.characterPreviews.add(id)
+    return started
+  }
+
+  /** Advance requested previews when Builder physics is paused or unavailable. */
+  advanceCharacterPreviews(dt: number): void {
+    for (const id of this.characterPreviews) {
+      const item = this.items.get(id)
+      if (!item?.characterAnimation) {
+        this.characterPreviews.delete(id)
+        continue
+      }
+      item.characterAnimation.advance(item.mesh.position, dt)
+    }
   }
 
   getPosition(id: string): Vec3 | null {
@@ -1811,6 +1827,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       disposeMeshHierarchy(item.mesh)
     }
     this.items.clear()
+    this.characterPreviews.clear()
     this._visualPoseStates.clear()
     this.physicsWorld = null
   }

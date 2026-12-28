@@ -140,6 +140,8 @@ for (const [key, p, size, angles] of [
 
 const wreck = new T.Group()
 wreck.name = 'Crashed exploration shuttle'
+// The longest dimension is horizontal. Preserve the authored Y-up axis on import.
+wreck.userData.rennUpAxis = 'Y'
 for (const [key, geometries] of Object.entries(parts)) {
   const merged = mergeGeometries(geometries)
   if (!merged) throw Error(`Unable to merge ${key}`)
