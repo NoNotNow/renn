@@ -3,6 +3,45 @@ import { CarTransformer2 } from './car2Transformer'
 import { createMockTransformInput } from '@/test/helpers/transformer'
 
 describe('CarTransformer2', () => {
+  test('leaves existing vehicles unrestricted unless a speed limit is configured', () => {
+    const drive = new CarTransformer2()
+    const control = (speed: number) => drive.transform(createMockTransformInput({
+      velocity: [0, 0, -speed],
+      actions: { throttle: 1 },
+      environment: { vehicleSuspension: true },
+    }), 1 / 60).vehicleControl!
+    expect(control(160 / 3.6).throttle).toBe(1)
+    expect(control(0).power).toBe(400)
+    drive.setParams({ power: 10000 })
+    expect(control(0).power).toBe(10000)
+  })
+
+  test('tapers powered speed in both directions while allowing braking', () => {
+    const drive = new CarTransformer2(10, { maxForwardSpeed: 20, maxReverseSpeed: 8 })
+    const control = (speed: number, throttle: number, brake: number) => drive.transform(
+      createMockTransformInput({
+        velocity: [0, 0, -speed],
+        actions: { throttle, brake },
+        environment: { vehicleSuspension: true },
+      }), 1 / 60,
+    ).vehicleControl!
+    expect(control(0, 1, 0).throttle).toBe(1)
+    expect(control(19, 1, 0).throttle).toBeGreaterThan(0)
+    expect(control(19, 1, 0).throttle).toBeLessThan(1)
+    expect(control(20, 1, 0).throttle).toBe(0)
+    expect(control(25, 0, 1).throttle).toBe(0)
+    // Without an explicit brakeForce the historical power magnitude brakes, so existing vehicles keep their feel.
+    expect(control(25, 0, 1).brakeForce).toBe(400)
+    expect(control(-8, 0, 1).throttle).toBe(0)
+    expect(control(-12, 1, 0).brakeForce).toBe(400)
+    const tuned = new CarTransformer2(10, { power: 36, brakeForce: 96 })
+    const tunedControl = tuned.transform(createMockTransformInput({
+      velocity: [0, 0, -25],
+      actions: { brake: 1 },
+      environment: { vehicleSuspension: true },
+    }), 1 / 60).vehicleControl!
+    expect(tunedControl.brakeForce).toBe(96)
+  })
   test('uses wheel controls instead of chassis impulses when suspension is enabled', () => {
     const output = new CarTransformer2().transform(createMockTransformInput({
       actions: { throttle: 1, steer_left: 1 },

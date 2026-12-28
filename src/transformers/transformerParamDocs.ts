@@ -61,22 +61,26 @@ export const TRANSFORMER_PARAMS_DOCS: {
   input: {},
 
   car2: {
+    maxForwardSpeed: 'Optionale maximale Vorwärtsgeschwindigkeit durch den Motor in m/s. Ohne Angabe unbegrenzt.',
+    maxReverseSpeed: 'Optionale maximale Rückwärtsgeschwindigkeit durch den Motor in m/s. Ohne Angabe unbegrenzt.',
     power:
-      'Throttle and brake impulse strength (same scale as other impulse-based presets). Higher = stronger acceleration/braking. Default 400.',
+      'Motorkraft bei Fahrzeugen mit Federung und Antriebsimpuls bei Fahrzeugen ohne Federung. Höhere Werte erhöhen den Antrieb bis zur Haftungsgrenze. Standard 400.',
+    brakeForce:
+      'Bremskraft unabhängig von der Motorkraft. Höhere Werte bremsen stärker bis zur Haftungsgrenze. Standard 800.',
     steeringIntensity:
-      'How much yaw you get per metre travelled per unit wheel angle (rad/m). Higher = tighter turning for the same speed. Default 0.1.',
+      'Drehung pro gefahrenem Meter und Lenkwinkeleinheit in rad/m. Höhere Werte ergeben engere Kurven. Standard 0,1.',
     steeringSpeed:
-      'How fast the virtual wheel responds to steer_left / steer_right actions (per frame). Default 0.01.',
+      'Änderung des virtuellen Lenkwinkels pro Bild bei steer_left und steer_right. Standard 0,01.',
     lateralGrip:
-      'Sideways correction strength vs lateral velocity. Higher = less sliding. Very low values feel icy regardless of slip threshold. Default 100. Lateral slip below ~0.005 world units/s is ignored so solver residuals do not fight resting bodies.',
+      'Stärke der seitlichen Geschwindigkeitskorrektur. Höhere Werte verringern das Rutschen. Seitliche Geschwindigkeiten unter etwa 0,005 Einheiten/s werden ignoriert. Standard 100.',
     lateralToForwardTransfer:
-      'Fraction (0–1) of lateral grip that is applied along forward axis when there is sideways motion—some energy can be redirected forward in turns. Default 0.2.',
+      'Anteil der seitlichen Haftung, der bei seitlicher Bewegung in Vorwärtsrichtung wirkt (0–1). Standard 0,2.',
     tireGripSlipSpeedThreshold:
-      'Relative lateral speed (world units, same as velocity) above which effective grip is multiplied by lateralGripSlipScale. At or below this speed, full lateralGrip applies. Default 2.',
+      'Seitliche Relativgeschwindigkeit, oberhalb derer die Haftung mit lateralGripSlipScale multipliziert wird. Bis zur Schwelle gilt die volle Haftung. Standard 2.',
     lateralGripSlipScale:
-      'Multiplier on lateralGrip when lateral speed exceeds tireGripSlipSpeedThreshold (simulates breakaway / drifting). Default 0.3.',
+      'Multiplikator für lateralGrip, sobald die seitliche Geschwindigkeit tireGripSlipSpeedThreshold überschreitet. Simuliert das Ausbrechen der Reifen. Standard 0,3.',
     jumpImpulse:
-      'World +Y impulse applied once per rising edge of the jump action while grounded. Default 200; set 0 to disable.',
+      'Impuls in Weltkoordinaten nach oben beim einmaligen Drücken der Sprungaktion mit Bodenkontakt. Standard 200. Mit 0 deaktivieren.',
   },
 
   person: {

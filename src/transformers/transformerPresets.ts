@@ -47,6 +47,7 @@ export function getDefaultTransformerConfig(type: string): TransformerConfig {
         enabled: true,
         params: {
           power: 400,
+          brakeForce: 800,
           steeringIntensity: 0.1,
           steeringSpeed: 0.01,
           lateralGrip: 100,

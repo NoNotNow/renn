@@ -16,7 +16,7 @@ describe('transformerParamDocs', () => {
 
   test('car2 documents core driving params', () => {
     const d = TRANSFORMER_PARAMS_DOCS.car2
-    expect(d.power).toMatch(/impulse|throttle/i)
+    expect(d.power).toMatch(/Motorkraft|Antriebsimpuls/i)
     expect(d.lateralGrip).toBeDefined()
     expect(d.tireGripSlipSpeedThreshold).toBeDefined()
   })

@@ -88,7 +88,7 @@ export class PhysicsWorld {
   private readonly vehicles = new Map<string, {
     controller: RAPIER.DynamicRayCastVehicleController
     entity: Entity
-    control?: { throttle: number; steering: number; power: number }
+    control?: { throttle: number; steering: number; power: number; brakeForce?: number }
     tireFriction: number
     overturnedTime?: number
     instabilityTime?: number
@@ -344,7 +344,7 @@ export class PhysicsWorld {
     body.wakeUp()
   }
 
-  setVehicleControl(entityId: string, control: { throttle: number; steering: number; power: number }): void {
+  setVehicleControl(entityId: string, control: { throttle: number; steering: number; power: number; brakeForce?: number }): void {
     const vehicle = this.vehicles.get(entityId)
     if (!vehicle) return
     if (this.isGrabbed(entityId)) {
@@ -615,7 +615,7 @@ export class PhysicsWorld {
         // Leave the chassis to the rigid-body solver until it is upright.
         if (upY < 0.65) continue
         if (body.isSleeping()) continue
-        const { throttle = 0, steering = 0, power = 0 } = vehicle.control ?? {}
+        const { throttle = 0, steering = 0, power = 0, brakeForce = 0 } = vehicle.control ?? {}
         const tireGrip = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'grip')
         const rollingResistance = suspensionValue(vehicle.entity.vehicleSuspensionSettings, 'rollingResistance')
         const carFriction = Math.max(0, vehicle.tireFriction)
@@ -656,9 +656,10 @@ export class PhysicsWorld {
           vehicle.controller.setWheelEngineForce(i, Math.max(-maxForce, Math.min(maxForce, requestedForce)))
           // Wheel brakes take an impulse limit. Apply a small rolling
           // resistance only while coasting, and cap it by available traction.
-          const coastImpulse = throttle === 0
+          const coastImpulse = throttle === 0 && brakeForce === 0
             ? body.mass() * gravity * Math.min(rollingResistance, grip) * dt * share : 0
-          vehicle.controller.setWheelBrake(i, coastImpulse)
+          const brakeImpulse = Math.min(maxForce, Math.max(0, brakeForce) * share) * dt
+          vehicle.controller.setWheelBrake(i, coastImpulse + brakeImpulse)
           // Use the rear contact to steer if both front tires are airborne.
           const wheelSteering = i < 2 ? steering * 0.5 : !frontContact ? -steering * 0.5 : 0
           vehicle.controller.setWheelSteering(i, wheelSteering)

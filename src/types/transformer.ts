@@ -254,7 +254,7 @@ export interface TransformInput {
  */
 export interface TransformOutput {
   /** Vehicle controls, with positive throttle and steering meaning forward and left. */
-  vehicleControl?: { throttle: number; steering: number; power: number }
+  vehicleControl?: { throttle: number; steering: number; power: number; brakeForce?: number }
   /** Linear force to add (world-space). */
   force?: Vec3
   /** Instantaneous impulse to add (world-space). */

@@ -11,8 +11,14 @@ import { eulerDeltaAroundAxis } from '@/utils/rotationUtils'
 import { getForwardSpeed as getForwardSpeedUtil, scaleVec3 } from '@/utils/vec3'
 
 export interface CarTransformer2Params {
-  /** Throttle/brake impulse magnitude. Default 400. */
+  /** Optionale maximale Vorwärtsgeschwindigkeit durch den Motor in m/s. */
+  maxForwardSpeed?: number
+  /** Optionale maximale Rückwärtsgeschwindigkeit durch den Motor in m/s. */
+  maxReverseSpeed?: number
+  /** Motorkraft beziehungsweise Antriebsimpuls. Standard 400. */
   power?: number
+  /** Bremskraft bei entgegengesetzter Fahrtrichtung. Standard 800. */
+  brakeForce?: number
   /** Yaw per distance per wheel angle (radians per metre). Default 0.1. */
   steeringIntensity?: number
   /** Wheel angle change rate. Default 0.01. */
@@ -32,7 +38,9 @@ export interface CarTransformer2Params {
   jumpImpulse?: number
 }
 
-const DEFAULT_CAR2_PARAMS: Required<CarTransformer2Params> = {
+const DEFAULT_CAR2_PARAMS: Omit<Required<CarTransformer2Params>, 'maxForwardSpeed' | 'maxReverseSpeed' | 'brakeForce'> & {
+  brakeForce?: number
+} = {
   power: 400,
   steeringIntensity: 0.1,
   steeringSpeed: 0.01,
@@ -55,7 +63,7 @@ export class CarTransformer2 extends BaseTransformer {
   readonly type = 'car2'
   readonly wantsWakeOnAnyInput = true
   wheelAngle: number = 0 // -1 to 1
-  private params: Required<CarTransformer2Params>
+  private params: CarTransformer2Params & typeof DEFAULT_CAR2_PARAMS
   private jumpHeldPrev = false
 
   constructor(priority: number = 10, params: Partial<CarTransformer2Params> = {}) {
@@ -73,13 +81,19 @@ export class CarTransformer2 extends BaseTransformer {
     const jumpHeld = this.getAction(input, 'jump') > 0
     const jumpRisingEdge = jumpHeld && !this.jumpHeldPrev
     this.jumpHeldPrev = jumpHeld
+    const throttle = this.getAction(input, 'throttle') - this.getAction(input, 'brake')
+    const speed = this.getForwardSpeed(this.getLinearVelocityRelativeToSupport(input), input)
+    // Eine kleine Totzone ermöglicht den anschließenden Richtungswechsel.
+    const braking = speed * throttle < 0 && Math.abs(speed) > 0.1
+    const drive = braking ? throttle : throttle * this.engineSpeedFactor(speed, throttle) || 0
 
     if (input.environment.vehicleSuspension) {
       return {
         vehicleControl: {
-          throttle: this.getAction(input, 'throttle') - this.getAction(input, 'brake'),
+          throttle: braking ? 0 : drive,
           steering: clamp(this.wheelAngle * this.params.steeringIntensity / 0.1, -1.4, 1.4),
           power: this.params.power,
+          brakeForce: braking ? Math.abs(throttle) * this.brakeForce() : 0,
         },
         impulse: jumpRisingEdge && input.environment.isGrounded
           ? [0, this.params.jumpImpulse, 0] : undefined,
@@ -94,7 +108,8 @@ export class CarTransformer2 extends BaseTransformer {
     }
 
     const relativeVelocity = this.getLinearVelocityRelativeToSupport(input)
-    let impulse = this.setImpulse(input, deltaTime, forwardVector, relativeVelocity)
+    let impulse = this.setImpulse(forwardVector, relativeVelocity, drive,
+      braking ? this.brakeForce() : this.params.power)
     const ji = this.params.jumpImpulse
     if (jumpRisingEdge && ji > 0) {
       impulse = this.addVec3(impulse, [0, ji, 0])
@@ -105,6 +120,24 @@ export class CarTransformer2 extends BaseTransformer {
       addRotation,
       earlyExit: false,
     }
+  }
+
+  /** Braking strength. Without an explicit `brakeForce`, braking keeps the historical
+   * `power` magnitude so existing worlds and vehicles behave exactly as before. */
+  private brakeForce(): number {
+    return Math.max(0, this.params.brakeForce ?? this.params.power)
+  }
+
+  /** Taper engine output over the last 15% of each speed range. Braking
+   * against existing motion remains available even above the powered limit. */
+  private engineSpeedFactor(speed: number, throttle: number): number {
+    if (throttle === 0) return 1
+    const limit = throttle > 0 ? this.params.maxForwardSpeed : this.params.maxReverseSpeed
+    if (limit === undefined || !Number.isFinite(limit)) return 1
+    if (limit <= 0) return 0
+    if (speed * throttle <= 0) return 1
+    const remaining = clamp((limit - Math.abs(speed)) / (limit * 0.15), 0, 1)
+    return remaining * remaining * (3 - 2 * remaining)
   }
 
   /** Linear velocity minus `environment.supportVelocity` when set; else world `input.velocity`. */
@@ -137,15 +170,12 @@ export class CarTransformer2 extends BaseTransformer {
   }
 
   private setImpulse(
-    input: TransformInput,
-    _dt: number,
     forwardVector: Vec3,
     relativeVelocity: Vec3,
+    gasBreakInput: number,
+    force: number,
   ): Vec3 {
-    const forward = this.getAction(input, 'throttle')
-    const backward = this.getAction(input, 'brake')
-    const gasBreakInput = forward - backward
-    const gasBreakForce = scaleVec3(forwardVector, this.params.power * gasBreakInput)
+    const gasBreakForce = scaleVec3(forwardVector, force * gasBreakInput)
     const sideSpeed = this.getSidewaysVelocity(relativeVelocity, forwardVector)
     const magSide = Math.sqrt(
       sideSpeed[0] ** 2 + sideSpeed[1] ** 2 + sideSpeed[2] ** 2,
