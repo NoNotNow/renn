@@ -22,7 +22,7 @@ export class CharacterAnimation {
   private readonly run?: THREE.AnimationAction
   private readonly idle?: THREE.AnimationAction
   private readonly getUp?: THREE.AnimationAction
-  private gettingUp = false
+  private getUpState: 'waiting' | 'playing' | 'done' = 'done'
   private readonly previous: THREE.Vector3
   private readonly walkReferenceSpeed: number
   private readonly braking: CharacterBraking | null
@@ -76,7 +76,8 @@ export class CharacterAnimation {
       this.getUp = this.mixer.clipAction(getUp).setLoop(THREE.LoopOnce, 1)
       this.getUp.clampWhenFinished = true
       this.getUp.play()
-      this.gettingUp = true
+      this.getUpState = 'waiting'
+      this.getUp.paused = true
       this.walk?.setEffectiveWeight(0)
       this.idle?.setEffectiveWeight(0)
       this.mixer.update(0)
@@ -86,6 +87,16 @@ export class CharacterAnimation {
   }
 
   get hasAttention(): boolean { return this.attention !== null }
+
+  /** Hold the opening pose until the player requests the get-up animation. */
+  requestGetUp(): boolean {
+    if (!this.getUp || this.getUpState !== 'waiting') return false
+    this.getUpState = 'playing'
+    this.getUp.paused = false
+    return true
+  }
+
+  get isGetUpLocked(): boolean { return this.getUpState !== 'done' }
 
   focusPosition(out: THREE.Vector3): THREE.Vector3 | null {
     return this.attention?.focusPosition(out) ?? null
@@ -115,10 +126,10 @@ export class CharacterAnimation {
       this.run.setEffectiveTimeScale(Math.min(2, speed / 4))
     }
     const blend = 1 - Math.exp(-12 * dt)
-    if (this.getUp && (moving || this.getUp.paused)) this.gettingUp = false
+    if (this.getUp && this.getUpState === 'playing' && this.getUp.paused) this.getUpState = 'done'
     let remainingWeight = 1
     if (this.getUp && (this.walk || this.idle)) {
-      if (!this.gettingUp && this.getUp.getEffectiveWeight() > 0) {
+      if (this.getUpState === 'done' && this.getUp.getEffectiveWeight() > 0) {
         const weight = this.getUp.getEffectiveWeight() * (1 - blend)
         this.getUp.setEffectiveWeight(weight < 0.0001 ? 0 : weight)
         if (weight < 0.0001) this.getUp.stop().setEffectiveWeight(0)

@@ -641,6 +641,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     syncAllShapeWireframeOverlaysForItems(entities, (id) => this.items.get(id))
   }
 
+  requestCharacterGetUp(id: string): boolean {
+    return this.items.get(id)?.characterAnimation?.requestGetUp() ?? false
+  }
+
   getPosition(id: string): Vec3 | null {
     const item = this.items.get(id)
     if (!item) return null
@@ -1429,6 +1433,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       let cached = this.physicsWorld.getCachedTransform(item.entity.id)
       if (!cached) continue
       const isControlled = controlledId !== null && item.entity.id === controlledId
+      // Keep the controlled character at its starting pose until the get-up
+      // clip finishes. Other entities and the physics world continue normally.
+      if (isControlled && item.characterAnimation?.isGetUpLocked) continue
       const isTraceTarget =
         (traceTargetId !== null && item.entity.id === traceTargetId) ||
         isAgentObservationTraceEntity(item.entity.id)

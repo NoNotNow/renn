@@ -294,12 +294,17 @@ export function installSceneRuntimeResizeHandling(ctx: SceneRuntimeResizeContext
   return ro
 }
 
-/** +/- keys cycle play avatar when HUD visible and roster has 2+ members. */
+/** Handle play-avatar wake-up and cycling keys. */
 export function installSceneRuntimeAvatarCycleKeydown(
   avatarSession: AvatarSession,
   handles: SceneRuntimeHandleBag,
 ): () => void {
   const onAvatarKeyDown = (e: KeyboardEvent): void => {
+    if (handles.playModeRef.current && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+      !isKeyboardEventInEditableContext(e)) {
+      const avatarId = avatarSession.getCurrentAvatarId()
+      if (avatarId) handles.registryRef.current?.requestCharacterGetUp(avatarId)
+    }
     if (!handles.showGameHudRef.current) return
     if (avatarSession.getRosterEntityIds().length < 2) return
     if (isKeyboardEventInEditableContext(e)) return

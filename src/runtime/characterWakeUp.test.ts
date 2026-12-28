@@ -23,25 +23,29 @@ function createCharacter() {
 }
 
 describe('character get-up animation', () => {
-  it('starts prone, plays once while stationary, and settles into idle', () => {
+  it('holds the prone pose until requested, then plays once and settles into idle', () => {
     const { entity, body, animation } = createCharacter()
+    for (let i = 0; i < 100; i++) animation.advance(entity.position, 0.1)
     expect(body.rotation.x).toBeCloseTo(1.5)
+    expect(animation.isGetUpLocked).toBe(true)
+    expect(animation.requestGetUp()).toBe(true)
+    expect(animation.requestGetUp()).toBe(false)
     animation.advance(entity.position, 1)
     expect(body.rotation.x).toBeCloseTo(0.75)
-    for (let i = 0; i < 50; i++) animation.advance(entity.position, 0.1)
+    for (let i = 0; i < 30; i++) animation.advance(entity.position, 0.1)
     expect(body.rotation.x).toBeCloseTo(0)
+    expect(animation.isGetUpLocked).toBe(false)
+    expect(animation.requestGetUp()).toBe(false)
     animation.dispose()
   })
 
-  it('blends out the get-up animation when the character starts moving', () => {
+  it('keeps playing the get-up clip even if the body is displaced', () => {
     const { entity, body, animation } = createCharacter()
-    for (let i = 0; i < 10; i++) {
-      entity.position.x += 0.15
-      animation.advance(entity.position, 0.1)
-    }
-    expect(body.rotation.x).toBeCloseTo(0.2)
-    for (let i = 0; i < 20; i++) animation.advance(entity.position, 0.1)
-    expect(body.rotation.x).toBeCloseTo(0)
+    animation.requestGetUp()
+    entity.position.x += 0.15
+    animation.advance(entity.position, 0.1)
+    expect(body.rotation.x).toBeCloseTo(1.425)
+    expect(animation.isGetUpLocked).toBe(true)
     animation.dispose()
   })
 })
