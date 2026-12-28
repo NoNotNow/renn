@@ -102,12 +102,12 @@ const lock = value => ctx.setVehicleTransitionLock(config.explorerId, config.veh
 const animate = (clip, progress) =>
   ctx.setVehicleAnimation(config.explorerId, config.vehicleId, clip, Math.min(1, Math.max(0, progress)));
 const begin = next => { state.vehiclePhase = next; state.phaseTime = 0; };
-const speed = () => ctx.getVehicleSpeed(config.vehicleId);
+const stopped = () => ctx.isVehicleStopped(config.vehicleId);
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
 if (phase === "ApproachingDoor") {
   const door = ctx.getVehicleDoorPosition(config.vehicleId);
-  if (!door || speed() > 0.5) {
+  if (!door || !stopped()) {
     lock(false);
     ctx.clearVehicleAnimation(config.explorerId);
     begin("OnFoot");
@@ -171,7 +171,7 @@ if (phase === "Driving" && state.boarded) {
   if (active !== config.vehicleId) ctx.setCurrentAvatar(config.vehicleId);
   animate("SeatedDrive", 0);
   if (active === config.vehicleId && interact) {
-    if (speed() > 0.5) {
+    if (!stopped()) {
       ctx.snackbar("Stop the vehicle before exiting.", 3);
     } else if (!ctx.getVehicleExitPosition(config.vehicleId)) {
       ctx.snackbar("The driver's door is blocked. Move the vehicle to exit.", 3);
@@ -186,8 +186,12 @@ if (phase === "Driving" && state.boarded) {
 }
 if (active === config.explorerId && nearVehicle && state.hasKey && state.canBoard && interact) {
   const door = ctx.getVehicleDoorPosition(config.vehicleId);
-  if (speed() > 0.5 || !door) {
-    ctx.snackbar("Stop the vehicle and clear the driver's door before entering.", 3);
+  if (!stopped()) {
+    ctx.snackbar(\"Stop the vehicle before entering.\", 3);
+    return;
+  }
+  if (!door) {
+    ctx.snackbar(\"The driver's door is blocked or has no safe ground.\", 3);
     return;
   }
   // Approach only from the driver's side so the interpolated walk cannot

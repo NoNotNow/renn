@@ -27,6 +27,7 @@ function encounter(options = {}) {
     getVehicleDoorPosition: () => [positions.car[0] - 1.8, positions.car[1] + .3, positions.car[2] - .3],
     getVehicleExitPosition: () => exitClear ? [positions.car[0] - 1.8, positions.car[1] + .3, positions.car[2] - .3] : null,
     getVehicleSpeed: () => vehicleSpeed,
+    isVehicleStopped: () => vehicleSpeed <= .5,
     setVehicleTransitionLock: (_walker, _car, value) => { locked = value },
     setVehicleAnimation: (_walker, _car, clip, t) => {
       animation.push([clip, t])

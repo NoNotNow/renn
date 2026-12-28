@@ -62,6 +62,7 @@ export interface GameAPI {
   getVehicleDoorPosition(id: string): [number, number, number] | null
   getVehicleExitPosition(id: string): [number, number, number] | null
   getVehicleSpeed(id: string): number
+  isVehicleStopped(id: string): boolean
   setVehicleTransitionLock(explorerId: string, vehicleId: string, locked: boolean): void
   setVehicleAnimation(explorerId: string, vehicleId: string, clip: VehicleClip, progress: number): boolean
   clearVehicleAnimation(explorerId: string): void
@@ -127,9 +128,9 @@ export function createGameAPI(
     if (!point || !physics) return null
     const active = avatarSession?.getCurrentAvatarId()
     const excluded = active && active !== id ? active : undefined
-    const ground = physics.raycast(point.x, point.y + 1.6, point.z, 0, -1, 0, 3.2, id, excluded)
+    const ground = physics.raycast(point.x, point.y + .6, point.z, 0, -1, 0, 1.2, id, excluded)
     if (!ground.hit) return null
-    const y = point.y + 1.6 - ground.distance
+    const y = point.y + .6 - ground.distance
     if (checkSpace) {
       // Check the capsule footprint and headroom on the driver's side.
       for (const [dx, dz] of [[0, 0], [.28, 0], [-.28, 0], [0, .28], [0, -.28]]) {
@@ -264,7 +265,7 @@ export function createGameAPI(
       return avatarSession?.isInteractionDown() ?? false
     },
     getVehicleDoorPosition(id) {
-      return groundPoint(id, 'VehicleDoorApproach', false)
+      return groundPoint(id, 'VehicleDoorApproach', true)
     },
     getVehicleExitPosition(id) {
       return groundPoint(id, 'VehicleExitGround', true)
@@ -272,6 +273,18 @@ export function createGameAPI(
     getVehicleSpeed(id) {
       const velocity = getPhysicsWorld()?.getLinearVelocity(id)
       return velocity ? Math.hypot(...velocity) : 0
+    },
+    isVehicleStopped(id) {
+      const physics = getPhysicsWorld()
+      const velocity = physics?.getLinearVelocity(id)
+      if (!physics || !velocity) return false
+      // Suspension can retain a small downward velocity at rest, especially
+      // under strong gravity. Require wheel contact and low travel speed.
+      if (getRenderItemRegistry()?.get(id)?.entity.vehicleSuspension) {
+        return physics.isVehicleGrounded(id) &&
+          Math.hypot(velocity[0], velocity[2]) <= .5 && Math.abs(velocity[1]) <= 2
+      }
+      return Math.hypot(...velocity) <= .5
     },
     setVehicleTransitionLock(explorerId, vehicleId, locked) {
       const registry = getRenderItemRegistry()

@@ -75,6 +75,7 @@ ${methodLines}
   getVehicleDoorPosition(id: string): [number, number, number] | null;
   getVehicleExitPosition(id: string): [number, number, number] | null;
   getVehicleSpeed(id: string): number;
+  isVehicleStopped(id: string): boolean;
   setVehicleTransitionLock(explorerId: string, vehicleId: string, locked: boolean): void;
   setVehicleAnimation(explorerId: string, vehicleId: string, clip: 'EnterVehicle' | 'SeatedDrive' | 'ExitVehicle', progress: number): boolean;
   clearVehicleAnimation(explorerId: string): void;

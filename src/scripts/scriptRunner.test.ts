@@ -38,6 +38,7 @@ function createMockGameAPI(overrides?: Partial<GameAPI>): GameAPI {
     getVehicleDoorPosition: vi.fn().mockReturnValue(null),
     getVehicleExitPosition: vi.fn().mockReturnValue(null),
     getVehicleSpeed: vi.fn().mockReturnValue(0),
+    isVehicleStopped: vi.fn().mockReturnValue(true),
     setVehicleTransitionLock: vi.fn(),
     setVehicleAnimation: vi.fn().mockReturnValue(false),
     clearVehicleAnimation: vi.fn(),

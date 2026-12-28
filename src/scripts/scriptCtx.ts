@@ -111,6 +111,7 @@ export interface ScriptCtxBase {
   getVehicleDoorPosition(id: string): [number, number, number] | null
   getVehicleExitPosition(id: string): [number, number, number] | null
   getVehicleSpeed(id: string): number
+  isVehicleStopped(id: string): boolean
   setVehicleTransitionLock(explorerId: string, vehicleId: string, locked: boolean): void
   setVehicleAnimation(explorerId: string, vehicleId: string, clip: import('@/runtime/characterAnimation').VehicleClip, progress: number): boolean
   clearVehicleAnimation(explorerId: string): void
@@ -317,6 +318,7 @@ function baseCtx(game: GameAPI, entity: Entity): ScriptCtxBase {
     getVehicleDoorPosition: id => game.getVehicleDoorPosition(id),
     getVehicleExitPosition: id => game.getVehicleExitPosition(id),
     getVehicleSpeed: id => game.getVehicleSpeed(id),
+    isVehicleStopped: id => game.isVehicleStopped(id),
     setVehicleTransitionLock: (a, b, locked) => game.setVehicleTransitionLock(a, b, locked),
     setVehicleAnimation: (a, b, clip, progress) => game.setVehicleAnimation(a, b, clip, progress),
     clearVehicleAnimation: id => game.clearVehicleAnimation(id),
