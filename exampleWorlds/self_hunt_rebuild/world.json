@@ -199857,7 +199857,7 @@
       "enabled": true,
       "name": "Coupe drive",
       "params": {
-        "power": 96,
+        "power": 250,
         "brakeForce": 144,
         "maxForwardSpeed": 44.44444444444444,
         "maxReverseSpeed": 12,
