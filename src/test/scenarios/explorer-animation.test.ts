@@ -46,3 +46,32 @@ describe('exported explorer locomotion', () => {
     }
   }
 })
+
+describe('exported explorer vehicle choreography', () => {
+  for (const [name, duration] of [['EnterVehicle', 3], ['SeatedDrive', 2], ['ExitVehicle', 2.5]] as const) {
+    it(`exports ${name} with articulated arms and legs`, () => {
+      const clip = model.animations.find((a: { name: string }) => a.name === name)
+      expect(clip).toBeDefined()
+      const sampler = clip.samplers[0]
+      const time = model.accessors[sampler.input]
+      const view = model.bufferViews[time.bufferView]
+      const start = binaryStart + (view.byteOffset ?? 0) + (time.byteOffset ?? 0)
+      expect(glb.readFloatLE(start + (time.count - 1) * 4)).toBeCloseTo(duration, 4)
+      for (const side of ['L', 'R']) {
+        for (const joint of ['Thigh', 'Shin', 'Arm', 'Forearm']) {
+          const samples = rotations(name, `Explorer_${side}_${joint}`)
+          expect(samples.length).toBeGreaterThan(10)
+          expect(samples.every(q => q.toArray().every(Number.isFinite))).toBe(true)
+        }
+      }
+    })
+  }
+  it('uses a distinct exit choreography', () => {
+    const enter = rotations('EnterVehicle', 'Explorer_Hips')
+    const exit = rotations('ExitVehicle', 'Explorer_Hips')
+    const enterArm = rotations('EnterVehicle', 'Explorer_L_Arm')
+    const exitArm = rotations('ExitVehicle', 'Explorer_L_Arm')
+    expect(enter.length).toBeGreaterThan(exit.length)
+    expect(enterArm[Math.floor(enterArm.length * 0.6)].angleTo(exitArm[Math.floor(exitArm.length * 0.4)])).toBeGreaterThan(0.1)
+  })
+})

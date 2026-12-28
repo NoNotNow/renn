@@ -25,7 +25,7 @@ export function createSelfHuntScripts({
 const config = ${JSON.stringify(settings)};
 const state = ctx.selfHuntEncounter ??= {
   started: false, waypoint: 0, arrived: false, hasKey: false,
-  canBoard: false, nearVehicle: false, boarded: false
+  canBoard: false, nearVehicle: false, boarded: false, interactionWasDown: false
 };
 const explorer = ctx.getPosition(config.explorerId);
 const vehicle = ctx.getPosition(config.vehicleId);
@@ -36,6 +36,9 @@ const distance = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const close = (a, b, radius, height) =>
   distance(a, b) <= radius && Math.abs(a[1] - b[1]) <= height;
 const active = ctx.getCurrentAvatar();
+const interactionDown = ctx.isInteractionDown();
+const interact = interactionDown && !state.interactionWasDown;
+state.interactionWasDown = interactionDown;
 if (active === config.explorerId && !state.started && close(explorer, fox, 7, 5)) {
   state.started = true;
   ctx.snackbar("The fox knows where to find a vehicle. Follow it.", 4);
@@ -85,40 +88,141 @@ if (active === config.explorerId && !state.hasKey && key && close(explorer, key,
 }
 const nearVehicle = close(explorer, vehicle, 3.5, 3);
 if (!nearVehicle && state.hasKey) state.canBoard = true;
-if (active === config.explorerId && nearVehicle && !state.nearVehicle && !state.hasKey && state.started) {
-  ctx.snackbar("The vehicle is locked. Find the key at the fox shrine.", 3);
+if (active === config.explorerId && nearVehicle && !state.nearVehicle) {
+  if (!state.hasKey && state.started) ctx.snackbar("The vehicle is locked. Find the key at the fox shrine.", 3);
+  else if (state.hasKey && state.canBoard) ctx.snackbar("E: Enter vehicle", 3);
 }
 state.nearVehicle = nearVehicle;
-// Cycling back to the astronaut exits beside the vehicle at its current pose.
-if (active === config.explorerId && state.boarded) {
-  const yaw = ctx.getRotation(config.vehicleId)?.[1] ?? 0;
-  ctx.setPosition(config.explorerId, vehicle[0] + Math.cos(yaw) * 4.5,
-    vehicle[1] + 0.3, vehicle[2] - Math.sin(yaw) * 4.5);
-  state.boarded = false;
-  state.canBoard = true;
-  ctx.snackbar("Exited the vehicle.", 2);
+// The vehicle interaction owns input and animation until the transition ends.
+// All positions supplied by the runtime are world-space collider centers.
+state.vehiclePhase ??= state.boarded ? "Driving" : "OnFoot";
+const phase = state.vehiclePhase;
+const dt = Math.max(0, Math.min(ctx.dt || 0, 0.1));
+const lock = value => ctx.setVehicleTransitionLock(config.explorerId, config.vehicleId, value);
+const animate = (clip, progress) =>
+  ctx.setVehicleAnimation(config.explorerId, config.vehicleId, clip, Math.min(1, Math.max(0, progress)));
+const begin = next => { state.vehiclePhase = next; state.phaseTime = 0; };
+const speed = () => ctx.getVehicleSpeed(config.vehicleId);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t * t * (3 - 2 * t);
+if (phase === "ApproachingDoor") {
+  const door = ctx.getVehicleDoorPosition(config.vehicleId);
+  if (!door || speed() > 0.5) {
+    lock(false);
+    ctx.clearVehicleAnimation(config.explorerId);
+    begin("OnFoot");
+    ctx.snackbar("Cannot enter while the vehicle is moving or the door is blocked.", 3);
+    return;
+  }
+  state.phaseTime += dt;
+  const t = smooth(Math.min(1, state.phaseTime / state.approachDuration));
+  const start = state.approachStart;
+  ctx.setPosition(config.explorerId, ...start.map((v, i) => lerp(v, door[i], t)));
+  const yaw = state.approachYaw + Math.atan2(
+    Math.sin(state.doorYaw - state.approachYaw), Math.cos(state.doorYaw - state.approachYaw)) * t;
+  ctx.setRotation(config.explorerId, 0, yaw, 0);
+  if (t >= 1) {
+    begin("OpeningDoor");
+    animate("EnterVehicle", 0);
+  }
   return;
 }
-if (active === config.explorerId && nearVehicle && state.hasKey && state.canBoard && !state.boarded) {
-  if (ctx.setCurrentAvatar(config.vehicleId)) {
-    state.boarded = true;
-    // Keep the inactive astronaut out of the vehicle's path.
-    ctx.setPosition(config.explorerId, explorer[0], explorer[1] - 1000, explorer[2]);
-    ctx.snackbar("Vehicle unlocked.", 3);
+if ((!state.exiting && phase === "OpeningDoor") || phase === "Entering" ||
+    (phase === "ClosingDoor" && !state.exiting)) {
+  state.phaseTime += dt;
+  const t = Math.min(1, state.phaseTime / 3);
+  animate("EnterVehicle", t);
+  state.vehiclePhase = t < 0.25 ? "OpeningDoor" : t < 0.8 ? "Entering" : "ClosingDoor";
+  if (t >= 1) {
+    if (ctx.setCurrentAvatar(config.vehicleId)) {
+      state.boarded = true;
+      begin("Driving");
+      animate("SeatedDrive", 0);
+      lock(false);
+      ctx.snackbar("E: Exit vehicle", 3);
+    } else {
+      ctx.clearVehicleAnimation(config.explorerId);
+      lock(false);
+      begin("OnFoot");
+    }
   }
+  return;
 }
-// The standard avatar cycle also includes the vehicle. Keep it locked until
-// the astronaut has actually returned to board it.
+if (state.exiting && (phase === "OpeningDoor" || phase === "Exiting" || phase === "ClosingDoor")) {
+  state.phaseTime += dt;
+  const t = Math.min(1, state.phaseTime / 2.5);
+  animate("ExitVehicle", t);
+  state.vehiclePhase = t < 0.2 ? "OpeningDoor" : t < 0.8 ? "Exiting" : "ClosingDoor";
+  if (t >= 1) {
+    if (ctx.setCurrentAvatar(config.explorerId)) {
+      ctx.clearVehicleAnimation(config.explorerId);
+      state.boarded = false;
+      state.exiting = false;
+      state.canBoard = true;
+      begin("OnFoot");
+      lock(false);
+      ctx.snackbar("Exited the vehicle.", 2);
+    }
+  }
+  return;
+}
+if (phase === "Driving" && state.boarded) {
+  // Avatar cycling must not bypass the exit animation.
+  if (active !== config.vehicleId) ctx.setCurrentAvatar(config.vehicleId);
+  animate("SeatedDrive", 0);
+  if (active === config.vehicleId && interact) {
+    if (speed() > 0.5) {
+      ctx.snackbar("Stop the vehicle before exiting.", 3);
+    } else if (!ctx.getVehicleExitPosition(config.vehicleId)) {
+      ctx.snackbar("The driver's door is blocked. Move the vehicle to exit.", 3);
+    } else {
+      state.exiting = true;
+      lock(true);
+      begin("OpeningDoor");
+      animate("ExitVehicle", 0);
+    }
+  }
+  return;
+}
+if (active === config.explorerId && nearVehicle && state.hasKey && state.canBoard && interact) {
+  const door = ctx.getVehicleDoorPosition(config.vehicleId);
+  if (speed() > 0.5 || !door) {
+    ctx.snackbar("Stop the vehicle and clear the driver's door before entering.", 3);
+    return;
+  }
+  // Approach only from the driver's side so the interpolated walk cannot
+  // cross the cabin from the passenger side.
+  const forward = ctx.getForwardVector(config.vehicleId);
+  if (!forward) return;
+  const carYaw = Math.atan2(-forward[0], -forward[2]);
+  const localSide = Math.cos(carYaw) * (explorer[0] - vehicle[0])
+    - Math.sin(carYaw) * (explorer[2] - vehicle[2]);
+  if (localSide > -0.65 || distance(explorer, door) > 2.5) {
+    ctx.snackbar("Move to the driver's door to enter.", 3);
+    return;
+  }
+  const direction = ctx.getForwardVector(config.explorerId);
+  state.approachStart = [...explorer];
+  state.approachYaw = direction ? Math.atan2(-direction[0], -direction[2]) : 0;
+  state.doorYaw = Math.atan2(door[0] - vehicle[0], door[2] - vehicle[2]);
+  state.approachDuration = Math.max(0.25, Math.min(1.2, distance(explorer, door) / 2));
+  state.exiting = false;
+  lock(true);
+  begin("ApproachingDoor");
+  return;
+}
+// Prevent the ordinary avatar cycle from bypassing the key requirement.
 if (active === config.vehicleId && !state.boarded) {
   ctx.setCurrentAvatar(config.explorerId);
   ctx.snackbar("Return to the vehicle with the key to board.", 3);
 }
+
 `
   return {
     'self-hunt-fox-encounter': { event: 'onUpdate', source },
     'self-hunt-start-objective': {
       event: 'onSpawn',
-      source: 'ctx.snackbar("Reach the fox shrine and follow the white fox to the vehicle.", 5);',
+      source: 'ctx.snackbar("Press any key to stand up. Reach the fox shrine and follow the white fox to the vehicle.", 5);',
     },
   }
 }

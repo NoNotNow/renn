@@ -3,6 +3,8 @@ import { CharacterAttention, type AttentionActor } from './characterAttention'
 import { CharacterBraking } from './characterBraking'
 
 type CharacterClips = { root: THREE.Object3D; clips: readonly THREE.AnimationClip[] }
+export type VehicleClip = 'EnterVehicle' | 'SeatedDrive' | 'ExitVehicle'
+const vehicleNames: readonly string[] = ['EnterVehicle', 'SeatedDrive', 'ExitVehicle']
 
 // AnimationClip instances are shared by the asset loader. Mixers and skeletons are per entity.
 const modelClips = new WeakMap<THREE.Object3D, CharacterClips>()
@@ -39,10 +41,11 @@ export class CharacterAnimation {
     const getUp = data.clips.find((clip) => /get[\s_-]*up/i.test(clip.name))
     const idle = data.clips.find((clip) => clip !== getUp && /idle|stand|rest/i.test(clip.name))
     const walk = data.clips.find((clip) => clip !== getUp && /walk|locomot|move/i.test(clip.name)) ??
-      data.clips.find((clip) => clip !== idle && clip !== getUp)
+      data.clips.find((clip) => clip !== idle && clip !== getUp && !vehicleNames.includes(clip.name) && !/run|sprint/i.test(clip.name))
     if (!walk && !attention && !getUp) return null
     const run = data.clips.find((clip) => clip !== walk && /run|sprint/i.test(clip.name))
-    return new CharacterAnimation(entityMesh, data.root, walk, idle, run, attention, getUp)
+    return new CharacterAnimation(entityMesh, data.root, walk, idle, run, attention, getUp,
+      data.clips.filter(clip => vehicleNames.includes(clip.name)))
   }
 
   private constructor(
@@ -53,6 +56,7 @@ export class CharacterAnimation {
     run?: THREE.AnimationClip,
     private readonly attention: CharacterAttention | null = null,
     getUp?: THREE.AnimationClip,
+    vehicleClips: readonly THREE.AnimationClip[] = [],
   ) {
     let referenceSpeed = 1.5
     root.traverse((node) => {
@@ -63,6 +67,11 @@ export class CharacterAnimation {
     this.braking = CharacterBraking.create(root)
     this.previous = entityMesh.position.clone()
     this.mixer = new THREE.AnimationMixer(root)
+    for (const clip of vehicleClips) {
+      const action = this.mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1)
+      action.clampWhenFinished = true
+      this.vehicleActions.set(clip.name as VehicleClip, action)
+    }
     this.walk = walk ? this.mixer.clipAction(walk).play() : undefined
     this.run = run ? this.mixer.clipAction(run).setEffectiveWeight(0).play() : undefined
     this.idle = idle ? this.mixer.clipAction(idle).play() : undefined
@@ -84,6 +93,84 @@ export class CharacterAnimation {
       this.braking?.captureBase()
       this.attention?.captureBase()
     }
+  }
+
+  private readonly vehicleActions = new Map<VehicleClip, THREE.AnimationAction>()
+  private vehicleActive: THREE.AnimationAction | null = null
+  private readonly contactBase = new Map<THREE.Object3D, THREE.Quaternion>()
+
+  private restoreContacts(): void {
+    for (const [bone, rotation] of this.contactBase) bone.quaternion.copy(rotation)
+    this.contactBase.clear()
+  }
+
+  /** Aim the authored two-bone arm at a moving world-space grip. */
+  reachVehicleHandle(target: THREE.Vector3, weight: number): void {
+    if (!(weight > 0) || !this.vehicleActive) return
+    const upper = this.root.getObjectByName('Explorer_L_Arm')
+    const lower = this.root.getObjectByName('Explorer_L_Forearm')
+    const hand = this.root.getObjectByName('Explorer_L_Hand')
+    if (!upper || !lower || !hand) return
+    const worldPos = (bone: THREE.Object3D) => bone.getWorldPosition(new THREE.Vector3())
+    const worldQ = (bone: THREE.Object3D) => bone.getWorldQuaternion(new THREE.Quaternion())
+    const aim = (bone: THREE.Object3D, child: THREE.Object3D, destination: THREE.Vector3) => {
+      const start = worldPos(bone)
+      const current = worldPos(child).sub(start).normalize()
+      const desired = destination.clone().sub(start).normalize()
+      const delta = new THREE.Quaternion().setFromUnitVectors(current, desired)
+      const result = delta.multiply(worldQ(bone))
+      if (bone.parent) result.premultiply(worldQ(bone.parent).invert())
+      const base = bone.quaternion.clone()
+      this.contactBase.set(bone, base)
+      bone.quaternion.copy(base).slerp(result, THREE.MathUtils.clamp(weight, 0, 1))
+      bone.updateWorldMatrix(false, true)
+    }
+    const start = worldPos(upper), elbow = worldPos(lower), wrist = worldPos(hand)
+    const a = start.distanceTo(elbow), b = elbow.distanceTo(wrist)
+    const axis = target.clone().sub(start)
+    const distance = axis.length()
+    if (distance < 1e-5 || a < 1e-5 || b < 1e-5) return
+    axis.normalize()
+    const d = THREE.MathUtils.clamp(distance, Math.abs(a - b) + 1e-4, a + b - 1e-4)
+    const along = (a * a + d * d - b * b) / (2 * d)
+    const pole = elbow.clone().sub(start)
+    pole.addScaledVector(axis, -pole.dot(axis)).normalize()
+    const bend = start.clone().addScaledVector(axis, along)
+      .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along)))
+    aim(upper, lower, bend)
+    aim(lower, hand, start.clone().addScaledVector(axis, d))
+  }
+
+  /** Sample an authored vehicle clip at an externally controlled normalized time. */
+  setVehiclePose(clip: VehicleClip, progress: number): boolean {
+    this.restoreContacts()
+    const action = this.vehicleActions.get(clip)
+    if (!action || !Number.isFinite(progress)) return false
+    this.attention?.restoreBase()
+    this.braking?.restoreBase()
+    if (this.vehicleActive !== action) {
+      this.vehicleActive?.stop()
+      this.walk?.stop()
+      this.run?.stop()
+      this.idle?.stop()
+      this.getUp?.stop()
+      action.reset().play()
+      this.vehicleActive = action
+    }
+    action.paused = true
+    action.time = THREE.MathUtils.clamp(progress, 0, 1) * action.getClip().duration
+    this.mixer.update(0)
+    return true
+  }
+
+  clearVehiclePose(): void {
+    this.restoreContacts()
+    if (!this.vehicleActive) return
+    this.vehicleActive.stop()
+    this.vehicleActive = null
+    this.walk?.play()
+    this.run?.play()
+    this.idle?.play()
   }
 
   get hasAttention(): boolean { return this.attention !== null }
@@ -112,6 +199,7 @@ export class CharacterAnimation {
   /** Position must be the authoritative physics position, before render interpolation. */
   advance(position: THREE.Vector3, dt: number): void {
     if (!(dt > 0) || !Number.isFinite(dt)) return
+    if (this.vehicleActive) return
     const distance = Math.hypot(position.x - this.previous.x, position.z - this.previous.z)
     this.previous.copy(position)
     // Resets and teleports should not produce a burst of walking.
@@ -159,6 +247,7 @@ export class CharacterAnimation {
   }
 
   dispose(): void {
+    this.restoreContacts()
     this.attention?.restoreBase()
     this.braking?.restoreBase()
     this.mixer.stopAllAction()

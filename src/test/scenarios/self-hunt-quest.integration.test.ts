@@ -8,6 +8,8 @@ import { AvatarSession } from '@/runtime/avatarSession'
 import { createGameAPI } from '@/scripts/gameApi'
 import { ScriptRunner } from '@/scripts/scriptRunner'
 import { hasModelMotion, ModelMotion } from '@/runtime/modelMotion'
+import { buildEntityMesh } from '@/loader/createPrimitive'
+import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import type { RennWorld } from '@/types/world'
 
 const directory = 'public/exampleWorlds/self_hunt_rebuild'
@@ -45,7 +47,7 @@ describe('self hunt shrine encounter', () => {
 
   it('moves the guide and transfers control after collecting the key', async () => {
     const original = readWorld()
-    const entities = ids.map(id => structuredClone(original.entities.find(e => e.id === id)!))
+    const entities = [...ids, 'ground'].map(id => structuredClone(original.entities.find(e => e.id === id)!))
     for (const entity of entities) {
       delete entity.transformers
     }
@@ -53,11 +55,21 @@ describe('self hunt shrine encounter', () => {
       version: '1.0', world: { gravity: [0, 0, 0], camera: { target: 'explorer-player', mode: 'thirdPerson' } },
       entities, scripts: original.scripts,
     }
-    const loaded = entities.map(entity => {
+    const loaded = await Promise.all(entities.map(async entity => {
+      if (entity.id === 'explorer-player' || entity.id === 'plaza-coupe') {
+        const path = entity.id === 'explorer-player' ? 'explorer-wakeup.glb' : 'plaza-coupe.glb'
+        const bytes = Uint8Array.from(readFileSync(directory + '/assets/' + path)).buffer
+        const gltf = await new GLTFLoader().parseAsync(bytes, '')
+        const resolver = { loadModel: async () => gltf } as unknown as DisposableAssetResolver
+        const mesh = await buildEntityMesh(entity.shape, undefined, entity.position ?? [0, 0, 0],
+          entity.rotation ?? [0, 0, 0], entity.scale ?? [1, 1, 1], resolver, entity.model,
+          entity.modelPosition, entity.modelRotation, entity.modelScale)
+        return { entity, mesh }
+      }
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
       mesh.position.fromArray(entity.position ?? [0, 0, 0])
       return { entity, mesh }
-    })
+    }))
     const physics = await createPhysicsWorld(world, loaded)
     const controlled = { current: 'explorer-player' as string | null }
     const registry = RenderItemRegistry.create(loaded, physics, () => null, controlled)
@@ -70,7 +82,7 @@ describe('self hunt shrine encounter', () => {
       (id, x, y, z) => registry.setPosition(id, [x, y, z]),
       id => registry.getRotation(id),
       (id, x, y, z) => registry.setRotation(id, [x, y, z]),
-      undefined, undefined, () => physics, () => registry, entities, { current: 0 },
+      id => registry.getUpVector(id), id => registry.getForwardVector(id), () => physics, () => registry, entities, { current: 0 },
       undefined, undefined, session,
     )
     const runner = new ScriptRunner(world, game, () => null, loaded)
@@ -88,16 +100,29 @@ describe('self hunt shrine encounter', () => {
       expect(Math.hypot(foxNext[0] - foxStart[0], foxNext[2] - foxStart[2])).toBeGreaterThan(0)
       expect(game.getPosition('self-hunt-shrine-key')![1]).toBeLessThan(-900)
       expect(session.getCurrentAvatarId()).toBe('explorer-player')
-      registry.setPosition('explorer-player', [2, 1, -22])
+      const door = game.getVehicleDoorPosition('plaza-coupe')!
+      expect(door).toBeTruthy()
+      registry.setPosition('explorer-player', door)
       physics.step(1 / 60)
       registry.syncFromPhysics(1 / 60)
       runner.runOnUpdate(1 / 60)
+      expect(session.getCurrentAvatarId()).toBe('explorer-player')
+      session.setInteractionDown(true)
+      runner.runOnUpdate(1 / 60)
+      expect(session.getCurrentAvatarId()).toBe('explorer-player')
+      for (let frame = 0; frame < 300; frame++) runner.runOnUpdate(1 / 60)
       expect(session.getCurrentAvatarId()).toBe('plaza-coupe')
       physics.step(1 / 60)
       registry.syncFromPhysics(1 / 60)
-      expect(game.getPosition('explorer-player')![1]).toBeLessThan(-900)
-      session.setCurrentAvatar('explorer-player')
+      expect(game.getPosition('explorer-player')![1]).toBeGreaterThan(0)
       runner.runOnUpdate(1 / 60)
+      expect(session.getCurrentAvatarId()).toBe('plaza-coupe')
+      session.setInteractionDown(false)
+      runner.runOnUpdate(1 / 60)
+      session.setInteractionDown(true)
+      runner.runOnUpdate(1 / 60)
+      for (let frame = 0; frame < 180; frame++) runner.runOnUpdate(1 / 60)
+      expect(session.getCurrentAvatarId()).toBe('explorer-player')
       physics.step(1 / 60)
       registry.syncFromPhysics(1 / 60)
       expect(game.getPosition('explorer-player')![1]).toBeGreaterThan(0)
@@ -105,7 +130,7 @@ describe('self hunt shrine encounter', () => {
       physics.dispose()
       for (const { mesh } of loaded) {
         mesh.geometry.dispose()
-        mesh.material.dispose()
+        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material.dispose()
       }
     }
   })

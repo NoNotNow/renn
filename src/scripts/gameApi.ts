@@ -8,6 +8,9 @@ import type { PhysicsWorld, RaycastResult } from '@/physics/rapierPhysics'
 export type { RaycastResult }
 import type { AvatarSession } from '@/runtime/avatarSession'
 import type { EntityHandlePort } from '@/runtime/renderItemRegistryPorts'
+import * as THREE from 'three'
+import type { VehicleClip } from '@/runtime/characterAnimation'
+import { setVehicleDoor, vehicleDoorOpenness, vehicleMarker, vehicleRootPose } from '@/runtime/vehicleRig'
 
 export interface GameAPI {
   time: number
@@ -54,6 +57,14 @@ export interface GameAPI {
   raycast(originEntityId: string, dirX: number, dirY: number, dirZ: number, maxDistance?: number): RaycastResult
   /** Play avatar entity id, or null if no avatar roster / not in play mode. */
   getCurrentAvatar(): string | null
+  /** Whether the interaction key (E) is held in the play session. */
+  isInteractionDown(): boolean
+  getVehicleDoorPosition(id: string): [number, number, number] | null
+  getVehicleExitPosition(id: string): [number, number, number] | null
+  getVehicleSpeed(id: string): number
+  setVehicleTransitionLock(explorerId: string, vehicleId: string, locked: boolean): void
+  setVehicleAnimation(explorerId: string, vehicleId: string, clip: VehicleClip, progress: number): boolean
+  clearVehicleAnimation(explorerId: string): void
   /** Switch controlled avatar and camera; false if id is not a roster member. */
   setCurrentAvatar(entityId: string): boolean
   /** Cycle roster: 1 = next, -1 = previous (no-op if fewer than two avatars). */
@@ -109,6 +120,26 @@ export function createGameAPI(
   let hudScore = 0
   let hudDamage = 0
   const getEntities = (): Entity[] => (typeof entities === 'function' ? entities() : entities)
+  function groundPoint(id: string, marker: 'VehicleDoorApproach' | 'VehicleExitGround', checkSpace: boolean): [number, number, number] | null {
+    const item = getRenderItemRegistry()?.get(id)
+    const physics = getPhysicsWorld()
+    const point = item && vehicleMarker(item.mesh, marker)
+    if (!point || !physics) return null
+    const active = avatarSession?.getCurrentAvatarId()
+    const excluded = active && active !== id ? active : undefined
+    const ground = physics.raycast(point.x, point.y + 1.6, point.z, 0, -1, 0, 3.2, id, excluded)
+    if (!ground.hit) return null
+    const y = point.y + 1.6 - ground.distance
+    if (checkSpace) {
+      // Check the capsule footprint and headroom on the driver's side.
+      for (const [dx, dz] of [[0, 0], [.28, 0], [-.28, 0], [0, .28], [0, -.28]]) {
+        const floor = physics.raycast(point.x + dx!, y + .4, point.z + dz!, 0, -1, 0, .8, id, excluded)
+        if (!floor.hit || Math.abs(.4 - floor.distance) > .3) return null
+        if (physics.raycast(point.x + dx!, y + .08, point.z + dz!, 0, 1, 0, 1.85, id, excluded).hit) return null
+      }
+    }
+    return [point.x, y + .925, point.z]
+  }
   return {
     get time() {
       return timeRef.current
@@ -228,6 +259,76 @@ export function createGameAPI(
     },
     getCurrentAvatar(): string | null {
       return avatarSession?.getCurrentAvatarId() ?? null
+    },
+    isInteractionDown(): boolean {
+      return avatarSession?.isInteractionDown() ?? false
+    },
+    getVehicleDoorPosition(id) {
+      return groundPoint(id, 'VehicleDoorApproach', false)
+    },
+    getVehicleExitPosition(id) {
+      return groundPoint(id, 'VehicleExitGround', true)
+    },
+    getVehicleSpeed(id) {
+      const velocity = getPhysicsWorld()?.getLinearVelocity(id)
+      return velocity ? Math.hypot(...velocity) : 0
+    },
+    setVehicleTransitionLock(explorerId, vehicleId, locked) {
+      const registry = getRenderItemRegistry()
+      const actor = registry?.get(explorerId)
+      const vehicle = registry?.get(vehicleId)
+      if (actor) actor.vehicleTransitionLocked = locked
+      if (vehicle) vehicle.vehicleTransitionLocked = locked
+      if (locked) getPhysicsWorld()?.setColliderSensor(explorerId, true)
+    },
+    setVehicleAnimation(explorerId, vehicleId, clip, progress) {
+      if (!Number.isFinite(progress)) return false
+      const registry = getRenderItemRegistry()
+      const actor = registry?.get(explorerId)
+      const vehicle = registry?.get(vehicleId)
+      if (!actor?.characterAnimation || !vehicle) return false
+      const approach = vehicleMarker(vehicle.mesh, 'VehicleDoorApproach')
+      const seat = vehicleMarker(vehicle.mesh, 'VehicleSeatGround')
+      const forward = getForwardVector(vehicleId)
+      if (!approach || !seat || !forward) return false
+      if (!actor.characterAnimation.setVehiclePose(clip, progress)) return false
+      const yaw = Math.atan2(-forward[0], -forward[2])
+      const pose = vehicleRootPose(approach, seat, yaw, clip, progress)
+      actor.vehicleTransitionLocked = true
+      setPosition(explorerId, pose.position.x, pose.position.y, pose.position.z)
+      setRotation(explorerId, 0, pose.yaw, 0)
+      setVehicleDoor(vehicle.mesh, vehicleDoorOpenness(clip, progress))
+      const handle = vehicle.mesh.getObjectByName('VehicleDoorHandle')
+      if (handle && clip !== 'SeatedDrive') {
+        const t = THREE.MathUtils.clamp(progress, 0, 1)
+        const smooth = (a: number, b: number) => THREE.MathUtils.smoothstep(t, a, b)
+        const opening = clip === 'EnterVehicle'
+          ? smooth(.08, .15) * (1 - smooth(.29, .43))
+          : smooth(0, .05) * (1 - smooth(.17, .30))
+        const closing = smooth(.75, .84) * (1 - smooth(.95, 1))
+        actor.mesh.updateWorldMatrix(true, true)
+        handle.updateWorldMatrix(true, false)
+        actor.characterAnimation.reachVehicleHandle(handle.getWorldPosition(new THREE.Vector3()), Math.max(opening, closing))
+      }
+      getPhysicsWorld()?.setColliderSensor(explorerId, true)
+      const side = new THREE.Vector3(-3.8, 1.8, 2.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
+      const center = approach.clone().lerp(seat, .45).add(new THREE.Vector3(0, .9, 0))
+      const camera = center.clone().add(side)
+      const dir = camera.clone().sub(center)
+      const distance = dir.length()
+      const hit = getPhysicsWorld()?.raycast(center.x, center.y, center.z, dir.x, dir.y, dir.z, distance, vehicleId, explorerId)
+      if (hit?.hit) camera.copy(center).addScaledVector(dir.normalize(), Math.max(.3, hit.distance - .25))
+      const t = THREE.MathUtils.clamp(progress, 0, 1)
+      const weight = clip === 'SeatedDrive' ? 0 : Math.sin(Math.PI * t) ** 2 * .88
+      avatarSession?.setVehicleShot(camera, center, weight)
+      return true
+    },
+    clearVehicleAnimation(explorerId) {
+      const actor = getRenderItemRegistry()?.get(explorerId)
+      actor?.characterAnimation?.clearVehiclePose()
+      if (actor) actor.vehicleTransitionLocked = false
+      getPhysicsWorld()?.setColliderSensor(explorerId, actor?.entity.colliderSensor ?? false)
+      avatarSession?.setVehicleShot(new THREE.Vector3(), new THREE.Vector3(), 0)
     },
     setCurrentAvatar(entityId: string): boolean {
       return avatarSession?.setCurrentAvatar(entityId) ?? false

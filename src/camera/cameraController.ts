@@ -104,6 +104,11 @@ export class CameraController {
   private readonly lookPitchQuaternion = new THREE.Quaternion()
   private readonly localRight = new THREE.Vector3(1, 0, 0)
   private followLookYaw = 0
+  private vehicleShot: { position: THREE.Vector3; target: THREE.Vector3; weight: number } | null = null
+  private vehicleShotRecent = 0
+  private readonly cameraBlendPosition = new THREE.Vector3()
+  private readonly cameraBlendRotation = new THREE.Quaternion()
+  private cameraBlendTime = 0
   private readonly freeFlyMoveVel = new THREE.Vector3()
   private freeFlyYawRate = 0
   private freeFlyPitchRate = 0
@@ -310,7 +315,34 @@ export class CameraController {
     this.resetFreeFlySmoothing()
   }
 
+  /** Supply a world-space cinematic framing target during a vehicle transition. */
+  setVehicleShot(position: THREE.Vector3, target: THREE.Vector3, weight: number): void {
+    this.vehicleShot = weight > 0 ? { position: position.clone(), target: target.clone(), weight } : null
+    if (weight > 0) this.vehicleShotRecent = 1
+  }
+
   update(dt: number): void {
+    this.updateBase(dt)
+    if (this.forceFreeFlyNavigation) return
+    this.vehicleShotRecent = Math.max(0, this.vehicleShotRecent - dt)
+    if (this.vehicleShot) {
+      const { position, target, weight } = this.vehicleShot
+      const normalRotation = this.camera.quaternion.clone()
+      this.camera.position.lerp(position, weight)
+      const normalPosition = this.desiredCameraPosition.copy(this.camera.position)
+      this.camera.lookAt(target)
+      this.camera.quaternion.slerp(normalRotation, 1 - weight)
+      this.camera.position.copy(normalPosition)
+    }
+    if (this.cameraBlendTime > 0) {
+      this.cameraBlendTime = Math.max(0, this.cameraBlendTime - dt)
+      const t = THREE.MathUtils.smoothstep(1 - this.cameraBlendTime / .65, 0, 1)
+      this.camera.position.lerp(this.cameraBlendPosition, 1 - t)
+      this.camera.quaternion.slerp(this.cameraBlendRotation, 1 - t)
+    }
+  }
+
+  private updateBase(dt: number): void {
     if (this.forceFreeFlyNavigation) {
       this.updateFreeFly(dt)
       this.applyEditNavigationOrbitZoom()
@@ -676,6 +708,11 @@ export class CameraController {
    * Mutates `this.config` (typically the same object as `scene.userData.camera`).
    */
   applyAvatarFocusState(state: AvatarFocusSnapshot): void {
+    if (this.vehicleShotRecent > 0) {
+      this.cameraBlendPosition.copy(this.camera.position)
+      this.cameraBlendRotation.copy(this.camera.quaternion)
+      this.cameraBlendTime = .65
+    }
     this.config.control = state.control
     this.config.mode = state.mode
     this.config.target = state.target

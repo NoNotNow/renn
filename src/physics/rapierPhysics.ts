@@ -1213,6 +1213,11 @@ export class PhysicsWorld {
     if (collider) collider.setRestitution(value)
   }
 
+  /** Temporarily make an actor non-blocking while it occupies a vehicle. */
+  setColliderSensor(entityId: string, sensor: boolean): void {
+    this.colliderMap.get(entityId)?.setSensor(sensor)
+  }
+
   setFriction(entityId: string, value: number): void {
     const collider = this.colliderMap.get(entityId)
     const vehicle = this.vehicles.get(entityId)
@@ -1395,6 +1400,7 @@ export class PhysicsWorld {
     dirZ: number,
     maxDistance = 100,
     excludeEntityId?: string,
+    excludeOtherEntityId?: string,
   ): RaycastResult {
     const NO_HIT: RaycastResult = { hit: false, distance: 0, entityId: '' }
     const len = Math.hypot(dirX, dirY, dirZ)
@@ -1417,7 +1423,8 @@ export class PhysicsWorld {
     // Exclude the whole body, not just its primary collider: extra model-node colliders would
     // otherwise self-block rays from an entity that carries them.
     const excludeBody = excludeEntityId ? this.bodyMap.get(excludeEntityId) : undefined
-    const hit = this.world.castRay(ray, maxDistance, true, undefined, undefined, excludeCollider, excludeBody)
+    const hit = this.world.castRay(ray, maxDistance, true, undefined, undefined, excludeCollider, excludeBody,
+      excludeOtherEntityId ? collider => this.colliderHandleToEntityId.get(collider.handle) !== excludeOtherEntityId : undefined)
     if (!hit) return NO_HIT
 
     const entityId = this.colliderHandleToEntityId.get(hit.collider.handle) ?? ''

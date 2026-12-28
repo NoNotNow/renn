@@ -1449,6 +1449,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       let cached = this.physicsWorld.getCachedTransform(item.entity.id)
       if (!cached) continue
       const isControlled = controlledId !== null && item.entity.id === controlledId
+      if (item.vehicleTransitionLocked) continue
       // Keep the controlled character at its starting pose until the get-up
       // clip finishes. Other entities and the physics world continue normally.
       if (isControlled && item.characterAnimation?.isGetUpLocked) continue

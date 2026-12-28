@@ -1,4 +1,5 @@
 import type { CameraController } from '@/camera/cameraController'
+import type { Vector3 } from 'three'
 import type { AvatarFocusSnapshot, CameraConfig, Entity, RennWorld } from '@/types/world'
 import {
   buildAvatarFocusSnapshotFromPreferred,
@@ -19,6 +20,7 @@ export interface AvatarSessionOptions {
  * Play-mode avatar roster, session camera memory per entity, and input target ref.
  */
 export class AvatarSession {
+  private interactionDown = false
   private readonly lastFocusByEntityId = new Map<string, AvatarFocusSnapshot>()
   private entities: Entity[]
   private worldCamera: CameraConfig | undefined
@@ -50,6 +52,18 @@ export class AvatarSession {
 
   getCurrentAvatarId(): string | null {
     return this.controlledEntityIdRef.current
+  }
+
+  setInteractionDown(down: boolean): void {
+    this.interactionDown = down
+  }
+
+  isInteractionDown(): boolean {
+    return this.interactionDown
+  }
+
+  setVehicleShot(position: Vector3, target: Vector3, weight: number): void {
+    this.getCameraController()?.setVehicleShot(position, target, weight)
   }
 
   /**

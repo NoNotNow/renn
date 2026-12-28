@@ -13,19 +13,39 @@ function encounter(options = {}) {
   const positions = { fox: [0, 1, 0], walker: [0, 1, 0], car: [0, 1, -10], key: [20, 1, 0] }
   const messages = []
   let active = 'walker'
+  let interactionDown = false
+  const animation = []
+  let locked = false
+  let vehicleSpeed = 0
+  let exitClear = true
   const ctx = {
     dt: 0.1,
     getPosition: id => positions[id] ? [...positions[id]] : null,
     setPosition: (id, ...position) => { positions[id] = position },
     getRotation: () => [0, 0, 0],
+    getForwardVector: () => [0, 0, -1],
+    getVehicleDoorPosition: () => [positions.car[0] - 1.8, positions.car[1] + .3, positions.car[2] - .3],
+    getVehicleExitPosition: () => exitClear ? [positions.car[0] - 1.8, positions.car[1] + .3, positions.car[2] - .3] : null,
+    getVehicleSpeed: () => vehicleSpeed,
+    setVehicleTransitionLock: (_walker, _car, value) => { locked = value },
+    setVehicleAnimation: (_walker, _car, clip, t) => {
+      animation.push([clip, t])
+      if (clip === 'ExitVehicle' && t === 1) positions.walker = ctx.getVehicleExitPosition('car')
+    },
+    clearVehicleAnimation() {},
     setRotation() {},
     raycast: () => ({ hit: false, distance: 0, entityId: '' }),
     getCurrentAvatar: () => active,
+    isInteractionDown: () => interactionDown,
     setCurrentAvatar: id => { active = id; return true },
     snackbar: message => messages.push(message),
   }
-  return { tick: () => run(ctx), ctx, positions, messages, get active() { return active },
-    set active(value) { active = value } }
+  return { tick: () => run(ctx), advance: (seconds) => {
+    for (let i = 0; i < Math.ceil(seconds * 10); i++) run(ctx)
+  }, ctx, positions, messages, animation, get locked() { return locked },
+    set vehicleSpeed(value) { vehicleSpeed = value }, set exitClear(value) { exitClear = value },
+    get active() { return active },
+    set active(value) { active = value }, set interactionDown(value) { interactionDown = value } }
 }
 
 test('fox leads along waypoints and waits at vehicle', () => {
@@ -49,15 +69,29 @@ test('key must be collected and astronaut must return before boarding', () => {
   assert.equal(game.active, 'walker')
   game.tick()
   assert.equal(game.active, 'walker')
-  game.positions.walker = [0, 1, -10]
+  game.positions.walker = [-2, 1, -10]
+  game.tick()
+  assert.equal(game.active, 'walker')
+  game.interactionDown = true
+  game.tick()
+  assert.equal(game.active, 'walker')
+  assert.equal(game.locked, true)
+  game.advance(5)
+  assert.equal(game.active, 'car')
+  assert.equal(game.locked, false)
+  assert.ok(game.animation.some(([clip, t]) => clip === 'EnterVehicle' && t === 1))
+  game.positions.car = [50, 1, 50]
+  game.interactionDown = false
+  game.tick()
+  game.interactionDown = true
   game.tick()
   assert.equal(game.active, 'car')
-  assert.equal(game.positions.walker[1], -999)
-  game.positions.car = [50, 1, 50]
-  game.active = 'walker'
-  game.tick()
-  assert.deepEqual(game.positions.walker, [54.5, 1.3, 50])
+  assert.equal(game.locked, true)
+  game.advance(3)
+  assert.deepEqual(game.positions.walker, [48.2, 1.3, 49.7])
+  assert.equal(game.active, 'walker')
   assert.equal(game.ctx.selfHuntEncounter.boarded, false)
+  assert.equal(game.locked, false)
 })
 
 test('guide waits when the explorer falls behind', () => {
@@ -80,13 +114,18 @@ test('key next to vehicle requires leaving and returning', () => {
   const game = encounter()
   game.positions.key = [0, 1, -10]
   game.positions.walker = [0, 1, -10]
+  game.interactionDown = true
   game.tick()
   game.tick()
   assert.equal(game.active, 'walker')
   game.positions.walker = [0, 1, 0]
   game.tick()
-  game.positions.walker = [0, 1, -10]
+  game.positions.walker = [-2, 1, -10]
+  game.interactionDown = false
   game.tick()
+  game.interactionDown = true
+  game.tick()
+  game.advance(5)
   assert.equal(game.active, 'car')
 })
 
@@ -126,4 +165,52 @@ test('guide does not advance through an obstruction', () => {
   game.ctx.raycast = () => ({ hit: false })
   game.tick()
   assert.deepEqual(game.positions.fox, [0, 1, -1])
+})
+
+test('entry requires the driver side and rejects moving vehicles', () => {
+  const game = encounter()
+  game.positions.walker = [20, 1, 0]
+  game.tick()
+  game.positions.walker = [2, 1, -10]
+  game.interactionDown = true
+  game.tick()
+  assert.equal(game.locked, false)
+  assert.match(game.messages.at(-1), /driver's door/)
+  game.interactionDown = false
+  game.tick()
+  game.positions.walker = [-2, 1, -10]
+  game.vehicleSpeed = 1
+  game.interactionDown = true
+  game.tick()
+  assert.equal(game.locked, false)
+  assert.equal(game.active, 'walker')
+  assert.match(game.messages.at(-1), /Stop the vehicle/)
+})
+
+test('exit requires a stopped vehicle and clear space', () => {
+  const game = encounter()
+  game.positions.walker = [20, 1, 0]
+  game.tick()
+  game.positions.walker = [-2, 1, -10]
+  game.interactionDown = true
+  game.tick()
+  game.advance(5)
+  assert.equal(game.active, 'car')
+  game.interactionDown = false
+  game.tick()
+  game.vehicleSpeed = 2
+  game.interactionDown = true
+  game.tick()
+  assert.match(game.messages.at(-1), /Stop the vehicle/)
+  assert.equal(game.locked, false)
+  game.interactionDown = false
+  game.tick()
+  game.vehicleSpeed = 0
+  game.exitClear = false
+  game.interactionDown = true
+  game.tick()
+  assert.match(game.messages.at(-1), /blocked/)
+  assert.equal(game.active, 'car')
+  assert.equal(game.locked, false)
+  assert.ok(!game.animation.some(([clip]) => clip === 'ExitVehicle'))
 })

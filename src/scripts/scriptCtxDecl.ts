@@ -70,6 +70,14 @@ ${methodLines}
   setDamage(value: number): void;
   getDamage(): number;
   getCurrentAvatar(): string | null;
+  /** Whether E is held in the play session. */
+  isInteractionDown(): boolean;
+  getVehicleDoorPosition(id: string): [number, number, number] | null;
+  getVehicleExitPosition(id: string): [number, number, number] | null;
+  getVehicleSpeed(id: string): number;
+  setVehicleTransitionLock(explorerId: string, vehicleId: string, locked: boolean): void;
+  setVehicleAnimation(explorerId: string, vehicleId: string, clip: 'EnterVehicle' | 'SeatedDrive' | 'ExitVehicle', progress: number): boolean;
+  clearVehicleAnimation(explorerId: string): void;
   setCurrentAvatar(entityId: string): boolean;
   cycleAvatar(direction: 1 | -1): void;
   /** Cast a ray from the current entity's position. The entity itself is excluded. Returns no-hit when dir is null. */

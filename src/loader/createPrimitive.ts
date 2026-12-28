@@ -658,7 +658,8 @@ export async function buildEntityMesh(
         let modelScene = skinned ? cloneSkeleton(gltf.scene) : gltf.scene.clone(true)
         convertZUpToYUpIfNeeded(modelScene)
         const articulated = hasModelMotion(modelScene)
-        if (articulated || hasClips || skinned) {
+        const vehicleRig = !!modelScene.getObjectByName('VehicleDoorPivot')
+        if (articulated || hasClips || skinned || vehicleRig) {
           // Preserve authored pivots and skinning beneath a separate normalization transform.
           const box = new THREE.Box3().setFromObject(modelScene)
           const size = box.getSize(new THREE.Vector3())

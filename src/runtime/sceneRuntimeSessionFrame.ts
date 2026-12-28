@@ -298,7 +298,7 @@ export function installSceneRuntimeResizeHandling(ctx: SceneRuntimeResizeContext
   return ro
 }
 
-/** Handle play-avatar wake-up and cycling keys. */
+/** Handle character wake-up, interaction and avatar cycling keys. */
 export function installSceneRuntimeAvatarCycleKeydown(
   avatarSession: AvatarSession | null,
   handles: SceneRuntimeHandleBag,
@@ -319,6 +319,9 @@ export function installSceneRuntimeAvatarCycleKeydown(
       }
     }
     if (!avatarSession) return
+    if (e.code === 'KeyE' && !isKeyboardEventInEditableContext(e)) {
+      avatarSession.setInteractionDown(true)
+    }
     if (!handles.showGameHudRef.current) return
     if (avatarSession.getRosterEntityIds().length < 2) return
     if (isKeyboardEventInEditableContext(e)) return
@@ -330,6 +333,17 @@ export function installSceneRuntimeAvatarCycleKeydown(
       avatarSession.cycleAvatar(-1)
     }
   }
+  const releaseInteraction = (): void => avatarSession?.setInteractionDown(false)
+  const onAvatarKeyUp = (e: KeyboardEvent): void => {
+    if (e.code === 'KeyE') releaseInteraction()
+  }
   window.addEventListener('keydown', onAvatarKeyDown)
-  return () => window.removeEventListener('keydown', onAvatarKeyDown)
+  window.addEventListener('keyup', onAvatarKeyUp)
+  window.addEventListener('blur', releaseInteraction)
+  return () => {
+    window.removeEventListener('keydown', onAvatarKeyDown)
+    window.removeEventListener('keyup', onAvatarKeyUp)
+    window.removeEventListener('blur', releaseInteraction)
+    releaseInteraction()
+  }
 }

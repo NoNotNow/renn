@@ -107,6 +107,13 @@ export interface ScriptCtxBase {
   setDamage(value: number): void
   getDamage(): number
   getCurrentAvatar(): string | null
+  isInteractionDown(): boolean
+  getVehicleDoorPosition(id: string): [number, number, number] | null
+  getVehicleExitPosition(id: string): [number, number, number] | null
+  getVehicleSpeed(id: string): number
+  setVehicleTransitionLock(explorerId: string, vehicleId: string, locked: boolean): void
+  setVehicleAnimation(explorerId: string, vehicleId: string, clip: import('@/runtime/characterAnimation').VehicleClip, progress: number): boolean
+  clearVehicleAnimation(explorerId: string): void
   setCurrentAvatar(entityId: string): boolean
   cycleAvatar(direction: 1 | -1): void
   /**
@@ -306,6 +313,13 @@ function baseCtx(game: GameAPI, entity: Entity): ScriptCtxBase {
     setDamage: (value) => game.setDamage(value),
     getDamage: () => game.getDamage(),
     getCurrentAvatar: () => game.getCurrentAvatar(),
+    isInteractionDown: () => game.isInteractionDown(),
+    getVehicleDoorPosition: id => game.getVehicleDoorPosition(id),
+    getVehicleExitPosition: id => game.getVehicleExitPosition(id),
+    getVehicleSpeed: id => game.getVehicleSpeed(id),
+    setVehicleTransitionLock: (a, b, locked) => game.setVehicleTransitionLock(a, b, locked),
+    setVehicleAnimation: (a, b, clip, progress) => game.setVehicleAnimation(a, b, clip, progress),
+    clearVehicleAnimation: id => game.clearVehicleAnimation(id),
     setCurrentAvatar: (entityId) => game.setCurrentAvatar(entityId),
     cycleAvatar: (direction) => game.cycleAvatar(direction),
     raycast: (dir, maxDistance) => {

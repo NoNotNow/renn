@@ -1,11 +1,11 @@
 /** Add a one-shot, grounded wake-up animation to the original explorer rig. */
-import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { writeFile } from 'node:fs/promises'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const assetDir = 'public/exampleWorlds/self_hunt_rebuild/assets'
-const source = execFileSync('git', ['show', `HEAD:${assetDir}/explorer.glb`], { maxBuffer: 32 * 1024 * 1024 })
+const source = readFileSync(`${assetDir}/explorer.glb`)
 const jsonLength = source.readUInt32LE(12)
 const document = JSON.parse(source.subarray(20, 20 + jsonLength).toString())
 const originalBinary = source.subarray(28 + jsonLength)

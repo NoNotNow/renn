@@ -1,5 +1,6 @@
 /** Original stylized expedition character, generated locally. Y-up, +Z forward. */
 import * as T from 'three'
+import { vehicleClips } from './explorer-vehicle-clips.mjs'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
@@ -550,7 +551,7 @@ function animate(name,duration,kind){
   }
   return new T.AnimationClip(name,duration,tracks)
 }
-const clips=[animate('Idle',3,'idle'),animate('Walk',1.14,'walk'),animate('Run',.70,'run')]
+const clips=[animate('Idle',3,'idle'),animate('Walk',1.14,'walk'),animate('Run',.70,'run'),...vehicleClips({bones,hips,spine,chest,neck,head,limb})]
 scene.updateMatrixWorld(true)
 const bounds=new T.Box3()
 let triangles=0

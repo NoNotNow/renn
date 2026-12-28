@@ -17,6 +17,8 @@ const _scratchReadQuat = new THREE.Quaternion()
  * body (via mesh after sync) or from entity; no owned copy of pose.
  */
 export class RenderItem {
+  /** Scripted vehicle transitions temporarily own this entity's controls. */
+  vehicleTransitionLocked = false
   modelMotion: ModelMotion | null
   characterAnimation: CharacterAnimation | null
   transformerChain: TransformerChain | null = null

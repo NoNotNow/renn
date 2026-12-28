@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runSceneFrame } from '@/runtime/sceneFrameLoop'
-import { scheduleSceneRuntimeFrameLoop, type SceneRuntimeFrameLoopContext } from './sceneRuntimeSessionFrame'
+import { installSceneRuntimeAvatarCycleKeydown, scheduleSceneRuntimeFrameLoop, type SceneRuntimeFrameLoopContext } from './sceneRuntimeSessionFrame'
 import { emptySceneFrameTiming } from './frameTiming'
 
 vi.mock('@/runtime/sceneFrameLoop', async (importOriginal) => {
@@ -11,6 +11,39 @@ vi.mock('@/runtime/sceneFrameLoop', async (importOriginal) => {
 afterEach(() => {
   vi.restoreAllMocks()
   vi.mocked(runSceneFrame).mockReset()
+})
+
+describe('avatar interaction key', () => {
+  it('tracks E outside editable fields and releases it on keyup, blur and cleanup', () => {
+    let down = false
+    const session = {
+      setInteractionDown: (value: boolean) => { down = value },
+    } as unknown as Parameters<typeof installSceneRuntimeAvatarCycleKeydown>[0]
+    const handles = {
+      showGameHudRef: { current: false },
+    } as Parameters<typeof installSceneRuntimeAvatarCycleKeydown>[1]
+    const remove = installSceneRuntimeAvatarCycleKeydown(session, handles)
+    const press = () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }))
+    press()
+    expect(down).toBe(true)
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' }))
+    expect(down).toBe(false)
+    press()
+    window.dispatchEvent(new Event('blur'))
+    expect(down).toBe(false)
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    input.focus()
+    input.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', bubbles: true }))
+    expect(down).toBe(false)
+    input.remove()
+    press()
+    expect(down).toBe(true)
+    remove()
+    expect(down).toBe(false)
+    press()
+    expect(down).toBe(false)
+  })
 })
 
 describe('scheduleSceneRuntimeFrameLoop', () => {
