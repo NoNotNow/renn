@@ -61,6 +61,7 @@ For a +Z-forward rig, positive yaw and forward speed produce acceleration
 toward +X. The torso therefore rolls about local −Z. The sign reverses when
 travel or yaw reverses. The fitted roll could lean outward on running turns,
 so only the other torso axes and the arm offsets use the fitted values.
+The bounded turn angle is multiplied by 0.4 to reduce sideways tilt by 60%.
 
 ## Offline motion matching experiment
 

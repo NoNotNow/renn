@@ -68,7 +68,8 @@ describe('exported explorer steering animation', () => {
             inward += turn * up.dot(side) / 59
           }
         }
-        expect(inward).toBeGreaterThan(0.2)
+        expect(inward).toBeGreaterThan(0.07)
+        expect(inward).toBeLessThan(0.2)
       } finally { animation.dispose() }
     })
   }

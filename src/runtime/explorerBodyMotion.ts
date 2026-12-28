@@ -94,7 +94,7 @@ export class ExplorerBodyMotion {
     // In the rig's +Z-forward frame, yaw about +Y accelerates a forward
     // runner toward +X. Tilting +Y toward +X requires negative local Z roll.
     // Reverse travel reverses the centripetal acceleration.
-    const turnLean = THREE.MathUtils.clamp(Math.atan(this.leanSpeed * this.turn / 9.81), -0.38, 0.38)
+    const turnLean = 0.4 * THREE.MathUtils.clamp(Math.atan(this.leanSpeed * this.turn / 9.81), -0.38, 0.38)
     const lean = THREE.MathUtils.clamp(turnLean + 0.10 * this.lateral / 2.5, -0.42, 0.42)
     apply(this.hips, 0, -0.035 * this.turn / 2.8, -0.12 * lean)
     for (const [pose, i] of [[this.spine, 0], [this.chest, 3], [this.left, 6], [this.right, 9]] as const) {

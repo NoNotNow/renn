@@ -34,6 +34,7 @@ describe('explorer steering pose', () => {
     // Measure the actual torso direction in world space, independently of Euler signs.
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(chest.getWorldQuaternion(new THREE.Quaternion()))
     expect(up.x * side).toBeGreaterThan(0.1)
+    expect(up.x * side).toBeLessThan(0.2)
   })
 
   it('applies the bounded capture-derived steering pose without accumulating offsets', () => {
