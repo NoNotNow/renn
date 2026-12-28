@@ -26,9 +26,9 @@ describe('explorer steering through physics rotations', () => {
     const dt = 1 / 60
     const step = () => transform(input, dt, config.params!, state, {}).setPose?.position
     const first = step()!
-    expect(-first[2] / dt).toBeCloseTo(14 * dt)
+    expect(-first[2] / dt).toBeCloseTo(16.8 * dt)
     for (let i = 0; i < 40; i++) step()
-    expect(-step()![2] / dt).toBeCloseTo(8)
+    expect(-step()![2] / dt).toBeCloseTo(9.6)
     input.actions.walk = 1
     for (let i = 0; i < 20; i++) step()
     expect(-step()![2] / dt).toBeCloseTo(3)
@@ -36,7 +36,7 @@ describe('explorer steering through physics rotations', () => {
     input.actions.forward = 0
     expect(step()).toBeUndefined()
     input.actions.forward = 1
-    expect(-step()![2] / dt).toBeCloseTo(14 * dt)
+    expect(-step()![2] / dt).toBeCloseTo(16.8 * dt)
   })
 
   it('turns repeatedly in both directions and follows an external pose reset', async () => {
@@ -97,7 +97,7 @@ describe('explorer steering through physics rotations', () => {
         heading += ((raw.keys.a ? 1 : raw.keys.d ? -1 : 0) * turnRate + raw.lookYaw) * dt
         const params = world.transformers!['explorer-walking']!.params!
         const target = (raw.keys.shift ? params.walkSpeed : params.runSpeed) as number
-        const rate = target < expectedSpeed ? 20 : raw.keys.shift ? 12 : 14
+        const rate = target < expectedSpeed ? 20 : raw.keys.shift ? 12 : 16.8
         expectedSpeed += Math.max(-rate * dt, Math.min(rate * dt, target - expectedSpeed))
         expectedX -= Math.sin(heading) * expectedSpeed * dt
         expectedZ -= Math.cos(heading) * expectedSpeed * dt
