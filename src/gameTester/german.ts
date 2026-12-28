@@ -33,6 +33,13 @@ export function gameTesterMessage(message: string): string {
     'This report is no longer available.': 'Dieser Bericht ist nicht mehr da.',
     'The report contains no captures.': 'Dieser Bericht hat keine Aufnahmen.',
     'The game runtime is not ready to capture.': 'Das Spiel ist noch nicht bereit für eine Aufnahme.',
+    'The game is being restored.': 'Das Spiel lädt gerade. Warte kurz und versuche es erneut.',
+    'Capture world does not match the snapshot.': 'Die Aufnahme gehört zu einer anderen Weltversion. Lade die Welt neu und versuche es erneut.',
+    'A report with this ID already exists.': 'Diesen Bericht gibt es schon.',
+    'The game canvas screenshot was unavailable.': 'Der Bildschirmausschnitt fehlt.',
+    'Invalid retest outcome.': 'Das Nachtest-Ergebnis ist ungültig.',
+    'A retest note is required.': 'Gib eine Notiz zum Nachtest ein.',
+    'Asset hashing requires a secure context.': 'Zum Speichern wird HTTPS oder localhost benötigt.',
   }
   if (exact[message]) return exact[message]
   if (message.includes('World ID differs') || message.includes('World content differs') || message.includes('Build differs')) {
@@ -58,8 +65,18 @@ export function gameTesterMessage(message: string): string {
 }
 
 export function gameTesterError(error: unknown): string {
-  if (error && typeof error === 'object' && 'name' in error && error.name === 'QuotaExceededError') {
-    return 'Der Browserspeicher ist voll. Lösche einen alten Spielstand oder Bericht und versuche es erneut.'
+  if (error && typeof error === 'object' && 'name' in error) {
+    const name = String(error.name)
+    if (name === 'QuotaExceededError') {
+      return 'Der Browserspeicher ist voll. Lösche einen alten Spielstand oder Bericht und versuche es erneut.'
+    }
+    if (name === 'AbortError') return 'Das Speichern wurde abgebrochen. Versuche es noch einmal.'
+    if (name === 'DataCloneError') return 'Der Zustand enthält etwas, das sich nicht speichern lässt.'
+    if (name === 'UnknownError') return 'Der Browser konnte den Zustand nicht speichern. Versuche es noch einmal.'
+    // Keep the browser's own wording reachable while a problem is being diagnosed.
+    if (import.meta.env.DEV && error instanceof Error && error.message) {
+      return `${gameTesterMessage(error.message)} (${name}: ${error.message})`
+    }
   }
   return gameTesterMessage(error instanceof Error ? error.message : String(error))
 }
