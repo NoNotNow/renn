@@ -93,8 +93,10 @@ test('exports, hands off and reimports a report through the game tester', async 
   await panel.getByRole('tab', { name: 'Spielstände' }).click()
   await saves.getByRole('button', { name: 'Schnell speichern' }).click()
   await expect(saves.getByText('Gespeichert: Schnellspeicherstand.', { exact: true })).toBeVisible({ timeout: 30_000 })
-  await saves.getByRole('textbox', { name: 'Name des neuen Spielstands' }).fill('Prüfstand')
-  await saves.getByRole('button', { name: 'Spiel speichern' }).click()
+  await saves.getByRole('button', { name: 'Neuer Spielstand' }).click()
+  const saveDialog = page.getByRole('dialog', { name: 'Neuer Spielstand' })
+  await saveDialog.getByRole('textbox', { name: 'Name des Spielstands' }).fill('Prüfstand')
+  await saveDialog.getByRole('button', { name: 'Speichern' }).click()
   await expect(saves.getByText('Gespeichert: Prüfstand.', { exact: true })).toBeVisible({ timeout: 30_000 })
   const tiles = saves.getByRole('group', { name: 'Bilder der Spielstände' })
   for (const name of ['Schnellspeicherstand', 'Prüfstand']) {
@@ -106,6 +108,14 @@ test('exports, hands off and reimports a report through the game tester', async 
   }
   const quickTile = tiles.getByRole('button', { name: /^Spielstand auswählen: Schnellspeicherstand/ })
   await quickTile.click()
+  await expect(quickTile).toHaveAttribute('aria-pressed', 'true')
+  await saves.getByRole('button', { name: 'Spielstand löschen: Prüfstand' }).click()
+  const deleteDialog = page.getByRole('dialog', { name: 'Spielstand löschen' })
+  await expect(deleteDialog).toContainText('Prüfstand')
+  await deleteDialog.getByRole('button', { name: 'Abbrechen' }).click()
+  await saves.getByRole('button', { name: 'Spielstand löschen: Prüfstand' }).click()
+  await deleteDialog.getByRole('button', { name: 'Ja, löschen' }).click()
+  await expect(tiles.getByRole('button', { name: /^Spielstand auswählen: Prüfstand/ })).toHaveCount(0)
   await expect(quickTile).toHaveAttribute('aria-pressed', 'true')
 
   await panel.getByRole('tab', { name: 'Berichte' }).click()

@@ -92,14 +92,17 @@ test.describe('Game Tester vehicle saves', () => {
       await expect(page.getByText('Gespeichert: Schnellspeicherstand.', { exact: true })).toBeVisible({ timeout: 2000 })
     }).toPass({ timeout: 90_000, intervals: [500, 1000, 2000] })
 
-    await page.getByRole('textbox', { name: 'Name des neuen Spielstands' }).fill('Checkpoint')
     await page.mouse.click(750, 350)
     await page.keyboard.down('w')
     try {
       // Hold the real game key for three seconds so the saved car has non-zero velocity.
       await page.waitForTimeout(3000)
     } finally { await page.keyboard.up('w') }
-    await page.getByRole('button', { name: 'Spiel speichern' }).click()
+    await page.getByRole('button', { name: 'Neuer Spielstand' }).click()
+    const saveDialog = page.getByRole('dialog', { name: 'Neuer Spielstand' })
+    await expect(saveDialog.getByRole('textbox', { name: 'Name des Spielstands' })).toBeFocused()
+    await saveDialog.getByRole('textbox', { name: 'Name des Spielstands' }).fill('Checkpoint')
+    await saveDialog.getByRole('button', { name: 'Speichern' }).click()
     await expect(page.getByText('Gespeichert: Checkpoint.', { exact: true })).toBeVisible({ timeout: 30_000 })
     const original = await readSavedSnapshot(page, 'Checkpoint')
     expectVehicleState(original)
@@ -111,12 +114,13 @@ test.describe('Game Tester vehicle saves', () => {
     const checkpoint = page.getByRole('button', { name: /Spielstand auswählen: Checkpoint/ })
     await expect(checkpoint).toBeVisible({ timeout: 30_000 })
     await checkpoint.click()
-    await page.getByRole('button', { name: 'Laden', exact: true }).click()
+    await page.getByRole('button', { name: 'Spielstand laden: Checkpoint' }).click()
     await expect(page.getByText('Geladen: Checkpoint (pausiert).', { exact: true })).toBeVisible({ timeout: 70_000 })
     await expect(page.getByRole('button', { name: 'Spiel fortsetzen' })).toBeVisible()
 
-    await page.getByRole('textbox', { name: 'Name des neuen Spielstands' }).fill('Restored')
-    await page.getByRole('button', { name: 'Spiel speichern' }).click()
+    await page.getByRole('button', { name: 'Neuer Spielstand' }).click()
+    await saveDialog.getByRole('textbox', { name: 'Name des Spielstands' }).fill('Restored')
+    await saveDialog.getByRole('textbox', { name: 'Name des Spielstands' }).press('Enter')
     await expect(page.getByText('Gespeichert: Restored.', { exact: true })).toBeVisible({ timeout: 30_000 })
     const restored = await readSavedSnapshot(page, 'Restored')
     expectVehicleState(restored)

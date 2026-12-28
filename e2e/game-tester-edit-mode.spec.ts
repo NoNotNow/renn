@@ -74,8 +74,10 @@ test('game tester in edit mode: capture, confirmed load, cancel and Schritt', as
   await expect(page.getByRole('button', { name: 'Spiel fortsetzen' })).toBeVisible()
 
   // The stored snapshot is applied: a fresh capture of the paused editor matches it.
-  await page.getByRole('textbox', { name: 'Name des neuen Spielstands' }).fill(LOADED_SAVE)
-  await page.getByRole('button', { name: 'Spiel speichern' }).click()
+  await page.getByRole('button', { name: 'Neuer Spielstand' }).click()
+  const saveDialog = page.getByRole('dialog', { name: 'Neuer Spielstand' })
+  await saveDialog.getByRole('textbox', { name: 'Name des Spielstands' }).fill(LOADED_SAVE)
+  await saveDialog.getByRole('button', { name: 'Speichern' }).click()
   await expect(page.getByText(`Gespeichert: ${LOADED_SAVE}.`, { exact: true })).toBeVisible({ timeout: 90_000 })
   const restored = await readSnapshot(page, LOADED_SAVE)
   expect(restored.simulation.tick).toBe(saved.simulation.tick)
@@ -89,8 +91,9 @@ test('game tester in edit mode: capture, confirmed load, cancel and Schritt', as
   // Schritt advances exactly one fixed tick of the paused editor simulation.
   await page.getByRole('button', { name: 'Schritt', exact: true }).click()
   await page.waitForTimeout(300)
-  await page.getByRole('textbox', { name: 'Name des neuen Spielstands' }).fill(STEPPED_SAVE)
-  await page.getByRole('button', { name: 'Spiel speichern' }).click()
+  await page.getByRole('button', { name: 'Neuer Spielstand' }).click()
+  await saveDialog.getByRole('textbox', { name: 'Name des Spielstands' }).fill(STEPPED_SAVE)
+  await saveDialog.getByRole('textbox', { name: 'Name des Spielstands' }).press('Enter')
   await expect(page.getByText(`Gespeichert: ${STEPPED_SAVE}.`, { exact: true })).toBeVisible({ timeout: 90_000 })
   const stepped = await readSnapshot(page, STEPPED_SAVE)
   expect(stepped.simulation.tick).toBe(saved.simulation.tick + 1)
