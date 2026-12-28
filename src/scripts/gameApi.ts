@@ -299,6 +299,9 @@ export function createGameAPI(
     },
     setVehicleAnimation(explorerId, vehicleId, clip, progress) {
       if (!Number.isFinite(progress)) return false
+      // The astronaut is placed in the vehicle here, so his body must never push it — even
+      // when the pose itself cannot be applied (a model without the clip leaves him standing).
+      getPhysicsWorld()?.setColliderSensor(explorerId, true)
       const registry = getRenderItemRegistry()
       const actor = registry?.get(explorerId)
       const vehicle = registry?.get(vehicleId)
@@ -326,7 +329,6 @@ export function createGameAPI(
         handle.updateWorldMatrix(true, false)
         actor.characterAnimation.reachVehicleHandle(handle.getWorldPosition(new THREE.Vector3()), Math.max(opening, closing))
       }
-      getPhysicsWorld()?.setColliderSensor(explorerId, true)
       const side = new THREE.Vector3(-3.8, 1.8, 2.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
       const center = approach.clone().lerp(seat, .45).add(new THREE.Vector3(0, .9, 0))
       const camera = center.clone().add(side)

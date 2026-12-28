@@ -41,6 +41,7 @@ interface Harness {
   explorerDistance: (from: [number, number, number]) => number
   carPose: () => { position: [number, number, number]; yaw: number }
   scriptState: () => Record<string, unknown>
+  rebuildCarChain: () => Promise<void>
   dispose: () => void
 }
 
@@ -131,6 +132,12 @@ async function createHarness(): Promise<Harness> {
     frame(1)
   }
   const explorerItem = () => registry.get(EXPLORER)
+  /** Rebuilds the vehicle chain, as the app does whenever entity configs are re-synced. */
+  const rebuildCarChain = async () => {
+    const configs = (entities.find((e) => e.id === CAR)?.transformers ?? []).map((id) => world.transformers![id]!)
+    registry.syncEntityTransformers(CAR, configs)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
   /** Holds W until the get-up clip finished; returns the frames spent lying down. */
   const standUp = () => {
     keyDown('w')
@@ -200,7 +207,7 @@ async function createHarness(): Promise<Harness> {
   return {
     entities, physics, registry, session, api, runner, raw, frame, keyDown, keyUp,
     pressInteraction, standUp, boardAtDoor, leaveCar, explorerItem, explorerDistance,
-    carPose, scriptState, dispose,
+    carPose, scriptState, rebuildCarChain, dispose,
   }
 }
 
@@ -281,6 +288,29 @@ describe('self hunt vehicle transition', () => {
       harness.keyUp('w')
       console.info('drive after release', { driven })
       expect(driven).toBeGreaterThan(2)
+    } finally { harness.dispose() }
+  }, 120_000)
+
+  it('keeps the held keys ignored when the vehicle chain is rebuilt after boarding', async () => {
+    const harness = await createHarness()
+    try {
+      harness.standUp()
+      harness.boardAtDoor({ walkingKeys: ['w', 'a'] })
+      expect(harness.session.getCurrentAvatarId()).toBe(CAR)
+      // Configs are re-synced on ordinary scene syncs; a fresh chain must keep the hold.
+      await harness.rebuildCarChain()
+      const before = harness.carPose()
+      harness.frame(120)
+      const after = harness.carPose()
+      const displacement = Math.hypot(
+        after.position[0] - before.position[0], after.position[2] - before.position[2])
+      const yawChange = Math.abs(Math.atan2(
+        Math.sin(after.yaw - before.yaw), Math.cos(after.yaw - before.yaw)))
+      harness.keyUp('w')
+      harness.keyUp('a')
+      console.info('drift after chain rebuild', { displacement, yawChange })
+      expect(displacement).toBeLessThan(0.05)
+      expect(yawChange).toBeLessThan(0.02)
     } finally { harness.dispose() }
   }, 120_000)
 })
