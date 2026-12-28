@@ -77,6 +77,10 @@ Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Auf
 - Overlay in Play mit Tastenkürzel, Layout-Cookie, Eingabeisolation und Vollbild-Host umgesetzt. Schnittstellen und Grenzen stehen in `feature-game-tester.md`.
 - Chrome-Abnahme mit Standardwelt und `self_hunt_rebuild` durchgeführt. Drag, Minimierung, Transparenz, Reset, Reload und Fensteränderung geprüft.
 - Typecheck erfolgreich. 48 fokussierte Tests in 8 Dateien bestanden. Die projektweite Ausgangsprüfung meldet bereits Fehler in bestehenden Simulations- und weiteren Tests. Die vollständige Auswertung wird getrennt festgehalten.
+- Nachprüfung nach dem abgebrochenen Lauf: Die Abnahmekriterien sind jetzt automatisch abgesichert. `e2e/game-tester-overlay.spec.ts` prüft in echtem Chrome Drag, Resize, Deckkraft, Minimierung, Reload mit Cookie, Begrenzung nach Verkleinern des Fensters sowie unveränderte Spieleingaben bei geschlossenem Tester (3 von 3 Tests bestanden, `npx playwright test e2e/game-tester-overlay.spec.ts`).
+- Der Vitest-Test der Steuerung prüfte noch englische Beschriftungen und eine dauerhaft sichtbare Einstellungsleiste. Er wurde an die deutsche Oberfläche und das Menü „…“ angepasst; Layout-Reset benötigt dort ein vorheriges Öffnen. Die sechs Phase-1-Tests in `GameTesterOverlay.test.tsx` und `PlayGameTesterControls.test.tsx` bestehen.
+- Gefundene Grenze: Die 24 px großen Resize-Griffe ragen über das Fenster hinaus und werden von dessen `overflow: hidden` beschnitten. Nutzbar bleibt die innere Hälfte (rund 12 px) je Griffkante. Das betrifft alle `WorkspaceFloatingDrawer` und ist nicht auf den Tester beschränkt.
+- Offen aus dem abgebrochenen Lauf (nicht Phase 1): `src/gameTester/reports/privacy.test.ts` erzeugt einen Typecheck-Fehler (`scripts` ist möglicherweise `null`), und `GameTesterReportEditor.test.tsx` schlägt unter paralleler Last sporadisch fehl (allein dreimal bestanden). Beides gehört zur laufenden Arbeit an Phase 5.
 
 ### Phase 2
 

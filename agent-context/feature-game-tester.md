@@ -22,7 +22,9 @@ Die folgenden Abschnitte beschreiben die inzwischen ergänzten Schnittstellen. D
 
 ## Abnahme Phase 1
 
-Layout, Fokus und Tastenkürzel sind durch fokussierte Vitest-Tests abgesichert. In Chrome wurden Öffnen, Verschieben, Minimieren, Transparenz, Reset, Ausblenden, Reload und Fensteränderung sowie das Öffnen in `self_hunt_rebuild` geprüft.
+Layout, Fokus und Tastenkürzel sind durch fokussierte Vitest-Tests abgesichert. In Chrome wurden Öffnen, Verschieben, Minimieren, Transparenz, Reset, Ausblenden, Reload und Fensteränderung sowie das Öffnen in `self_hunt_rebuild` geprüft. Der Chrome-Test liegt in `e2e/game-tester-overlay.spec.ts` und prüft zusätzlich, dass bei geschlossenem Tester keine Spieleingaben verloren gehen.
+
+Deckkraft, Anzeigegröße und Layout-Reset erscheinen erst nach Öffnen des Menüs „…“. Die Resize-Griffe sind 24 px groß, ragen aber über das Fenster hinaus und werden dort beschnitten; nutzbar bleibt die innere Hälfte (rund 12 px) je Griffkante.
 
 ## Spielstände
 
