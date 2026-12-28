@@ -101,7 +101,7 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
   const [name, setName] = useState('')
   const [rename, setRename] = useState('')
   const [page, setPage] = useState(0)
-  const [paused, setPaused] = useState(true)
+  const [paused, setPaused] = useState(false)
   const [busy, setBusy] = useState(false)
   const [busyLabel, setBusyLabel] = useState('')
   const busyRef = useRef(false)

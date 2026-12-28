@@ -41,7 +41,7 @@ describe('Game Tester saved games', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Abbrechen' }))
     expect(first).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(screen.getByRole('button', { name: 'Spielstand laden: Zweiter' }))
-    await waitFor(() => expect(restore).toHaveBeenCalledWith(payload, true))
+    await waitFor(() => expect(restore).toHaveBeenCalledWith(payload, false))
     expect(second).toHaveAttribute('aria-pressed', 'true')
   })
 
@@ -88,6 +88,8 @@ describe('Game Tester saved games', () => {
 
     render(<GameTesterSaves capture={capture} restore={restore} currentIdentity={payload.snapshot} />)
     await screen.findByRole('button', { name: /Spielstand auswählen: Schnellspeicherstand/ })
+    expect(screen.getByRole('checkbox', { name: 'Pausiert laden' })).not.toBeChecked()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pausiert laden' }))
     fireEvent.click(screen.getByRole('button', { name: 'Schnell laden' }))
     await waitFor(() => expect(restore).toHaveBeenCalledWith(payload, true))
     const warnings = await screen.findByText('Hinweise zum Laden (1)')
@@ -103,7 +105,7 @@ describe('Game Tester saved games', () => {
     render(<GameTesterSaves capture={() => payload} restore={restore} currentIdentity={{ ...payload.snapshot, buildId: 'new-build' }} />)
     await screen.findByRole('button', { name: 'Spielstand laden: Old game' })
     fireEvent.click(screen.getByRole('button', { name: 'Spielstand laden: Old game' }))
-    await waitFor(() => expect(restore).toHaveBeenCalledWith(payload, true))
+    await waitFor(() => expect(restore).toHaveBeenCalledWith(payload, false))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
