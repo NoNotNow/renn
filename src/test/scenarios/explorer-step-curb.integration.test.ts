@@ -20,7 +20,7 @@ const WORLD_FILE = 'public/exampleWorlds/self_hunt_rebuild/world.json'
 
 /** Physics timestep of the runtime (`simulation.dt` of the report capture). */
 const DT = 1 / 60
-/** Captured walking pace of the explorer (walkSpeed 3, runSpeed 7.2 in `explorer-walking`). */
+/** Captured walking pace of the explorer (walkSpeed 3, runSpeed 3.6 in `explorer-walking`). */
 const WALK_SPEED = 4.2
 const FRAMES = 240
 

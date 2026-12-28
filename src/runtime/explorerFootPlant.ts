@@ -130,16 +130,29 @@ export class ExplorerFootPlant {
     const right = new THREE.Vector3(forward.z, 0, -forward.x)
     const scale = this.root.getWorldScale(new THREE.Vector3()).x
     const unit = Math.max(1e-4, Math.abs(scale))
+    // Measure travel in the middle of the turn. Using only the final heading
+    // makes a curved forward path look like a small sideways step.
+    const midpointForward = forward.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw * 0.5)
+    const midpointRight = new THREE.Vector3(midpointForward.z, 0, -midpointForward.x)
+    const forwardTravel = Math.abs(delta.dot(midpointForward))
+    const lateralTravel = Math.abs(delta.dot(midpointRight))
+    const walkingForward = weight >= 0.5 && forwardTravel > 0.05 * dt * unit && forwardTravel >= lateralTravel
+    if (walkingForward && this.stepping) {
+      // Hand contacts back to the distance-driven walk once. Its phase already
+      // advances with travel, including through the turn.
+      this.stepping = false
+      for (const leg of this.legs) { leg.anchor = null; leg.swing = null }
+    }
     const steering = Math.abs(delta.dot(right)) / (dt * unit) > 0.025 || Math.abs(yaw) / dt > 0.04
     this.straightTime = steering ? 0 : this.straightTime + dt
-    if (steering || this.crouching) this.stepping = true
+    if (!walkingForward && (steering || this.crouching)) this.stepping = true
     // Finish the current step before returning to the authored straight gait.
     if (this.stepping && !this.crouching && this.straightTime > 0.3 && !this.legs.some(leg => leg.swing)) {
       this.stepping = false
       for (const leg of this.legs) leg.anchor = null
     }
     if (this.stepping) {
-      this.advanceSteps(forward, delta, yaw, dt, unit, groundQuery)
+      this.advanceSteps(forward, delta, yaw, dt, unit, groundQuery, !steering && !this.crouching && this.straightTime > 0.3)
       return
     }
     if (!(weight > 0)) {
@@ -165,7 +178,7 @@ export class ExplorerFootPlant {
 
   /** Reposition one foot at a time when the resolved root turns or travels sideways. */
   private advanceSteps(forward: THREE.Vector3, delta: THREE.Vector3, yaw: number, dt: number,
-    unit: number, groundQuery: FootGroundQuery): void {
+    unit: number, groundQuery: FootGroundQuery, finishOnly: boolean): void {
     let swinging = false
     for (const leg of this.legs) {
       if (leg.anchor && !this.resolve(leg.anchor)) leg.anchor = null
@@ -183,7 +196,9 @@ export class ExplorerFootPlant {
         } else swinging = true
       }
     }
-    if (swinging) return
+    // Allow an in-flight pivot step to finish without scheduling another one.
+    // The following tick can then return to the authored gait or idle.
+    if (swinging || finishOnly) return
     const speed = Math.hypot(delta.x, delta.z) / (dt * unit)
     const angularSpeed = Math.abs(yaw) / dt
     if (speed < 0.01 && angularSpeed < 0.01) return

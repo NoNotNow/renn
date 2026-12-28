@@ -58,8 +58,8 @@ also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
 
 The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
-Shift walks at 3 m/s. Releasing Shift runs up to 7.2 m/s. Running accelerates at
-4.8 m/s², reaching full speed from rest in about 1.5 s. Its model is rotated
+Shift walks at 3 m/s. Releasing Shift runs up to 3.6 m/s. Running accelerates at
+4.8 m/s², reaching full speed from rest in about 0.75 s. Its model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the
 central shrine until the crashed spacecraft is placed.
@@ -94,8 +94,8 @@ camera restoration. Editor free-flight keeps its existing unrestricted rotation.
 
 ## Running stops
 
-Releasing movement brakes the explorer at 18 m/s². From 7.2 m/s the
-stopping time is approximately 0.4 s and the distance approximately 1.4 m
+Releasing movement brakes the explorer at 18 m/s². From 3.6 m/s the
+stopping time is approximately 0.2 s and the distance approximately 0.36 m
 on unobstructed ground. The character controller still resolves collisions.
 Reversing direction brakes through zero before accelerating the other way.
 
@@ -174,7 +174,10 @@ Down holds a crouch. Shift walks. Diagonal speed is capped at the selected
 movement speed. Up must be released before another jump. Crouching slows travel
 and standing is blocked when the collider would intersect a ceiling.
 
-Turning and strafing use predicted steps with sole targets and two-bone IK.
+Walking turns retain the distance-driven walk phase and its stance schedule.
+World-space sole targets and two-bone IK keep reachable stance feet planted.
+In-place pivots and strafing use predicted steps, then hand control back to
+the walk phase when forward travel resumes.
 The torso and arms receive bounded directional offsets fitted from CMU
 navigation trials. Turn lean uses the signed forward speed and yaw rate to
 lean toward the centre of the turn. Reversing travel reverses the lean.
