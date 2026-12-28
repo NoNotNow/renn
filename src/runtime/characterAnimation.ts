@@ -21,6 +21,8 @@ export class CharacterAnimation {
   private readonly walk?: THREE.AnimationAction
   private readonly run?: THREE.AnimationAction
   private readonly idle?: THREE.AnimationAction
+  private readonly getUp?: THREE.AnimationAction
+  private gettingUp = false
   private readonly previous: THREE.Vector3
   private readonly walkReferenceSpeed: number
   private readonly braking: CharacterBraking | null
@@ -34,12 +36,13 @@ export class CharacterAnimation {
     if (!data) return null
     const attention = CharacterAttention.create(data.root, entityMesh.name || data.root.name || 'character')
     if (taggedOnly && !attention) return null
-    const idle = data.clips.find((clip) => /idle|stand|rest/i.test(clip.name))
-    const walk = data.clips.find((clip) => /walk|locomot|move/i.test(clip.name)) ??
-      data.clips.find((clip) => clip !== idle)
-    if (!walk && !attention) return null
+    const getUp = data.clips.find((clip) => /get[\s_-]*up/i.test(clip.name))
+    const idle = data.clips.find((clip) => clip !== getUp && /idle|stand|rest/i.test(clip.name))
+    const walk = data.clips.find((clip) => clip !== getUp && /walk|locomot|move/i.test(clip.name)) ??
+      data.clips.find((clip) => clip !== idle && clip !== getUp)
+    if (!walk && !attention && !getUp) return null
     const run = data.clips.find((clip) => clip !== walk && /run|sprint/i.test(clip.name))
-    return new CharacterAnimation(entityMesh, data.root, walk, idle, run, attention)
+    return new CharacterAnimation(entityMesh, data.root, walk, idle, run, attention, getUp)
   }
 
   private constructor(
@@ -49,6 +52,7 @@ export class CharacterAnimation {
     idle?: THREE.AnimationClip,
     run?: THREE.AnimationClip,
     private readonly attention: CharacterAttention | null = null,
+    getUp?: THREE.AnimationClip,
   ) {
     let referenceSpeed = 1.5
     root.traverse((node) => {
@@ -67,6 +71,17 @@ export class CharacterAnimation {
       this.idle.setEffectiveWeight(1)
     } else {
       if (this.walk) this.walk.paused = true
+    }
+    if (getUp) {
+      this.getUp = this.mixer.clipAction(getUp).setLoop(THREE.LoopOnce, 1)
+      this.getUp.clampWhenFinished = true
+      this.getUp.play()
+      this.gettingUp = true
+      this.walk?.setEffectiveWeight(0)
+      this.idle?.setEffectiveWeight(0)
+      this.mixer.update(0)
+      this.braking?.captureBase()
+      this.attention?.captureBase()
     }
   }
 
@@ -99,17 +114,28 @@ export class CharacterAnimation {
       this.run.paused = !moving
       this.run.setEffectiveTimeScale(Math.min(2, speed / 4))
     }
-    if (this.idle || this.run) {
-      const blend = 1 - Math.exp(-12 * dt)
+    const blend = 1 - Math.exp(-12 * dt)
+    if (this.getUp && (moving || this.getUp.paused)) this.gettingUp = false
+    let remainingWeight = 1
+    if (this.getUp && (this.walk || this.idle)) {
+      if (!this.gettingUp && this.getUp.getEffectiveWeight() > 0) {
+        const weight = this.getUp.getEffectiveWeight() * (1 - blend)
+        this.getUp.setEffectiveWeight(weight < 0.0001 ? 0 : weight)
+        if (weight < 0.0001) this.getUp.stop().setEffectiveWeight(0)
+      }
+      remainingWeight -= this.getUp.getEffectiveWeight()
+    }
+    if (this.idle || this.run || this.getUp) {
       const runStart = Math.max(2.5, this.walkReferenceSpeed * 1.3)
       const runEnd = Math.max(4, runStart + 0.75)
       const runTarget = this.run && moving ? THREE.MathUtils.smoothstep(speed, runStart, runEnd) : 0
       const walkTarget = moving ? 1 - runTarget : (this.idle ? 0 : 1)
       const walkWeight = this.walk ? THREE.MathUtils.lerp(this.walk.getEffectiveWeight(), walkTarget, blend) : 0
       const runWeight = THREE.MathUtils.lerp(this.run?.getEffectiveWeight() ?? 0, runTarget, blend)
-      this.walk?.setEffectiveWeight(walkWeight)
-      this.run?.setEffectiveWeight(runWeight)
-      this.idle?.setEffectiveWeight(1 - walkWeight - runWeight)
+      this.walk?.setEffectiveWeight(Math.min(walkWeight, remainingWeight))
+      const availableIdleWeight = remainingWeight - (this.walk?.getEffectiveWeight() ?? 0)
+      this.run?.setEffectiveWeight(Math.min(runWeight, availableIdleWeight))
+      this.idle?.setEffectiveWeight(availableIdleWeight - (this.run?.getEffectiveWeight() ?? 0))
     }
     this.attention?.restoreBase()
     this.braking?.restoreBase()

@@ -28,3 +28,12 @@ The fox follows the road and bridge using downward ground rays and checks forwar
 - The fox was visually inspected from front and side using Chromium with Renn's articulated-model normalization. [Front](../docs/self-hunt/white-kitsune-preview.png) and [side](../docs/self-hunt/white-kitsune-side.png) previews show the white coat, red tips and gold details. These are isolated model renders.
 - The full Vitest baseline before this change reported 43 failed files, 434 passed and 22 skipped, with 251 failed tests, 4403 passed and 86 skipped. Failures included existing policy evolution, AV scenarios and a dropdown test.
 - The full rerun added one failure from the guard test expecting the old landing coordinates. The test now checks the authored spawn position and passes in the focused rerun.
+
+## Crash-site wake-up
+
+The explorer starts west of the wreck at `[21, 1.055, 68]`, facing the crash site. The initial pose lies on the back and the 2.65-second GetUp clip moves through seated and crouched poses into Idle. Walking interrupts the clip and blends into locomotion. A guard-hit respawn returns to the same position.
+
+- [Animation generator](../scripts/generate-explorer-wakeup.mjs) adds the clip to the committed explorer rig without changing its geometry. Run `node scripts/generate-explorer-wakeup.mjs` to regenerate the separate wake-up asset.
+- [Visual preview](../docs/self-hunt/explorer-wakeup-preview.png) shows five sampled poses rendered in Chromium with the model normalization used by Renn.
+- `node --test scripts/self-hunt-wakeup.test.mjs` checks the spawn, respawn and animation bindings.
+- `npx vitest run src/runtime/characterWakeUp.test.ts src/runtime/characterAnimation.test.ts src/runtime/characterAttention.test.ts` checks playback and blending.
