@@ -17,7 +17,7 @@ const collected = config.partIds.filter(partId => {
   return position && position[1] < -500;
 }).length;
 ctx.snackbar("Navigation part collected. " + collected + "/" + config.partIds.length, 4);
-`},"self-hunt-start-objective":{event:"onSpawn",source:'ctx.snackbar("Reach the fox shrine and follow the white fox to the vehicle.", 5);'},"self-hunt-fox-encounter":{event:"onUpdate",source:`
+`},"self-hunt-start-objective":{event:"onSpawn",source:'ctx.snackbar("Press any key to stand up. Reach the fox shrine and follow the white fox to the vehicle.", 5);'},"self-hunt-fox-encounter":{event:"onUpdate",source:`
 const config = {"foxId":"self-hunt-fox-guide","keyId":"self-hunt-shrine-key","explorerId":"explorer-player","vehicleId":"plaza-coupe","route":[[0,1.34,-114],[0,1.34,-103],[0,1.45,-90],[0,2.4,-86],[0,2.97,-81],[0,2.4,-74],[0,1.85,-70],[0,1.45,-60],[-2,1.45,-22]],"speed":3,"groundOffset":1.245};
 const state = ctx.selfHuntEncounter ??= {
   started: false, waypoint: 0, arrived: false, hasKey: false,
