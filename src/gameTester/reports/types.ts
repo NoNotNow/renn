@@ -16,6 +16,10 @@ export interface GameTesterReportFields {
   priority?: string
   frequency?: string
   tags?: string[]
+  /** Note an agent left in the report folder's result.json when reading results back. */
+  agentNote?: string
+  /** Timestamp of that agent result; absent on reports no agent has answered yet. */
+  agentResultAt?: string
 }
 
 export type GameTesterReportPatch = Partial<GameTesterReportFields> & { status?: GameTesterReportStatus }

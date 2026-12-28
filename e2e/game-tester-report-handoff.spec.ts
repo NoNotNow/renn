@@ -139,8 +139,10 @@ test('exports, hands off and reimports a report through the game tester', async 
   expect(response.ok()).toBe(true)
   const { path: handoffPath } = await response.json() as { path: string }
   expect(isAbsolute(handoffPath)).toBe(true)
-  expect(basename(dirname(handoffPath))).toBe('renn-game-tester-reports')
-  expect(basename(handoffPath)).toMatch(/^report-[a-zA-Z0-9]{6}$/)
+  expect(basename(dirname(handoffPath))).toBe('game-tester-reports')
+  // Deterministic folder per report: sanitised report id plus 12 hex of its SHA-256, so a re-sync overwrites.
+  expect(basename(handoffPath)).toMatch(/^[a-zA-Z0-9][a-zA-Z0-9._-]*-[0-9a-f]{12}$/)
+  expect(await readFile(join(dirname(handoffPath), 'index.md'), 'utf8')).toContain(DESCRIPTION)
   await expect(panel.getByRole('textbox', { name: 'Übergabepfad' })).toHaveValue(handoffPath, { timeout: 30_000 })
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(handoffPath)
   expect(JSON.parse(await readFile(join(handoffPath, 'report.json'), 'utf8')).description).toBe(DESCRIPTION)

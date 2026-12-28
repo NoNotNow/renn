@@ -225,4 +225,24 @@ describe('game tester report drafts', () => {
     expect((await store.list())[0]?.id).toBe('legacy')
     expect(await store.listRetests('legacy')).toEqual([])
   })
+
+  it('keeps an agent note and its timestamp as ordinary report metadata', async () => {
+    const name = databaseName()
+    const store = createGameTesterReportStore(name)
+    const report = await store.createDraft(fixture(), { description: 'Kamera prüfen' })
+    expect(report.agentNote).toBeUndefined()
+    expect(report.agentResultAt).toBeUndefined()
+    const updated = await store.update(report.id, {
+      status: 'readyForRetest', agentNote: 'Kollision behoben', agentResultAt: '2026-02-03T04:05:06.000Z',
+    })
+    expect(updated).toMatchObject({ status: 'readyForRetest', agentNote: 'Kollision behoben', agentResultAt: '2026-02-03T04:05:06.000Z' })
+    const reloaded = createGameTesterReportStore(name)
+    expect((await reloaded.load(report.id)).report).toMatchObject({
+      status: 'readyForRetest', agentNote: 'Kollision behoben', agentResultAt: '2026-02-03T04:05:06.000Z',
+    })
+    // A plain status change keeps the recorded answer.
+    expect(await reloaded.update(report.id, { status: 'resolved' })).toMatchObject({
+      status: 'resolved', agentNote: 'Kollision behoben', agentResultAt: '2026-02-03T04:05:06.000Z',
+    })
+  })
 })

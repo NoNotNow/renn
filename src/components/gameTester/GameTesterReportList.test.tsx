@@ -1,10 +1,19 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameTesterReport, GameTesterReportPatch } from '@/gameTester/reports/types'
+import type { GameTesterAgentResult, GameTesterReportSyncSummary } from '@/gameTester/reports/handoff'
 import GameTesterReportList from './GameTesterReportList'
 
 const store = vi.hoisted(() => ({ list: vi.fn(), loadEditor: vi.fn(), update: vi.fn(), remove: vi.fn() }))
+const handoff = vi.hoisted(() => ({ syncGameTesterReports: vi.fn(), readGameTesterReportResults: vi.fn() }))
 vi.mock('@/gameTester/reports/store', () => ({ gameTesterReportStore: store }))
+vi.mock('@/gameTester/reports/handoff', () => handoff)
+const summary = (patch: Partial<GameTesterReportSyncSummary> = {}): GameTesterReportSyncSummary => ({
+  synced: 0, unchanged: 0, failed: [], paths: [], entries: [], ...patch,
+})
+const agentResult = (patch: Partial<GameTesterAgentResult>): GameTesterAgentResult => ({
+  reportId: 'one', status: 'readyForRetest', note: '', commit: '', updatedAt: '2026-02-03T04:05:06.000Z', folder: 'one-123456789012', ...patch,
+})
 
 const createdAt = '2026-01-01T04:00:00Z'
 const baseReport: GameTesterReport = {
@@ -31,6 +40,8 @@ beforeEach(() => {
     return reports.find((report) => report.id === id)
   })
   store.remove.mockReset().mockImplementation(async (id: string) => { reports = reports.filter((report) => report.id !== id) })
+  handoff.syncGameTesterReports.mockReset().mockResolvedValue(summary())
+  handoff.readGameTesterReportResults.mockReset().mockResolvedValue([])
   URL.createObjectURL = vi.fn(() => 'blob:preview')
   revoke.mockClear()
   URL.revokeObjectURL = revoke
@@ -141,5 +152,81 @@ describe('Game Tester report list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ZIP speichern' }))
     expect(await screen.findByText('ZIP gespeichert.')).toBeVisible()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('Game Tester report list sync buttons', () => {
+  it('mirrors every report that is not resolved, shows progress and reports failures per report', async () => {
+    const callbacks = props()
+    let finish: ((value: GameTesterReportSyncSummary) => void) | null = null
+    handoff.syncGameTesterReports.mockImplementation(() => new Promise<GameTesterReportSyncSummary>((resolve) => { finish = resolve }))
+    render(<GameTesterReportList {...callbacks} />)
+    const mirror = await screen.findByRole('button', { name: 'Alle offenen spiegeln' })
+    await waitFor(() => expect(mirror).toBeEnabled())
+    fireEvent.click(mirror)
+    await waitFor(() => expect(mirror).toBeDisabled())
+    expect(handoff.syncGameTesterReports).toHaveBeenCalledWith(['one', 'two'], expect.any(Function))
+    finish!(summary({
+      synced: 1, unchanged: 1, paths: ['/projekt/one', '/projekt/two'],
+      entries: [{ id: 'one', path: '/projekt/one', unchanged: false }, { id: 'two', path: '/projekt/two', unchanged: true }],
+      failed: [{ id: 'two', error: 'Die lokale Übergabe ist nicht verfügbar.' }],
+    }))
+    expect(await screen.findByText('Spiegelung: 1 neu geschrieben, 1 unverändert.')).toBeVisible()
+    expect(await screen.findByRole('alert')).toHaveTextContent('1 Bericht nicht gespiegelt. More lighting: Die lokale Übergabe ist nicht verfügbar.')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Alle offenen spiegeln' })).toBeEnabled())
+    expect(store.update).not.toHaveBeenCalled()
+  })
+
+  it('says so when there is nothing open to mirror', async () => {
+    reports = reports.map((report) => ({ ...report, status: 'resolved' as const }))
+    const callbacks = props()
+    render(<GameTesterReportList {...callbacks} />)
+    const mirror = await screen.findByRole('button', { name: 'Alle offenen spiegeln' })
+    await waitFor(() => expect(mirror).toBeEnabled())
+    fireEvent.click(mirror)
+    expect(await screen.findByText('Alle Berichte sind bereits erledigt.')).toBeVisible()
+    expect(handoff.syncGameTesterReports).not.toHaveBeenCalled()
+  })
+
+  it('reads results into status, note and date without reopening a resolved report', async () => {
+    const callbacks = props()
+    handoff.readGameTesterReportResults.mockResolvedValue([
+      agentResult({ reportId: 'one', status: 'readyForRetest', note: 'Kollision behoben', commit: 'abc1234', folder: 'one-123456789012' }),
+      agentResult({ reportId: 'two', status: 'resolved', note: 'Licht ergänzt', folder: 'two-123456789012' }),
+      agentResult({ reportId: 'three', status: 'readyForRetest', note: 'Alt', folder: 'three-123456789012' }),
+    ])
+    render(<GameTesterReportList {...callbacks} />)
+    const read = await screen.findByRole('button', { name: 'Ergebnisse einlesen' })
+    await waitFor(() => expect(read).toBeEnabled())
+    fireEvent.click(read)
+    expect(await screen.findByText('2 Berichte aktualisiert: Broken camera, More lighting')).toBeVisible()
+    expect(store.update).toHaveBeenCalledWith('one', {
+      status: 'readyForRetest', agentNote: 'Kollision behoben', agentResultAt: '2026-02-03T04:05:06.000Z',
+    })
+    expect(store.update).toHaveBeenCalledWith('two', {
+      status: 'resolved', agentNote: 'Licht ergänzt', agentResultAt: '2026-02-03T04:05:06.000Z',
+    })
+    expect(store.update).not.toHaveBeenCalledWith('three', expect.anything())
+    expect(await screen.findByText(/Ergebnis vom Agenten: Kollision behoben/)).toBeVisible()
+  })
+
+  it('reports when no agent result is available', async () => {
+    const callbacks = props()
+    render(<GameTesterReportList {...callbacks} />)
+    const read = await screen.findByRole('button', { name: 'Ergebnisse einlesen' })
+    await waitFor(() => expect(read).toBeEnabled())
+    fireEvent.click(read)
+    expect(await screen.findByText('Keine Ergebnisse im Projektordner gefunden.')).toBeVisible()
+  })
+
+  it('shows a read-back error from the local service', async () => {
+    const callbacks = props()
+    handoff.readGameTesterReportResults.mockRejectedValue(new Error('Die lokale Übergabe ist nicht verfügbar. Berichte lassen sich als ZIP speichern.'))
+    render(<GameTesterReportList {...callbacks} />)
+    const read = await screen.findByRole('button', { name: 'Ergebnisse einlesen' })
+    await waitFor(() => expect(read).toBeEnabled())
+    fireEvent.click(read)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die lokale Übergabe ist nicht verfügbar.')
+    expect(store.update).not.toHaveBeenCalled()
   })
 })

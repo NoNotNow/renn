@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto'
 import * as fs from 'node:fs/promises'
+import * as os from 'node:os'
 import * as path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import JSZip from 'jszip'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LogicVerificationHost } from './logicVerificationHost'
 import { loadAgentVerificationCarWorld } from './fixtures/agentVerificationCarWorld'
 import { captureGameTesterHeadless } from '@/gameTester/headless/gameTesterHeadless'
@@ -12,25 +13,26 @@ import { buildGameTesterReportArchive } from '@/gameTester/reports/archive'
 import { collectGameTesterDiagnostics } from '@/gameTester/reports/diagnostics'
 import { LogicVerificationMcpSession } from './logicVerificationMcpSession'
 import {
-  handleGameTesterReportExport, loadGameTesterReportDirectory, readGameTesterReportZip, writeGameTesterReport,
+  GAME_TESTER_RESULT_FILE, gameTesterReportFolderName, gameTesterReportRoot, handleGameTesterReportExport,
+  loadGameTesterReportDirectory, readGameTesterReportResults, readGameTesterReportZip, writeGameTesterReport,
 } from './gameTesterReportExportServer'
 
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
-async function makeZip(world: unknown, snapshot: { worldHash: string; camera: unknown; simulation: { tick: number } }) {
+async function makeZip(world: unknown, snapshot: { worldHash: string; camera: unknown; simulation: { tick: number } }, reportId = 'report') {
   const contents: Record<string, Buffer> = {}
   const add = (name: string, value: unknown) => { contents[name] = Buffer.from(JSON.stringify(value)) }
   contents['README.md'] = Buffer.from('Report')
   add('world.json', world)
-  add('report.json', { id: 'report', captureIds: ['capture'], type: 'bug', description: 'test' })
+  add('report.json', { id: reportId, captureIds: ['capture'], type: 'bug', description: 'test', status: 'open', title: `Titel ${reportId}`, worldId: 'game-a' })
   add('diagnostics.json', {})
   add('captures/001/snapshot.json', snapshot)
   add('captures/001/camera.json', snapshot.camera)
   add('captures/001/diagnostics.json', {})
   const files = Object.fromEntries(Object.entries(contents).map(([name, data]) => [name, { bytes: data.length, sha256: hash(data) }]))
-  const manifest = { format: 'renn.game-tester-report', version: 1, reportId: 'report', reportPath: 'report.json',
+  const manifest = { format: 'renn.game-tester-report', version: 1, reportId, reportPath: 'report.json',
     worldPath: 'world.json', diagnosticsPath: 'diagnostics.json', files, captures: [{ id: 'capture', tick: snapshot.simulation.tick,
-      capturedAt: '2026-01-01', worldHash: snapshot.worldHash, worldPath: 'world.json', snapshotPath: 'captures/001/snapshot.json',
+      capturedAt: '2026-01-01T00:00:00.000Z', worldHash: snapshot.worldHash, worldPath: 'world.json', snapshotPath: 'captures/001/snapshot.json',
       cameraPath: 'captures/001/camera.json', diagnosticsPath: 'captures/001/diagnostics.json', assets: [] }] }
   const zip = new JSZip()
   for (const [name, data] of Object.entries(contents)) zip.file(name, data)
@@ -38,10 +40,29 @@ async function makeZip(world: unknown, snapshot: { worldHash: string; camera: un
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
 
+const originalRoot = process.env.RENN_GAME_TESTER_REPORT_DIR
+let root = ''
+
+beforeEach(async () => {
+  root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'renn-report-test-')))
+  process.env.RENN_GAME_TESTER_REPORT_DIR = root
+})
+
+afterEach(async () => {
+  if (originalRoot === undefined) delete process.env.RENN_GAME_TESTER_REPORT_DIR
+  else process.env.RENN_GAME_TESTER_REPORT_DIR = originalRoot
+  await fs.rm(root, { recursive: true, force: true })
+})
+
 describe('local report handoff', () => {
+  it('defaults to the project test-results folder and honours the override', () => {
+    expect(gameTesterReportRoot()).toBe(root)
+    delete process.env.RENN_GAME_TESTER_REPORT_DIR
+    expect(gameTesterReportRoot()).toBe(path.join(process.cwd(), 'test-results', 'game-tester-reports'))
+  })
+
   it('accepts the browser archive writer output', async () => {
     const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
-    let directory: string | null = null
     try {
       const snapshot = captureGameTesterHeadless(host, { worldId: 'test' })
       const diagnostics = collectGameTesterDiagnostics({ worldId: 'test', worldHash: snapshot.worldHash })
@@ -57,23 +78,22 @@ describe('local report handoff', () => {
         reader.onerror = () => reject(reader.error)
         reader.readAsArrayBuffer(blob)
       })
-      directory = await writeGameTesterReport(Buffer.from(bytes))
-      expect((await loadGameTesterReportDirectory(directory)).snapshot.worldHash).toBe(snapshot.worldHash)
+      const written = await writeGameTesterReport(Buffer.from(bytes))
+      expect(written).toMatchObject({ reportId: 'report', unchanged: false })
+      expect((await loadGameTesterReportDirectory(written.path)).snapshot.worldHash).toBe(snapshot.worldHash)
     } finally {
       host.dispose()
-      if (directory) await fs.rm(directory, { recursive: true, force: true })
     }
   })
 
   it('exports, validates and loads a capture through the MCP session', async () => {
     const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
     const session = new LogicVerificationMcpSession()
-    let directory: string | null = null
     try {
       const snapshot = captureGameTesterHeadless(host)
       const zip = await makeZip(host.getWorld(), snapshot)
       expect(readGameTesterReportZip(zip).has('manifest.json')).toBe(true)
-      directory = await writeGameTesterReport(zip)
+      const { path: directory } = await writeGameTesterReport(zip)
       const loaded = await loadGameTesterReportDirectory(directory, 'capture')
       expect(loaded.snapshot.worldHash).toBe(snapshot.worldHash)
       const result = await session.loadGameTesterReport({ path: directory, captureId: 'capture' })
@@ -89,7 +109,6 @@ describe('local report handoff', () => {
     } finally {
       await session.dispose()
       host.dispose()
-      if (directory) await fs.rm(directory, { recursive: true, force: true })
     }
   })
 
@@ -110,21 +129,207 @@ describe('local report handoff', () => {
     symlink.writeUInt32LE(0xa0000000, symlinkCentral + 38)
     expect(() => readGameTesterReportZip(symlink)).toThrow('Unsupported ZIP entry')
     await expect(loadGameTesterReportDirectory('/tmp')).rejects.toThrow()
+    await expect(loadGameTesterReportDirectory(path.join(root, 'report-000000000000'))).rejects.toThrow()
   })
 
   it('rejects remote, cross-origin and unauthenticated requests before reading the body', async () => {
-    for (const [remoteAddress, origin, token] of [
-      ['192.0.2.1', 'http://localhost:5173', 'renn-dev-mcp-local'],
-      ['127.0.0.1', 'http://evil.test', 'renn-dev-mcp-local'],
-      ['127.0.0.1', 'http://localhost:5173', 'wrong'],
-    ]) {
-      const req = { socket: { remoteAddress }, method: 'POST', headers: { origin, host: 'localhost:5173',
+    for (const [remoteAddress, origin, token, method] of [
+      ['192.0.2.1', 'http://localhost:5173', 'renn-dev-mcp-local', 'POST'],
+      ['127.0.0.1', 'http://evil.test', 'renn-dev-mcp-local', 'POST'],
+      ['127.0.0.1', 'http://localhost:5173', 'wrong', 'POST'],
+      ['127.0.0.1', 'http://evil.test', 'renn-dev-mcp-local', 'GET'],
+      ['127.0.0.1', undefined, 'wrong', 'GET'],
+    ] as const) {
+      const req = { socket: { remoteAddress }, method, headers: { origin, host: 'localhost:5173',
         'content-type': 'application/zip', 'x-renn-mcp-dev-token': token } } as unknown as IncomingMessage
       const end = vi.fn()
       const res = { statusCode: 0, setHeader: vi.fn(), end } as unknown as ServerResponse
       await handleGameTesterReportExport(req, res)
       expect(res.statusCode).toBe(400)
       expect(end).toHaveBeenCalledOnce()
+    }
+  })
+
+  it('re-syncs the same report into one folder, answers unchanged and writes index.md and WORKFLOW.md', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const zip = await makeZip(host.getWorld(), snapshot)
+      const first = await writeGameTesterReport(zip)
+      const second = await writeGameTesterReport(zip)
+      expect(first).toMatchObject({ reportId: 'report', unchanged: false })
+      expect(second).toMatchObject({ reportId: 'report', unchanged: true })
+      expect(second.path).toBe(first.path)
+      expect(path.basename(first.path)).toBe(gameTesterReportFolderName('report'))
+      const entries = (await fs.readdir(root)).sort()
+      expect(entries).toEqual(['WORKFLOW.md', 'index.md', path.basename(first.path)].sort())
+      const index = await fs.readFile(path.join(root, 'index.md'), 'utf8')
+      expect(index).toContain(path.basename(first.path))
+      expect(index).toContain('Titel report')
+      expect(index).toContain('| open |')
+      expect(index).toContain('game-a')
+      expect(index).toContain('2026-01-01T00:00:00.000Z')
+      expect(index).toContain('1 Bericht.')
+      const workflow = await fs.readFile(path.join(root, 'WORKFLOW.md'), 'utf8')
+      expect(workflow).toContain(GAME_TESTER_RESULT_FILE)
+      expect(workflow).toContain('readyForRetest')
+      expect(workflow).toContain('resolved')
+      // The guide is written once, not rewritten on every sync.
+      const workflowStat = await fs.stat(path.join(root, 'WORKFLOW.md'))
+      await writeGameTesterReport(zip)
+      expect((await fs.stat(path.join(root, 'WORKFLOW.md'))).mtimeMs).toBe(workflowStat.mtimeMs)
+    } finally {
+      host.dispose()
+    }
+  })
+
+  it('lists every report folder in index.md and marks folders that hold a result.json', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const first = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot, 'erster-bericht'))
+      await fs.writeFile(path.join(first.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'erster-bericht', status: 'fixed' }))
+      await fs.writeFile(path.join(root, 'notizen.txt'), 'ignored')
+      await fs.mkdir(path.join(root, '.staging-abcd'))
+      // The next sync regenerates the index and sees the result file of the first folder.
+      const second = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot, 'zweiter bericht'))
+      const index = await fs.readFile(path.join(root, 'index.md'), 'utf8')
+      expect(index).toContain(path.basename(first.path))
+      expect(index).toContain(path.basename(second.path))
+      expect(index).toContain('Titel erster-bericht')
+      expect(index).toContain('Titel zweiter bericht')
+      expect(index).toContain('2 Berichte.')
+      expect(index).not.toContain('notizen.txt')
+      expect(index).not.toContain('.staging-abcd')
+      expect(index.match(/\| result\.json \|/g)).toHaveLength(1)
+    } finally {
+      host.dispose()
+    }
+  })
+
+  it('reads back valid result.json entries and ignores malformed or unknown files', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const valid = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot, 'gueltig'))
+      const broken = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot, 'kaputt'))
+      await writeGameTesterReport(await makeZip(host.getWorld(), snapshot, 'ohne-ergebnis'))
+      await fs.writeFile(path.join(valid.path, GAME_TESTER_RESULT_FILE), JSON.stringify({
+        reportId: 'gueltig', status: 'readyForRetest', note: '  Kollision behoben  ', commit: 'abc1234',
+        updatedAt: '2026-02-03T04:05:06.000Z',
+      }))
+      // Malformed entries are skipped instead of failing the scan.
+      await fs.writeFile(path.join(broken.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'kaputt', status: 'open' }))
+      await fs.writeFile(path.join(root, 'index.md'), '# egal')
+      const results = await readGameTesterReportResults()
+      expect(results).toEqual([{
+        reportId: 'gueltig', status: 'readyForRetest', note: 'Kollision behoben', commit: 'abc1234',
+        updatedAt: '2026-02-03T04:05:06.000Z', folder: path.basename(valid.path),
+      }])
+
+      await fs.writeFile(path.join(broken.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'kaputt', status: 'resolved' }))
+      await fs.writeFile(path.join(valid.path, GAME_TESTER_RESULT_FILE), 'kein JSON')
+      const onlyResolved = await readGameTesterReportResults()
+      expect(onlyResolved.map(entry => [entry.reportId, entry.status])).toEqual([['kaputt', 'resolved']])
+      // Without updatedAt the file's own timestamp is used.
+      expect(Number.isFinite(Date.parse(onlyResolved[0]!.updatedAt))).toBe(true)
+
+      await fs.writeFile(path.join(broken.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'kaputt', status: 'readyForRetest', note: 'x'.repeat(2001) }))
+      expect(await readGameTesterReportResults()).toEqual([])
+      await fs.writeFile(path.join(broken.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'kaputt', status: 'readyForRetest', commit: 'c'.repeat(81) }))
+      expect(await readGameTesterReportResults()).toEqual([])
+      await fs.writeFile(path.join(broken.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ status: 'readyForRetest' }))
+      expect((await readGameTesterReportResults()).map(entry => entry.reportId)).toEqual(['kaputt'])
+    } finally {
+      host.dispose()
+    }
+  })
+
+  it('answers the read-back route over GET', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const written = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot))
+      await fs.writeFile(path.join(written.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'report', status: 'resolved', note: 'erledigt' }))
+      const req = { socket: { remoteAddress: '127.0.0.1' }, method: 'GET',
+        headers: { host: 'localhost:5173', 'x-renn-mcp-dev-token': 'renn-dev-mcp-local' } } as unknown as IncomingMessage
+      let body = ''
+      const res = { statusCode: 0, setHeader: vi.fn(), end: (value: string) => { body = value } } as unknown as ServerResponse
+      await handleGameTesterReportExport(req, res)
+      expect(res.statusCode).toBe(200)
+      expect(JSON.parse(body)).toEqual({ results: [{
+        reportId: 'report', status: 'resolved', note: 'erledigt', commit: '', updatedAt: expect.any(String),
+        folder: path.basename(written.path),
+      }] })
+    } finally {
+      host.dispose()
+    }
+  })
+
+  it('rejects a symlinked report root instead of writing through it', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const zip = await makeZip(host.getWorld(), snapshot)
+      const link = `${root}-link`
+      await fs.symlink(root, link)
+      try {
+        process.env.RENN_GAME_TESTER_REPORT_DIR = link
+        expect(gameTesterReportRoot()).toBe(link)
+        await expect(writeGameTesterReport(zip)).rejects.toThrow('Unsafe report root')
+        await expect(readGameTesterReportResults()).rejects.toThrow('Unsafe report root')
+        expect(await fs.readdir(root)).toEqual([])
+      } finally {
+        await fs.unlink(link)
+      }
+    } finally {
+      host.dispose()
+    }
+  })
+
+  it('loads a report folder that holds a result.json but no other unexpected file', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const written = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot))
+      await fs.writeFile(path.join(written.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'report', status: 'resolved', note: 'ok' }))
+      const loaded = await loadGameTesterReportDirectory(written.path)
+      expect(loaded.snapshot.worldHash).toBe(snapshot.worldHash)
+
+      await fs.writeFile(path.join(written.path, 'notes.md'), 'x')
+      await expect(loadGameTesterReportDirectory(written.path)).rejects.toThrow('Unexpected report files')
+      await fs.unlink(path.join(written.path, 'notes.md'))
+
+      await fs.writeFile(path.join(written.path, 'captures/001', GAME_TESTER_RESULT_FILE), '{}')
+      await expect(loadGameTesterReportDirectory(written.path)).rejects.toThrow('Unexpected report files')
+      await fs.unlink(path.join(written.path, 'captures/001', GAME_TESTER_RESULT_FILE))
+
+      await fs.symlink(path.join(written.path, 'report.json'), path.join(written.path, 'result-link.json'))
+      await expect(loadGameTesterReportDirectory(written.path)).rejects.toThrow('links')
+      await fs.unlink(path.join(written.path, 'result-link.json'))
+
+      expect((await loadGameTesterReportDirectory(written.path)).snapshot.worldHash).toBe(snapshot.worldHash)
+    } finally {
+      host.dispose()
+    }
+  })
+
+  it('replaces a folder whose report content changed and keeps a recorded result', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const first = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot))
+      await fs.writeFile(path.join(first.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'report', status: 'resolved', note: 'behoben' }))
+      const changedSnapshot = { ...snapshot, camera: { ...(snapshot.camera ?? {}), fov: 70 } }
+      const second = await writeGameTesterReport(await makeZip(host.getWorld(), changedSnapshot))
+      expect(second.path).toBe(first.path)
+      expect(second.unchanged).toBe(false)
+      const entries = (await fs.readdir(root)).filter(name => !name.startsWith('.'))
+      expect(entries).toHaveLength(3)
+      expect(await fs.readFile(path.join(second.path, GAME_TESTER_RESULT_FILE), 'utf8')).toContain('behoben')
+      expect((await readGameTesterReportResults()).map(entry => entry.reportId)).toEqual(['report'])
+    } finally {
+      host.dispose()
     }
   })
 })

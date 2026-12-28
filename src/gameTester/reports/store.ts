@@ -52,7 +52,7 @@ function assetHash(blob: Blob): Promise<string> {
 function cleanFields(fields: Partial<GameTesterReportFields>): Partial<GameTesterReportFields> {
   // Copy only editable properties so a caller cannot mutate capture references, identity, status,
   // or dates by accidentally passing a full report returned by the store.
-  const { type, description, title, expected, actual, steps, priority, frequency, tags } = fields
+  const { type, description, title, expected, actual, steps, priority, frequency, tags, agentNote, agentResultAt } = fields
   return {
     ...(type !== undefined ? { type } : {}),
     ...(description !== undefined ? { description } : {}),
@@ -63,6 +63,9 @@ function cleanFields(fields: Partial<GameTesterReportFields>): Partial<GameTeste
     ...(priority !== undefined ? { priority } : {}),
     ...(frequency !== undefined ? { frequency } : {}),
     ...(tags !== undefined ? { tags: [...tags] } : {}),
+    // Agent answers are ordinary report metadata; older records simply do not have them.
+    ...(agentNote !== undefined ? { agentNote } : {}),
+    ...(agentResultAt !== undefined ? { agentResultAt } : {}),
   }
 }
 

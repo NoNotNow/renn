@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { sectionStyle, sectionTitleStyle, sidebarTextInputStyle } from '@/components/sharedStyles'
 import { theme } from '@/config/theme'
 import { gameTesterReportStore } from '@/gameTester/reports/store'
+import { readGameTesterReportResults, syncGameTesterReports } from '@/gameTester/reports/handoff'
 import { gameTesterError } from '@/gameTester/german'
 import type { GameTesterReport, GameTesterReportStatus, GameTesterReportType } from '@/gameTester/reports/types'
 
@@ -82,6 +83,7 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
   const busyRef = useRef(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [progress, setProgress] = useState('')
   const [deleteIds, setDeleteIds] = useState<string[] | null>(null)
   const [storage, setStorage] = useState<StorageEstimate | null>(null)
   const mounted = useRef(false)
@@ -139,13 +141,14 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
     setBusy(true)
     setError('')
     setMessage('')
+    setProgress('')
     try {
       await action()
       if (success && mounted.current) setMessage(success)
     } catch (failure) { if (mounted.current) setError(errorMessage(failure)) }
     finally {
       busyRef.current = false
-      if (mounted.current) { setBusy(false); await refresh() }
+      if (mounted.current) { setBusy(false); setProgress(''); await refresh() }
     }
   }
 
@@ -179,10 +182,53 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
     }, `${ids.length} Bericht${ids.length === 1 ? '' : 'e'} gelöscht.`)
   }
 
+  // Mirror every report the tester has not closed yet, so an agent sees the whole backlog in the project folder.
+  const mirrorOpenReports = () => {
+    const open = reports.filter((report) => report.status !== 'resolved')
+    if (!open.length) { setError(''); setMessage('Alle Berichte sind bereits erledigt.'); return }
+    const titles = new Map(open.map((report) => [report.id, reportTitle(report)]))
+    void run(async () => {
+      const summary = await syncGameTesterReports(open.map((report) => report.id), (done, total) => {
+        if (mounted.current) setProgress(`Spiegle ${done} von ${total} …`)
+      })
+      if (!mounted.current) return
+      setMessage(`Spiegelung: ${summary.synced} neu geschrieben, ${summary.unchanged} unverändert.`)
+      if (summary.failed.length) {
+        const details = summary.failed.map(({ id, error: reason }) => `${titles.get(id) ?? id}: ${reason}`).join(' ')
+        setError(`${summary.failed.length} Bericht${summary.failed.length === 1 ? '' : 'e'} nicht gespiegelt. ${details}`)
+      }
+    })
+  }
+
+  // Read the agents' result.json files back into the local reports.
+  const loadResults = () => {
+    void run(async () => {
+      const entries = await readGameTesterReportResults()
+      const byId = new Map(entries.map((entry) => [entry.reportId, entry]))
+      const updated: string[] = []
+      for (const report of reports) {
+        const entry = byId.get(report.id)
+        if (!entry) continue
+        // A closed report must never be reopened by an older result file.
+        if (report.status === 'resolved') continue
+        await gameTesterReportStore.update(report.id, { status: entry.status, agentNote: entry.note, agentResultAt: entry.updatedAt })
+        updated.push(reportTitle(report))
+      }
+      if (!mounted.current) return
+      setMessage(updated.length
+        ? `${updated.length} Bericht${updated.length === 1 ? '' : 'e'} aktualisiert: ${updated.join(', ')}`
+        : entries.length ? 'Keine neuen Ergebnisse für diese Berichte.' : 'Keine Ergebnisse im Projektordner gefunden.')
+    })
+  }
+
   return (
     <section aria-label="Berichte im Spieltester" style={{ ...sectionStyle, display: 'grid', gap: 8 }}>
       <div style={{ ...rowStyle, justifyContent: 'space-between' }}>
         <h3 style={sectionTitleStyle}>Berichte ({reports.length})</h3>
+        <button type="button" disabled={actionDisabled || !reports.length} onClick={mirrorOpenReports}
+          title="Spiegelt alle Berichte, die nicht erledigt sind, in den Projektordner.">Alle offenen spiegeln</button>
+        <button type="button" disabled={actionDisabled} onClick={loadResults}
+          title="Liest die Ergebnisse der Agenten aus dem Projektordner ein.">Ergebnisse einlesen</button>
         <button type="button" disabled={actionDisabled} onClick={() => importRef.current?.click()}>ZIP öffnen</button>
         <input ref={importRef} type="file" accept=".zip,application/zip" aria-label="Berichte aus ZIP öffnen" hidden disabled={actionDisabled} onChange={(event) => {
           const file = event.target.files?.[0]
@@ -233,7 +279,7 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
         <button type="button" disabled={actionDisabled} onClick={() => setDeleteIds(null)}>Abbrechen</button>
       </div>}
       {error && <div role="alert" style={{ color: theme.text.destructive }}>{error}</div>}
-      {(busy || message) && <div role="status" style={{ color: theme.text.muted }}>{busy ? 'Bitte warten…' : message}</div>}
+      {(busy || message) && <div role="status" style={{ color: theme.text.muted }}>{busy ? (progress || 'Bitte warten…') : message}</div>}
       {visible.map((report) => {
         const title = reportTitle(report)
         return (
@@ -245,6 +291,10 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
                 <button type="button" aria-label={`Bericht öffnen: ${title}`} onClick={() => onOpenReport(report.id)} disabled={actionDisabled} style={{ fontWeight: 600, overflowWrap: 'anywhere', textAlign: 'left', maxWidth: '100%' }}>{title}</button>
                 <div style={metaStyle}>{report.worldId ?? 'Welt ohne Namen'} · {new Date(report.createdAt).toLocaleString('de-DE')}</div>
                 <div style={metaStyle}>{report.type === 'bug' ? 'Fehler' : 'Verbesserung'} · {report.priority ? priorityLabels[report.priority] ?? report.priority : 'Keine Wichtigkeit gewählt'} · {report.captureIds.length} Aufnahme{report.captureIds.length === 1 ? '' : 'n'}</div>
+                {report.agentNote && <div style={{ ...metaStyle, color: theme.text.primary }}>
+                  {`Ergebnis vom Agenten: ${report.agentNote}`}
+                  {report.agentResultAt ? ` · ${new Date(report.agentResultAt).toLocaleString('de-DE')}` : ''}
+                </div>}
               </div>
             </div>
             <div style={rowStyle}>

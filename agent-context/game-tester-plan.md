@@ -120,6 +120,14 @@ Weitere Ergebnisse und offene Punkte folgen nach jeder Phase.
 - Geprüft: 53 fokussierte Testdateien mit 520 Tests bestanden, TypeScript sauber. Zusätzlich belastbar: `self_hunt_rebuild` ist über 35 s bit-identisch, `hunt_repair2` nicht (Wanduhrzeit in 24 Custom-Stages) — dort ist jedes Replay ohne Virtualisierung wertlos.
 - Offen aus Phase 6: freie Kamera, Entity-Auswahl und Bildmarkierungen. Ein reduzierter Ringpuffer für Diagnose bleibt eine Option, braucht aber einen sichtbaren Genauigkeitshinweis und eine vorher gemessene Determinismus-Baseline.
 
+### Erweiterung: Berichte im Projektordner
+
+- Berichte liegen jetzt unter `<cwd>/test-results/game-tester-reports` (überschreibbar mit `RENN_GAME_TESTER_REPORT_DIR`) statt im temporären Verzeichnis. Die Wurzel wird bei Bedarf mit Modus `0o700` angelegt; ein Symlink, ein fremder Eigentümer oder ein für andere beschreibbares Verzeichnis wird abgelehnt.
+- Der Ordner je Bericht heißt nach der Berichts-ID (bereinigter Name plus 12 Hex-Zeichen aus SHA-256). Erneutes Spiegeln schreibt denselben Ordner; bei identischen Datei-Prüfsummen antwortet der Dienst mit `unchanged: true` und schreibt nichts. Nach jeder Spiegelung entstehen `index.md` (Tabelle aller Berichte) und einmalig `WORKFLOW.md` (Ablauf für Agenten). Beide Dateien und der Ordner bleiben über `test-results/` aus dem Repository.
+- Agenten melden eine Behebung über `result.json` im Berichtsordner (`readyForRetest` oder `resolved`, Notiz höchstens 2000 Zeichen, Commit höchstens 80 Zeichen). **Ergebnisse einlesen** holt sie über `GET` auf derselben Dev-Route zurück, setzt `status`, `agentNote` und `agentResultAt` und stuft einen erledigten Bericht nie zurück. **Alle offenen spiegeln** überträgt alle nicht erledigten Berichte mit Fortschritt und Fehlerliste je Bericht.
+- Der Lader toleriert genau eine zusätzliche Datei (`result.json`) im Berichtsordner und lehnt jede andere zusätzliche Datei sowie Links weiterhin ab. Eine vorhandene `result.json` überlebt eine erneute Spiegelung mit geändertem Berichtsinhalt.
+- Geprüft: `npx vitest run src/agent src/gameTester src/components/gameTester` besteht mit 38 Dateien und 176 Tests, `npm run typecheck` und `npm run build` sind sauber, und zwei `curl`-Aufrufe desselben Berichts gegen den Dev-Server auf `:5173` liefern einmal `unchanged: false` und einmal `unchanged: true` bei unverändert einem Ordner. Die bestehende Übergabe-Spec in `e2e/game-tester-report-handoff.spec.ts` prüfte noch den Temp-Pfad und den alten Ordnernamen; sie ist auf den Projektordner und den neuen Namen umgestellt, prüft zusätzlich `index.md` und läuft grün.
+
 ### Erweiterung: Edit-Modus
 
 - Der Spieltester steht jetzt auch im **Builder** bereit: Overlay mit Tastenkürzeln, Deckkraft, Minimierung und Layout-Cookie wie in Play, dazu Problem melden, Berichte, Spielstände, Kamera wiederherstellen, Schritt, Zeitlupe und Nachtesten.

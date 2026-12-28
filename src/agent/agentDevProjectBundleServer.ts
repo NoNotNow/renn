@@ -90,11 +90,13 @@ export async function handleAgentDevProjectMiddleware(
 
   const path = req.url.split('?')[0] ?? ''
 
+  // One dev route for game tester reports: POST stores a report ZIP, GET reads back agent results.
+  if (path === GAME_TESTER_REPORT_ENDPOINT) {
+    await handleGameTesterReportExport(req, res)
+    return
+  }
+
   if (req.method === 'POST') {
-    if (path === GAME_TESTER_REPORT_ENDPOINT) {
-      await handleGameTesterReportExport(req, res)
-      return
-    }
     const importMatch = path.match(EXAMPLE_WORLD_IMPORT_PATH_RE)
     if (importMatch) {
       const exampleWorldId = decodeURIComponent(importMatch[1])
