@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { heelPivot, toePivot, sampleFootRoll } from './explorerFootRoll.mjs'
 import { solveTwoBoneKnee, wrapGaitPhase } from './explorerGaitMath'
 
 export type SupportPose = { position: THREE.Vector3; rotation: THREE.Quaternion }
@@ -13,6 +14,7 @@ type Leg = {
   thigh: THREE.Object3D
   shin: THREE.Object3D
   foot: THREE.Object3D
+  toe?: THREE.Object3D
   neutral: THREE.Vector3
   anchor: FootTarget | null
   swing: { from: FootTarget; to: FootTarget; elapsed: number; duration: number } | null
@@ -33,6 +35,8 @@ export class ExplorerFootPlant {
   private stepping = false
   private straightTime = 0
   private crouching = false
+  private stanceFraction = 0.6
+  private rollStrength = 0
 
   static create(root: THREE.Object3D): ExplorerFootPlant | null {
     let enabled = false
@@ -46,7 +50,7 @@ export class ExplorerFootPlant {
       if (!thigh || !shin || !foot || shin.parent !== thigh || foot.parent !== shin) return null
       foot.updateWorldMatrix(true, false)
       const neutral = root.worldToLocal(new THREE.Vector3(0, -0.13, 0.042).applyMatrix4(foot.matrixWorld))
-      legs.push({ thigh, shin, foot, neutral, anchor: null, swing: null })
+      legs.push({ thigh, shin, foot, toe: root.getObjectByName(`Explorer_${side}_Toe`) ?? undefined, neutral, anchor: null, swing: null })
     }
     return new ExplorerFootPlant(root, legs)
   }
@@ -108,9 +112,11 @@ export class ExplorerFootPlant {
 
   /** Advance contact state once per physics step, before applying the pose. */
   advance(phase: number, weight: number, groundQuery: FootGroundQuery, dt: number,
-    posture?: { crouch: number; airborne: boolean }, stanceFraction = 0.6): void {
+    posture?: { crouch: number; airborne: boolean }, stanceFraction = 0.6, rollStrength = 0): void {
     if (!Number.isFinite(phase) || !(dt > 0) || !Number.isFinite(dt)) return
     if (posture?.airborne) { this.clear(); return }
+    this.stanceFraction = stanceFraction
+    this.rollStrength = THREE.MathUtils.clamp(rollStrength, 0, 1)
     this.crouching = (posture?.crouch ?? 0) > 0.01
     const rotation = this.root.getWorldQuaternion(new THREE.Quaternion())
     const forward = FORWARD.clone().applyQuaternion(rotation)
@@ -170,8 +176,18 @@ export class ExplorerFootPlant {
       }
       if (!leg.anchor) {
         leg.foot.updateWorldMatrix(true, false)
-        const sole = SOLE.clone().applyMatrix4(leg.foot.matrixWorld)
+        const roll = sampleFootRoll(cycle, stanceFraction, this.rollStrength)
+        const pivot = new THREE.Vector3().fromArray(roll.pitch >= 0 ? toePivot : heelPivot)
+        const sole = (this.rollStrength > 0 && leg.toe ? pivot : SOLE).clone().applyMatrix4(leg.foot.matrixWorld)
         leg.anchor = this.target(sole, forward, groundQuery)
+        if (leg.anchor && this.rollStrength > 0 && leg.toe) {
+          const offset = pivot.sub(SOLE).multiply(leg.foot.getWorldScale(new THREE.Vector3())).applyQuaternion(leg.anchor.rotation)
+          leg.anchor.point.sub(offset)
+          if (leg.anchor.local && leg.anchor.support) {
+            const support = leg.anchor.support()
+            if (support) leg.anchor.local.point.copy(leg.anchor.point).sub(support.position).applyQuaternion(support.rotation.clone().invert())
+          }
+        }
       }
     }
   }
@@ -237,7 +253,7 @@ export class ExplorerFootPlant {
   apply(phase: number, weight: number, _groundQuery: FootGroundQuery): void {
     if (!Number.isFinite(phase)) return
     const pole = FORWARD.clone().applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()))
-    for (const leg of this.legs) {
+    for (const [i, leg] of this.legs.entries()) {
       let target = this.resolve(leg.anchor)
       if (leg.swing) {
         const from = this.resolve(leg.swing.from), to = this.resolve(leg.swing.to)
@@ -251,10 +267,15 @@ export class ExplorerFootPlant {
         target = { point, normal, rotation: from.rotation.clone().slerp(to.rotation, blend) }
       }
       if (!target) continue
-      // Keep the entire sole transform fixed throughout this stance.
-      const footRotation = target.rotation
+      // Roll around the active ground point while retaining its support-space anchor.
+      const roll = sampleFootRoll(wrapGaitPhase(phase - i * 0.5), this.stanceFraction,
+        !this.stepping && leg.anchor && leg.toe ? this.rollStrength : 0)
+      const footRotation = target.rotation.clone().multiply(new THREE.Quaternion()
+        .setFromAxisAngle(new THREE.Vector3(1, 0, 0), roll.pitch))
       const scale = leg.foot.getWorldScale(new THREE.Vector3())
-      const ankle = target.point.clone().sub(SOLE.clone().multiply(scale).applyQuaternion(footRotation))
+      const pivot = new THREE.Vector3().fromArray(roll.pitch >= 0 ? toePivot : heelPivot)
+      const contact = target.point.clone().add(pivot.clone().sub(SOLE).multiply(scale).applyQuaternion(target.rotation))
+      const ankle = contact.sub(pivot.multiply(scale).applyQuaternion(footRotation))
       const hip = leg.thigh.getWorldPosition(new THREE.Vector3())
       const knee = leg.shin.getWorldPosition(new THREE.Vector3())
       const oldAnkle = leg.foot.getWorldPosition(new THREE.Vector3())
@@ -286,6 +307,12 @@ export class ExplorerFootPlant {
       this.base.set(leg.foot, leg.foot.quaternion.clone())
       leg.foot.quaternion.slerp(localFoot, strength)
       leg.foot.updateWorldMatrix(false, true)
+      if (leg.toe && !this.stepping && leg.anchor && this.rollStrength > 0) {
+        this.base.set(leg.toe, leg.toe.quaternion.clone())
+        const toeRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), roll.toe)
+        leg.toe.quaternion.slerp(toeRotation, strength)
+        leg.toe.updateWorldMatrix(false, true)
+      }
     }
   }
 }

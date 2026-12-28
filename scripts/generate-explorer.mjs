@@ -2,6 +2,7 @@
 import * as T from 'three'
 import { vehicleClips } from './explorer-vehicle-clips.mjs'
 import { sampleKneeFlex } from './explorer-gait-reference.mjs'
+import { sampleFootRoll, heelPivot, toePivot } from '../src/runtime/explorerFootRoll.mjs'
 import { sampleRunKneeFlex } from './explorer-run-knee-reference.mjs'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -60,13 +61,14 @@ for(const s of [-1,1]){
   const n=s<0?'R':'L'
   const thigh=bone(n+'_Thigh',hips,[s*.105,.875,0]), shin=bone(n+'_Shin',thigh,[s*.115,.47,.026])
   const foot=bone(n+'_Foot',shin,[s*.13,.13,0])
+  const toe=bone(n+'_Toe',foot,[s*.13,0,.088])
   const clavicle=bone(n+'_Clavicle',chest,[s*.083,1.407,-.006])
   const arm=bone(n+'_Arm',clavicle,[s*(.195-shoulderInset(1.39)),1.39,0]), fore=bone(n+'_Forearm',arm,[s*(.315-shoulderInset(1.13)),1.13,.008])
   const elbow=bone(n+'_ElbowSleeve',arm,[s*(.315-shoulderInset(1.13)),1.13,.008])
   const hand=bone(n+'_Hand',fore,[s*.375,.94,.045])
   bones[arm].userData.characterRole=(s===1?'left':'right')+'UpperArm'
   const hinge=V(-.19,-s*.06,0).normalize()
-  limb[s]={thigh,shin,foot,clavicle,arm,fore,elbow,hand,hinge}
+  limb[s]={thigh,shin,foot,toe,clavicle,arm,fore,elbow,hand,hinge}
 }
 scene.updateMatrixWorld(true)
 let deformArm=0
@@ -220,7 +222,7 @@ box('metal',hips,[0,.924,.12],[.07,.049,.022],.008)
 box('dark',hips,[0,.924,.133],[.049,.030,.009],.004)
 box('metal',hips,[0,.924,.141],[.024,.008,.006],.002)
 for(const s of [-1,1]){
-  const {thigh,shin,foot,clavicle,arm,fore,elbow,hand}=limb[s]
+  const {thigh,shin,foot,toe,clavicle,arm,fore,elbow,hand}=limb[s]
   const legs=blend(shin,thigh,.415,.525)
   // Diagonal compression folds around the knees and gathered trouser cuffs.
   const trouserFolds=v=>{
@@ -246,12 +248,13 @@ for(const s of [-1,1]){
     [s*.116,.478,.111,.053,.01],[s*.115,.51,.103,.038,.009],[s*.115,.521,.096,.014,.006]],28,4)
   strand('leatherLight',shin,[[s*.065,.43,.101],[s*.116,.402,.101],[s*.166,.432,.101]],.0025)
   // hiking boots: ankle, shaped forefoot, outsole, welt, tread and crossed laces
-  loft('leatherLight',foot,[[s*.13,.035,.034,.064,.11],[s*.13,.083,.045,.071,.103],[s*.13,.126,.012,.063,.068],[s*.13,.20,-.005,.059,.059],[s*.13,.238,-.01,.063,.059]])
-  box('sole',foot,[s*.13,.022,.042],[.148,.044,.24],.018)
-  for(let i=0;i<5;i++)for(const d of [-1,1])box('dark',foot,[s*.13+d*.058,.012,-.052+i*.047],[.035,.024,.025],.003)
-  loft('leather',foot,[[s*.13,.041,.112,.057,.061],[s*.13,.063,.111,.069,.064],
+  loft('leatherLight',foot,[[s*.13,.035,.005,.064,.083],[s*.13,.083,.012,.071,.071],[s*.13,.126,.012,.063,.068],[s*.13,.20,-.005,.059,.059],[s*.13,.238,-.01,.063,.059]])
+  box('sole',foot,[s*.13,.022,.005],[.148,.044,.166],.012)
+  box('sole',toe,[s*.13,.022,.125],[.148,.044,.074],.012)
+  for(let i=0;i<5;i++)for(const d of [-1,1])box('dark',i>=3?toe:foot,[s*.13+d*.058,.012,-.052+i*.047],[.035,.024,.025],.003)
+  loft('leather',toe,[[s*.13,.041,.112,.057,.061],[s*.13,.063,.111,.069,.064],
     [s*.13,.082,.101,.063,.052],[s*.13,.094,.084,.043,.032]],32,4)
-  strand('packLight',foot,[[s*.13-.058,.069,.12],[s*.13,.096,.125],[s*.13+.058,.069,.12]],.002)
+  strand('packLight',toe,[[s*.13-.058,.069,.12],[s*.13,.096,.125],[s*.13+.058,.069,.12]],.002)
   box('leather',foot,[s*.13,.21,.001],[.127,.024,.12],.013)
   for(let i=0;i<5;i++){
     const y=.095+i*.021,z=.118-i*.013
@@ -538,11 +541,11 @@ function animate(name,duration,kind){
     :.86+(kind==='idle'?.004*Math.sin(p):.012*(1-Math.cos(2*p))),0)}
   tracks.push(new T.VectorKeyframeTrack(bones[hips].name+'.position',times,vals))
   angular(hips,p=>[0,(kind==='idle'?.026:.045)*Math.sin(p),.015*Math.sin(p)])
-  angular(spine,p=>[running?.095:kind==='idle'?.015+.008*Math.sin(2*p):.012*Math.sin(2*p),-.035*Math.sin(p),kind==='idle'?.033-.008*Math.sin(p):-.015*Math.sin(p)])
+  angular(spine,p=>[running?(kind==='fastRun'?gait.fastRunTorsoLean:gait.runTorsoLean):kind==='idle'?.015+.008*Math.sin(2*p):.012*Math.sin(2*p),-.035*Math.sin(p),kind==='idle'?.033-.008*Math.sin(p):-.015*Math.sin(p)])
   angular(chest,p=>[-.015*Math.sin(p),-.028*Math.sin(p),-.023*Math.sin(p)])
   angular(head,p=>[.012*Math.sin(p),.025*Math.cos(p),.01*Math.sin(p)])
   for(const s of [-1,1]){
-    const {thigh,shin,foot,clavicle,arm,fore,elbow,hand,hinge}=limb[s],phase=s===1?0:Math.PI
+    const {thigh,shin,foot,toe,clavicle,arm,fore,elbow,hand,hinge}=limb[s],phase=s===1?0:Math.PI
     const walkAngles=p=>{
       const u=(p+phase)/(2*Math.PI), k=sampleKneeFlex(s===1?'L':'R',p/(2*Math.PI))-Math.atan2(.026,.405)+Math.atan2(-.026,.34)
       const a=Math.hypot(.405,.026), b=Math.hypot(.34,.026)
@@ -557,7 +560,7 @@ function animate(name,duration,kind){
     // the backward ground velocity at both contact boundaries.
     const runAngles=p=>{
       const u=((p+phase)/(2*Math.PI)%1+1)%1, half=runStance/2
-      let z, lift=0, pitch=0
+      let z, lift=0
       if(u<=half || u>=1-half) {
         z=-runStride*(u>0.5?u-1:u)
       } else {
@@ -567,6 +570,9 @@ function animate(name,duration,kind){
           +(-2*t3+3*t2)*(runStride*half)
           +(2*t3-3*t2+t)*tangent+(t3-t2)*tangent
         const arc=Math.sin(Math.PI*t)**2
+        // Reach forward in flight, then retract into the next contact.
+        const reach=kind==='fastRun'?gait.fastRunForwardReach:gait.runForwardReach
+        z+=reach*arc*T.MathUtils.smoothstep(t,.25,.75)
         const kneePrior=sampleRunKneeFlex(s===1?'L':'R',p/(2*Math.PI))
         const a=Math.hypot(.405,.026), b=Math.hypot(.34,.026)
         const distance=Math.sqrt(Math.max(0,a*a+b*b+2*a*b*Math.cos(kneePrior)))
@@ -574,10 +580,22 @@ function animate(name,duration,kind){
         const pelvis=gait.runPelvisLow+gait.runPelvisRise*(1-Math.cos(2*p))/2
         const measuredLift=Math.max(0,pelvis+.015-.13-down)
         lift=T.MathUtils.lerp(gait.runSwingHeight*arc,measuredLift,arc)
-        pitch=.25*Math.sin(2*Math.PI*t)*Math.sin(Math.PI*t)**2
       }
       const pelvis=gait.runPelvisLow+gait.runPelvisRise*(1-Math.cos(2*p))/2
-      const down=pelvis+.015-.13-lift
+      z-=kind==='fastRun'?gait.fastRunRearOffset:gait.runRearOffset
+      if(u>half && u<1-half) {
+        const t=(u-half)/(1-2*half)
+        const rear=kind==='fastRun'?gait.fastRunRearSwing:gait.runRearSwing
+        z-=rear*Math.sin(Math.PI*t)**2*(1-T.MathUtils.smoothstep(t,.15,.55))
+      }
+      const roll=sampleFootRoll(u,runStance)
+      const pitch=roll.pitch
+      // Rotate the ankle around the active heel or ball point.
+      const pivot=pitch>=0?toePivot:heelPivot
+      const rotated=V(...pivot).applyAxisAngle(V(1,0,0),pitch)
+      const offset=V(...pivot).sub(rotated)
+      z+=offset.z
+      const down=pelvis+.015-.13-lift-offset.y
       const a=Math.hypot(.405,.026), b=Math.hypot(.34,.026)
       const d=T.MathUtils.clamp(Math.hypot(z,down),Math.abs(a-b)+1e-6,a+b-1e-6)
       const cos=v=>T.MathUtils.clamp(v,-1,1)
@@ -591,6 +609,7 @@ function animate(name,duration,kind){
     angular(thigh,p=>[kind==='idle'?-.035+.012*Math.cos(p+phase):kind==='walk'?walkAngles(p)[0]:runAngles(p)[0],0,s*(kind==='idle'?.035:0)])
     angular(shin,p=>[kind==='idle'?.075:kind==='walk'?walkAngles(p)[1]:runAngles(p)[1],0,0])
     angular(foot,p=>[kind==='idle'?-.02:kind==='walk'?walkAngles(p)[2]:runAngles(p)[2],0,0])
+    angular(toe,p=>[running?sampleFootRoll((p+phase)/(2*Math.PI),runStance).toe:0,0,0])
     const swing=p=>Math.sin(p+phase)
     const delayed=p=>Math.sin(p+phase-.48)
     const flex=p=>kind==='idle'?.28+(s===1?.13:0)+.035*delayed(p):kind==='walk'?.50+.35*delayed(p):1.48+.43*delayed(p)

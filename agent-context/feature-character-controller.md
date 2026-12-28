@@ -168,6 +168,8 @@ Its run poses use shorter stance fractions with an airborne interval between
 contacts. The runtime blends the run poses and stride lengths with speed. The
 run swing is shaped by a knee prior fitted to CMU running data. See
 [the running research and parameters](explorer-running-research.md).
+The running foot roll and articulated toe use a separate
+[ankle reference and contact model](explorer-foot-research.md).
 
 Regenerate the assets with `node scripts/generate-explorer.mjs` followed by
 `node scripts/generate-explorer-wakeup.mjs`.
