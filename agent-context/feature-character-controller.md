@@ -58,7 +58,7 @@ also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
 
 The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
-Shift walks at 3 m/s. Releasing Shift runs up to 3.6 m/s. Running accelerates at
+Shift walks at 1.8 m/s. Releasing Shift runs up to 3.6 m/s. Running accelerates at
 4.8 m/s², reaching full speed from rest in about 0.75 s. Its model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the
@@ -119,7 +119,7 @@ the elbow angle. `src/test/scenarios/explorer-animation.test.ts` checks the
 exported GLB for sufficient elbow excursion and matching sleeve rotation.
 
 The walking thigh swings farther forward and the knee bends during the
-forward recovery phase. The example world's walk speed is 3.0 m/s. A rig may
+forward recovery phase. The example world's walk speed is 1.8 m/s. A rig may
 set `characterRig.walkReferenceSpeed` to calibrate playback cadence and the
 walk-to-run blend. Rigs without it retain the 1.5 m/s reference.
 

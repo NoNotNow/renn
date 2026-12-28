@@ -88,11 +88,11 @@ describe('explorer steering through physics rotations', () => {
     expect(-step()![2] / dt).toBeCloseTo(3.6)
     input.actions.walk = 1
     for (let i = 0; i < 40; i++) step()
-    expect(-step()![2] / dt).toBeCloseTo(3)
+    expect(-step()![2] / dt).toBeCloseTo(1.8)
     input.actions.walk = 0
     input.actions.forward = 0
     const coast = step()!
-    expect(-coast[2] / dt).toBeCloseTo(3 - 18 * dt)
+    expect(-coast[2] / dt).toBeCloseTo(1.8 - 18 * dt)
     for (let i = 0; i < 20; i++) step()
     expect(step()).toBeUndefined()
     input.actions.forward = 1
