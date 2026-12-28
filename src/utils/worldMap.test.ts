@@ -73,6 +73,13 @@ describe('world map', () => {
     expect(worldMapLabels(entities)).toEqual([{ id: 'center', name: 'Lantern Meadow', x: 1, z: 2 }])
   })
 
+  it('shows explicit fixed landmark labels and ignores hidden landmarks', () => {
+    expect(worldMapLabels([
+      { id: 'shrine', mapLabel: '  Navigation shrine  ', position: [10, 0, 20] },
+      { id: 'hidden', mapLabel: 'Hidden', position: [0, 0, 0], visible: false },
+    ])).toEqual([{ id: 'shrine', name: 'Navigation shrine', x: 10, z: 20 }])
+  })
+
   it('separates nearby settlement labels in the overview', () => {
     const labels = [
       { id: 'a', name: 'Koi Harbor', x: 0, z: 0 },

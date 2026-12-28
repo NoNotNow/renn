@@ -247,8 +247,9 @@ All three guards start completely still. The shared `Guard proximity activation`
 The narrative and quest design lives with the world in
 [`public/exampleWorlds/self_hunt_rebuild/STORY.md`](../public/exampleWorlds/self_hunt_rebuild/STORY.md):
 the on-foot start at the crossroads shrine, the key at the Kitsune garden, the eight
-village shards, the Foundry seal and coupling relay, and the ISS ending. It is design
-only — the quest layer is not implemented, and the world still ships with `scripts: {}`.
+village shards, the Foundry seal and coupling relay, and the ISS ending. The crash
+start, fox guide, vehicle key, boarding and eight village pickups are implemented.
+See [quest status and verification](feature-self-hunt-quest.md) for the remaining work.
 
 ### Chiapas mountain
 

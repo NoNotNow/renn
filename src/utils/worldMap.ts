@@ -77,11 +77,16 @@ export function mapFeaturesAtLivePositions(
   })
 }
 
-/** Named settlement centers provide orientation at overview scale. */
+/** Named settlement centers and explicit landmarks provide map orientation. */
 export function worldMapLabels(entities: Entity[]): MapLabel[] {
   const labels: MapLabel[] = []
   for (const entity of entities) {
-    if (entity.visible === false || !entity.position || !entity.name) continue
+    if (entity.visible === false || !entity.position) continue
+    if (entity.mapLabel?.trim()) {
+      labels.push({ id: entity.id, name: entity.mapLabel.trim(), x: entity.position[0], z: entity.position[2] })
+      continue
+    }
+    if (!entity.name) continue
     const match = /^(.*?)\s*•\s*(plaza base|district terrace|roundabout|inner floor)$/i.exec(entity.name)
     if (!match?.[1]) continue
     labels.push({ id: entity.id, name: match[1], x: entity.position[0], z: entity.position[2] })

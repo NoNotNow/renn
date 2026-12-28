@@ -624,6 +624,8 @@ export interface ModelColliderSpec {
 export interface Entity {
   id: string
   name?: string
+  /** Optional fixed landmark label shown on the Game Hub map. */
+  mapLabel?: string
   bodyType?: 'static' | 'dynamic' | 'kinematic'
   /** Opt in on a kinematic body to collision-aware movement using its shape collider. */
   characterController?: import('@/physics/characterController').CharacterControllerSettings & {

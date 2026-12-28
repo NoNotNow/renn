@@ -1,0 +1,26 @@
+# Self Hunt quest
+
+The canonical playable scene is [self_hunt_rebuild](../public/exampleWorlds/self_hunt_rebuild/world.json). The [story](../public/exampleWorlds/self_hunt_rebuild/STORY.md) describes the full arc and the [TODO list](../public/exampleWorlds/self_hunt_rebuild/TODO.md) tracks what remains.
+
+## Play
+
+Open **File → Example Worlds → self_hunt_rebuild**, then Play. The astronaut starts beside the wreck at the edge of the boulevard. Follow the avenue north through the Kitsune district to the fox shrine. Approach the white fox and collect the gold key by walking close to it. The fox leads back over the bridge and waits if the astronaut falls behind. Approaching Plaza Coupe with the key transfers control to the car. Cycling back to the astronaut with the Game HUD avatar controls exits beside the car.
+
+Eight cyan navigation instruments sit on small shrines in the outer villages. Approach them on foot or in the car in any order. A message shows the collected count. Fixed labels on the Game Hub map identify the crash site, fox shrine and village shrines.
+
+Progress is held in the running world and resets on reload. Map labels identify fixed sites even after collection. Objective messages are temporary. The Foundry seal, machine control, coupling transport, rocket installation and launch, ISS docking, ending and persistent progress remain open.
+
+## Authoring
+
+- [Fox generator](../scripts/generate-white-kitsune.mjs) exports a white, red-tipped kitsune with nine independent tail pivots, head and leg motion. It uses Renn's `rennMotion` node extras. The entity must remain kinematic for motion to advance.
+- [Wreck generator](../scripts/generate-hunt-wreck.mjs) exports the grounded spacecraft.
+- [Navigation generator](../scripts/generate-hunt-navigation.mjs) exports the collectible instrument.
+- [Encounter scripts](../scripts/self-hunt-gameplay.mjs) and [navigation scripts](../scripts/self-hunt-navigation.mjs) are embedded in the world. The install scripts are one-time installers and reject an already installed world. When changing a script, update its embedded definition and run the world synchronization test.
+
+## Verification
+
+- `node --test scripts/self-hunt-{gameplay,navigation,world}.test.mjs` checks encounter state, all eight pickups and world bindings.
+- `npx vitest run src/utils/worldMap.test.ts src/test/scenarios/self-hunt-quest.integration.test.ts` checks map labels, GLB motion, physics-backed guide movement and avatar transfer from freshly loaded poses.
+- `npx tsc --noEmit -p tsconfig.app.json --incremental false` checks application types.
+- The fox was visually inspected from front and side using Chromium with Renn's articulated-model normalization. [Front](../docs/self-hunt/white-kitsune-preview.png) and [side](../docs/self-hunt/white-kitsune-side.png) previews show the white coat, red tips and gold details. These are isolated model renders.
+- The full Vitest baseline before this change reported 43 failed files, 434 passed and 22 skipped, with 251 failed tests, 4403 passed and 86 skipped. Failures included existing policy evolution, AV scenarios and a dropdown test.

@@ -599,6 +599,7 @@
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string" },
+        "mapLabel": { "type": "string", "description": "Fixed landmark label on the Game Hub map." },
         "bodyType": { "enum": ["static", "dynamic", "kinematic"] },
         "characterController": {
           "type": "object",
