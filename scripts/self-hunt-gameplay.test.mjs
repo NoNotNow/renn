@@ -176,7 +176,7 @@ test('entry requires the driver side and rejects moving vehicles', () => {
   game.interactionDown = true
   game.tick()
   assert.equal(game.locked, false)
-  assert.match(game.messages.at(-1), /driver's door/)
+  assert.match(game.messages.at(-1), /Fahrertür/)
   game.interactionDown = false
   game.tick()
   game.positions.walker = [-2, 1, -10]
@@ -185,7 +185,7 @@ test('entry requires the driver side and rejects moving vehicles', () => {
   game.tick()
   assert.equal(game.locked, false)
   assert.equal(game.active, 'walker')
-  assert.match(game.messages.at(-1), /Stop the vehicle/)
+  assert.match(game.messages.at(-1), /Halte das Fahrzeug/)
 })
 
 test('exit requires a stopped vehicle and clear space', () => {
@@ -202,7 +202,7 @@ test('exit requires a stopped vehicle and clear space', () => {
   game.vehicleSpeed = 2
   game.interactionDown = true
   game.tick()
-  assert.match(game.messages.at(-1), /Stop the vehicle/)
+  assert.match(game.messages.at(-1), /Halte das Fahrzeug/)
   assert.equal(game.locked, false)
   game.interactionDown = false
   game.tick()
@@ -210,7 +210,7 @@ test('exit requires a stopped vehicle and clear space', () => {
   game.exitClear = false
   game.interactionDown = true
   game.tick()
-  assert.match(game.messages.at(-1), /blocked/)
+  assert.match(game.messages.at(-1), /blockiert/)
   assert.equal(game.active, 'car')
   assert.equal(game.locked, false)
   assert.ok(!game.animation.some(([clip]) => clip === 'ExitVehicle'))

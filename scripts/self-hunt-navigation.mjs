@@ -32,7 +32,7 @@ const collected = config.partIds.filter(partId => {
   const position = ctx.getPosition(partId);
   return position && position[1] < -500;
 }).length;
-ctx.snackbar("Navigation part collected. " + collected + "/" + config.partIds.length, 4);
+ctx.snackbar("Navigationsteil eingesammelt. " + collected + "/" + config.partIds.length, 4);
 `
   }
 }

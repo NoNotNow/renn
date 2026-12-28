@@ -28,13 +28,13 @@ test('collects once and reports shared progress across part contexts', () => {
   const game = navigation()
   game.tick('part-1')
   assert.equal(game.positions['part-1'][1], -1000)
-  assert.deepEqual(game.messages, ['Navigation part collected. 1/8'])
+  assert.deepEqual(game.messages, ['Navigationsteil eingesammelt. 1/8'])
   game.tick('part-1')
   assert.equal(game.messages.length, 1)
   game.active = 'car'
   game.positions.car = [10, 1, 0]
   game.tick('part-2')
-  assert.equal(game.messages.at(-1), 'Navigation part collected. 2/8')
+  assert.equal(game.messages.at(-1), 'Navigationsteil eingesammelt. 2/8')
 })
 
 test('only the active explorer or vehicle can collect within range and height', () => {
@@ -57,7 +57,7 @@ test('all eight parts can be collected in any order', () => {
     game.tick(id)
   }
   assert.equal(game.messages.length, 8)
-  assert.equal(game.messages.at(-1), 'Navigation part collected. 8/8')
+  assert.equal(game.messages.at(-1), 'Navigationsteil eingesammelt. 8/8')
 })
 
 test('missing and unrelated entities do not cause collection', () => {

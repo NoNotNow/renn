@@ -41,7 +41,7 @@ const interact = interactionDown && !state.interactionWasDown;
 state.interactionWasDown = interactionDown;
 if (active === config.explorerId && !state.started && close(explorer, fox, 7, 5)) {
   state.started = true;
-  ctx.snackbar("The fox knows where to find a vehicle. Follow it.", 4);
+  ctx.snackbar("Der Fuchs kennt den Weg zum Fahrzeug. Folge ihm.", 4);
 }
 // Wait at each point if the explorer falls behind.
 if (state.started && !state.arrived && active === config.explorerId && close(explorer, fox, 14, 8)) {
@@ -75,7 +75,7 @@ if (state.started && !state.arrived && active === config.explorerId && close(exp
       }
       if (step > 0) ctx.setRotation(config.foxId, 0, Math.atan2(-dx, -dz), 0);
     }
-    if (state.arrived) ctx.snackbar("Find the key at the fox shrine, then return to the vehicle.", 5);
+    if (state.arrived) ctx.snackbar("Finde den Schlüssel am Fuchsschrein und kehre zum Fahrzeug zurück.", 5);
   }
 }
 // Only the astronaut can collect the key. Its position is read live so the
@@ -84,13 +84,13 @@ if (active === config.explorerId && !state.hasKey && key && close(explorer, key,
   state.hasKey = true;
   state.canBoard = !close(explorer, vehicle, 3.5, 3);
   ctx.setPosition(config.keyId, key[0], key[1] - 1000, key[2]);
-  ctx.snackbar("Vehicle key collected. Return to the vehicle.", 4);
+  ctx.snackbar("Fahrzeugschlüssel eingesammelt. Kehre zum Fahrzeug zurück.", 4);
 }
 const nearVehicle = close(explorer, vehicle, 3.5, 3);
 if (!nearVehicle && state.hasKey) state.canBoard = true;
 if (active === config.explorerId && nearVehicle && !state.nearVehicle) {
-  if (!state.hasKey && state.started) ctx.snackbar("The vehicle is locked. Find the key at the fox shrine.", 3);
-  else if (state.hasKey && state.canBoard) ctx.snackbar("E: Enter vehicle", 3);
+  if (!state.hasKey && state.started) ctx.snackbar("Das Fahrzeug ist verschlossen. Finde den Schlüssel am Fuchsschrein.", 3);
+  else if (state.hasKey && state.canBoard) ctx.snackbar("E: Einsteigen", 3);
 }
 state.nearVehicle = nearVehicle;
 // The vehicle interaction owns input and animation until the transition ends.
@@ -111,7 +111,7 @@ if (phase === "ApproachingDoor") {
     lock(false);
     ctx.clearVehicleAnimation(config.explorerId);
     begin("OnFoot");
-    ctx.snackbar("Cannot enter while the vehicle is moving or the door is blocked.", 3);
+    ctx.snackbar("Einsteigen ist bei fahrendem Fahrzeug oder blockierter Tür nicht möglich.", 3);
     return;
   }
   state.phaseTime += dt;
@@ -139,7 +139,7 @@ if ((!state.exiting && phase === "OpeningDoor") || phase === "Entering" ||
       begin("Driving");
       animate("SeatedDrive", 0);
       lock(false);
-      ctx.snackbar("E: Exit vehicle", 3);
+      ctx.snackbar("E: Aussteigen", 3);
     } else {
       ctx.clearVehicleAnimation(config.explorerId);
       lock(false);
@@ -161,7 +161,7 @@ if (state.exiting && (phase === "OpeningDoor" || phase === "Exiting" || phase ==
       state.canBoard = true;
       begin("OnFoot");
       lock(false);
-      ctx.snackbar("Exited the vehicle.", 2);
+      ctx.snackbar("Du bist ausgestiegen.", 2);
     }
   }
   return;
@@ -172,9 +172,9 @@ if (phase === "Driving" && state.boarded) {
   animate("SeatedDrive", 0);
   if (active === config.vehicleId && interact) {
     if (!stopped()) {
-      ctx.snackbar("Stop the vehicle before exiting.", 3);
+      ctx.snackbar("Halte das Fahrzeug vor dem Aussteigen an.", 3);
     } else if (!ctx.getVehicleExitPosition(config.vehicleId)) {
-      ctx.snackbar("The driver's door is blocked. Move the vehicle to exit.", 3);
+      ctx.snackbar("Die Fahrertür ist blockiert. Versetze das Fahrzeug, um auszusteigen.", 3);
     } else {
       state.exiting = true;
       lock(true);
@@ -187,11 +187,11 @@ if (phase === "Driving" && state.boarded) {
 if (active === config.explorerId && nearVehicle && state.hasKey && state.canBoard && interact) {
   const door = ctx.getVehicleDoorPosition(config.vehicleId);
   if (!stopped()) {
-    ctx.snackbar(\"Stop the vehicle before entering.\", 3);
+    ctx.snackbar(\"Halte das Fahrzeug vor dem Einsteigen an.\", 3);
     return;
   }
   if (!door) {
-    ctx.snackbar(\"The driver's door is blocked or has no safe ground.\", 3);
+    ctx.snackbar(\"Die Fahrertür ist blockiert oder es fehlt sicherer Boden.\", 3);
     return;
   }
   // Approach only from the driver's side so the interpolated walk cannot
@@ -202,7 +202,7 @@ if (active === config.explorerId && nearVehicle && state.hasKey && state.canBoar
   const localSide = Math.cos(carYaw) * (explorer[0] - vehicle[0])
     - Math.sin(carYaw) * (explorer[2] - vehicle[2]);
   if (localSide > -0.65 || distance(explorer, door) > 2.5) {
-    ctx.snackbar("Move to the driver's door to enter.", 3);
+    ctx.snackbar("Gehe zum Einsteigen zur Fahrertür.", 3);
     return;
   }
   const direction = ctx.getForwardVector(config.explorerId);
@@ -218,7 +218,7 @@ if (active === config.explorerId && nearVehicle && state.hasKey && state.canBoar
 // Prevent the ordinary avatar cycle from bypassing the key requirement.
 if (active === config.vehicleId && !state.boarded) {
   ctx.setCurrentAvatar(config.explorerId);
-  ctx.snackbar("Return to the vehicle with the key to board.", 3);
+  ctx.snackbar("Kehre mit dem Schlüssel zum Fahrzeug zurück, um einzusteigen.", 3);
 }
 
 `
@@ -226,7 +226,7 @@ if (active === config.vehicleId && !state.boarded) {
     'self-hunt-fox-encounter': { event: 'onUpdate', source },
     'self-hunt-start-objective': {
       event: 'onSpawn',
-      source: 'ctx.snackbar("Press any key to stand up. Reach the fox shrine and follow the white fox to the vehicle.", 5);',
+      source: 'ctx.snackbar("Drücke eine beliebige Taste, um aufzustehen. Erreiche den Fuchsschrein und folge dem weißen Fuchs zum Fahrzeug.", 5);',
     },
   }
 }
