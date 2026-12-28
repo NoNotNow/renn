@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gameTesterSaveStore } from '@/gameTester/saves/store'
 import type { GameTesterSavePayload } from '@/gameTester/snapshot'
@@ -57,14 +57,36 @@ describe('Game Tester saved games', () => {
     render(<GameTesterSaves capture={capture} restore={restore} currentIdentity={{ ...payload.snapshot, buildId: 'new-build' }} />)
     await screen.findByRole('button', { name: /Spielstand auswählen: Old game/ })
     expect(screen.getByText(/Spielversion ist anders/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pausiert laden' }))
     fireEvent.click(screen.getByRole('button', { name: /^Laden$/ }))
     const confirm = await screen.findByRole('button', { name: 'Trotzdem laden' })
     expect(restore).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Pausiert laden' }))
+    expect(screen.getByRole('dialog', { name: 'Andere Spielversion laden' })).toContainElement(confirm)
     fireEvent.click(confirm)
     await waitFor(() => expect(restore).toHaveBeenCalledWith(payload, false))
     expect(capture).not.toHaveBeenCalled()
     expect((await gameTesterSaveStore.load(saved.id)).payload.snapshot.buildId).toBe('old-build')
+  })
+
+  it('confirms deletion in a dialog and shows progress while deleting', async () => {
+    await gameTesterSaveStore.save(payload, { name: 'Teststand' })
+    let finish!: () => void
+    const remove = vi.spyOn(gameTesterSaveStore, 'remove').mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve }))
+    render(<GameTesterSaves capture={() => payload} restore={async () => ({ ok: true, warnings: [] })} currentIdentity={payload.snapshot} />)
+    await screen.findByRole('button', { name: /Spielstand auswählen: Teststand/ })
+    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }))
+    const dialog = screen.getByRole('dialog', { name: 'Spielstand löschen' })
+    expect(dialog).toHaveTextContent('Teststand')
+    expect(remove).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ja, löschen' }))
+    expect(within(screen.getByRole('dialog')).getByRole('status')).toHaveTextContent('Spielstand wird gelöscht')
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Abbrechen' })).toBeDisabled()
+    finish()
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    remove.mockRestore()
   })
 
   it('uses the screenshot and payload from one asynchronous capture for the save', async () => {

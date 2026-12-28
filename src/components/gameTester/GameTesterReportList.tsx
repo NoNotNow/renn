@@ -4,6 +4,7 @@ import { theme } from '@/config/theme'
 import { gameTesterReportStore } from '@/gameTester/reports/store'
 import { readGameTesterReportResults, syncGameTesterReports, type GameTesterReportSyncSummary } from '@/gameTester/reports/handoff'
 import { gameTesterError } from '@/gameTester/german'
+import { GameTesterConfirmDialog, GameTesterProgress } from './GameTesterDialog'
 import type { GameTesterReport, GameTesterReportStatus, GameTesterReportType } from '@/gameTester/reports/types'
 
 export interface GameTesterReportListProps {
@@ -194,7 +195,6 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
 
   const deleteConfirmed = () => {
     const ids = deleteIds ?? []
-    setDeleteIds(null)
     void run(async () => {
       const removed: string[] = []
       try {
@@ -203,7 +203,7 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
           removed.push(id)
         }
       } finally { if (removed.length) onDeleted?.(removed) }
-    }, `${ids.length} Bericht${ids.length === 1 ? '' : 'e'} gelöscht.`)
+    }, `${ids.length} Bericht${ids.length === 1 ? '' : 'e'} gelöscht.`).finally(() => setDeleteIds(null))
   }
 
   // Mirror every report the tester has not closed yet, so an agent sees the whole backlog in the project folder.
@@ -305,13 +305,13 @@ export default function GameTesterReportList({ onOpenReport, onAddCapture, onExp
           <button type="button" disabled={actionDisabled || !selectedIds.length} onClick={() => setDeleteIds(selectedIds)}>Auswahl löschen</button>
         </div>
       </>}
-      {deleteIds && <div style={{ ...rowStyle, color: theme.text.destructive }}>
-        {deleteIds.length} Bericht{deleteIds.length === 1 ? ' samt Aufnahmen' : 'e samt Aufnahmen'} wirklich löschen?
-        <button type="button" disabled={actionDisabled} onClick={deleteConfirmed}>Ja, löschen</button>
-        <button type="button" disabled={actionDisabled} onClick={() => setDeleteIds(null)}>Abbrechen</button>
-      </div>}
+      {deleteIds && <GameTesterConfirmDialog title="Berichte löschen" confirmLabel="Ja, löschen" destructive
+        busy={busy} busyLabel="Berichte werden gelöscht …" onConfirm={deleteConfirmed} onCancel={() => setDeleteIds(null)}>
+        {deleteIds.length} Bericht{deleteIds.length === 1 ? ' samt Aufnahmen' : 'e samt Aufnahmen'} endgültig löschen?
+      </GameTesterConfirmDialog>}
       {error && <div role="alert" style={{ color: theme.text.destructive }}>{error}</div>}
-      {(busy || message) && <div role="status" style={{ color: theme.text.muted }}>{busy ? (progress || 'Bitte warten…') : message}</div>}
+      {busy && !deleteIds ? <GameTesterProgress>{progress || 'Bitte warten …'}</GameTesterProgress>
+        : message && <div role="status" style={{ color: theme.text.muted }}>{message}</div>}
       {visible.map((report) => {
         const title = reportTitle(report)
         return (

@@ -98,3 +98,18 @@
 .game-tester-intro h3 { margin: 0 0 3px; font-size: 15px; color: var(--tester-text); }
 .game-tester-ui [role="status"],
 .game-tester-ui [role="alert"] { overflow-wrap: anywhere; }
+
+.game-tester-save-actions,
+.game-tester-save-details {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--tester-border);
+  border-radius: 8px;
+  background: var(--tester-panel);
+}
+
+.game-tester-save-details {
+  border-color: var(--tester-accent);
+  background: var(--tester-surface);
+}

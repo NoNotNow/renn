@@ -209,6 +209,7 @@ describe('Builder game tester (edit mode)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Spieltester' }))
     await screen.findByTestId('game-tester-panel')
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Spielstände' }))
     fireEvent.click(screen.getByRole('button', { name: 'Stub laden' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.getByText(/Die Welt im Editor wird durch den gespeicherten Stand ersetzt/)).toBeInTheDocument()
@@ -238,6 +239,7 @@ describe('Builder game tester (edit mode)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Spieltester' }))
     await screen.findByTestId('game-tester-panel')
 
+    fireEvent.click(screen.getByRole('tab', { name: 'Spielstände' }))
     fireEvent.click(screen.getByRole('button', { name: 'Stub laden' }))
     await screen.findByRole('dialog')
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))

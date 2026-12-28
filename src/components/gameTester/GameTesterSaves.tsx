@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { theme } from '@/config/theme'
+import { GameTesterConfirmDialog, GameTesterProgress, GameTesterProgressDialog } from './GameTesterDialog'
 import { sectionStyle, sectionTitleStyle, sidebarTextInputStyle } from '@/components/sharedStyles'
 import type { GameTesterRestoreResult, GameTesterSavePayload } from '@/gameTester/snapshot'
 import { gameTesterError, gameTesterMessage } from '@/gameTester/german'
@@ -83,12 +84,13 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
   const [page, setPage] = useState(0)
   const [paused, setPaused] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [busyLabel, setBusyLabel] = useState('')
   const busyRef = useRef(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const [restoreWarnings, setRestoreWarnings] = useState<string[]>([])
   const [pendingLoad, setPendingLoad] = useState<{ loaded: Awaited<ReturnType<typeof gameTesterSaveStore.load>>; message: string } | null>(null)
-  const [pendingDelete, setPendingDelete] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<GameTesterSaveInfo | null>(null)
   const selected = saves.find((save) => save.id === selectedId)
   const lastPage = Math.max(0, Math.ceil(saves.length / TILE_PAGE_SIZE) - 1)
   const safePage = Math.min(page, lastPage)
@@ -114,23 +116,24 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
   useEffect(() => {
     setRename(selected?.name ?? '')
     setPendingLoad(null)
-    setPendingDelete(false)
+    setPendingDelete(null)
   }, [selected?.id, selected?.savedAt, selected?.name])
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, label = 'Spielstand wird bearbeitet …') => {
     if (busyRef.current) return
     busyRef.current = true
     setBusy(true)
+    setBusyLabel(label)
     setError('')
     setStatus('')
     setRestoreWarnings([])
     try { await action() } catch (failure) { setError(gameTesterError(failure)) }
-    finally { busyRef.current = false; setBusy(false) }
+    finally { busyRef.current = false; setBusy(false); setBusyLabel('') }
   }
 
   const save = (quick: boolean) => run(async () => {
     setPendingLoad(null)
-    setPendingDelete(false)
+    setPendingDelete(null)
     let payload: GameTesterSavePayload | null
     let image: string | null = null
     if (captureWithPreview) {
@@ -146,7 +149,7 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
     await refresh(info.id)
     if (!quick) setName('')
     setStatus(`Gespeichert: ${info.name}.`)
-  })
+  }, 'Spielstand wird gespeichert …')
 
   const identity = (): GameTesterIdentity => {
     const current = currentIdentity ?? capture()?.snapshot
@@ -155,7 +158,7 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
   }
 
   const load = (quick: boolean) => run(async () => {
-    setPendingDelete(false)
+    setPendingDelete(null)
     setPendingLoad(null)
     const current = identity()
     const info = quick
@@ -172,22 +175,24 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
     setRestoreWarnings(result.warnings)
     if (!result.ok) throw new Error(result.warnings[0] || 'The snapshot could not be restored.')
     setStatus(`Geladen: ${loaded.info.name}${paused ? ' (pausiert)' : ''}.`)
-  })
+  }, 'Spielstand wird geladen …')
 
   const confirmLoad = () => run(async () => {
     if (!pendingLoad) return
     const loaded = pendingLoad.loaded
     const loadPaused = paused
+    // The editor may ask for its own document-replacement confirmation.
     setPendingLoad(null)
     const result = await restore(loaded.payload, loadPaused)
     setRestoreWarnings(result.warnings)
     if (!result.ok) throw new Error(result.warnings[0] || 'The snapshot could not be restored.')
     setStatus(`Geladen: ${loaded.info.name} mit der gespeicherten Welt${loadPaused ? ' (pausiert)' : ''}.`)
-  })
+  }, 'Spielstand wird geladen …')
 
   return (
-    <section style={{ ...sectionStyle, marginTop: 10, display: 'grid', gap: 8 }} aria-label="Spielstände">
+    <section style={{ ...sectionStyle, marginTop: 10, display: 'grid', gap: 12 }} aria-label="Spielstände">
       <h3 style={sectionTitleStyle}>Spielstände</h3>
+      <div className="game-tester-save-actions">
       <div style={rowStyle}>
         <button type="button" disabled={busy} onClick={() => void save(true)}>Schnell speichern</button>
         <button type="button" disabled={busy} onClick={() => void load(true)}>Schnell laden</button>
@@ -197,9 +202,10 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
         <input style={{ ...sidebarTextInputStyle, flex: 1, minWidth: 100, width: 'auto' }} aria-label="Name des neuen Spielstands" placeholder="Name des Spielstands" value={name} onChange={(event) => setName(event.target.value)} disabled={busy} />
         <button type="submit" disabled={busy || !name.trim()}>Spiel speichern</button>
       </form>
+      </div>
       {saves.length ? (
         <>
-          <div role="group" aria-label="Bilder der Spielstände" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 6 }}>
+          <div role="group" aria-label="Bilder der Spielstände" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8, maxHeight: 360, overflowY: 'auto' }}>
             {saves.slice(safePage * TILE_PAGE_SIZE, (safePage + 1) * TILE_PAGE_SIZE).map((item) => <SaveTile key={item.id} save={item}
               selected={item.id === selectedId} disabled={busy} onSelect={() => setSelectedId(item.id)} onError={setError} />)}
           </div>
@@ -209,7 +215,8 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
             <button type="button" disabled={safePage === lastPage} onClick={() => setPage(safePage + 1)}>Weiter</button>
           </div>}
           {selected && (
-            <div style={{ display: 'grid', gap: 6 }}>
+            <div className="game-tester-save-details" style={{ display: 'grid', gap: 8 }}>
+              <strong>{selected.name}</strong>
               <div style={{ fontSize: 12, color: theme.text.muted, overflowWrap: 'anywhere' }}>
                 {selected.worldId ?? 'Unbenannte Welt'} · Schritt {selected.tick ?? 'unbekannt'} · {selected.time.toFixed(2)} s<br />
                 {new Date(selected.savedAt).toLocaleString('de-DE')} · Version {selected.buildId ?? 'unbekannt'}
@@ -222,7 +229,7 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
                   await gameTesterSaveStore.update(selected.id, { favorite: !selected.favorite })
                   await refresh(selected.id)
                 })}>{selected.favorite ? '★ Favorit' : '☆ Favorit'}</button>
-                <button type="button" disabled={busy} onClick={() => { setPendingDelete(true); setPendingLoad(null) }}>Löschen</button>
+                <button type="button" disabled={busy} onClick={() => { setPendingDelete(selected); setPendingLoad(null) }}>Löschen</button>
               </div>
               <form style={rowStyle} onSubmit={(event) => {
                 event.preventDefault()
@@ -231,28 +238,29 @@ export default function GameTesterSaves({ capture, restore, preview, captureWith
                 <input style={{ ...sidebarTextInputStyle, flex: 1, minWidth: 100, width: 'auto' }} aria-label="Spielstand umbenennen" value={rename} disabled={busy} onChange={(event) => setRename(event.target.value)} />
                 <button type="submit" disabled={busy || !rename.trim() || rename.trim() === selected.name}>Umbenennen</button>
               </form>
-              {pendingDelete && <div style={rowStyle}>
-                {selected.name} endgültig löschen?
-                <button type="button" disabled={busy} onClick={() => void run(async () => {
-                  await gameTesterSaveStore.remove(selected.id)
-                  setPendingDelete(false)
-                  await refresh()
-                })}>Ja, löschen</button>
-                <button type="button" disabled={busy} onClick={() => setPendingDelete(false)}>Abbrechen</button>
-              </div>}
             </div>
           )}
         </>
       ) : <div style={{ color: theme.text.muted }}>Noch keine Spielstände gespeichert.</div>}
-      {pendingLoad && <div role="alert" style={{ ...rowStyle, color: theme.text.warning }}>
+      {pendingDelete && <GameTesterConfirmDialog title="Spielstand löschen" confirmLabel="Ja, löschen" destructive
+        busy={busy} busyLabel="Spielstand wird gelöscht …" onCancel={() => setPendingDelete(null)}
+        onConfirm={() => { void run(async () => {
+          await gameTesterSaveStore.remove(pendingDelete.id)
+          await refresh()
+          setStatus('Spielstand gelöscht.')
+        }, 'Spielstand wird gelöscht …').finally(() => setPendingDelete(null)) }}>
+        „{pendingDelete.name}“ endgültig löschen?
+      </GameTesterConfirmDialog>}
+      {pendingLoad && <GameTesterConfirmDialog title="Andere Spielversion laden" confirmLabel="Trotzdem laden"
+        busy={busy} busyLabel="Spielstand wird geladen …" onCancel={() => setPendingLoad(null)} onConfirm={() => void confirmLoad()}>
         {gameTesterMessage(pendingLoad.message)} Die gespeicherte Welt mit dieser Spielversion laden?
-        <button type="button" disabled={busy} onClick={() => void confirmLoad()}>Trotzdem laden</button>
-        <button type="button" disabled={busy} onClick={() => setPendingLoad(null)}>Abbrechen</button>
-      </div>}
+      </GameTesterConfirmDialog>}
       {[...new Set(restoreWarnings.filter((warning) => /^(Snapshot build differs|Build identity unavailable)/.test(warning)))].map((warning) => <div key={warning} role="alert" style={{ color: theme.text.warning }}>{gameTesterMessage(warning)}</div>)}
       <WarningDetails title="Hinweise zum Laden" warnings={restoreWarnings} />
       {error && <div role="alert" style={{ color: theme.text.destructive }}>{error}</div>}
-      {(busy || status) && <div role="status">{busy ? 'Einen Moment …' : status}</div>}
+      {busy && busyLabel === 'Spielstand wird gespeichert …' && <GameTesterProgressDialog title="Spielstand speichern">{busyLabel}</GameTesterProgressDialog>}
+      {busy && !pendingDelete && !pendingLoad && busyLabel !== 'Spielstand wird gespeichert …' ? <GameTesterProgress>{busyLabel}</GameTesterProgress>
+        : status && <div role="status">{status}</div>}
     </section>
   )
 }

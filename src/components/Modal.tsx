@@ -21,6 +21,8 @@ export interface ModalProps {
   contentOverflow?: 'auto' | 'hidden'
   /** Optional host for dialogs that must remain visible in fullscreen. */
   portalTarget?: Element
+  /** Blocking operations can keep the dialog open until they finish. */
+  dismissible?: boolean
 }
 
 export default function Modal({
@@ -38,6 +40,7 @@ export default function Modal({
   footer,
   contentOverflow = 'auto',
   portalTarget,
+  dismissible = true,
 }: ModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState<{ width: number; height: number | undefined }>({
@@ -52,7 +55,7 @@ export default function Modal({
 
   // Handle ESC key
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen || !dismissible) return
 
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -62,7 +65,7 @@ export default function Modal({
 
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, dismissible])
 
   // Prevent body scroll when modal is open
   useEffect(() => {
@@ -98,7 +101,7 @@ export default function Modal({
   if (!isOpen) return null
 
   const handleBackdropClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) {
+    if (dismissible && e.target === e.currentTarget) {
       onClose()
     }
   }
@@ -190,7 +193,7 @@ export default function Modal({
             {title}
           </h2>
           {headerExtra}
-          <button
+          {dismissible && <button
             type="button"
             onClick={onClose}
             style={{
@@ -218,7 +221,7 @@ export default function Modal({
             aria-label="Close dialog"
           >
             ×
-          </button>
+          </button>}
         </div>
 
         {/* Subheader */}

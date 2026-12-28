@@ -140,6 +140,15 @@ Track status here when consolidating. Update this table whenever a row is fixed 
 
 ## Related docs
 
+**Game Tester confirmations** use the shared `Modal` through
+[`GameTesterDialog.tsx`](../src/components/gameTester/GameTesterDialog.tsx).
+The dialog host stays inside the scene for fullscreen use. Destructive
+confirmations show progress while deletion runs.
+
+**Audit backlog — Game Tester confirmations (resolved)**: Save deletion,
+report deletion and version-change confirmation previously used separate
+inline prompts or a checkbox. They now share the modal confirmation component.
+
 - Workspace shell and Watch: [`feature-workspace.md`](feature-workspace.md)
 - Custom transformer overlays: [`feature-coding-custom-transformers.md`](feature-coding-custom-transformers.md)
 - Cleanup history: [`codebase-cleanup-audit.md`](codebase-cleanup-audit.md) (shared UI phases)

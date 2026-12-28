@@ -7,6 +7,7 @@ import GameTesterReportList from '@/components/gameTester/GameTesterReportList'
 import GameTesterRetestPanel, { type GameTesterRetestResultInput } from '@/components/gameTester/GameTesterRetestPanel'
 import GameTesterSimControls from '@/components/gameTester/GameTesterSimControls'
 import GameTesterTabs, { type GameTesterTab } from '@/components/gameTester/GameTesterTabs'
+import { GameTesterDialogHost, GameTesterProgress, GameTesterProgressDialog } from './GameTesterDialog'
 import type { GameTesterSession } from '@/components/gameTester/useGameTesterSession'
 import { theme } from '@/config/theme'
 import { gameTesterWorldHash, type GameTesterSavePayload } from '@/gameTester/snapshot'
@@ -287,8 +288,8 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
         </button>
       )}
       {target && (
+        <GameTesterDialogHost.Provider value={target}>
         <GameTesterOverlay portalTarget={target} visible={visible} onHide={() => setVisible(false)}>
-          {restoring && <div role="status">Spiel wird geladen …</div>}
           <div className="game-tester-ui" style={{
             '--tester-panel': theme.bg.panel, '--tester-surface': theme.bg.surface,
             '--tester-border': theme.border.default, '--tester-text': theme.text.primary,
@@ -310,6 +311,7 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
                   </button>
                   <label><input type="checkbox" checked={pauseAfterCapture} onChange={(event) => setPauseAfterCapture(event.target.checked)} /> Danach pausieren</label>
                 </div>
+                {capturing && <GameTesterProgress>Bild wird aufgenommen …</GameTesterProgress>}
                 {reportMessage && <div role="status">{reportMessage}</div>}
                 {reportId && !retestOpen && <>
                   <button type="button" onClick={() => {
@@ -354,6 +356,8 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
             }} />
           </div>
         </GameTesterOverlay>
+        {restoring && <GameTesterProgressDialog title="Spielstand laden">Spiel wird geladen …</GameTesterProgressDialog>}
+        </GameTesterDialogHost.Provider>
       )}
     </>
   )

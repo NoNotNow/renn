@@ -4,6 +4,7 @@ import { theme } from '@/config/theme'
 import { gameTesterError, gameTesterMessage } from '@/gameTester/german'
 import type { GameTesterIdentity } from '@/gameTester/saves/store'
 import type { GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterRetestOutcome } from '@/gameTester/reports/types'
+import { GameTesterConfirmDialog, GameTesterProgress } from './GameTesterDialog'
 
 export interface GameTesterRetestHistoryItem {
   id: string
@@ -83,7 +84,7 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
   const [selectedId, setSelectedId] = useState(originals[0]?.id ?? '')
   const selected = originals.find((capture) => capture.id === selectedId) ?? originals[0]
   const safety = selected ? compatibility[selected.id] : undefined
-  const [confirmed, setConfirmed] = useState(false)
+  const [confirmVersion, setConfirmVersion] = useState(false)
   const [loaded, setLoaded] = useState<{ id: string; identity: GameTesterIdentity } | null>(null)
   const [fresh, setFresh] = useState<GameTesterReportCaptureInput | null>(null)
   const [viewHistoryId, setViewHistoryId] = useState<string | null>(null)
@@ -101,7 +102,7 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
 
   const running = operation !== null || disabled
   const loadedHere = loaded?.id === selected?.id && !!loaded && identityMatches(loaded.identity, currentIdentity) && safety?.allowed === true
-  const canLoad = !!selected && safety?.allowed === true && (!safety.requiresConfirmation || confirmed)
+  const canLoad = !!selected && safety?.allowed === true
   const displayedHistory = history.find((result) => result.id === viewHistoryId)
   const displayedImage = displayedHistory ? displayedHistory.screenshot : fresh?.screenshot ?? null
   const displayedTick = displayedHistory ? displayedHistory.tick : fresh?.payload.snapshot.simulation.tick
@@ -112,8 +113,8 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
     return () => { mounted.current = false }
   }, [])
 
-  // A changed identity invalidates any confirmation given for the previous game version.
-  useEffect(() => { setConfirmed(false) }, [selected?.id, currentIdentity.worldId, currentIdentity.worldHash, currentIdentity.buildId])
+  // A changed identity invalidates the open confirmation.
+  useEffect(() => { setConfirmVersion(false) }, [selected?.id, currentIdentity.worldId, currentIdentity.worldHash, currentIdentity.buildId])
 
   const resetComparison = () => {
     setLoaded(null)
@@ -122,7 +123,7 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
     setOutcome('')
     setNote('')
     setSaved(false)
-    setConfirmed(false)
+    setConfirmVersion(false)
     setWarnings([])
     setMessage('')
     setError('')
@@ -152,8 +153,10 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
     }
   }
 
-  const loadOriginal = () => {
+  const loadOriginal = (confirmed = false) => {
     if (!selected || !canLoad) return
+    if (safety?.requiresConfirmation && !confirmed) { setConfirmVersion(true); return }
+    setConfirmVersion(false)
     const captureId = selected.id
     // Prior results must never be attached to a newly loaded original or a failed load.
     setLoaded(null)
@@ -221,11 +224,8 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
         {safety?.allowed && (safety.message || safety.requiresConfirmation) && <div style={{ color: theme.text.warning }}>
           {safety.message ?? 'Die Spielversion ist anders. Das Spiel kann sich beim Nachtesten anders verhalten.'}
         </div>}
-        {safety?.allowed && safety.requiresConfirmation && <label style={rowStyle}>
-          <input type="checkbox" checked={confirmed} disabled={running} onChange={(event) => setConfirmed(event.target.checked)} /> Andere Spielversion verwenden
-        </label>}
         <div style={rowStyle}>
-          <button type="button" disabled={running || !canLoad} onClick={loadOriginal}>Alte Situation laden</button>
+          <button type="button" disabled={running || !canLoad} onClick={() => loadOriginal()}>Alte Situation laden</button>
           <button type="button" disabled={running || !loadedHere} onClick={recordComparison}>Neues Bild aufnehmen</button>
         </div>
         {loaded && !loadedHere && <div role="alert" style={{ color: theme.text.warning }}>Das Spiel hat sich geändert. Lade die alte Situation noch einmal.</div>}
@@ -250,8 +250,13 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
           <button type="button" disabled={!outcome || !note.trim() || saved} onClick={saveResult}>Ergebnis speichern</button>
         </fieldset>
       </>}
+      {confirmVersion && safety?.allowed && safety.requiresConfirmation && <GameTesterConfirmDialog
+        title="Andere Spielversion verwenden" confirmLabel="Trotzdem laden" onCancel={() => setConfirmVersion(false)}
+        onConfirm={() => loadOriginal(true)}>
+        {safety.message ?? 'Die Spielversion ist anders. Das Spiel kann sich beim Nachtesten anders verhalten.'}
+      </GameTesterConfirmDialog>}
       {error && <div role="alert" style={{ color: theme.text.destructive }}>{error}</div>}
-      {(operation || message) && <div role="status">{operation ? operationText : message}</div>}
+      {operation ? <GameTesterProgress>{operationText}</GameTesterProgress> : message && <div role="status">{message}</div>}
       {!!history.length && <details open>
         <summary style={{ cursor: 'pointer' }}>Frühere Ergebnisse ({history.length})</summary>
         <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
