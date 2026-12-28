@@ -631,6 +631,8 @@ export interface Entity {
   characterController?: import('@/physics/characterController').CharacterControllerSettings & {
     /** Multiplier for world gravity. Zero disables gravity. Defaults to 1. */
     gravityScale?: number
+    /** Opt in to jump, climb and crouch controls. */
+    verticalMotion?: import('@/physics/characterController').CharacterVerticalMotionSettings
   }
   /** Collision-aware movement for a kinematic vehicle. Dynamic vehicles keep their physics. */
   kinematicVehicleController?: import('@/physics/characterController').CharacterControllerSettings & {

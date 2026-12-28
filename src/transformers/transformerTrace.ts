@@ -75,6 +75,7 @@ export function cloneTransformOutputForTrace(o: TransformOutput): TransformOutpu
       rotation: cloneTuple3(o.setPose.rotation),
     }
   }
+  if (o.characterMotion) next.characterMotion = { ...o.characterMotion }
   return next
 }
 
@@ -89,6 +90,7 @@ function vec3NonZero(v: readonly [number, number, number] | undefined): boolean 
  */
 export function isStructuralTransformOutputActive(o: TransformOutput): boolean {
   if (o.earlyExit) return true
+  if (o.characterMotion) return true
   if (vec3NonZero(o.force)) return true
   if (vec3NonZero(o.impulse)) return true
   if (vec3NonZero(o.torque)) return true

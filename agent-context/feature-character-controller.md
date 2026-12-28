@@ -160,8 +160,32 @@ CMU-derived knee flexion curve and geometric hip and ankle angles. See
 
 The runtime locks the sole during reachable stance on sampled surfaces and
 reapplies the constraint after render interpolation. The foot target is held
-in world space, so moving supports are currently unsupported. Unreachable
+in world space on static ground and in the support's frame on moving bodies. Unreachable
 contacts fade out. Walking blends with idle and run, which can temporarily
 reduce the lock during transitions. Other rigs retain their existing playback.
 Regenerate the assets with `node scripts/generate-explorer.mjs` followed by
 `node scripts/generate-explorer-wakeup.mjs`.
+
+### Explorer steering and vertical controls
+
+In **File → Example Worlds → self_hunt_rebuild**, W/S move forward and backward,
+A/D turn, Left/Right arrows strafe, Up jumps or climbs a reachable step, and
+Down holds a crouch. Shift walks. Diagonal speed is capped at the selected
+movement speed. Up must be released before another jump. Crouching slows travel
+and standing is blocked when the collider would intersect a ceiling.
+
+Turning and strafing use predicted steps with sole targets and two-bone IK.
+The torso and arms receive bounded directional offsets fitted from CMU
+navigation trials. Turn lean uses the signed forward speed and yaw rate to
+lean toward the centre of the turn. Reversing travel reverses the lean.
+Crouch and airborne poses are layered before foot constraints.
+The character controller owns movement and collision resolution. Climbing uses
+collision-aware autostep on reachable ledges while Up is held and the character
+moves toward them. Hand-grip climbing is outside the current implementation.
+Moving support targets follow the support's physics transform. Reach limits can
+still prevent exact contact, especially at running speeds.
+
+See [body motion source](explorer-body-motion-source.md) for the fitting
+procedure and limitations, and [the Motion VAE experiment](research-explorer-motion-vae-evaluation.md)
+for the pretrained comparison. The neural experiment and motion-matching
+selector remain offline and do not control the explorer.

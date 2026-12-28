@@ -6,10 +6,67 @@ import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { createTransformerChain } from '@/transformers/transformerRegistry'
 import type { EntityWorldPoseGetter, RawInput } from '@/types/transformer'
 import type { RennWorld } from '@/types/world'
+import { getValidationErrors } from '@/schema/validate'
 
 beforeAll(async () => { await initRapier() })
 
 describe('explorer steering through physics rotations', () => {
+  it('loads the shipped world without dropping vertical motion settings', () => {
+    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    expect(getValidationErrors(world)).toEqual([])
+    expect(world.entities.find(e => e.id === 'explorer-player')?.characterController?.verticalMotion?.climbHeight).toBe(0.85)
+  })
+
+  it('strafes without turning, limits diagonal speed, and brakes on reversal', () => {
+    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const controls = world.transformers!['explorer-input']!.inputMapping!.keyboard!
+    expect(controls.arrowLeft).toBe('strafe_left')
+    expect(controls.arrowRight).toBe('strafe_right')
+    expect(controls.arrowUp).toBe('jump')
+    expect(controls.arrowDown).toBe('crouch')
+    const config = world.transformers!['explorer-walking']!
+    const transform = new Function(`${config.code}; return transform`)() as (
+      input: object, dt: number, params: object, state: object, api: object,
+    ) => { setPose?: { position: number[]; rotation: number[] } }
+    const input = { isControlled: true, actions: { strafe_right: 1, strafe_left: 0, forward: 0 },
+      position: [0, 0, 0], quaternion: [0, 0, 0, 1] }
+    const state = {}
+    const dt = 1 / 60
+    const step = () => transform(input, dt, config.params!, state, {}).setPose
+    const first = step()!
+    expect(first.position[0] / dt).toBeCloseTo(4.8 * dt)
+    expect(first.position[2]).toBeCloseTo(0)
+    expect(first.rotation[1]).toBe(0)
+    for (let i = 0; i < 110; i++) step()
+    expect(step()!.position[0] / dt).toBeCloseTo(7.2)
+    input.actions.forward = 1
+    for (let i = 0; i < 110; i++) step()
+    const diagonal = step()!
+    expect(diagonal.position[0] / dt).toBeCloseTo(7.2 / Math.sqrt(2))
+    expect(-diagonal.position[2] / dt).toBeCloseTo(7.2 / Math.sqrt(2))
+    input.actions.forward = 0
+    input.actions.strafe_right = 0
+    input.actions.strafe_left = 1
+    const reversing = step()!
+    expect(Math.hypot(reversing.position[0], reversing.position[2]) / dt).toBeCloseTo(7.2 - 18 * dt)
+    for (let i = 0; i < 150; i++) step()
+    expect(step()!.position[0] / dt).toBeCloseTo(-7.2)
+  })
+
+  it('publishes jump and crouch even while standing still', () => {
+    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const config = world.transformers!['explorer-walking']!
+    const transform = new Function(`${config.code}; return transform`)() as (
+      input: object, dt: number, params: object, state: object, api: object,
+    ) => { characterMotion?: { jump: boolean; crouch: boolean }; setPose?: unknown }
+    const input = { isControlled: true, actions: { jump: 1, crouch: 0 }, position: [0, 0, 0] }
+    const state = {}
+    expect(transform(input, 1 / 60, config.params!, state, {})).toEqual({ characterMotion: { jump: true, crouch: false } })
+    input.actions.jump = 0
+    input.actions.crouch = 1
+    expect(transform(input, 1 / 60, config.params!, state, {})).toEqual({ characterMotion: { jump: false, crouch: true } })
+  })
+
   it('accelerates, walks with Shift, and coasts to a stop', () => {
     const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
     const controls = world.transformers!['explorer-input']!

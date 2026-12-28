@@ -127,7 +127,7 @@ function isZeroVec(v: readonly number[] | null | undefined): boolean {
 
 /** Output that would not change a resting body (no force / torque / turn / pose). */
 function isInertOutput(o: TransformOutput): boolean {
-  return isZeroVec(o.force) && isZeroVec(o.impulse) && isZeroVec(o.torque) && isZeroVec(o.addRotation as number[] | null | undefined) && !o.setPose
+  return isZeroVec(o.force) && isZeroVec(o.impulse) && isZeroVec(o.torque) && isZeroVec(o.addRotation as number[] | null | undefined) && !o.setPose && !o.characterMotion
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1704,6 +1704,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       // The socket joint owns the held body's motion until release. Continue
       // evaluating its chain so visual output and transformer state can update.
       if (!this.physicsWorld.isGrabbed(item.entity.id)) {
+        if (output.characterMotion) this.physicsWorld.setCharacterMotion(item.entity.id, output.characterMotion)
         if (output.vehicleControl) this.physicsWorld.setVehicleControl(item.entity.id, output.vehicleControl)
         else if (item.entity.vehicleSuspension) this.physicsWorld.clearVehicleControl(item.entity.id)
         if (sleepTick && isInertOutput(output)) continue
@@ -1818,7 +1819,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       applyVisualBase(item.mesh.quaternion, item.mesh)
       if ((item.entity.bodyType ?? 'static') !== 'static') item.modelMotion?.advance(state.currentPosition, dt)
       if (item.characterAnimation?.usesFootPlant) {
-        item.characterAnimation.advance(state.currentPosition, dt, point => this.physicsWorld?.sampleGround(point, id) ?? null)
+        item.characterAnimation.advance(state.currentPosition, dt, point => this.physicsWorld?.sampleGround(point, id) ?? null,
+          this.physicsWorld.getCharacterMotionState(id))
       } else {
         item.characterAnimation?.advance(state.currentPosition, dt)
       }

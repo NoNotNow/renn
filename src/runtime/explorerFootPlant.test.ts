@@ -42,10 +42,12 @@ describe('explorer foot planting', () => {
   it('keeps the stance sole fixed as the root advances and restores the pose', () => {
     const root = rig()
     const plant = ExplorerFootPlant.create(root)!
+    plant.advance(0, 1, ground, 1 / 60)
     plant.apply(0, 1, ground)
     const anchor = sole(root, 'L')
     plant.reset()
     root.position.z += 0.04
+    plant.advance(0.03, 1, ground, 1 / 60)
     plant.apply(0.03, 1, ground)
     expect(sole(root, 'L').distanceTo(anchor)).toBeLessThan(1e-6)
     plant.reset()
@@ -56,15 +58,39 @@ describe('explorer foot planting', () => {
     const root = rig()
     const plant = ExplorerFootPlant.create(root)!
     const normal = new THREE.Vector3(0, 1, -0.15).normalize()
-    plant.apply(0, 1, p => ({ point: new THREE.Vector3(p.x, 0, p.z), normal }))
+    const slope = (p: THREE.Vector3) => ({ point: new THREE.Vector3(p.x, 0, p.z), normal })
+    plant.advance(0, 1, slope, 1 / 60)
+    plant.apply(0, 1, slope)
     const foot = root.getObjectByName('Explorer_L_Foot')!
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(foot.getWorldQuaternion(new THREE.Quaternion()))
     expect(up.distanceTo(normal)).toBeLessThan(1e-6)
     const rotation = foot.getWorldQuaternion(new THREE.Quaternion())
     plant.reset()
     root.rotation.y = 0.03
+    plant.advance(0.02, 1, ground, 1 / 60)
     plant.apply(0.02, 1, ground)
     expect(foot.getWorldQuaternion(new THREE.Quaternion()).angleTo(rotation)).toBeLessThan(1e-6)
+  })
+
+  it('keeps a planted sole in the moving support frame', () => {
+    const root = rig()
+    const plant = ExplorerFootPlant.create(root)!
+    const position = new THREE.Vector3()
+    const rotation = new THREE.Quaternion()
+    const support = () => ({ position: position.clone(), rotation: rotation.clone() })
+    const query = (p: THREE.Vector3) => ({ ...ground(p), support })
+    plant.advance(0, 1, query, 1 / 60)
+    plant.apply(0, 1, query)
+    const local = sole(root, 'L')
+    plant.reset()
+    position.x = 0.035
+    rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.02)
+    root.position.copy(position)
+    root.quaternion.copy(rotation)
+    plant.advance(0, 1, query, 1 / 60)
+    plant.apply(0, 1, query)
+    const expected = local.applyQuaternion(rotation).add(position)
+    expect(sole(root, 'L').distanceTo(expected)).toBeLessThan(1e-6)
   })
 
   it('releases the opposite foot during swing and clears anchors on reset', () => {
@@ -72,12 +98,46 @@ describe('explorer foot planting', () => {
     const plant = ExplorerFootPlant.create(root)!
     let queries = 0
     const query = (p: THREE.Vector3) => { queries++; return ground(p) }
+    plant.advance(0, 1, query, 1 / 60)
     plant.apply(0, 1, query)
     expect(queries).toBe(1)
     plant.clear()
     root.position.z = 2
+    plant.advance(0.5, 1, query, 1 / 60)
     plant.apply(0.5, 1, query)
     expect(queries).toBe(2)
     expect(sole(root, 'R').z).toBeCloseTo(2.042, 5)
+  })
+
+  it.each(['sideways', 'pivot'] as const)('steps and replants during %s even with no walk weight', mode => {
+    const root = rig()
+    const plant = ExplorerFootPlant.create(root)!
+    plant.advance(0, 0, ground, 1 / 60)
+    const initial = [sole(root, 'L'), sole(root, 'R')]
+    let highest = 0
+    for (let frame = 1; frame <= 90; frame++) {
+      plant.reset()
+      if (mode === 'sideways') root.position.x = frame / 120
+      else root.rotation.y = frame / 45
+      plant.advance(0, 0, ground, 1 / 60)
+      plant.apply(0, 0, ground)
+      highest = Math.max(highest, sole(root, 'L').y, sole(root, 'R').y)
+    }
+    expect(highest).toBeGreaterThan(0.06)
+    expect(Math.max(sole(root, 'L').distanceTo(initial[0]), sole(root, 'R').distanceTo(initial[1]))).toBeGreaterThan(0.1)
+  })
+
+  it('does not advance contacts when the pose is reprojected for rendering', () => {
+    const root = rig()
+    const plant = ExplorerFootPlant.create(root)!
+    plant.advance(0, 1, ground, 1 / 60)
+    plant.apply(0, 1, ground)
+    const anchor = sole(root, 'L')
+    for (let i = 0; i < 10; i++) {
+      plant.reset()
+      root.position.z = i * 0.003
+      plant.apply(0, 1, ground)
+      expect(sole(root, 'L').distanceTo(anchor)).toBeLessThan(1e-6)
+    }
   })
 })

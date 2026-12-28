@@ -11,6 +11,14 @@ export interface CharacterControllerSettings {
   collideWithDynamicBodies?: boolean
 }
 
+/** Optional vertical controls for upright characters. */
+export interface CharacterVerticalMotionSettings {
+  jumpSpeed?: number
+  climbHeight?: number
+  crouchHeightRatio?: number
+  crouchRate?: number
+}
+
 export interface CharacterMovementFilter {
   filterGroups?: number
   filterPredicate?: (collider: RAPIER.Collider) => boolean
@@ -33,9 +41,12 @@ function positive(value: number | undefined, fallback: number): number {
 export class CharacterController {
   private readonly controller: RAPIER.KinematicCharacterController
   private readonly collideWithDynamicBodies: boolean
+  private readonly step: number
+  private readonly minStepWidth: number
 
   constructor(private readonly world: RAPIER.World, settings: CharacterControllerSettings = {}) {
     this.collideWithDynamicBodies = settings.collideWithDynamicBodies ?? true
+    this.minStepWidth = positive(settings.minStepWidth, 0.1)
     this.controller = world.createCharacterController(positive(settings.offset, 0.01))
     this.controller.setSlideEnabled(settings.slide ?? true)
     const slope = settings.maxSlopeAngle
@@ -44,14 +55,26 @@ export class CharacterController {
     this.controller.setMaxSlopeClimbAngle(maxSlope)
     this.controller.setMinSlopeSlideAngle(maxSlope)
     const step = settings.maxStepHeight ?? 0.3
+    this.step = Number.isFinite(step) ? step : 0
     if (Number.isFinite(step) && step > 0) {
-      this.controller.enableAutostep(step, positive(settings.minStepWidth, 0.1), this.collideWithDynamicBodies)
+      this.controller.enableAutostep(step, this.minStepWidth, this.collideWithDynamicBodies)
     } else {
       this.controller.disableAutostep()
     }
     const snap = settings.snapToGroundDistance ?? 0.2
     if (Number.isFinite(snap) && snap > 0) this.controller.enableSnapToGround(snap)
     else this.controller.disableSnapToGround()
+  }
+
+  /** Query an optional higher step without changing the shared controller's normal settings. */
+  computeClimbMovement(collider: RAPIER.Collider, delta: RAPIER.Vector, height: number,
+    filter: CharacterMovementFilter = {}): CharacterMovementResult {
+    this.controller.enableAutostep(height, this.minStepWidth, this.collideWithDynamicBodies)
+    try { return this.computeMovement(collider, delta, filter) }
+    finally {
+      if (this.step > 0) this.controller.enableAutostep(this.step, this.minStepWidth, this.collideWithDynamicBodies)
+      else this.controller.disableAutostep()
+    }
   }
 
   computeMovement(

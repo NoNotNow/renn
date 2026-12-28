@@ -612,7 +612,18 @@
             "snapToGroundDistance": { "type": "number", "minimum": 0 },
             "slide": { "type": "boolean" },
             "collideWithDynamicBodies": { "type": "boolean" },
-            "gravityScale": { "type": "number" }
+            "gravityScale": { "type": "number" },
+            "verticalMotion": {
+              "type": "object",
+              "description": "Opt in to jump, climb and crouch controls.",
+              "properties": {
+                "jumpSpeed": { "type": "number", "exclusiveMinimum": 0 },
+                "climbHeight": { "type": "number", "minimum": 0, "maximum": 2 },
+                "crouchHeightRatio": { "type": "number", "minimum": 0.1, "maximum": 1 },
+                "crouchRate": { "type": "number", "exclusiveMinimum": 0 }
+              },
+              "additionalProperties": false
+            }
           },
           "additionalProperties": false
         },

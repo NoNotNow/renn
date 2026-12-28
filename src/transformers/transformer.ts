@@ -182,6 +182,7 @@ export class TransformerChain {
     let lastAddRotation: Rotation | null | undefined
     let lastSetPose: TransformOutput['setPose']
     let lastVehicleControl: TransformOutput['vehicleControl']
+    let lastCharacterMotion: TransformOutput['characterMotion']
     let sawEarlyExit = false
 
     const f = input.accumulatedForce
@@ -260,6 +261,7 @@ export class TransformerChain {
         lastSetPose = output.setPose
       }
       if (output.vehicleControl) lastVehicleControl = output.vehicleControl
+      if (output.characterMotion) lastCharacterMotion = output.characterMotion
       if (output.earlyExit) {
         sawEarlyExit = true
         break
@@ -275,13 +277,14 @@ export class TransformerChain {
       tq[2] === 0 &&
       !sawEarlyExit
     ) {
-      if (lastColor !== undefined || lastAddRotation != null || lastSetPose !== undefined || lastVehicleControl) {
+      if (lastColor !== undefined || lastAddRotation != null || lastSetPose !== undefined || lastVehicleControl || lastCharacterMotion) {
         return {
           ...EMPTY_TRANSFORM_OUTPUT,
           color: lastColor,
           addRotation: lastAddRotation,
           setPose: lastSetPose,
           vehicleControl: lastVehicleControl,
+          characterMotion: lastCharacterMotion,
         }
       }
       return EMPTY_TRANSFORM_OUTPUT
@@ -295,6 +298,7 @@ export class TransformerChain {
       addRotation: lastAddRotation,
       setPose: lastSetPose,
       vehicleControl: lastVehicleControl,
+      characterMotion: lastCharacterMotion,
     }
   }
 }

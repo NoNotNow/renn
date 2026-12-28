@@ -242,6 +242,11 @@ function sanitizeTransformOutput(raw: unknown): TransformOutput {
 
   const vehicleControl = readVehicleControl(o.vehicleControl)
   if (vehicleControl) next.vehicleControl = vehicleControl
+  const motion = o.characterMotion
+  if (motion && typeof motion === 'object') {
+    const { jump, crouch } = motion as { jump?: unknown; crouch?: unknown }
+    if (typeof jump === 'boolean' && typeof crouch === 'boolean') next.characterMotion = { jump, crouch }
+  }
 
   if (typeof o.earlyExit === 'boolean') {
     next.earlyExit = o.earlyExit
@@ -259,6 +264,7 @@ function sanitizeTransformOutput(raw: unknown): TransformOutput {
     next.addRotation === undefined &&
     !next.setPose &&
     !next.vehicleControl &&
+    !next.characterMotion &&
     !next.earlyExit &&
     !next.targetLabel
   ) {

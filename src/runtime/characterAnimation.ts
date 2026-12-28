@@ -3,6 +3,9 @@ import { CharacterAttention, type AttentionActor } from './characterAttention'
 import { CharacterBraking } from './characterBraking'
 import { advanceGaitPhase, wrapGaitPhase } from './explorerGaitMath'
 import { ExplorerFootPlant, type FootGroundQuery } from './explorerFootPlant'
+import { ExplorerBodyMotion } from './explorerBodyMotion'
+import { ExplorerVerticalMotion } from './explorerVerticalMotion'
+import type { CharacterMotionState } from '@/physics/rapierPhysics'
 
 type CharacterClips = { root: THREE.Object3D; clips: readonly THREE.AnimationClip[] }
 export type VehicleClip = 'EnterVehicle' | 'SeatedDrive' | 'ExitVehicle'
@@ -31,11 +34,14 @@ export class CharacterAnimation {
   private readonly walkReferenceSpeed: number
   private readonly braking: CharacterBraking | null
   private readonly footPlant: ExplorerFootPlant | null
+  private readonly bodyMotion: ExplorerBodyMotion | null
+  private readonly verticalMotion: ExplorerVerticalMotion | null
   private readonly gaitStride: number
   private gaitPhase = 0
   private readonly gaitForward = new THREE.Vector3()
   private readonly gaitScale = new THREE.Vector3()
   private readonly gaitRotation = new THREE.Quaternion()
+  private previousHeading = 0
   private gaitSpace: THREE.Object3D | null = null
 
   static create(entityMesh: THREE.Object3D, taggedOnly = false): CharacterAnimation | null {
@@ -81,8 +87,11 @@ export class CharacterAnimation {
     this.walkReferenceSpeed = referenceSpeed
     this.gaitStride = gaitStride
     this.footPlant = gaitStride && walk ? ExplorerFootPlant.create(root) : null
+    this.bodyMotion = gaitStride && walk ? ExplorerBodyMotion.create(root) : null
+    this.verticalMotion = gaitStride && walk ? ExplorerVerticalMotion.create(root) : null
     this.braking = CharacterBraking.create(root)
     this.previous = entityMesh.position.clone()
+    this.previousHeading = this.readGaitHeading()
     this.mixer = new THREE.AnimationMixer(root)
     for (const clip of vehicleClips) {
       const action = this.mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1)
@@ -115,6 +124,13 @@ export class CharacterAnimation {
   private readonly vehicleActions = new Map<VehicleClip, THREE.AnimationAction>()
   private vehicleActive: THREE.AnimationAction | null = null
   private readonly contactBase = new Map<THREE.Object3D, THREE.Quaternion>()
+
+  private readGaitHeading(): number {
+    const space = this.gaitSpace ?? this.root
+    space.getWorldQuaternion(this.gaitRotation)
+    this.gaitForward.set(0, 0, 1).applyQuaternion(this.gaitRotation)
+    return Math.atan2(this.gaitForward.x, this.gaitForward.z)
+  }
 
   private restoreContacts(): void {
     for (const [bone, rotation] of this.contactBase) bone.quaternion.copy(rotation)
@@ -161,6 +177,10 @@ export class CharacterAnimation {
   /** Sample an authored vehicle clip at an externally controlled normalized time. */
   setVehiclePose(clip: VehicleClip, progress: number): boolean {
     this.footPlant?.clear()
+    this.verticalMotion?.reset()
+    this.bodyMotion?.restoreBase()
+    this.bodyMotion?.reset()
+    this.previousHeading = this.readGaitHeading()
     this.restoreContacts()
     const action = this.vehicleActions.get(clip)
     if (!action || !Number.isFinite(progress)) return false
@@ -183,6 +203,10 @@ export class CharacterAnimation {
 
   clearVehiclePose(): void {
     this.footPlant?.clear()
+    this.verticalMotion?.reset()
+    this.bodyMotion?.restoreBase()
+    this.bodyMotion?.reset()
+    this.previousHeading = this.readGaitHeading()
     this.gaitPhase = 0
     this.restoreContacts()
     if (!this.vehicleActive) return
@@ -228,16 +252,28 @@ export class CharacterAnimation {
     }
   }
 
-  advance(position: THREE.Vector3, dt: number, groundQuery?: FootGroundQuery): void {
+  advance(position: THREE.Vector3, dt: number, groundQuery?: FootGroundQuery, posture?: CharacterMotionState | null): void {
     if (!(dt > 0) || !Number.isFinite(dt)) return
     if (this.vehicleActive) return
     this.footPlant?.reset()
     const distance = Math.hypot(position.x - this.previous.x, position.z - this.previous.z)
+    let lateralSpeed = 0, forwardSpeed = 0, yawRate = 0
+    const heading = this.footPlant ? this.readGaitHeading() : 0
+    const headingChange = Math.atan2(Math.sin(heading - this.previousHeading), Math.cos(heading - this.previousHeading))
+    const discontinuity = distance > 2 || dt > 0.25 || Math.abs(headingChange) > Math.PI / 2
     if (this.footPlant && this.walk) {
-      if (distance > 2 || dt > 0.25) {
+      if (discontinuity) {
         this.gaitPhase = 0
         this.footPlant.clear()
+        this.verticalMotion?.reset()
+        this.bodyMotion?.reset()
       } else {
+        const midpoint = this.previousHeading + headingChange * 0.5
+        const dx = (position.x - this.previous.x) / dt
+        const dz = (position.z - this.previous.z) / dt
+        lateralSpeed = dx * Math.cos(midpoint) - dz * Math.sin(midpoint)
+        forwardSpeed = dx * Math.sin(midpoint) + dz * Math.cos(midpoint)
+        yawRate = headingChange / dt
         const gaitSpace = this.gaitSpace ?? this.root
         gaitSpace.getWorldQuaternion(this.gaitRotation)
         this.gaitForward.set(0, 0, 1).applyQuaternion(this.gaitRotation)
@@ -254,6 +290,7 @@ export class CharacterAnimation {
       }
     }
     this.previous.copy(position)
+    this.previousHeading = heading
     // Resets and teleports should not produce a burst of walking.
     const speed = distance > 2 ? 0 : distance / dt
     const moving = speed > 0.02
@@ -288,13 +325,23 @@ export class CharacterAnimation {
       this.run?.setEffectiveWeight(Math.min(runWeight, availableIdleWeight))
       this.idle?.setEffectiveWeight(availableIdleWeight - (this.run?.getEffectiveWeight() ?? 0))
     }
+    this.verticalMotion?.restoreBase()
+    this.bodyMotion?.restoreBase()
     this.attention?.restoreBase()
     this.braking?.restoreBase()
     this.mixer.update(dt)
     this.braking?.captureBase()
     if (distance > 2 || dt > 0.25) this.braking?.reset(speed)
     this.braking?.advance(speed, Math.min(dt, 0.25))
+    this.bodyMotion?.captureBase()
+    if (this.getUpState === 'done') this.bodyMotion?.advance({ lateralSpeed, forwardSpeed, yawRate }, Math.min(dt, 0.25))
+    this.verticalMotion?.captureBase()
+    if (posture && this.getUpState === 'done') {
+      this.verticalMotion?.advance({ crouch: posture.crouch, airborne: posture.airborne,
+        verticalSpeed: posture.verticalVelocity }, Math.min(dt, 0.25))
+    }
     if (this.footPlant && groundQuery && this.getUpState === 'done') {
+      this.footPlant.advance(wrapGaitPhase(this.gaitPhase), this.walk?.getEffectiveWeight() ?? 0, groundQuery, Math.min(dt, 0.25), posture ?? undefined)
       this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.walk?.getEffectiveWeight() ?? 0, groundQuery)
     }
     this.attention?.captureBase()
@@ -303,6 +350,8 @@ export class CharacterAnimation {
 
   dispose(): void {
     this.footPlant?.reset()
+    this.verticalMotion?.restoreBase()
+    this.bodyMotion?.restoreBase()
     this.restoreContacts()
     this.attention?.restoreBase()
     this.braking?.restoreBase()

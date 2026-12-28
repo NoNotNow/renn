@@ -253,6 +253,8 @@ export interface TransformInput {
  * Forces and torques are *additive* — the chain sums them up.
  */
 export interface TransformOutput {
+  /** One-step input for an opted-in character controller. */
+  characterMotion?: { jump: boolean; crouch: boolean }
   /** Vehicle controls, with positive throttle and steering meaning forward and left. */
   vehicleControl?: { throttle: number; steering: number; power: number; brakeForce?: number }
   /** Linear force to add (world-space). */

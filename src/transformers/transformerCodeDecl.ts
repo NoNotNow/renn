@@ -115,6 +115,8 @@ interface TransformerVecApi {
 }
 
 interface TransformOutput {
+  /** One-step input for an opted-in character controller. */
+  characterMotion?: { jump: boolean; crouch: boolean };
   /** Continuous force added this frame (world-space, N). */
   force?: Vec3;
   /** Instantaneous impulse (world-space, N·s). */

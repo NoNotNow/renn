@@ -12,10 +12,19 @@ import { suspensionValue } from './vehicleSuspensionSettings'
 import { updateVehicleRecoveryTime, updateVehicleInstabilityTime, VEHICLE_RECOVERY_SECONDS, VEHICLE_INSTABILITY_SECONDS } from './vehicleRecoveryState'
 import { findVehicleRecoveryTarget } from './vehicleRecoveryTarget'
 import { CharacterController } from './characterController'
-import type { CharacterControllerSettings } from './characterController'
+import type { CharacterControllerSettings, CharacterVerticalMotionSettings } from './characterController'
+import { CharacterPosture } from './characterPosture'
 import { resolveCollisionGroups } from './collisionGroups'
 
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
+
+export type CharacterMotionInput = { jump: boolean; crouch: boolean }
+export type CharacterMotionState = {
+  grounded: boolean
+  airborne: boolean
+  crouch: number
+  verticalVelocity: number
+}
 
 export interface RaycastResult {
   hit: boolean
@@ -81,6 +90,11 @@ export class PhysicsWorld {
     targetYaw?: number
     vehicleTurnRate?: number
     grounded: boolean
+    verticalMotion?: CharacterVerticalMotionSettings
+    posture?: CharacterPosture
+    motion?: CharacterMotionInput
+    jumpHeld?: boolean
+    pendingJumpTime?: number
   }>()
   private readonly characterControllers = new Map<string, { controller: CharacterController; users: number }>()
   /** Rapier updates its query broad phase during step, after collider edits. */
@@ -270,6 +284,7 @@ export class PhysicsWorld {
   configureCharacter(id: string, entity: Entity): void {
     const previous = this.characters.get(id)
     if (previous) {
+      previous.posture?.restore()
       const shared = this.characterControllers.get(previous.key)
       if (shared && --shared.users === 0) {
         shared.controller.dispose()
@@ -292,6 +307,8 @@ export class PhysicsWorld {
         this.characterControllers.set(key, shared)
       }
       shared.users++
+      const verticalMotion = entity.kinematicVehicleController ? undefined : entity.characterController?.verticalMotion
+      const collider = this.colliderMap.get(id)!
       this.characters.set(id, {
         controller: shared.controller, key,
         gravityScale: Number.isFinite(settings.gravityScale) ? settings.gravityScale! : 1,
@@ -300,7 +317,27 @@ export class PhysicsWorld {
             ? entity.kinematicVehicleController.maxTurnRate! : Math.PI / 2)
           : undefined,
         velocity: { x: 0, y: 0, z: 0 }, grounded: false,
+        verticalMotion,
+        posture: verticalMotion ? CharacterPosture.create(collider,
+          Number.isFinite(verticalMotion.crouchHeightRatio) ? verticalMotion.crouchHeightRatio! : 0.6) ?? undefined : undefined,
       })
+    }
+  }
+
+  /** Input lasts one physics step; an absent command releases both controls. */
+  setCharacterMotion(id: string, input: CharacterMotionInput): void {
+    const character = this.characters.get(id)
+    if (character?.verticalMotion) character.motion = { jump: input.jump === true, crouch: input.crouch === true }
+  }
+
+  getCharacterMotionState(id: string): CharacterMotionState | null {
+    const character = this.characters.get(id)
+    if (!character?.verticalMotion) return null
+    return {
+      grounded: character.grounded,
+      airborne: !character.grounded,
+      crouch: character.posture?.crouch ?? 0,
+      verticalVelocity: character.velocity.y,
     }
   }
 
@@ -1096,11 +1133,21 @@ export class PhysicsWorld {
   private moveCharacters(dt: number): void {
     const gravity = this.world.gravity
     for (const [id, character] of this.characters) {
-      if (this.culledForDistance.has(id) || this.isGrabbed(id)) continue
+      const motion = character.motion
+      character.motion = undefined
+      if (this.culledForDistance.has(id) || this.isGrabbed(id)) {
+        character.jumpHeld = false
+        continue
+      }
       const body = this.bodyMap.get(id)
       const collider = this.colliderMap.get(id)
       if (!body || !collider) continue
       const position = body.translation()
+      const vertical = character.verticalMotion
+      if (vertical) {
+        const rate = Number.isFinite(vertical.crouchRate) && vertical.crouchRate! > 0 ? vertical.crouchRate! : 8
+        character.posture?.update(motion?.crouch === true, dt, rate, this.world, body)
+      }
       const velocity = character.velocity
       velocity.x += gravity.x * character.gravityScale * dt
       velocity.y += gravity.y * character.gravityScale * dt
@@ -1127,8 +1174,48 @@ export class PhysicsWorld {
         body.setNextKinematicRotation(eulerToRapierQuaternion([0, nextYaw, 0]))
         character.targetYaw = undefined
       }
-      const result = character.controller.computeMovement(collider, delta, { filterGroups: collider.collisionGroups() })
-      character.grounded = result.grounded
+      const filter = { filterGroups: collider.collisionGroups() }
+      let result = character.controller.computeMovement(collider, delta, filter)
+      let climbed = false
+      let nearLedge = false
+      const climbHeight = vertical?.climbHeight
+      if (vertical && motion?.jump && character.grounded && climbHeight !== undefined &&
+        Number.isFinite(climbHeight) && climbHeight > 0 && Math.hypot(delta.x, delta.z) > 1e-5) {
+        const distance = Math.hypot(delta.x, delta.z)
+        const probeScale = Math.max(1, 0.5 / distance)
+        const climb = character.controller.computeClimbMovement(collider, {
+          x: delta.x * probeScale, y: delta.y, z: delta.z * probeScale,
+        }, Math.min(2, climbHeight), filter)
+        const progress = (m: RAPIER.Vector) => m.x * delta.x + m.z * delta.z
+        nearLedge = progress(climb.movement) < distance * distance * probeScale - distance * 0.02 ||
+          climb.movement.y > result.movement.y + 0.05
+        if (progress(result.movement) < distance * distance * 0.95 &&
+          climb.grounded && climb.movement.y > result.movement.y + 0.05 &&
+          progress(climb.movement) > progress(result.movement) + Math.hypot(delta.x, delta.z) * 0.005) {
+          // Rapier needs enough horizontal travel to detect a top. Limit the
+          // probe's horizontal result to this step's requested travel.
+          const fraction = Math.min(1, progress(climb.movement) / (distance * distance))
+          result = { grounded: true, movement: {
+            x: delta.x * fraction, y: climb.movement.y, z: delta.z * fraction,
+          } }
+          climbed = true
+        }
+      }
+      if (!motion?.jump || !character.grounded || climbed) character.pendingJumpTime = undefined
+      else if (!character.jumpHeld) character.pendingJumpTime = 0
+      else if (character.pendingJumpTime !== undefined) character.pendingJumpTime += dt
+      const jumpReady = character.pendingJumpTime !== undefined && (!nearLedge || character.pendingJumpTime >= 0.15)
+      if (vertical && motion?.jump && jumpReady && character.grounded && !climbed &&
+        (character.posture?.crouch ?? 0) < 0.1) {
+        const jumpSpeed = Number.isFinite(vertical.jumpSpeed) && vertical.jumpSpeed! > 0 ? vertical.jumpSpeed! : 5.2
+        velocity.y = jumpSpeed
+        delta.y += jumpSpeed * dt
+        result = character.controller.computeMovement(collider, delta, filter)
+        character.pendingJumpTime = undefined
+      }
+      character.jumpHeld = motion?.jump === true
+      if (vertical && velocity.y > 0 && result.movement.y < delta.y - 0.005) velocity.y = 0
+      character.grounded = result.grounded && (!vertical || velocity.y <= 0)
       if (result.grounded && velocity.y < 0) velocity.x = velocity.y = velocity.z = 0
       body.setNextKinematicTranslation({
         x: position.x + result.movement.x,
@@ -1433,15 +1520,30 @@ export class PhysicsWorld {
   }
 
   /** Surface sample for opt-in character foot placement. Ignore triggers and the actor. */
-  sampleGround(point: THREE.Vector3, excludeEntityId: string): { point: THREE.Vector3; normal: THREE.Vector3 } | null {
+  sampleGround(point: THREE.Vector3, excludeEntityId: string): {
+    point: THREE.Vector3
+    normal: THREE.Vector3
+    support?: () => { position: THREE.Vector3; rotation: THREE.Quaternion } | null
+  } | null {
     const origin = { x: point.x, y: point.y + 0.5, z: point.z }
     const ray = new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 })
     const hit = this.world.castRayAndGetNormal(ray, 1.25, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       undefined, this.colliderMap.get(excludeEntityId), this.bodyMap.get(excludeEntityId))
     if (!hit || hit.normal.y < 0.4) return null
+    const id = this.colliderHandleToEntityId.get(hit.collider.handle)
+    const body = id ? this.bodyMap.get(id) : undefined
+    const support = body && (body.isDynamic() || body.isKinematic()) ? () => {
+      if (!id || this.bodyMap.get(id) !== body) return null
+      const p = body.translation(), q = body.rotation()
+      return {
+        position: new THREE.Vector3(p.x, p.y, p.z),
+        rotation: new THREE.Quaternion(q.x, q.y, q.z, q.w),
+      }
+    } : undefined
     return {
       point: new THREE.Vector3(point.x, origin.y - hit.timeOfImpact, point.z),
       normal: new THREE.Vector3(hit.normal.x, hit.normal.y, hit.normal.z),
+      support,
     }
   }
 

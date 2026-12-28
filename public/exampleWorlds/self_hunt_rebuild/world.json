@@ -1512,7 +1512,12 @@
       "characterController": {
         "maxStepHeight": 0.45,
         "maxSlopeAngle": 0.7853981633974483,
-        "snapToGroundDistance": 0.2
+        "snapToGroundDistance": 0.2,
+        "verticalMotion": {
+          "jumpSpeed": 5,
+          "climbHeight": 0.85,
+          "crouchHeightRatio": 0.68
+        }
       },
       "shape": {
         "type": "capsule",
@@ -199808,7 +199813,11 @@
           "s": "backward",
           "a": "turn_left",
           "d": "turn_right",
-          "shift": "walk"
+          "shift": "walk",
+          "arrowLeft": "strafe_left",
+          "arrowRight": "strafe_right",
+          "arrowUp": "jump",
+          "arrowDown": "crouch"
         },
         "sensitivity": {
           "keyboard": 1,
@@ -199830,7 +199839,7 @@
         "braking": 18,
         "turnRate": 2.4
       },
-      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled || !(dt > 0) || !Number.isFinite(dt)) {\n    state.speed = 0;\n    state.direction = 0;\n    return {};\n  }\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  const walking = !!input.actions.walk;\n  const desired = drive * (walking ? params.walkSpeed : params.runSpeed);\n  const current = state.speed || 0;\n  const reversing = current * desired < 0;\n  const braking = !drive || reversing;\n  const target = reversing ? 0 : desired;\n  const slowing = Math.abs(target) < Math.abs(current);\n  const rate = braking ? params.braking : slowing ? params.deceleration\n    : walking ? params.walkAcceleration : params.runAcceleration;\n  const speed = current + Math.max(-rate * dt, Math.min(rate * dt, target - current));\n  state.speed = speed;\n  if (!speed && !turn && !input.actions.look_yaw) return {};\n  const look = input.actions.look_yaw || 0;\n  let heading;\n  if (input.quaternion) {\n    const [x, y, z, w] = input.quaternion;\n    heading = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y));\n  } else {\n    const forward = api.vec.getForwardVector(input.rotation);\n    heading = Math.atan2(-forward[0], -forward[2]);\n  }\n  const next = heading + (turn * params.turnRate + look) * dt;\n  const yaw = Math.atan2(Math.sin(next), Math.cos(next));\n  const distance = speed * dt;\n  return { setPose: {\n    position: [\n      input.position[0] - Math.sin(yaw) * distance,\n      input.position[1],\n      input.position[2] - Math.cos(yaw) * distance\n    ],\n    rotation: [0, yaw, 0]\n  } };\n}"
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled || !(dt > 0) || !Number.isFinite(dt)) {\n    state.speed = 0;\n    state.lateralSpeed = 0;\n    return {};\n  }\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const strafe = (input.actions.strafe_right || 0) - (input.actions.strafe_left || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  const characterMotion = { jump: !!input.actions.jump, crouch: !!input.actions.crouch };\n  const walking = !!input.actions.walk;\n  const magnitude = Math.max(1, Math.hypot(drive, strafe));\n  const topSpeed = characterMotion.crouch ? params.walkSpeed * 0.5 : walking ? params.walkSpeed : params.runSpeed;\n  const desired = drive * topSpeed / magnitude;\n  const desiredLateral = strafe * topSpeed / magnitude;\n  const current = state.speed || 0;\n  const lateral = state.lateralSpeed || 0;\n  const reversing = current * desired + lateral * desiredLateral < 0;\n  const braking = (!drive && !strafe) || reversing;\n  const target = reversing ? 0 : desired;\n  const targetLateral = reversing ? 0 : desiredLateral;\n  const slowing = Math.hypot(target, targetLateral) < Math.hypot(current, lateral);\n  const rate = braking ? params.braking : slowing ? params.deceleration\n    : (walking || characterMotion.crouch) ? params.walkAcceleration : params.runAcceleration;\n  const delta = Math.hypot(target - current, targetLateral - lateral);\n  const fraction = delta > 0 ? Math.min(1, rate * dt / delta) : 1;\n  const speed = current + (target - current) * fraction;\n  const lateralSpeed = lateral + (targetLateral - lateral) * fraction;\n  state.speed = speed;\n  state.lateralSpeed = lateralSpeed;\n  if (!speed && !lateralSpeed && !turn && !input.actions.look_yaw) return { characterMotion };\n  const look = input.actions.look_yaw || 0;\n  let heading;\n  if (input.quaternion) {\n    const [x, y, z, w] = input.quaternion;\n    heading = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y));\n  } else {\n    const forward = api.vec.getForwardVector(input.rotation);\n    heading = Math.atan2(-forward[0], -forward[2]);\n  }\n  const next = heading + (turn * params.turnRate + look) * dt;\n  const yaw = Math.atan2(Math.sin(next), Math.cos(next));\n  return { characterMotion, setPose: {\n    position: [\n      input.position[0] + (-Math.sin(yaw) * speed + Math.cos(yaw) * lateralSpeed) * dt,\n      input.position[1],\n      input.position[2] + (-Math.cos(yaw) * speed - Math.sin(yaw) * lateralSpeed) * dt\n    ],\n    rotation: [0, yaw, 0]\n  } };\n}"
     },
     "coupe-input": {
       "type": "input",
