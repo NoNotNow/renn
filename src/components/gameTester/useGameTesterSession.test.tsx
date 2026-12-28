@@ -122,6 +122,18 @@ describe('useGameTesterSession', () => {
     expect(moment.payload.snapshot.diagnostics.unsupported).toContain('The game canvas screenshot was unavailable.')
   })
 
+  it('keeps the captured source document independent of later edits', async () => {
+    const world = structuredClone(editorWorld)
+    const { result, handle } = renderSession({ world })
+    handle.captureGameTesterMoment.mockResolvedValue({
+      snapshot: snapshotOf(world), screenshot: null, fps: 60, frameTimesMs: [], logs: [],
+    })
+    const { payload } = await result.current.captureWithPreview()
+    world.entities[0]!.id = 'changed'
+    expect(payload.world.entities[0]!.id).toBe('car')
+    expect(gameTesterWorldHash(payload.world)).toBe(payload.snapshot.worldHash)
+  })
+
   it('reports a missing capture and delegates the camera and the step to the scene', async () => {
     const { result, handle } = renderSession({}, false)
     await expect(result.current.captureWithPreview()).rejects.toThrow('The game is not ready to save.')
@@ -175,11 +187,28 @@ describe('useGameTesterSession', () => {
 
   it('rejects a save whose snapshot belongs to another world', async () => {
     const { result, applyDocument } = renderSession()
-    const foreign: GameTesterSavePayload = { ...savedPayload, snapshot: snapshotOf(editorWorld, 'project:p1') }
+    const otherWorld = structuredClone(editorWorld)
+    otherWorld.entities[0]!.id = 'foreign'
+    const foreign: GameTesterSavePayload = { ...savedPayload, snapshot: snapshotOf(otherWorld, 'project:p1') }
     await act(async () => {
       await expect(result.current.restore(foreign, true)).rejects.toThrow('Spielstand und Ausgangswelt passen nicht zusammen.')
     })
     expect(applyDocument).not.toHaveBeenCalled()
+  })
+
+  it('uses the matching current document to recover a save with a mismatched stored world', async () => {
+    const { result, applyDocument } = renderSession()
+    const broken: GameTesterSavePayload = { ...savedPayload, snapshot: snapshotOf(editorWorld, 'project:p1') }
+    let restored: Promise<import('@/gameTester/snapshot').GameTesterRestoreResult> = Promise.resolve({ ok: false, warnings: [] })
+    await act(async () => {
+      restored = result.current.restore(broken, true)
+      await Promise.resolve()
+    })
+    expect(applyDocument).toHaveBeenCalledWith({ world: editorWorld, assets: new Map([...savedAssets, ...editorAssets]) })
+    await act(async () => {
+      result.current.onSceneRestored({ ok: true, warnings: [] })
+      expect((await restored).warnings.join(' ')).toContain('passende aktuell geladene Welt')
+    })
   })
 
   it('owns the restored document itself when the host applies nothing', async () => {

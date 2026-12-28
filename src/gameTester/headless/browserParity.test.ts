@@ -11,6 +11,7 @@ import { restoreGameTesterHeadless } from './gameTesterHeadless'
 import { AvatarSession } from '@/runtime/avatarSession'
 import { createGameAPI } from '@/scripts/gameApi'
 import { ScriptRunner } from '@/scripts/scriptRunner'
+import { gameTesterWorldHash } from '@/gameTester/snapshot'
 
 it('restores a browser capture into a newly initialized headless world', async () => {
   await initRapier()
@@ -31,6 +32,11 @@ it('restores a browser capture into a newly initialized headless world', async (
       avatarSessionRef: { current: null }, scriptRunnerRef: { current: null }, cameraCtrlRef: { current: null },
     } as unknown as SceneRuntimeHandleBag
     const snapshot = captureBrowserSnapshot(handles, null, 'test-world', world)!
+    const changedSource = structuredClone(world)
+    captureBrowserSnapshot(handles, null, 'test-world', changedSource)
+    changedSource.entities[0]!.name = 'Changed while the editor is running'
+    expect(captureBrowserSnapshot(handles, null, 'test-world', changedSource)!.worldHash)
+      .toBe(gameTesterWorldHash(changedSource))
     const result = await restoreGameTesterHeadless({ world, assets: new Map(), snapshot })
     try {
       expect(result.ok, result.warnings.join('; ')).toBe(true)

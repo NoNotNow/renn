@@ -15,18 +15,6 @@ const unsupported = [
   'Held hardware input is recorded for diagnosis and released on browser restore',
 ]
 const buildId = (): string | null => typeof __BUILD_SHA__ === "string" ? __BUILD_SHA__ : null
-// Play supplies an immutable source document; the runtime uses a separate clone.
-const sourceHashes = new WeakMap<RennWorld, string>()
-
-function captureWorldHash(source: RennWorld | undefined, runtimeWorld: RennWorld): string {
-  if (!source) return gameTesterWorldHash(runtimeWorld)
-  const cached = sourceHashes.get(source)
-  if (cached) return cached
-  const hash = gameTesterWorldHash(source)
-  sourceHashes.set(source, hash)
-  return hash
-}
-
 export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, worldId?: string, sourceWorld?: RennWorld, viewport?: GameTesterViewport): GameTesterSnapshot | null {
   const registry = handles.registryRef.current
   if (!registry || handles.gameTesterRestoringRef?.current) return null
@@ -38,7 +26,7 @@ export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
   const scripts = handles.scriptRunnerRef.current?.captureGameTesterState() ?? null
   return {
     version: GAME_TESTER_SNAPSHOT_VERSION, worldId: worldId ?? null,
-    worldHash: captureWorldHash(sourceWorld, handles.worldRef.current), buildId: buildId(), capturedAt: new Date().toISOString(),
+    worldHash: gameTesterWorldHash(sourceWorld ?? handles.worldRef.current), buildId: buildId(), capturedAt: new Date().toISOString(),
     simulation: {
       tick: handles.gameTesterTickRef?.current ?? 0, dt: resolveSimulationSettings(handles.worldRef.current.world.simulation).fixedDt, time: handles.timeRef.current,
       entities,
