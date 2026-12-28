@@ -586,7 +586,8 @@ function animate(name,duration,kind){
       if(u>half && u<1-half) {
         const t=(u-half)/(1-2*half)
         const rear=kind==='fastRun'?gait.fastRunRearSwing:gait.runRearSwing
-        z-=rear*Math.sin(Math.PI*t)**2*(1-T.MathUtils.smoothstep(t,.15,.55))
+        // Continue the trailing leg behind the body just after toe-off.
+        if(t<.55) z-=rear*Math.sin(Math.PI*t/.55)**2
       }
       const roll=sampleFootRoll(u,runStance)
       const pitch=roll.pitch
@@ -595,6 +596,11 @@ function animate(name,duration,kind){
       const rotated=V(...pivot).applyAxisAngle(V(1,0,0),pitch)
       const offset=V(...pivot).sub(rotated)
       z+=offset.z
+      if(u>half && u<1-half) {
+        // Retract the foot before contact and avoid a forward kick.
+        const limit=gait.maxSwingAhead
+        z=(z+limit-Math.sqrt((z-limit)**2+.035**2))/2
+      }
       const down=pelvis+.015-.13-lift-offset.y
       const a=Math.hypot(.405,.026), b=Math.hypot(.34,.026)
       const d=T.MathUtils.clamp(Math.hypot(z,down),Math.abs(a-b)+1e-6,a+b-1e-6)
@@ -602,8 +608,11 @@ function animate(name,duration,kind){
       const aim=Math.atan2(z,down)
       const upper=aim+Math.acos(cos((d*d+a*a-b*b)/(2*d*a)))
       const lower=aim-Math.acos(cos((d*d+b*b-a*a)/(2*d*b)))
-      const hip=Math.atan2(.026,.405)-upper
-      const knee=Math.atan2(-.026,.34)-lower-hip
+      const rawHip=Math.atan2(.026,.405)-upper
+      const knee=Math.atan2(-.026,.34)-lower-rawHip
+      // Limit the forward thigh swing smoothly. The foot remains free in flight.
+      const limit=Math.atan2(.026,.405)-1.5
+      const hip=(rawHip+limit+Math.sqrt((rawHip-limit)**2+.02**2))/2
       return [hip,knee,pitch-hip-knee]
     }
     angular(thigh,p=>[kind==='idle'?-.035+.012*Math.cos(p+phase):kind==='walk'?walkAngles(p)[0]:runAngles(p)[0],0,s*(kind==='idle'?.035:0)])

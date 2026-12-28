@@ -7,7 +7,7 @@ import { CharacterAnimation, registerCharacterClips } from './characterAnimation
 
 type FootSample = {
   point: THREE.Vector3; pivot: string; heel: THREE.Vector3; toe: THREE.Vector3
-  pitch: number; toeBend: number; toePitch: number; ankleAhead: number; torsoLean: number
+  pitch: number; toeBend: number; toePitch: number; ankleAhead: number; torsoLean: number; thighAngle: number
 }
 
 async function sampleRun(direction: number, speedAt = (_frame: number) => 5.04, sampleFrom = 120) {
@@ -21,6 +21,8 @@ async function sampleRun(direction: number, speedAt = (_frame: number) => 5.04, 
   const animation = CharacterAnimation.create(root)!
   const feet = ['L', 'R'].map(side => model.scene.getObjectByName(`Explorer_${side}_Foot`)!)
   const spine = model.scene.getObjectByName('Explorer_Spine')!
+  const thighs = ['L', 'R'].map(side => model.scene.getObjectByName(`Explorer_${side}_Thigh`)!)
+  const shins = ['L', 'R'].map(side => model.scene.getObjectByName(`Explorer_${side}_Shin`)!)
   const toes = ['L', 'R'].map(side => model.scene.getObjectByName(`Explorer_${side}_Toe`)!)
   const ground = (p: THREE.Vector3) => ({
     point: new THREE.Vector3(p.x, 0, p.z), normal: new THREE.Vector3(0, 1, 0),
@@ -44,10 +46,13 @@ async function sampleRun(direction: number, speedAt = (_frame: number) => 5.04, 
         toeBone.updateWorldMatrix(true, false)
         const toeForward = new THREE.Vector3(0, 0, 1).transformDirection(toeBone.matrixWorld)
         const ankle = foot.getWorldPosition(new THREE.Vector3())
+        const thighDirection = shins[side]!.getWorldPosition(new THREE.Vector3())
+          .sub(thighs[side]!.getWorldPosition(new THREE.Vector3()))
+        const thighAngle = Math.atan2(thighDirection.z, -thighDirection.y)
         const toeBend = new THREE.Euler().setFromQuaternion(toeBone.quaternion).x
         return { point: pivot === 'toe' ? toe : heel, pivot, heel, toe,
           pitch: -Math.asin(THREE.MathUtils.clamp(forward.y, -1, 1)), toeBend,
-          toePitch: -Math.asin(THREE.MathUtils.clamp(toeForward.y, -1, 1)), ankleAhead: ankle.z - root.position.z, torsoLean }
+          toePitch: -Math.asin(THREE.MathUtils.clamp(toeForward.y, -1, 1)), ankleAhead: ankle.z - root.position.z, torsoLean, thighAngle }
       }))
     }
     return samples
@@ -91,13 +96,17 @@ describe('explorer running on flat ground', () => {
       samples.filter(feet => feet.every(foot => foot.point.y > 0.015)).length / samples.length
     expect(flight(fast)).toBeGreaterThan(flight(normal) + 0.025)
     const forwardReach = (samples: FootSample[][]) => Math.max(...samples.flat().map(foot => foot.ankleAhead))
-    expect(forwardReach(fast)).toBeGreaterThan(forwardReach(normal) + 0.025)
+    expect(forwardReach(fast)).toBeLessThan(0.65)
     const rearReach = (samples: FootSample[][]) => Math.min(...samples.flat().map(foot => foot.ankleAhead))
     expect(rearReach(fast)).toBeLessThan(rearReach(normal) - 0.025)
+    expect(Math.max(...fast.flat().map(foot => foot.thighAngle))).toBeLessThan(1.55)
+    expect(Math.min(...fast.flat().map(foot => foot.thighAngle))).toBeLessThan(-0.75)
     expect(fast.every(feet => feet[0]!.torsoLean > 0.08 && feet[0]!.torsoLean < 0.3)).toBe(true)
     const push = fast.flat().filter(foot => foot.pitch > 0.65 && foot.toeBend < -0.5 &&
       foot.ankleAhead < -0.12 && Math.abs(foot.toe.y) < 0.00001)
     expect(push.length).toBeGreaterThan(15)
+    expect(Math.min(...push.map(foot => foot.thighAngle))).toBeLessThan(-0.3)
+    expect(Math.min(...fast.flat().map(foot => foot.point.y))).toBeGreaterThan(-0.015)
     expect(push.filter(foot => Math.abs(foot.toePitch) < 0.02).length).toBe(push.length)
   })
 

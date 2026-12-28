@@ -22,16 +22,17 @@ artistic approximations. The faster profile increases the push-off angle by
 about 7° and reduces stance from 0.30 to 0.19 of a full stride. At 1.44 cycles/s
 this changes the scheduled flight interval from about 0.14 s to 0.22 s.
 The fast profile shifts the foot path rearward and adds a trailing swing
-arc. A separate forward arc extends the leading leg before it retracts toward
-contact. The spine leans forward by 0.12 rad in the run and 0.17 rad in the
-fast run. These reach and lean values are artistic tuning choices. Walking, pivoting, crouching and jumping retain their existing
+arc immediately after toe-off. The forward swing is bounded to avoid a
+kicking motion. The spine leans forward by 0.12 rad in the run and 0.17 rad
+in the fast run. These reach and lean values are artistic tuning choices. Walking, pivoting, crouching and jumping retain their existing
 contact behavior. Backward playback reverses the gait phase and contact schedule.
 
 The runtime and generated clips share the roll curve in
 `src/runtime/explorerFootRoll.mjs`. Regenerate the models with
 `node scripts/generate-explorer.mjs` and
 `node scripts/generate-explorer-wakeup.mjs`. The running integration test
-checks rear-foot push-off, toe orientation, contact slip, flight and forward reach.
+checks rear-foot push-off, toe orientation, contact slip, flight, forward
+reach and thigh angles.
 
 ## Reproducing a running ankle reference
 
