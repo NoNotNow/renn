@@ -293,6 +293,9 @@ export function createGameAPI(
       if (actor) actor.vehicleTransitionLocked = locked
       if (vehicle) vehicle.vehicleTransitionLocked = locked
       if (locked) getPhysicsWorld()?.setColliderSensor(explorerId, true)
+      // Handover to the vehicle: the keys still held from walking on foot must be
+      // released first, otherwise "W" becomes instant throttle and the car drives off.
+      else if (avatarSession?.getCurrentAvatarId() === vehicleId) registry?.holdInputUntilRelease?.(vehicleId)
     },
     setVehicleAnimation(explorerId, vehicleId, clip, progress) {
       if (!Number.isFinite(progress)) return false

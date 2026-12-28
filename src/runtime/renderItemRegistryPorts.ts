@@ -74,4 +74,6 @@ export interface EntityHandlePort {
   addVectorToPosition(id: string, x: number, y: number, z: number, resetVelocity?: boolean): void
   setColor(id: string, r: number, g: number, b: number): void
   getColor(id: string): [number, number, number] | null
+  /** Ignore the keys held right now for this entity until they are released again. */
+  holdInputUntilRelease?(entityId: string): void
 }

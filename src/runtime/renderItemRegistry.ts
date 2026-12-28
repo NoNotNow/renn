@@ -505,14 +505,100 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     this.rawInputGetter = getter
     // Update all InputTransformers
     for (const item of this.items.values()) {
-      if (item.transformerChain) {
-        const transformers = item.transformerChain.getAll()
-        for (const transformer of transformers) {
-          if (transformer.type === 'input' && typeof transformer.setRawInputGetter === 'function') {
-            transformer.setRawInputGetter(getter)
-          }
+      if (!item.transformerChain) continue
+      // An entity whose held keys must be released first reads its own view of the input.
+      const effective = this.heldInputKeys.has(item.entity.id)
+        ? this.heldInputGetter(item.entity.id)
+        : getter
+      const transformers = item.transformerChain.getAll()
+      for (const transformer of transformers) {
+        if (transformer.type === 'input' && typeof transformer.setRawInputGetter === 'function') {
+          transformer.setRawInputGetter(effective)
         }
       }
+    }
+  }
+
+  /** Raw keys that were down when {@link holdInputUntilRelease} ran, per entity. */
+  private readonly heldInputKeys = new Map<string, Set<string>>()
+  private readonly heldInputGetters = new Map<string, () => RawInput | null>()
+
+  /**
+   * Ignore the raw keys pressed right now for this entity until they are released again.
+   * Control handover must not inherit held keys: a player who walks into the vehicle keeps
+   * W/A/D down, and without the hold those walking keys arrive as full throttle and steering,
+   * so the parked car pulls away and turns on its own the moment the transition ends.
+   */
+  holdInputUntilRelease(entityId: string): void {
+    const item = this.items.get(entityId)
+    if (!item?.transformerChain) return
+    const raw = this.rawInputGetter?.() ?? null
+    const held = new Set<string>()
+    if (raw) {
+      for (const [key, down] of Object.entries(raw.keys)) if (down) held.add(key)
+      const touch = raw.touch
+      if (touch && touch.drive !== 0) held.add('touchDrive')
+      if (touch && touch.steer !== 0) held.add('touchSteer')
+    }
+    if (held.size === 0) {
+      this.heldInputKeys.delete(entityId)
+      return
+    }
+    this.heldInputKeys.set(entityId, held)
+    const getter = this.heldInputGetter(entityId)
+    for (const transformer of item.transformerChain.getAll()) {
+      if (transformer.type === 'input' && typeof transformer.setRawInputGetter === 'function') {
+        transformer.setRawInputGetter(getter)
+      }
+    }
+  }
+
+  private heldInputGetter(entityId: string): () => RawInput | null {
+    const existing = this.heldInputGetters.get(entityId)
+    if (existing) return existing
+    const getter = () => this.maskHeldInput(entityId)
+    this.heldInputGetters.set(entityId, getter)
+    return getter
+  }
+
+  /** Raw input with the keys held at handover time neutralized until they are released. */
+  private maskHeldInput(entityId: string): RawInput | null {
+    const raw = this.rawInputGetter?.() ?? null
+    const held = this.heldInputKeys.get(entityId)
+    if (!raw || !held) return raw
+    const keys = raw.keys as unknown as Record<string, boolean>
+    for (const key of [...held]) {
+      if (key === 'touchDrive' || key === 'touchSteer') continue
+      if (!keys[key]) held.delete(key)
+    }
+    const touch = raw.touch
+    if (touch) {
+      if (held.has('touchDrive') && touch.drive === 0) held.delete('touchDrive')
+      if (held.has('touchSteer') && touch.steer === 0) held.delete('touchSteer')
+    } else {
+      held.delete('touchDrive')
+      held.delete('touchSteer')
+    }
+    if (held.size === 0) {
+      this.heldInputKeys.delete(entityId)
+      return raw
+    }
+    const maskedKeys = { ...raw.keys }
+    const maskedRecord = maskedKeys as unknown as Record<string, boolean>
+    for (const key of held) {
+      if (key === 'touchDrive' || key === 'touchSteer') continue
+      maskedRecord[key] = false
+    }
+    if (!touch || (!held.has('touchDrive') && !held.has('touchSteer'))) {
+      return { ...raw, keys: maskedKeys }
+    }
+    return {
+      ...raw,
+      keys: maskedKeys,
+      touch: {
+        drive: held.has('touchDrive') ? 0 : touch.drive,
+        steer: held.has('touchSteer') ? 0 : touch.steer,
+      },
     }
   }
 

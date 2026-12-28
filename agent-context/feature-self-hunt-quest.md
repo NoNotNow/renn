@@ -12,6 +12,8 @@ Progress is held in the running world and resets on reload. Map labels identify 
 
 The fox follows the road and bridge using downward ground rays and checks forward clearance before each move. It waits when the way is blocked. Its route uses the authored bridge crossing.
 
+The vehicle transition hands control over cleanly. Stepping out leaves the astronaut facing away from the car, so the forward key walks off instead of into the chassis; the direction follows the door and seat markers, so a right-hand door works too. Keys still held while walking are ignored for the vehicle until they are released, so boarding while moving does not arrive as throttle and steering. The astronaut walks up the 0.42 m plaza kerb because its `characterController.maxStepHeight` is 0.45.
+
 ## Authoring
 
 - [Fox generator](../scripts/generate-white-kitsune.mjs) exports a white, red-tipped kitsune with nine independent tail pivots, head and leg motion. It uses Renn's `rennMotion` node extras. The entity must remain kinematic for motion to advance.
@@ -23,6 +25,8 @@ The fox follows the road and bridge using downward ground rays and checks forwar
 
 - `node --test scripts/self-hunt-{gameplay,navigation,world}.test.mjs` checks encounter state, all eight pickups and world bindings.
 - `npx vitest run src/utils/worldMap.test.ts src/test/scenarios/self-hunt-quest.integration.test.ts` checks map labels, GLB motion, physics-backed guide movement and avatar transfer from freshly loaded poses.
+- `npx vitest run src/test/scenarios/self-hunt-vehicle-transition.integration.test.ts` drives the real pipeline (Rapier, registry, avatar session, script runner, authored GLBs): the astronaut walks off after exiting, and a held walking key does not set the parked car drifting.
+- `npx vitest run src/test/scenarios/explorer-step-curb.integration.test.ts` walks the authored explorer against the 0.42 m plaza slab and fails if the kerb blocks it again.
 - `npx tsc --noEmit -p tsconfig.app.json --incremental false` checks application types.
 - `npx vitest run src/test/scenarios/self-hunt-fox-route.integration.test.ts` replays the route against the world's static primitive colliders and checks bridge height and arrival. Mesh and moving colliders are outside this replay.
 - The fox was visually inspected from front and side using Chromium with Renn's articulated-model normalization. [Front](../docs/self-hunt/white-kitsune-preview.png) and [side](../docs/self-hunt/white-kitsune-side.png) previews show the white coat, red tips and gold details. These are isolated model renders.

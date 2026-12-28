@@ -35,7 +35,16 @@ export function vehicleRootPose(
   const pos = approach.clone().lerp(seat, seated)
   // The collider origin is at mid-height; markers identify the ground plane.
   pos.y += .925
-  const sideYaw = yaw - Math.PI / 2
+  // Entering starts facing the cabin (the door approach continues into the seat), but
+  // stepping out has to end facing away from the vehicle: the door marker sits outside
+  // the seat, so the astronaut can walk off with the forward key instead of into the
+  // chassis. Deriving the direction from the markers also covers right-hand doors.
+  const outX = approach.x - seat.x
+  const outZ = approach.z - seat.z
+  const outLength = Math.hypot(outX, outZ)
+  const sideYaw = clip === 'ExitVehicle' && outLength > 1e-4
+    ? Math.atan2(-outX, -outZ)
+    : yaw - Math.PI / 2
   const angle = Math.atan2(Math.sin(yaw - sideYaw), Math.cos(yaw - sideYaw))
   return { position: pos, yaw: sideYaw + angle * seated }
 }

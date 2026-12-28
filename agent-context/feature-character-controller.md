@@ -8,6 +8,9 @@ pose. Use a simple capsule or box for an animated character.
 
 The controller supports wall sliding, ground snapping, slopes, and automatic
 steps. Distances use world units and `maxSlopeAngle` uses radians in JSON.
+`maxStepHeight` defaults to 0.3 and is authored per entity, so a world raises it
+only for the characters that need it. The astronaut of `self_hunt_rebuild` uses
+0.45: the plaza is a 0.42 m slab, while the 0.6 m courtyard walls stay walls.
 `gravityScale` defaults to 1. Animation uses resolved horizontal displacement.
 Authored GLTF locomotion clips are blended with idle clips when available.
 Existing procedural model motion also uses the resolved position.
