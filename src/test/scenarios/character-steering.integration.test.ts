@@ -26,9 +26,9 @@ describe('explorer steering through physics rotations', () => {
     const dt = 1 / 60
     const step = () => transform(input, dt, config.params!, state, {}).setPose?.position
     const first = step()!
-    expect(-first[2] / dt).toBeCloseTo(11.76 * dt)
-    for (let i = 0; i < 80; i++) step()
-    expect(-step()![2] / dt).toBeCloseTo(12)
+    expect(-first[2] / dt).toBeCloseTo(4.8 * dt)
+    for (let i = 0; i < 110; i++) step()
+    expect(-step()![2] / dt).toBeCloseTo(7.2)
     input.actions.walk = 1
     for (let i = 0; i < 40; i++) step()
     expect(-step()![2] / dt).toBeCloseTo(3)
@@ -39,7 +39,7 @@ describe('explorer steering through physics rotations', () => {
     for (let i = 0; i < 20; i++) step()
     expect(step()).toBeUndefined()
     input.actions.forward = 1
-    expect(-step()![2] / dt).toBeCloseTo(11.76 * dt)
+    expect(-step()![2] / dt).toBeCloseTo(4.8 * dt)
   })
 
   it('brakes over a short distance after releasing a full-speed run', () => {
@@ -53,9 +53,9 @@ describe('explorer steering through physics rotations', () => {
       isControlled: true, actions: { forward: 1 }, position: [0, 0, 0], quaternion: [0, 0, 0, 1],
     }
     const step = () => transform(input, 1 / 60, config.params!, state, {}).setPose?.position
-    for (let i = 0; i < 80; i++) step()
+    for (let i = 0; i < 110; i++) step()
     input.actions.forward = 0
-    let distance = 0, previousSpeed = 12, frames = 0
+    let distance = 0, previousSpeed = 7.2, frames = 0
     for (; frames < 60; frames++) {
       const pose = step()
       if (!pose) break
@@ -64,9 +64,9 @@ describe('explorer steering through physics rotations', () => {
       previousSpeed = speed
       distance -= pose[2]
     }
-    expect(frames / 60).toBeCloseTo(12 / 18, 1)
-    expect(distance).toBeGreaterThan(3.8)
-    expect(distance).toBeLessThan(4.1)
+    expect(frames / 60).toBeCloseTo(7.2 / 18, 1)
+    expect(distance).toBeGreaterThan(1.3)
+    expect(distance).toBeLessThan(1.5)
   })
 
   it('turns repeatedly in both directions and follows an external pose reset', async () => {
@@ -127,7 +127,7 @@ describe('explorer steering through physics rotations', () => {
         heading += ((raw.keys.a ? 1 : raw.keys.d ? -1 : 0) * turnRate + raw.lookYaw) * dt
         const params = world.transformers!['explorer-walking']!.params!
         const target = (raw.keys.shift ? params.walkSpeed : params.runSpeed) as number
-        const rate = target < expectedSpeed ? 20 : raw.keys.shift ? 12 : 11.76
+        const rate = target < expectedSpeed ? 20 : raw.keys.shift ? 12 : 4.8
         expectedSpeed += Math.max(-rate * dt, Math.min(rate * dt, target - expectedSpeed))
         expectedX -= Math.sin(heading) * expectedSpeed * dt
         expectedZ -= Math.cos(heading) * expectedSpeed * dt

@@ -58,8 +58,8 @@ also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
 
 The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
-Shift walks at 3 m/s. Releasing Shift runs up to 12 m/s. Running accelerates at
-11.76 m/s², reaching full speed from rest in about 1.02 s. Its model is rotated
+Shift walks at 3 m/s. Releasing Shift runs up to 7.2 m/s. Running accelerates at
+4.8 m/s², reaching full speed from rest in about 1.5 s. Its model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the
 central shrine until the crashed spacecraft is placed.
@@ -94,8 +94,8 @@ camera restoration. Editor free-flight keeps its existing unrestricted rotation.
 
 ## Running stops
 
-Releasing movement brakes the explorer at 18 m/s². From 12 m/s the
-stopping time is approximately 0.67 s and the distance approximately 3.9 m
+Releasing movement brakes the explorer at 18 m/s². From 7.2 m/s the
+stopping time is approximately 0.4 s and the distance approximately 1.4 m
 on unobstructed ground. The character controller still resolves collisions.
 Reversing direction brakes through zero before accelerating the other way.
 
