@@ -25,7 +25,7 @@ describe('GameWorldMap', () => {
       source: 'player' as const,
     }))
     render(<GameWorldMap entities={[]} readPose={readPose} />)
-    expect(screen.getByRole('img', { name: 'Live mini-map' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Live mini-map' })).toBeTruthy()
     expect(screen.getByText('Live')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Expand world map' }))
     expect(screen.getByRole('dialog')).toBeTruthy()
@@ -41,12 +41,31 @@ describe('GameWorldMap', () => {
     render(<GameWorldMap entities={[]} readPose={() => null} />)
     fireEvent.click(screen.getByRole('button', { name: 'Map options' }))
     fireEvent.click(screen.getByLabelText('Heading up'))
-    fireEvent.click(screen.getByLabelText('Place labels'))
+    fireEvent.click(screen.getByLabelText('Place markers'))
     fireEvent.change(screen.getByLabelText('Size'), { target: { value: 'large' } })
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in mini-map' }))
     expect(JSON.parse(localStorage.getItem('gameHubMapOptions')!)).toMatchObject({
       headingUp: true, labels: false, size: 'large', range: 72,
     })
+  })
+
+  it('uses compact map icons with hover, keyboard and touch tooltips', () => {
+    render(<GameWorldMap entities={[
+      { id: 'shrine', mapLabel: 'Fox shrine', position: [0, 0, 0] },
+      { id: 'town', name: 'Sunstone Court • plaza base', position: [10, 0, 0] },
+    ]} readPose={() => ({ position: [0, 0, 0], forward: [0, 0, -1], source: 'player' })} />)
+    const shrine = screen.getByRole('button', { name: 'Fox shrine' })
+    expect(screen.queryByText('Fox shrine')).toBeNull()
+    fireEvent.mouseEnter(shrine)
+    expect(screen.getByRole('tooltip').textContent).toBe('Fox shrine')
+    fireEvent.mouseLeave(shrine)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.keyDown(shrine, { key: 'Enter' })
+    expect(screen.getByRole('tooltip').textContent).toBe('Fox shrine')
+    fireEvent.click(shrine)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Sunstone Court' }))
+    expect(screen.getByRole('tooltip').textContent).toBe('Sunstone Court')
   })
 
   it('switches to the fitted world view from zoom or options and returns to local view', () => {

@@ -48,6 +48,8 @@
 .game-hub-map button:focus-visible, .game-hub-map-handle:focus-visible,
 .game-hub-full-map button:focus-visible { outline: 2px solid #89f5ee; outline-offset: 1px; }
 .game-hub-map-drawing { display: block; width: 100%; height: auto; overflow: hidden; }
+.game-hub-map-marker { cursor: pointer; outline: none; }
+.game-hub-map-marker:focus-visible > path { stroke: #ffffff; stroke-width: 2.5; }
 .game-hub-map-footer {
   justify-content: space-between;
   padding: 4px 8px;

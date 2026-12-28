@@ -77,7 +77,7 @@ describe('world map', () => {
     expect(worldMapLabels([
       { id: 'shrine', mapLabel: '  Navigation shrine  ', position: [10, 0, 20] },
       { id: 'hidden', mapLabel: 'Hidden', position: [0, 0, 0], visible: false },
-    ])).toEqual([{ id: 'shrine', name: 'Navigation shrine', x: 10, z: 20 }])
+    ])).toEqual([{ id: 'shrine', name: 'Navigation shrine', x: 10, z: 20, kind: 'landmark' }])
   })
 
   it('separates nearby settlement labels in the overview', () => {

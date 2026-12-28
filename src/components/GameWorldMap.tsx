@@ -40,6 +40,18 @@ function headingDegrees(pose: MapPose | null): number {
   return pose ? Math.atan2(pose.forward[0], -pose.forward[2]) * 180 / Math.PI : 0
 }
 
+function tooltipLines(name: string): string[] {
+  const lines: string[] = []
+  for (const word of name.match(/.{1,24}(?:\s|$)|\S{1,24}/g) ?? []) {
+    const text = word.trim()
+    if (!text) continue
+    const last = lines.length - 1
+    if (last >= 0 && lines[last]!.length + text.length + 1 <= 24) lines[last] += ' ' + text
+    else lines.push(text)
+  }
+  return lines
+}
+
 // In world view the map geometry stays fixed as the player marker moves.
 const MapFeatureLayer = memo(function MapFeatureLayer({ features, cx, cz, scale, width, height, mapAngle }: {
   features: MapFeature[]; cx: number; cz: number; scale: number; width: number; height: number; mapAngle: number
@@ -71,6 +83,8 @@ function MapDrawing({ features, labels, pose, center, scale, width, height, head
   scale: number; width: number; height: number; headingUp?: boolean; showLabels?: boolean; compact?: boolean
 }) {
   const id = 'map-' + useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const [hovered, setHovered] = useState<string | null>(null)
+  const [pinned, setPinned] = useState<string | null>(null)
   const heading = headingDegrees(pose)
   const mapAngle = headingUp ? heading : 0
   const grid = compact ? 24 : 40
@@ -87,8 +101,19 @@ function MapDrawing({ features, labels, pose, center, scale, width, height, head
     return { ...label, x: cx + (x - width / 2) / scale, z: cz + (y - height / 2) / scale }
   }) : []
   const marker = pose ? project(pose.position[0], pose.position[2]) : null
-  return <svg viewBox={`0 0 ${width} ${height}`} role="img"
-    aria-label={compact ? 'Live mini-map' : 'Top-down world map'} className="game-hub-map-drawing">
+  const markers = compact && showLabels ? labels.map(label => {
+    const [x, y] = project(label.x, label.z)
+    return { ...label, x, y }
+  }).filter(label => label.x >= 0 && label.x <= width && label.y >= 0 && label.y <= height) : []
+  const selected = markers.find(label => label.id === (hovered ?? pinned))
+  const lines = selected ? tooltipLines(selected.name) : []
+  const tipWidth = Math.min(width - 8, Math.max(40, ...lines.map(line => line.length * 7.3 + 12)))
+  const tipHeight = lines.length * 16 + 8
+  const tipX = selected ? Math.max(4, Math.min(width - tipWidth - 4, selected.x - tipWidth / 2)) : 0
+  const tipY = selected ? (selected.y >= tipHeight + 10 ? selected.y - tipHeight - 8 : selected.y + 10) : 0
+  return <svg viewBox={`0 0 ${width} ${height}`} role={compact ? 'group' : 'img'}
+    aria-label={compact ? 'Live mini-map' : 'Top-down world map'} className="game-hub-map-drawing"
+    onClick={() => setPinned(null)}>
     <defs>
       <radialGradient id={id + '-bg'}>
         <stop offset="0%" stopColor="#263c40" /><stop offset="100%" stopColor="#17272e" />
@@ -104,11 +129,33 @@ function MapDrawing({ features, labels, pose, center, scale, width, height, head
       <rect width={width} height={height} fill={`url(#${id}-bg)`} />
       <rect width={width} height={height} fill={`url(#${id}-grid)`} />
       <MapFeatureLayer features={features} cx={cx} cz={cz} scale={scale} width={width} height={height} mapAngle={mapAngle} />
-      {placeMapLabels(projectedLabels, cx, cz, scale, width, height).map(label => <g key={label.id}>
+      {!compact && placeMapLabels(projectedLabels, cx, cz, scale, width, height).map(label => <g key={label.id}>
         {!compact && Math.abs(label.y - label.anchorY) > 20 &&
           <line x1={label.anchorX} y1={label.anchorY} x2={label.x} y2={label.y - 5} stroke="#91aaa9" />}
         <text x={label.x} y={label.y} textAnchor="middle" fontSize={compact ? 9 : 13}
           fontWeight="600" fill="#f3f5e5" stroke="#1b2b30" strokeWidth="3" paintOrder="stroke">{label.name}</text>
+      </g>)}
+      {markers.map(label => <g key={label.id} transform={`translate(${label.x} ${label.y})`}
+        role="button" tabIndex={0} aria-label={label.name} className="game-hub-map-marker"
+        onPointerDown={e => e.stopPropagation()}
+        onMouseEnter={() => setHovered(label.id)} onMouseLeave={() => setHovered(null)}
+        onFocus={() => setHovered(label.id)} onBlur={() => setHovered(null)}
+        onClick={e => {
+          e.stopPropagation()
+          setHovered(null)
+          setPinned(old => old === label.id ? null : label.id)
+        }}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setHovered(null)
+            setPinned(old => old === label.id ? null : label.id)
+          } else if (e.key === 'Escape') { setHovered(null); setPinned(null) }
+        }}>
+        <circle r="9" fill="transparent" />
+        {label.kind === 'landmark'
+          ? <path d="M0 -6 L6 0 L0 6 L-6 0 Z" fill="#efc474" stroke="#382c19" strokeWidth="1.5" />
+          : <path d="M-5 5 V-1 L0 -6 L5 -1 V5 Z" fill="#b9d8c6" stroke="#263c40" strokeWidth="1.5" />}
       </g>)}
       {marker && <g transform={`translate(${marker[0]} ${marker[1]}) rotate(${heading - mapAngle})`}>
         <circle r={compact ? 11 : 15} fill="#65e5e6" opacity=".23" />
@@ -120,6 +167,12 @@ function MapDrawing({ features, labels, pose, center, scale, width, height, head
         <text y={compact ? -3 : -7} fontSize={compact ? 9 : 15} fontWeight="700">N</text>
         <path transform={`rotate(${-mapAngle})`} d={compact ? 'M0 0 L4 8 L0 6 L-4 8 Z' : 'M0 -2 L6 10 L0 7 L-6 10 Z'} />
       </g>
+      {selected && <g pointerEvents="none" role="tooltip" transform={`translate(${tipX} ${tipY})`}>
+        <rect width={tipWidth} height={tipHeight} rx="4" fill="#10232b" stroke="#89a9a7" />
+        <text x="6" y="16" fill="#f3f5e5" fontSize="14">
+          {lines.map((line, i) => <tspan key={i} x="6" dy={i ? 16 : 0}>{line}</tspan>)}
+        </text>
+      </g>}
     </g>
   </svg>
 }
@@ -288,7 +341,7 @@ export function GameWorldMap({ entities, readPose, readEntityPosition, reserveMo
       </div>
       {optionsOpen && <div className="game-hub-map-options">
         <label><input type="checkbox" checked={options.headingUp} onChange={e => changeOptions({ headingUp: e.target.checked })} /> Heading up</label>
-        <label><input type="checkbox" checked={options.labels} onChange={e => changeOptions({ labels: e.target.checked })} /> Place labels</label>
+        <label><input type="checkbox" checked={options.labels} onChange={e => changeOptions({ labels: e.target.checked })} /> Place markers</label>
         <label>Size <select value={options.size} onChange={e => changeOptions({ size: e.target.value as MapSize })}>
           <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>
         </select></label>

@@ -150,3 +150,5 @@ Track status here when consolidating. Update this table whenever a row is fixed 
 **Audit backlog — frame stats dragging**: `FrameStatsOverlay` still registers its own window pointer listeners for its drag handle. Consider using the shared `usePointerDrag` hook when updating the panel chrome.
 
 **Game Hub mini-map overlay** — The scene-local overlay uses the shared `usePointerDrag` and `clampDrawerPosition` utilities for positioning. It remains inside the scene so it follows fullscreen and avoids intercepting driving input outside its bounds. Its options are inline and the expanded map uses `Modal`.
+
+The mini-map uses settlement and landmark icons with hover, keyboard and touch tooltips. The expanded map retains place names. Marker interaction stays inside the map SVG and uses no additional floating panel.

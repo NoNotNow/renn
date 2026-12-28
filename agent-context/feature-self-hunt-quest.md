@@ -10,6 +10,8 @@ Eight cyan navigation instruments sit on small shrines in the outer villages. Ap
 
 Progress is held in the running world and resets on reload. Map labels identify fixed sites even after collection. Objective messages are temporary. The Foundry seal, machine control, coupling transport, rocket installation and launch, ISS docking, ending and persistent progress remain open.
 
+The fox follows the road and bridge using downward ground rays and checks forward clearance before each move. It waits when the way is blocked. Its route uses the authored bridge crossing.
+
 ## Authoring
 
 - [Fox generator](../scripts/generate-white-kitsune.mjs) exports a white, red-tipped kitsune with nine independent tail pivots, head and leg motion. It uses Renn's `rennMotion` node extras. The entity must remain kinematic for motion to advance.
@@ -22,6 +24,7 @@ Progress is held in the running world and resets on reload. Map labels identify 
 - `node --test scripts/self-hunt-{gameplay,navigation,world}.test.mjs` checks encounter state, all eight pickups and world bindings.
 - `npx vitest run src/utils/worldMap.test.ts src/test/scenarios/self-hunt-quest.integration.test.ts` checks map labels, GLB motion, physics-backed guide movement and avatar transfer from freshly loaded poses.
 - `npx tsc --noEmit -p tsconfig.app.json --incremental false` checks application types.
+- `npx vitest run src/test/scenarios/self-hunt-fox-route.integration.test.ts` replays the route against the world's static primitive colliders and checks bridge height and arrival. Mesh and moving colliders are outside this replay.
 - The fox was visually inspected from front and side using Chromium with Renn's articulated-model normalization. [Front](../docs/self-hunt/white-kitsune-preview.png) and [side](../docs/self-hunt/white-kitsune-side.png) previews show the white coat, red tips and gold details. These are isolated model renders.
 - The full Vitest baseline before this change reported 43 failed files, 434 passed and 22 skipped, with 251 failed tests, 4403 passed and 86 skipped. Failures included existing policy evolution, AV scenarios and a dropdown test.
 - The full rerun added one failure from the guard test expecting the old landing coordinates. The test now checks the authored spawn position and passes in the focused rerun.

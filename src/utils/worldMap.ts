@@ -15,7 +15,7 @@ export interface MapFeature {
 }
 export interface MapBounds { minX: number; maxX: number; minZ: number; maxZ: number }
 export interface MapPose { position: Vec3; forward: Vec3; source: 'player' | 'camera' }
-export interface MapLabel { id: string; name: string; x: number; z: number }
+export interface MapLabel { id: string; name: string; x: number; z: number; kind?: 'landmark' }
 export interface PlacedMapLabel {
   id: string
   name: string
@@ -83,7 +83,7 @@ export function worldMapLabels(entities: Entity[]): MapLabel[] {
   for (const entity of entities) {
     if (entity.visible === false || !entity.position) continue
     if (entity.mapLabel?.trim()) {
-      labels.push({ id: entity.id, name: entity.mapLabel.trim(), x: entity.position[0], z: entity.position[2] })
+      labels.push({ id: entity.id, name: entity.mapLabel.trim(), x: entity.position[0], z: entity.position[2], kind: 'landmark' })
       continue
     }
     if (!entity.name) continue

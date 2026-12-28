@@ -2,10 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSelfHuntScripts, SELF_HUNT_FOX_SCRIPT_ID } from './self-hunt-gameplay.mjs'
 
-function encounter() {
+function encounter(options = {}) {
   const scripts = createSelfHuntScripts({
     foxId: 'fox', keyId: 'key', explorerId: 'walker', vehicleId: 'car',
-    route: [[0, 1, -5], [0, 1, -10]], speed: 10,
+    route: [[0, 1, -5], [0, 1, -10]], speed: 10, ...options,
   })
   const script = scripts[SELF_HUNT_FOX_SCRIPT_ID]
   assert.equal(script.event, 'onUpdate')
@@ -19,6 +19,7 @@ function encounter() {
     setPosition: (id, ...position) => { positions[id] = position },
     getRotation: () => [0, 0, 0],
     setRotation() {},
+    raycast: () => ({ hit: false, distance: 0, entityId: '' }),
     getCurrentAvatar: () => active,
     setCurrentAvatar: id => { active = id; return true },
     snackbar: message => messages.push(message),
@@ -97,4 +98,32 @@ test('missing entities and different floors do not collect the key', () => {
   delete game.positions.key
   game.tick()
   assert.equal(game.ctx.selfHuntEncounter.hasKey, false)
+})
+
+
+test('guide rises and descends with the ground under it', () => {
+  const game = encounter({ groundOffset: 1 })
+  game.positions.fox = [0, 1, 0]
+  game.ctx.raycast = (direction) => {
+    if (direction[1] !== -1) return { hit: false }
+    const floor = Math.max(0, 1 - Math.abs(game.positions.fox[2] + 5) / 5)
+    return { hit: true, distance: game.positions.fox[1] - floor, entityId: 'bridge' }
+  }
+  for (let i = 0; i < 6; i++) game.tick()
+  assert.equal(game.positions.fox[1], 2)
+  for (let i = 0; i < 4; i++) game.tick()
+  assert.ok(game.positions.fox[1] < 1.5)
+})
+
+test('guide does not advance through an obstruction', () => {
+  const game = encounter()
+  game.ctx.raycast = direction => direction[1] === -1
+    ? { hit: false }
+    : { hit: true, distance: .2, entityId: 'wall' }
+  game.tick()
+  assert.deepEqual(game.positions.fox, [0, 1, 0])
+  assert.equal(game.ctx.selfHuntEncounter.waypoint, 0)
+  game.ctx.raycast = () => ({ hit: false })
+  game.tick()
+  assert.deepEqual(game.positions.fox, [0, 1, -1])
 })
