@@ -1,9 +1,10 @@
 import { resolveSimulationSettings, type RennWorld } from '@/types/world'
 import type { PerspectiveCamera } from 'three'
 import type { SceneRuntimeHandleBag } from '@/runtime/sceneRuntimeSession'
-import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterRestoreResult, type GameTesterSnapshot } from '../snapshot'
+import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterCameraSnapshot, type GameTesterRestoreResult, type GameTesterSnapshot } from '../snapshot'
 import { captureGameTesterTransformerState, restoreGameTesterTransformerState } from './transformerState'
 import { captureSnapshotEntities, restoreSnapshotEntities } from './entityState'
+import { applyGameTesterCamera, captureGameTesterCamera, type GameTesterViewport } from './cameraState'
 
 const unsupported = [
   'Custom script globals and non-serializable inventory or mission state',
@@ -14,8 +15,19 @@ const unsupported = [
   'Held hardware input is recorded for diagnosis and released on browser restore',
 ]
 const buildId = (): string | null => typeof __BUILD_SHA__ === "string" ? __BUILD_SHA__ : null
+// Play supplies an immutable source document; the runtime uses a separate clone.
+const sourceHashes = new WeakMap<RennWorld, string>()
 
-export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, worldId?: string, sourceWorld?: RennWorld): GameTesterSnapshot | null {
+function captureWorldHash(source: RennWorld | undefined, runtimeWorld: RennWorld): string {
+  if (!source) return gameTesterWorldHash(runtimeWorld)
+  const cached = sourceHashes.get(source)
+  if (cached) return cached
+  const hash = gameTesterWorldHash(source)
+  sourceHashes.set(source, hash)
+  return hash
+}
+
+export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, worldId?: string, sourceWorld?: RennWorld, viewport?: GameTesterViewport): GameTesterSnapshot | null {
   const registry = handles.registryRef.current
   if (!registry || handles.gameTesterRestoringRef?.current) return null
   const keyboard = handles.rawKeyboardRef.current
@@ -26,7 +38,7 @@ export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
   const scripts = handles.scriptRunnerRef.current?.captureGameTesterState() ?? null
   return {
     version: GAME_TESTER_SNAPSHOT_VERSION, worldId: worldId ?? null,
-    worldHash: gameTesterWorldHash(sourceWorld ?? handles.worldRef.current), buildId: buildId(), capturedAt: new Date().toISOString(),
+    worldHash: captureWorldHash(sourceWorld, handles.worldRef.current), buildId: buildId(), capturedAt: new Date().toISOString(),
     simulation: {
       tick: handles.gameTesterTickRef?.current ?? 0, dt: resolveSimulationSettings(handles.worldRef.current.world.simulation).fixedDt, time: handles.timeRef.current,
       entities,
@@ -35,12 +47,20 @@ export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
       scripts,
       input: keyboard && wheel ? { keys: { ...keyboard }, wheel: { ...wheel }, ...(touch ? { touch: { ...touch } } : {}) } : undefined,
     },
-    camera: cam ? {
-      position: cam.position.toArray(), quaternion: cam.quaternion.toArray(), up: cam.up.toArray(), fov: cam.fov, aspect: cam.aspect,
-      focus: handles.cameraCtrlRef.current?.captureAvatarFocusState() ?? null,
-    } : null,
+    camera: cam ? captureGameTesterCamera(cam, handles.cameraCtrlRef.current?.captureAvatarFocusState() ?? null, viewport) : null,
     diagnostics: { unsupported: [...unsupported, ...transformers.unsupported, ...(scripts?.unsupported ?? [])] },
   }
+}
+
+/** Restore only the perspective, leaving simulation and saved data untouched. */
+export function restoreBrowserCamera(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, saved: GameTesterCameraSnapshot): boolean {
+  if (!cam || !applyGameTesterCamera(cam, saved)) return false
+  if (saved.focus) {
+    handles.cameraCtrlRef.current?.applyAvatarFocusState(saved.focus)
+    // Applying a focus preset can reposition the camera. The captured world pose wins.
+    return applyGameTesterCamera(cam, saved)
+  }
+  return true
 }
 
 export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, snapshot: GameTesterSnapshot, sourceWorld?: RennWorld): GameTesterRestoreResult {
@@ -68,12 +88,7 @@ export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
   handles.timeRef.current = snapshot.simulation.time
   if (handles.gameTesterTickRef) handles.gameTesterTickRef.current = snapshot.simulation.tick
   if (snapshot.camera && cam) {
-    if (snapshot.camera.focus) handles.cameraCtrlRef.current?.applyAvatarFocusState(snapshot.camera.focus)
-    cam.position.fromArray(snapshot.camera.position)
-    cam.quaternion.fromArray(snapshot.camera.quaternion)
-    cam.up.fromArray(snapshot.camera.up)
-    cam.fov = snapshot.camera.fov
-    cam.updateProjectionMatrix()
+    if (!restoreBrowserCamera(handles, cam, snapshot.camera)) errors.push('Invalid camera snapshot')
   }
   const keyboard = handles.rawKeyboardRef.current
   if (keyboard) for (const key of Object.keys(keyboard) as (keyof typeof keyboard)[]) keyboard[key] = false

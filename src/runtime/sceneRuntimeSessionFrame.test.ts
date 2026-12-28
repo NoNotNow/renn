@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runSceneFrame } from '@/runtime/sceneFrameLoop'
 import { installSceneRuntimeAvatarCycleKeydown, scheduleSceneRuntimeFrameLoop, type SceneRuntimeFrameLoopContext } from './sceneRuntimeSessionFrame'
 import { emptySceneFrameTiming } from './frameTiming'
+import { GameTesterFrameCaptureQueue, GameTesterFrameMetrics } from '@/gameTester/runtime/captureFrame'
+import { PerspectiveCamera } from 'three'
 
 vi.mock('@/runtime/sceneFrameLoop', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/runtime/sceneFrameLoop')>()
@@ -111,4 +113,45 @@ describe('scheduleSceneRuntimeFrameLoop', () => {
     expect(frameTimingRef.current).toMatchObject({ rafDeltaMs: 1, simulationSteps: 0, renderMs: 1 })
     expect(vi.mocked(runSceneFrame).mock.lastCall?.[0].transformerFrameIndex).not.toBe(catchUpFrameIndices[0])
   })
+})
+
+
+it('wires a capture request to the rendered RAF step and cancels pending requests on loop disposal', async () => {
+  const canvas = document.createElement('canvas')
+  const camera = new PerspectiveCamera()
+  const queue = new GameTesterFrameCaptureQueue(async () => ({ screenshot: null, warnings: [] }))
+  const metrics = new GameTesterFrameMetrics()
+  let callback: FrameRequestCallback = () => {}
+  const snapshot = {
+    version: 1 as const, worldId: 'fixture', worldHash: 'hash', buildId: null,
+    capturedAt: new Date().toISOString(), camera: null, diagnostics: { unsupported: [] },
+    simulation: { tick: 8, time: 0.1, entities: [], activeAvatarId: null, scripts: null },
+  }
+  vi.mocked(runSceneFrame).mockImplementation(input => {
+    if (!input.skipRender) input.afterCanvasRender?.(canvas, camera)
+  })
+  const ctx = {
+    handles: {
+      worldRef: { current: { world: { simulation: { fixedDt: 0.02 } } } },
+      frameRef: { current: 0 }, frameTimingRef: { current: null }, recordFrameStatsOverlayRef: { current: false },
+      runPhysicsRef: { current: true }, runScriptsRef: { current: true }, showGameHudRef: { current: false },
+      gameTesterCaptureQueue: queue, gameTesterFrameMetrics: metrics,
+      css2dRendererRef: { current: null },
+    },
+    requestAnimationFrame: (next: FrameRequestCallback) => { callback = next; return 1 },
+    isCancelled: () => false, host: { setHudDrive: () => {} },
+    cam: camera, rend: null, loadedScene: null,
+  } as unknown as SceneRuntimeFrameLoopContext
+  const dispose = scheduleSceneRuntimeFrameLoop(ctx)
+  const planned = queue.request(renderedCamera => {
+    expect(renderedCamera).toBe(camera)
+    return { snapshot }
+  })
+  callback(100)
+  expect(await planned).toMatchObject({ snapshot: { simulation: { tick: 8 } } })
+  callback(120)
+  expect(metrics.snapshot()).toMatchObject({ frameTimesMs: [20], fps: 50 })
+  const pending = expect(queue.request(() => ({ snapshot }))).rejects.toThrow('closed or reloaded')
+  dispose()
+  await pending
 })

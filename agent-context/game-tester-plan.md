@@ -67,7 +67,7 @@ Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Auf
 
 - [x] Phase 1
 - [x] Phase 2
-- [ ] Phase 3
+- [x] Phase 3
 - [ ] Phase 4
 - [ ] Phase 5
 - [ ] Phase 6 (optional)
@@ -84,5 +84,12 @@ Teste Persistenz, Restore nach Runtime-Neustart, Browser-/Headless-Parität, Auf
 - Chrome-Fahrt und Restore mit Fahrzeug und Scriptzustand geprüft. Der generische Playwright-Test sowie Browser-/Headless-Parität und MCP-Restore sind abgesichert.
 - 171 fokussierte Tests in 15 Dateien, TypeScript und der Playwright-Test bestanden.
 - Details zu Toleranzen, unterstützten Zuständen und Einschränkungen stehen in `feature-game-tester.md`.
+
+### Phase 3
+
+- Ein Tastendruck erfasst Canvas und Snapshot im selben Renderdurchlauf. Entwürfe, optionale Angaben und mehrere unveränderliche Aufnahmen werden lokal gespeichert.
+- Kamera, HUD-Daten und begrenzte Diagnosen werden mit der Aufnahme verknüpft. Freie Skripttexte werden für Berichte gefiltert und Einschränkungen angezeigt.
+- Chrome prüfte Screenshot-Pixel, Zeit/Tick, HUD, Reload, weitere Aufnahmen, Perspektiv-Restore und Spielstandvorschau. Die lange Warnliste aus der Spielstandansicht ist jetzt aufklappbar.
+- 158 fokussierte Tests in 19 Dateien, zwei Chrome-End-to-End-Tests und TypeScript bestanden.
 
 Weitere Ergebnisse und offene Punkte folgen nach jeder Phase.

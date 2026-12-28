@@ -44,6 +44,7 @@ import {
   runSceneRuntimeGpuWarmUp,
 } from '@/runtime/sceneRuntimeSessionLoad'
 import { disposeSceneRuntimeSession } from '@/runtime/sceneRuntimeSessionTeardown'
+import type { GameTesterFrameCaptureQueue, GameTesterFrameMetrics } from '@/gameTester/runtime/captureFrame'
 import type { GameTesterSnapshot, GameTesterRestoreResult } from '@/gameTester/snapshot'
 import { restoreBrowserSnapshot } from '@/gameTester/runtime/browserState'
 import type { AvatarSession } from '@/runtime/avatarSession'
@@ -142,6 +143,8 @@ export interface SceneRuntimeHandleBag {
   gameTesterTickRef?: MutableRefObject<number>
   gameTesterPausedRef?: MutableRefObject<boolean>
   gameTesterRestoringRef?: MutableRefObject<boolean>
+  gameTesterCaptureQueue?: GameTesterFrameCaptureQueue
+  gameTesterFrameMetrics?: GameTesterFrameMetrics
   recordFrameStatsOverlayRef: MutableRefObject<boolean>
   activeDebugForcesRef: MutableRefObject<ActiveDebugForce[]>
   freeFlyKeysRef: RefObject<FreeFlyKeys | null>

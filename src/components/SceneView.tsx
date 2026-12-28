@@ -95,7 +95,8 @@ import { useLogicVerificationBrowserAttach } from '@/hooks/useLogicVerificationB
 import { registerAgentBuilderLiveSceneSync } from '@/agent/agentBuilderLiveSceneSync'
 import { readoptLogicVerificationAttachHost } from '@/agent/logicVerificationBrowserAttachHandler'
 import type { GameTesterSnapshot, GameTesterRestoreResult } from '@/gameTester/snapshot'
-import { captureBrowserSnapshot, restoreBrowserSnapshot } from '@/gameTester/runtime/browserState'
+import { captureBrowserSnapshot, restoreBrowserCamera, restoreBrowserSnapshot } from '@/gameTester/runtime/browserState'
+import { GameTesterFrameCaptureQueue, GameTesterFrameMetrics, type GameTesterMoment } from '@/gameTester/runtime/captureFrame'
 export interface SceneViewProps {
   gameTesterSourceWorld?: RennWorld
   gameTesterRestore?: GameTesterSnapshot | null
@@ -191,6 +192,8 @@ export type { SceneCameraPose } from '@/utils/sceneCameraPose'
 
 export interface SceneViewHandle {
   captureGameTesterSnapshot: (worldId?: string) => GameTesterSnapshot | null
+  captureGameTesterMoment: (worldId?: string) => Promise<GameTesterMoment>
+  restoreGameTesterCamera: (snapshot: NonNullable<GameTesterSnapshot['camera']>) => boolean
   restoreGameTesterSnapshot: (snapshot: GameTesterSnapshot) => GameTesterRestoreResult
   setViewPreset: (preset: 'top' | 'front' | 'right') => void
   updateEntityPose: (id: string, pose: { position?: Vec3; rotation?: Rotation; scale?: Vec3 }) => void
@@ -325,6 +328,8 @@ function SceneViewInner({
   const gameTesterPausedRef = useRef(gameTesterPaused)
   gameTesterPausedRef.current = gameTesterPaused
   const gameTesterRestoringRef = useRef(false)
+  const gameTesterCaptureQueue = useMemo(() => new GameTesterFrameCaptureQueue(), [])
+  const gameTesterFrameMetrics = useMemo(() => playMode ? new GameTesterFrameMetrics() : undefined, [playMode])
   const frameRef = useRef<number>(0)
   const frameTimingRef = useRef<SceneFrameTiming | null>(null)
   const effectIdRef = useRef(0)
@@ -417,6 +422,11 @@ function SceneViewInner({
   const [hudScore, setHudScore] = useState(0)
   const [hudDamage, setHudDamage] = useState(0)
   const [hudDrive, setHudDrive] = useState({ speedMs: 0, wheelAngle: 0 })
+  // Synchronous copies of HUD values supplied by the script bridge; React can
+  // commit the matching DOM after this frame's canvas has already rendered.
+  const gameTesterHudRef = useRef({ score: 0, damage: 0 })
+  const hudVisibilityRef = useRef(hudVisibility)
+  hudVisibilityRef.current = hudVisibility
   const lastHudDriveRef = useRef<{ speedMs: number; wheelAngle: number } | null>(null)
   /** HUD rear-view mirror camera; lazily created by the frame loop on the first HUD frame. */
   const rearViewCameraRef = useRef<THREE.PerspectiveCamera | null>(null)
@@ -476,8 +486,14 @@ function SceneViewInner({
   /** Stable bridge into latest HUD setters — avoids scene reload when toggling HUD visibility. */
   const hudPatchBridgeRef = useRef<(patch: HudPatch) => void>(() => {})
   hudPatchBridgeRef.current = (patch: HudPatch) => {
-    if (patch.score !== undefined) setHudScore(patch.score)
-    if (patch.damage !== undefined) setHudDamage(patch.damage)
+    if (patch.score !== undefined) {
+      gameTesterHudRef.current.score = patch.score
+      setHudScore(patch.score)
+    }
+    if (patch.damage !== undefined) {
+      gameTesterHudRef.current.damage = patch.damage
+      setHudDamage(patch.damage)
+    }
   }
   const css2dRendererRef = useRef<CSS2DRenderer | null>(null)
   const variableOverlayControllerRef = useRef<VariableOverlayController | null>(null)
@@ -743,8 +759,25 @@ function SceneViewInner({
   const syncWorldEntitiesRef = useRef(syncWorldEntities)
   syncWorldEntitiesRef.current = syncWorldEntities
 
+  const gameTesterViewport = useCallback(() => ({
+    width: sceneRootRef.current?.clientWidth ?? 0,
+    height: sceneRootRef.current?.clientHeight ?? 0,
+    pixelRatio: window.devicePixelRatio || 1,
+  }), [])
+
   useImperativeHandle(ref, () => ({
-    captureGameTesterSnapshot: (worldId) => captureBrowserSnapshot(sceneRuntimeHandles, camera, worldId, gameTesterSourceWorld),
+    captureGameTesterSnapshot: (worldId) => captureBrowserSnapshot(sceneRuntimeHandles, camera, worldId, gameTesterSourceWorld, gameTesterViewport()),
+    captureGameTesterMoment: (worldId) => gameTesterCaptureQueue.request(renderedCamera => {
+      const snapshot = captureBrowserSnapshot(sceneRuntimeHandles, renderedCamera, worldId, gameTesterSourceWorld, gameTesterViewport())
+      if (!snapshot) return null
+      const hud = showGameHudRef.current ? {
+        ...gameTesterHudRef.current,
+        ...(lastHudDriveRef.current ?? { speedMs: 0, wheelAngle: 0 }),
+        visibility: { ...hudVisibilityRef.current },
+      } : undefined
+      return { snapshot, hud, ...gameTesterFrameMetrics?.snapshot() }
+    }),
+    restoreGameTesterCamera: (snapshot) => restoreBrowserCamera(sceneRuntimeHandles, camera, snapshot),
     restoreGameTesterSnapshot: (snapshot) => restoreBrowserSnapshot(sceneRuntimeHandles, camera, snapshot, gameTesterSourceWorld),
     setViewPreset: (preset: 'top' | 'front' | 'right') => {
       cameraCtrlRef.current?.setViewPreset(preset)
@@ -827,7 +860,7 @@ function SceneViewInner({
     },
     syncWorldEntities: (prev, next) => syncWorldEntitiesRef.current(prev, next),
     toggleFullscreen: () => fullscreen.toggle(),
-  }), [camera, world.world.camera, editorFreePoseRef, fullscreen, gameTesterSourceWorld])
+  }), [camera, world.world.camera, editorFreePoseRef, fullscreen, gameTesterSourceWorld, gameTesterCaptureQueue, gameTesterFrameMetrics, gameTesterViewport])
 
   const sceneRuntimeRestartKey = useMemo(
     () =>
@@ -884,6 +917,8 @@ function SceneViewInner({
       gameTesterTickRef,
       gameTesterPausedRef,
       gameTesterRestoringRef,
+      gameTesterCaptureQueue,
+      gameTesterFrameMetrics,
       recordFrameStatsOverlayRef,
       activeDebugForcesRef,
       freeFlyKeysRef,
@@ -944,6 +979,8 @@ function SceneViewInner({
       gameTesterTickRef,
       gameTesterPausedRef,
       gameTesterRestoringRef,
+      gameTesterCaptureQueue,
+      gameTesterFrameMetrics,
       recordFrameStatsOverlayRef,
       activeDebugForcesRef,
       freeFlyKeysRef,
@@ -978,6 +1015,7 @@ function SceneViewInner({
 
   const sceneRuntimeHost = useMemo((): SceneRuntimeHostCallbacks => {
     const resetHud = (): void => {
+      gameTesterHudRef.current = { score: 0, damage: 0 }
       setHudScore(0)
       setHudDamage(0)
       lastHudDriveRef.current = null
@@ -999,8 +1037,14 @@ function SceneViewInner({
       setSchemaLoadWarnings,
       setRegistryEpoch,
       setScriptSnackbarMessage,
-      setHudScore,
-      setHudDamage,
+      setHudScore: (score: number) => {
+        gameTesterHudRef.current.score = score
+        setHudScore(score)
+      },
+      setHudDamage: (damage: number) => {
+        gameTesterHudRef.current.damage = damage
+        setHudDamage(damage)
+      },
       setHudDrive,
       resetHud,
     }

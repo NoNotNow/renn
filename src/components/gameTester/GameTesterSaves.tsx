@@ -12,17 +12,48 @@ export interface GameTesterSavesProps {
   capture: () => GameTesterSavePayload | null
   restore: (payload: GameTesterSavePayload, paused: boolean) => Promise<GameTesterRestoreResult>
   preview?: () => string | null
+  captureWithPreview?: () => Promise<{ payload: GameTesterSavePayload; preview: string | null }>
   currentIdentity?: GameTesterIdentity | null
 }
 
 const rowStyle = { display: 'flex', flexWrap: 'wrap' as const, gap: 6, alignItems: 'center' }
 
 function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.name === 'QuotaExceededError') return 'Browser storage is full. Delete an unused save to free space.'
+  if (error && typeof error === 'object' && 'name' in error && error.name === 'QuotaExceededError') return 'Browser storage is full. Delete an unused save to free space.'
   return error instanceof Error ? error.message : String(error)
 }
 
-export default function GameTesterSaves({ capture, restore, preview, currentIdentity }: GameTesterSavesProps) {
+function warningCategory(warning: string): string {
+  if (/^(Transformer |Interner Zustand von )/.test(warning)) return 'Transformer state'
+  if (/^Unserializable script field /.test(warning)) return 'Script fields'
+  return 'General'
+}
+
+/** The count stays visible without filling the panel with per-entity details. */
+function WarningDetails({ title, warnings }: { title: string; warnings: string[] }) {
+  const unique = [...new Set(warnings)]
+  if (!unique.length) return null
+  const groups = new Map<string, string[]>()
+  for (const warning of unique) {
+    const category = warningCategory(warning)
+    const group = groups.get(category) ?? []
+    group.push(warning)
+    groups.set(category, group)
+  }
+  return (
+    <details style={{ color: theme.text.warning, fontSize: 12, minWidth: 0 }}>
+      <summary style={{ cursor: 'pointer' }}>{title} ({unique.length})</summary>
+      <div style={{ maxHeight: 160, overflowY: 'auto', overflowWrap: 'anywhere', padding: '4px 0' }}>
+        {[...groups].map(([category, items]) => <div key={category}>
+          {groups.size > 1 && <strong>{category} ({items.length})</strong>}
+          <ul style={{ margin: '4px 0', paddingLeft: 18 }}>{items.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+        </div>)}
+      </div>
+    </details>
+  )
+}
+
+export default function GameTesterSaves({ capture, restore, preview, captureWithPreview, currentIdentity }: GameTesterSavesProps) {
   const [saves, setSaves] = useState<GameTesterSaveInfo[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [name, setName] = useState('')
@@ -83,10 +114,18 @@ export default function GameTesterSaves({ capture, restore, preview, currentIden
   const save = (quick: boolean) => run(async () => {
     setPendingLoad(null)
     setPendingDelete(false)
-    const payload = capture()
-    if (!payload) throw new Error('The game is not ready to save.')
-    let image: string | null = gameTesterPosePreview(payload.snapshot)
-    try { image = preview?.() ?? image } catch (failure) { setError(`Preview unavailable. ${errorMessage(failure)}`) }
+    let payload: GameTesterSavePayload | null
+    let image: string | null = null
+    if (captureWithPreview) {
+      const captured = await captureWithPreview()
+      payload = captured.payload
+      image = captured.preview
+    } else {
+      payload = capture()
+      if (!payload) throw new Error('The game is not ready to save.')
+      try { image = preview?.() ?? null } catch (failure) { setError(`Preview unavailable. ${errorMessage(failure)}`) }
+    }
+    image ??= gameTesterPosePreview(payload.snapshot)
     const info = await gameTesterSaveStore.save(payload, { quick, name: quick ? 'Quick save' : name, preview: image })
     await refresh(info.id)
     if (!quick) setName('')
@@ -114,8 +153,8 @@ export default function GameTesterSaves({ capture, restore, preview, currentIden
       return
     }
     const result = await restore(loaded.payload, paused)
-    if (!result.ok) throw new Error(result.warnings.join(' ') || 'The snapshot could not be restored.')
     setRestoreWarnings(result.warnings)
+    if (!result.ok) throw new Error(result.warnings[0] || 'The snapshot could not be restored.')
     setStatus(`Loaded ${loaded.info.name}${paused ? ' paused' : ''}.`)
   })
 
@@ -125,8 +164,8 @@ export default function GameTesterSaves({ capture, restore, preview, currentIden
     const loadPaused = paused
     setPendingLoad(null)
     const result = await restore(loaded.payload, loadPaused)
-    if (!result.ok) throw new Error(result.warnings.join(' ') || 'The snapshot could not be restored.')
     setRestoreWarnings(result.warnings)
+    if (!result.ok) throw new Error(result.warnings[0] || 'The snapshot could not be restored.')
     setStatus(`Loaded ${loaded.info.name} using the saved world on this build${loadPaused ? ' (paused)' : ''}.`)
   })
 
@@ -158,7 +197,7 @@ export default function GameTesterSaves({ capture, restore, preview, currentIden
                 {new Date(selected.savedAt).toLocaleString()} · Build {selected.buildId ?? 'unknown'}
                 {!thumbnail && <><br />No preview available.</>}
               </div>
-              {selected.unsupported.length > 0 && <div style={{ color: theme.text.warning }}>Partial snapshot: {selected.unsupported.join('; ')}</div>}
+              <WarningDetails title="Partial snapshot limitations" warnings={selected.unsupported} />
               {conflict && <div style={{ color: theme.text.warning }}>{conflict}</div>}
               <div style={rowStyle}>
                 <button type="button" disabled={busy} onClick={() => void load(false)}>Load</button>
@@ -193,7 +232,8 @@ export default function GameTesterSaves({ capture, restore, preview, currentIden
         <button type="button" disabled={busy} onClick={() => void confirmLoad()}>Load saved world anyway</button>
         <button type="button" disabled={busy} onClick={() => setPendingLoad(null)}>Cancel</button>
       </div>}
-      {restoreWarnings.length > 0 && <div role="alert" style={{ color: theme.text.warning }}>Restore warnings<ul style={{ margin: '4px 0', paddingLeft: 18 }}>{restoreWarnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div>}
+      {[...new Set(restoreWarnings.filter((warning) => /^(Snapshot build differs|Build identity unavailable)/.test(warning)))].map((warning) => <div key={warning} role="alert" style={{ color: theme.text.warning }}>{warning}</div>)}
+      <WarningDetails title="Restore warnings" warnings={restoreWarnings} />
       {error && <div role="alert" style={{ color: theme.text.destructive }}>{error}</div>}
       {(busy || status) && <div role="status">{busy ? 'Working…' : status}</div>}
     </section>

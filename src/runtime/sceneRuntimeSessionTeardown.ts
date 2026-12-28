@@ -52,6 +52,8 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
 
   host.setSceneBootstrapPending(false)
   markCancelled()
+  handles.gameTesterCaptureQueue?.cancelPending()
+  handles.gameTesterFrameMetrics?.clear()
   if (gpu.loadedScene) disposeMobileVisualGeometry(gpu.loadedScene)
   args.prefetchDisposer?.cancel()
 

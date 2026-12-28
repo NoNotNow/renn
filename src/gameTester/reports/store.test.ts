@@ -1,0 +1,168 @@
+// @vitest-environment node
+import 'fake-indexeddb/auto'
+import { openDB } from 'idb'
+import { describe, expect, it } from 'vitest'
+import type { RennWorld } from '@/types/world'
+import { gameTesterWorldHash } from '../snapshot'
+import { createGameTesterSaveStore } from '../saves/store'
+import { createGameTesterReportStore } from './store'
+import { collectGameTesterDiagnostics } from './diagnostics'
+import type { GameTesterReportCaptureInput } from './types'
+
+function fixture(tick = 32): GameTesterReportCaptureInput {
+  const world: RennWorld = { version: '1.0', world: { gravity: [0, -9.81, 0] }, entities: [] }
+  const worldHash = gameTesterWorldHash(world)
+  const capturedAt = new Date(Date.UTC(2026, 0, 1, 0, 0, tick)).toISOString()
+  return {
+    payload: {
+      world,
+      assets: new Map([['asset', new Blob(['image bytes'], { type: 'image/png' })]]),
+      snapshot: {
+        version: 1, worldId: 'test-world', worldHash, buildId: 'build', capturedAt,
+        simulation: { tick, time: tick / 60, entities: [], activeAvatarId: null, scripts: null },
+        camera: {
+          position: [tick, 10, -5], quaternion: [0, 0, 0, 1], up: [0, 1, 0], fov: 60, aspect: 1.5, focus: null,
+        },
+        diagnostics: { unsupported: ['seed'] },
+      },
+    },
+    screenshot: new Blob([`capture ${tick}`], { type: 'image/png' }),
+    diagnostics: collectGameTesterDiagnostics({ worldId: 'test-world', worldHash, fps: 60 }),
+    hud: { health: 80 },
+  }
+}
+
+const databaseName = () => `game-tester-report-test-${crypto.randomUUID()}`
+
+async function storedCounts(name: string) {
+  const db = await openDB(name, 1)
+  try { return { worlds: await db.count('worlds'), assets: await db.count('assets'), captures: await db.count('captures') } }
+  finally { db.close() }
+}
+
+describe('game tester report drafts', () => {
+  it('creates a durable draft with its original screenshot, camera, tick, world, assets and diagnostics', async () => {
+    const name = databaseName()
+    const store = createGameTesterReportStore(name)
+    const input = fixture()
+    const created = await store.createDraft(input)
+    expect(created).toMatchObject({ type: 'bug', description: '', status: 'draft', worldId: 'test-world' })
+    const reloaded = createGameTesterReportStore(name)
+    const edited = await reloaded.update(created.id, {
+      type: 'improvement', title: 'Camera', description: 'Camera cuts through car', expected: 'Clear view',
+      actual: 'Obscured view', steps: 'Drive around the corner', priority: 'high', frequency: 'often', tags: ['camera'], status: 'open',
+    })
+    expect(await reloaded.list()).toEqual([edited])
+    const { report, captures } = await createGameTesterReportStore(name).load(created.id)
+    expect(report).toMatchObject({ type: 'improvement', description: 'Camera cuts through car', status: 'open', title: 'Camera', tags: ['camera'] })
+    expect(captures).toHaveLength(1)
+    const [capture] = captures
+    expect(capture.id).toBe(report.captureIds[0])
+    expect(capture.reportId).toBe(report.id)
+    expect(capture.capturedAt).toBe(input.payload.snapshot.capturedAt)
+    expect(capture.tick).toBe(32)
+    expect(capture.payload.snapshot).toEqual(input.payload.snapshot)
+    expect(capture.diagnostics).toEqual(input.diagnostics)
+    expect(capture.hud).toEqual({ health: 80 })
+    expect(await capture.screenshot?.text()).toBe('capture 32')
+    expect(await capture.payload.assets.get('asset')?.text()).toBe('image bytes')
+  })
+
+  it('appends independent, immutable captures despite concurrent edits and mutable caller objects', async () => {
+    const name = databaseName()
+    const store = createGameTesterReportStore(name)
+    const original = fixture(20)
+    const initial = store.createDraft(original)
+    original.payload.snapshot.simulation.tick = 999
+    original.payload.world.entities.push({ id: 'later', bodyType: 'static', shape: { type: 'sphere', radius: 1 } })
+    original.payload.assets.clear()
+    const report = await initial
+    const second = { ...fixture(40), screenshot: null }
+    await Promise.all([
+      store.addCapture(report.id, second),
+      createGameTesterReportStore(name).update(report.id, { description: 'Edited while adding' }),
+      createGameTesterReportStore(name).addCapture(report.id, fixture(50)),
+    ])
+    const loaded = await store.load(report.id)
+    expect(loaded.report.description).toBe('Edited while adding')
+    expect(loaded.captures.map(({ tick }) => tick).sort((a, b) => a - b)).toEqual([20, 40, 50])
+    const first = loaded.captures[0]
+    expect(first.payload.snapshot.simulation.tick).toBe(20)
+    expect(await first.screenshot?.text()).toBe('capture 20')
+    expect(first.payload.world.entities).toEqual([])
+    expect(first.payload.assets.size).toBe(1)
+    expect(loaded.captures.find(({ tick }) => tick === 40)?.screenshot).toBeNull()
+    first.payload.world.world.gravity![0] = 123
+    first.payload.snapshot.simulation.tick = 123
+    expect((await store.load(report.id)).captures[0].payload.world.world.gravity![0]).toBe(0)
+    expect((await store.load(report.id)).captures[0].tick).toBe(20)
+    expect(await storedCounts(name)).toEqual({ worlds: 1, assets: 1, captures: 3 })
+  })
+
+  it('deduplicates unchanged worlds and assets, preserving different bytes and MIME types under the same asset id', async () => {
+    const name = databaseName()
+    const store = createGameTesterReportStore(name)
+    const first = await store.createDraft(fixture())
+    const changed = fixture(33)
+    changed.payload.world.world.gravity![0] = 1
+    changed.payload.snapshot.worldHash = gameTesterWorldHash(changed.payload.world)
+    changed.payload.assets.set('asset', new Blob(['changed bytes'], { type: 'image/png' }))
+    changed.payload.assets.set('alias', new Blob(['image bytes'], { type: 'application/octet-stream' }))
+    const second = await store.createDraft(changed)
+    await store.addCapture(first.id, fixture(34))
+    expect(await storedCounts(name)).toEqual({ worlds: 2, assets: 2, captures: 3 })
+    expect(await (await store.load(first.id)).captures[0].payload.assets.get('asset')?.text()).toBe('image bytes')
+    const secondAssets = (await store.load(second.id)).captures[0].payload.assets
+    expect(await secondAssets.get('asset')?.text()).toBe('changed bytes')
+    expect(secondAssets.get('alias')?.type).toBe('application/octet-stream')
+    await store.remove(second.id)
+    expect(await storedCounts(name)).toEqual({ worlds: 1, assets: 1, captures: 2 })
+    await store.remove(first.id)
+    expect(await storedCounts(name)).toEqual({ worlds: 0, assets: 0, captures: 0 })
+  })
+
+  it('owns its capture data independently from the game save that contains the same world and assets', async () => {
+    const captures = createGameTesterReportStore(databaseName())
+    const saves = createGameTesterSaveStore(databaseName())
+    const input = fixture()
+    const saved = await saves.save(input.payload, { name: 'Checkpoint' })
+    const report = await captures.createDraft(input)
+    await saves.remove(saved.id)
+    const surviving = (await captures.load(report.id)).captures[0]
+    expect(surviving.payload.world).toEqual(input.payload.world)
+    expect(await surviving.payload.assets.get('asset')?.text()).toBe('image bytes')
+    expect(await surviving.screenshot?.text()).toBe('capture 32')
+  })
+
+  it('loads the editor projection without loading referenced worlds or assets', async () => {
+    const name = databaseName()
+    const store = createGameTesterReportStore(name)
+    const input = fixture()
+    const report = await store.createDraft(input)
+    // Simulate unavailable large asset storage. The report editor can still read its own capture
+    // metadata and screenshot; complete reproduction must fail on the missing data.
+    const db = await openDB(name, 1)
+    await db.clear('assets')
+    await db.clear('worlds')
+    db.close()
+    const view = await store.loadEditor(report.id)
+    expect(view.report).toEqual(report)
+    expect(view.captures).toHaveLength(1)
+    expect(view.captures[0].camera).toEqual(input.payload.snapshot.camera)
+    expect(view.captures[0].tick).toBe(input.payload.snapshot.simulation.tick)
+    expect(view.captures[0]).not.toHaveProperty('payload')
+    expect(await view.captures[0].screenshot?.text()).toBe('capture 32')
+    await expect(store.load(report.id)).rejects.toThrow('world data is missing')
+  })
+
+  it('rejects mismatched captures and does not create orphaned drafts or payloads', async () => {
+    const name = databaseName()
+    const store = createGameTesterReportStore(name)
+    const bad = fixture()
+    bad.payload.snapshot.worldHash = 'wrong'
+    await expect(store.createDraft(bad)).rejects.toThrow('world does not match')
+    await expect(store.addCapture('deleted-report', fixture())).rejects.toThrow('no longer available')
+    expect(await store.list()).toEqual([])
+    expect(await storedCounts(name)).toEqual({ worlds: 0, assets: 0, captures: 0 })
+  })
+})

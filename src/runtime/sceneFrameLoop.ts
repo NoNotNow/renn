@@ -361,6 +361,10 @@ export interface SceneFrameLoopInputs {
   effects?: SceneFrameEffects | null
   /** Optional: run after simulation advances, immediately before the WebGL `render` call. */
   beforeWebGlRender?: () => void
+  /** Optional capture after the final canvas render, with the actual main-pass camera. */
+  afterCanvasRender?: (canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera) => void
+  /** Optional structured diagnostics signal; deliberately excludes caught exception text. */
+  onRuntimeError?: (system: 'physics' | 'script') => void
   /** Optional: second pass after WebGL for CSS2D labels (same scene + camera). */
   css2dRenderer?: { render: (scene: THREE.Scene, camera: THREE.Camera) => void } | null
   /**
@@ -526,6 +530,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     } catch (e) {
       if (!isCancelled()) {
         console.error('Physics step error:', e)
+        input.onRuntimeError?.('physics')
       }
       finishTiming()
       return
@@ -756,6 +761,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     } catch (e) {
       if (!isCancelled()) {
         console.error('Script collision error:', e)
+        input.onRuntimeError?.('script')
       }
       finishTiming()
       return
@@ -830,6 +836,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     // shake never leaks into the mirror pass, the CSS2D labels or the next frame's camera update.
     if (effects) effects.beginRender(cam)
     rend.render(loadedScene, cam)
+    const renderedCamera = input.afterCanvasRender ? cam.clone() : null
     if (effects) effects.endRender(cam)
     if (timing) {
       // Read straight after the main pass, before the mirror pass resets `info.render`, so
@@ -872,6 +879,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
       }
     }
 
+    if (renderedCamera) input.afterCanvasRender?.(rend.domElement, renderedCamera)
     input.css2dRenderer?.render(loadedScene, cam)
     if (timing) {
       timing.geometries = rendererGeometryCount(rend)

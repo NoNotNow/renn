@@ -124,6 +124,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
 
     const rawElapsed = lastRafTime == null ? 0 : Math.max(0, (rafTime - lastRafTime) / 1000)
     lastRafTime = rafTime
+    handles.gameTesterFrameMetrics?.recordInterval(rawElapsed * 1000)
     if (handles.playModeRef && !handles.playModeRef.current &&
       (!handles.runPhysicsRef.current || !handles.physicsRef.current || handles.editNavigationModeRef.current)) {
       handles.registryRef.current?.advanceCharacterPreviews(Math.min(rawElapsed, 0.1))
@@ -211,6 +212,12 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
             handles.coordinateOverlayDisplayVidRef.current = vid
           }
         },
+        onRuntimeError: handles.gameTesterFrameMetrics
+          ? system => handles.gameTesterFrameMetrics?.recordError(system, handles.gameTesterTickRef?.current ?? 0)
+          : undefined,
+        afterCanvasRender: handles.gameTesterCaptureQueue?.hasPending
+          ? (canvas, camera) => handles.gameTesterCaptureQueue?.capture(canvas, camera)
+          : undefined,
         beforeWebGlRender: () => {
           const overlay = handles.variableOverlayControllerRef.current
           const coordOverlay = handles.coordinateOverlayControllerRef.current
@@ -271,6 +278,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
   return () => {
     if (disposed) return
     disposed = true
+    handles.gameTesterCaptureQueue?.cancelPending()
     effects.dispose()
   }
 }

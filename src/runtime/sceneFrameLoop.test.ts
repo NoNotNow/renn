@@ -1566,3 +1566,41 @@ describe('runSceneFrame — effect layer', () => {
     expect(effects.endRender).not.toHaveBeenCalled()
   })
 })
+
+describe('game tester canvas capture hook', () => {
+  it('runs after the rendered canvas, preserves the actual camera including temporary shake, and works while paused', () => {
+    const events: string[] = []
+    const canvas = document.createElement('canvas')
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.x = 2
+    const renderer = makeRenderer()
+    Object.defineProperty(renderer, 'domElement', { value: canvas })
+    vi.mocked(renderer.render).mockImplementation((_scene, renderedCamera) => {
+      events.push('render')
+      expect(renderedCamera.position.x).toBe(5)
+    })
+    const afterCanvasRender = vi.fn((renderedCanvas: HTMLCanvasElement, renderedCamera: THREE.PerspectiveCamera) => {
+      events.push('capture')
+      expect(renderedCanvas).toBe(canvas)
+      expect(renderedCamera).not.toBe(camera)
+      expect(renderedCamera.position.x).toBe(5)
+      expect(camera.position.x).toBe(2)
+    })
+    const input = makeBaseInput({
+      cam: camera, loadedScene: new THREE.Scene(), rend: renderer,
+      skipSimulation: true, gameTesterPaused: true, preserveCamera: true,
+      afterCanvasRender,
+      effects: {
+        update: () => {}, applyCamera: () => {},
+        beginRender: cam => { cam.position.x = 5 },
+        endRender: cam => { cam.position.x = 2 },
+      },
+      css2dRenderer: { render: () => { events.push('css-labels') } },
+    })
+    runSceneFrame(input)
+    expect(events).toEqual(['render', 'capture', 'css-labels'])
+    expect(afterCanvasRender).toHaveBeenCalledOnce()
+    runSceneFrame({ ...input, skipRender: true })
+    expect(afterCanvasRender).toHaveBeenCalledOnce()
+  })
+})

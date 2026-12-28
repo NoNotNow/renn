@@ -1,9 +1,24 @@
 import type { GameTesterTransformerState } from './runtime/transformerState'
 import type { RawInput } from '@/types/transformer'
-import type { AvatarFocusSnapshot, RennWorld, Vec3 } from '@/types/world'
+import type { AvatarFocusSnapshot, CameraMode, RennWorld, Vec3 } from '@/types/world'
 
 export const GAME_TESTER_SNAPSHOT_VERSION = 1
 export type SnapshotQuaternion = [number, number, number, number]
+export interface GameTesterCameraSnapshot {
+  /** World-space position and orientation. */
+  position: Vec3
+  quaternion: SnapshotQuaternion
+  up: Vec3
+  fov: number
+  aspect: number
+  focus: AvatarFocusSnapshot | null
+  /** Euler angles in degrees, using the listed Three.js intrinsic rotation order. */
+  angles?: { degrees: Vec3; order: 'XYZ' | 'YZX' | 'ZXY' | 'XZY' | 'YXZ' | 'ZYX'; space: 'world' }
+  projection?: { type: 'perspective'; near: number; far: number; zoom: number }
+  mode?: CameraMode | null
+  targetId?: string | null
+  viewport?: { width: number; height: number; pixelRatio: number }
+}
 export interface SnapshotEntity {
   id: string
   position: Vec3
@@ -39,14 +54,7 @@ export interface GameTesterSnapshot {
     scripts: SnapshotScripts | null
     transformers?: GameTesterTransformerState[]
   }
-  camera: {
-    position: Vec3
-    quaternion: SnapshotQuaternion
-    up: Vec3
-    fov: number
-    aspect: number
-    focus: AvatarFocusSnapshot | null
-  } | null
+  camera: GameTesterCameraSnapshot | null
   diagnostics: { unsupported: string[] }
 }
 export interface GameTesterSavePayload {

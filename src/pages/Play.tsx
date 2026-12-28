@@ -12,7 +12,13 @@ import { useHudVisibility } from '@/hooks/useHudVisibility'
 import { usePlayModeKeyboardShortcuts } from '@/hooks/usePlayModeKeyboardShortcuts'
 import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
 import PlayGameTesterControls from '@/pages/PlayGameTesterControls'
-import { gameTesterWorldHash, type GameTesterRestoreResult, type GameTesterSavePayload, type GameTesterSnapshot } from '@/gameTester/snapshot'
+import { gameTesterWorldHash, type GameTesterCameraSnapshot, type GameTesterRestoreResult, type GameTesterSavePayload, type GameTesterSnapshot } from '@/gameTester/snapshot'
+import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
+import { collectGameTesterDiagnostics } from '@/gameTester/reports/diagnostics'
+import { sanitizeGameTesterReportSnapshot } from '@/gameTester/reports/privacy'
+import type { GameTesterReportCaptureInput } from '@/gameTester/reports/types'
+import { resolveHudVisibility } from '@/runtime/hudVisibility'
+import { gameTesterScreenshotThumbnail } from '@/gameTester/saves/thumbnail'
 
 function normalizeLoadedWorld(data: unknown): RennWorld {
   migrateWorldScripts(data)
@@ -130,6 +136,41 @@ export default function Play() {
     if (snapshot && !snapshot.worldId) snapshot.worldId = `document:${snapshot.worldHash}`
     return snapshot
   }, [restoring, worldId])
+  const captureWithPreview = useCallback(async (): Promise<{ payload: GameTesterSavePayload; preview: string | null }> => {
+    if (restoring) throw new Error('The game is being restored.')
+    const moment = await sceneRef.current?.captureGameTesterMoment(worldId ?? undefined)
+    if (!moment) throw new Error('The game is not ready to save.')
+    const snapshot = moment.snapshot
+    if (!snapshot.worldId) snapshot.worldId = `document:${snapshot.worldHash}`
+    const referenced = collectReferencedAssetIds(world)
+    const preview = await gameTesterScreenshotThumbnail(moment.screenshot).catch(() => null)
+    return { payload: { world, assets: new Map([...playAssets].filter(([id]) => referenced.has(id))), snapshot }, preview }
+  }, [restoring, worldId, world, playAssets])
+  const captureMoment = useCallback(async (): Promise<GameTesterReportCaptureInput> => {
+    if (restoring) throw new Error('The game is being restored.')
+    const moment = await sceneRef.current?.captureGameTesterMoment(worldId ?? undefined)
+    if (!moment) throw new Error('The game is not ready to capture.')
+    if (!moment.snapshot.worldId) moment.snapshot.worldId = `document:${moment.snapshot.worldHash}`
+    const snapshot = sanitizeGameTesterReportSnapshot(moment.snapshot)
+    if (!moment.screenshot) snapshot.diagnostics.unsupported.push('The game canvas screenshot was unavailable.')
+    const referenced = collectReferencedAssetIds(world)
+    const diagnostics = collectGameTesterDiagnostics({
+      worldId: snapshot.worldId, gameId: snapshot.worldId, buildId: snapshot.buildId, worldHash: snapshot.worldHash,
+      userAgent: navigator.userAgent, fps: moment.fps, frameTimesMs: moment.frameTimesMs,
+      activeEntityCount: snapshot.simulation.entities.length, logs: moment.logs, input: snapshot.simulation.input,
+    })
+    const hud = moment.hud ? {
+      score: Number.isFinite(moment.hud.score) ? moment.hud.score : 0,
+      damage: Number.isFinite(moment.hud.damage) ? moment.hud.damage : 0,
+      speedMs: Number.isFinite(moment.hud.speedMs) ? moment.hud.speedMs : 0,
+      wheelAngle: Number.isFinite(moment.hud.wheelAngle) ? moment.hud.wheelAngle : 0,
+      visibility: resolveHudVisibility(moment.hud.visibility),
+    } : undefined
+    return { payload: { world, assets: new Map([...playAssets].filter(([id]) => referenced.has(id))), snapshot },
+      screenshot: moment.screenshot, diagnostics, hud }
+  }, [restoring, worldId, world, playAssets])
+  const restoreCamera = useCallback((camera: GameTesterCameraSnapshot) =>
+    sceneRef.current?.restoreGameTesterCamera(camera) ?? false, [])
   const restore = useCallback(async (payload: GameTesterSavePayload, paused: boolean): Promise<GameTesterRestoreResult> => {
     if (pendingRestore.current) throw new Error('Ein Spielstand wird bereits geladen.')
     if (payload.snapshot.version !== 1 || gameTesterWorldHash(payload.world) !== payload.snapshot.worldHash) {
@@ -209,7 +250,9 @@ export default function Play() {
             gameTesterPaused={testerPaused}
           />
           <PlayGameTesterControls hostRef={playHostRef} world={world} assets={playAssets}
-            worldId={worldId} captureSnapshot={captureSnapshot} restore={restore} paused={testerPaused}
+            worldId={worldId} captureSnapshot={captureSnapshot} captureWithPreview={captureWithPreview}
+            captureMoment={captureMoment} restoreCamera={restoreCamera}
+            restore={restore} paused={testerPaused}
             restoring={restoring} onPausedChange={setTesterPaused} />
         </ErrorBoundary>
       )}
