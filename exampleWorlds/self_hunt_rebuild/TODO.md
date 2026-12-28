@@ -3,22 +3,24 @@
 ## Figuren
 - [x] Humanoiden Astronauten nach dem Konzeptbild als GLB mit Skelett erstellen.
 - [x] Stand-, Geh- und Laufanimationen erstellen.
+- [x] Ellenbogengelenke, Schulterbewegung und nachlaufende Handgelenke ergänzen.
+- [x] Augenbewegungen, Blinzeln und dezente Kopfreaktionen auf nahe Figuren ergänzen.
 - [ ] Interaktionsanimationen erstellen.
-- [ ] Neunschwänzigen Fuchs im Stil des Fuchsbildes am Palast generieren.
-- [ ] Fuchs animieren und als Wegweiser einsetzen.
+- [x] Neunschwänzigen Fuchs im Stil des Fuchsbildes am Palast generieren.
+- [x] Fuchs animieren und als Wegweiser einsetzen.
 
 ## Spielwelt
-- [ ] Abgestürztes Raumschiff als Startpunkt platzieren.
-- [ ] Fahrzeugschlüssel am Fuchsschrein platzieren.
-- [ ] Acht sammelbare Navigationsteile in den Dörfern platzieren.
+- [x] Abgestürztes Raumschiff als Startpunkt platzieren.
+- [x] Fahrzeugschlüssel am Fuchsschrein platzieren.
+- [x] Acht sammelbare Navigationsteile in den Dörfern platzieren.
 - [ ] Kontrollsiegel in der Maschinenanlage platzieren.
 - [ ] Transportierbare Zündkupplung erstellen und platzieren.
 
 ## Spielmechanik
 
-- Der Astronaut startet vorläufig am zentralen Platz. Sobald das abgestürzte Raumschiff platziert ist, den Startpunkt dorthin verlegen.
-- [ ] Spielstart am Absturzort einrichten.
-- [ ] Wechsel vom Astronauten ins Fahrzeug ermöglichen.
+- Der Astronaut startet am abgestürzten Raumschiff. Der Fuchs wartet auf den Astronauten und führt ihn zum Fahrzeug am Platz. Der Schlüssel liegt am Schrein.
+- [x] Spielstart am Absturzort einrichten.
+- [x] Wechsel vom Astronauten ins Fahrzeug ermöglichen.
 - [ ] Gegenstände aufnehmen und verwenden.
 - [ ] Sammelfortschritt speichern.
 - [ ] Steuerung der großen Maschinen durch das Kontrollsiegel freischalten.
@@ -31,5 +33,14 @@
 
 ## Orientierung
 - [ ] Aktuelles Ziel anzeigen.
-- [ ] Relevante Ziele auf der Karte markieren.
-- [ ] Sammelfortschritt anzeigen, etwa 3/8.
+- [x] Relevante Ziele auf der Karte markieren.
+- [x] Sammelfortschritt anzeigen, etwa 3/8.
+
+## Stand und Prüfung
+
+Der Schlüssel und die acht Navigationsteile werden durch Annäherung eingesammelt.
+Die Fortschrittsanzeige erscheint kurz beim Einsammeln und wird beim Neuladen zurückgesetzt.
+Die Karte beschriftet feste Schrein- und Absturzorte. Die Zielhinweise erscheinen bisher als
+kurze Meldungen. Eine dauerhafte Zielanzeige, allgemeine Interaktionsanimationen und
+sitzungsübergreifendes Speichern bleiben offen. Details stehen in
+[feature-self-hunt-quest.md](../../../agent-context/feature-self-hunt-quest.md).
