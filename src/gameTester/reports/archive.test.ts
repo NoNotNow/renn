@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
 import type { RennWorld } from '@/types/world'
+import { readGameTesterReportZip } from '@/agent/gameTesterReportExportServer'
 import { validateWorldDocument } from '@/schema/validate'
 import { gameTesterWorldHash } from '../snapshot'
 import { collectGameTesterDiagnostics } from './diagnostics'
@@ -147,6 +148,35 @@ describe('game tester report archive', () => {
     expect(view.getUint32(central, true)).toBe(0x02014b50)
     view.setUint32(central + 24, 0xffffffff, true)
     await expect(readGameTesterReportArchive(new Blob([bytes]))).rejects.toThrow('unsupported ZIP entry or size')
+  })
+
+  it('accepts a valid report archive in both readers and rejects malformed directory entries in both', async () => {
+    const result = await archive()
+    const original = new Uint8Array(await result.blob.arrayBuffer())
+    expect(await readGameTesterReportArchive(result.blob)).toBeDefined()
+    expect(readGameTesterReportZip(Buffer.from(original)).has('manifest.json')).toBe(true)
+
+    const corruptions = [
+      (view: DataView, central: number) => {
+        const local = view.getUint32(central + 42, true)
+        const method = view.getUint16(central + 10, true)
+        view.setUint16(local + 8, method === 0 ? 8 : 0, true)
+      },
+      (view: DataView, central: number) => view.setUint16(central + 34, 1, true),
+      (view: DataView, central: number) => {
+        view.setUint16(central + 4, 0x0314, true)
+        view.setUint32(central + 38, 0xa0000000, true)
+      },
+    ]
+    for (const corrupt of corruptions) {
+      const bytes = original.slice()
+      const view = new DataView(bytes.buffer)
+      const central = view.getUint32(bytes.length - 22 + 16, true)
+      expect(view.getUint32(central, true)).toBe(0x02014b50)
+      corrupt(view, central)
+      await expect(readGameTesterReportArchive(new Blob([bytes]))).rejects.toThrow()
+      expect(() => readGameTesterReportZip(Buffer.from(bytes))).toThrow()
+    }
   })
 
   it('rejects a world mismatch before exporting and missing required files while importing', async () => {

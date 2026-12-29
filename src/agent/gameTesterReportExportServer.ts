@@ -3,6 +3,7 @@
  * Reports live in `<cwd>/test-results/game-tester-reports` (or `RENN_GAME_TESTER_REPORT_DIR`) so an
  * agent can read them repeatedly, fix them in bulk and record a `result.json` per report.
  */
+import { inspectZipDirectory } from '../gameTester/reports/zipDirectory'
 import { createHash } from 'node:crypto'
 import { inflateRawSync } from 'node:zlib'
 import * as fs from 'node:fs/promises'
@@ -143,52 +144,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Read ordinary ZIP entries with strict size bounds before inflating. ZIP64 and encryption are rejected. */
 export function readGameTesterReportZip(zip: Buffer): Map<string, Buffer> {
   if (zip.length > MAX_REPORT_ZIP_BYTES || zip.length < 22) throw new Error('Invalid report ZIP size')
-  let end = -1
-  for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
-    if (zip.readUInt32LE(i) === 0x06054b50 && i + 22 + zip.readUInt16LE(i + 20) === zip.length) { end = i; break }
-  }
-  if (end < 0 || zip.readUInt16LE(end + 4) || zip.readUInt16LE(end + 6)) throw new Error('Invalid ZIP directory')
-  const count = zip.readUInt16LE(end + 10)
-  const directorySize = zip.readUInt32LE(end + 12)
-  let cursor = zip.readUInt32LE(end + 16)
-  const directoryStart = cursor
-  if (count > MAX_FILES || cursor + directorySize !== end || zip.readUInt16LE(end + 8) !== count) throw new Error('Invalid ZIP directory size')
+  const entries = inspectZipDirectory(zip, {
+    maxFiles: MAX_FILES, maxFileBytes: MAX_TOTAL_BYTES, maxTotalBytes: MAX_TOTAL_BYTES,
+    safePath: name => safePath(name.endsWith('/') ? name.slice(0, -1) : name),
+    invalid(message) {
+      if (message.startsWith('unsafe or duplicate ZIP path')) throw new Error('Unsafe or duplicate ZIP path')
+      const errors: Record<string, string> = {
+        'ZIP directory is missing': 'Invalid ZIP directory',
+        'unsupported or oversized ZIP directory': 'Invalid ZIP directory size',
+        'corrupt ZIP directory entry': 'Invalid ZIP entry',
+        'unsupported ZIP entry or size': 'Unsupported ZIP entry or size limits',
+        'unsupported ZIP file type': 'Unsupported ZIP entry',
+        'bad local ZIP header': 'Invalid ZIP local entry',
+        'local ZIP entry disagrees with directory': 'Mismatched ZIP entry',
+        'uncompressed report exceeds size limit': 'Report ZIP exceeds size limits',
+        'ZIP directory length mismatch': 'Invalid ZIP directory length',
+        'overlapping ZIP entries': 'Overlapping ZIP entries',
+      }
+      throw new Error(errors[message] ?? message)
+    },
+  })
   const files = new Map<string, Buffer>()
-  const seen = new Set<string>()
-  const ranges: { start: number; end: number }[] = []
-  let total = 0
-  for (let i = 0; i < count; i++) {
-    if (cursor + 46 > end || zip.readUInt32LE(cursor) !== 0x02014b50) throw new Error('Invalid ZIP entry')
-    const flags = zip.readUInt16LE(cursor + 8), method = zip.readUInt16LE(cursor + 10)
-    const compressed = zip.readUInt32LE(cursor + 20), size = zip.readUInt32LE(cursor + 24)
-    const nameLength = zip.readUInt16LE(cursor + 28), extra = zip.readUInt16LE(cursor + 30), comment = zip.readUInt16LE(cursor + 32)
-    const attributes = zip.readUInt32LE(cursor + 38), offset = zip.readUInt32LE(cursor + 42)
-    if (cursor + 46 + nameLength + extra + comment > end || flags & 1 || ![0, 8].includes(method) ||
-      ((attributes >>> 16) & 0xf000) === 0xa000) throw new Error('Unsupported ZIP entry')
-    const name = zip.subarray(cursor + 46, cursor + 46 + nameLength).toString('utf8')
-    const directory = name.endsWith('/')
-    const clean = directory ? name.slice(0, -1) : name
-    if (!safePath(clean) || seen.has(name)) throw new Error('Unsafe or duplicate ZIP path')
-    seen.add(name)
-    total += size
-    if (total > MAX_TOTAL_BYTES || (directory && size !== 0)) throw new Error('Report ZIP exceeds size limits')
-    if (offset + 30 > directoryStart || zip.readUInt32LE(offset) !== 0x04034b50) throw new Error('Invalid ZIP local entry')
-    const localNameLength = zip.readUInt16LE(offset + 26), localExtra = zip.readUInt16LE(offset + 28)
-    const dataStart = offset + 30 + localNameLength + localExtra
-    if (dataStart + compressed > directoryStart || zip.subarray(offset + 30, offset + 30 + localNameLength).toString('utf8') !== name ||
-      zip.readUInt16LE(offset + 8) !== method) throw new Error('Mismatched ZIP entry')
-    ranges.push({ start: offset, end: dataStart + compressed })
-    if (!directory) {
-      const data = zip.subarray(dataStart, dataStart + compressed)
-      const decoded = method === 0 ? Buffer.from(data) : inflateRawSync(data, { maxOutputLength: Math.max(1, size) })
-      if (decoded.length !== size) throw new Error('Invalid uncompressed ZIP size')
-      files.set(name, decoded)
-    }
-    cursor += 46 + nameLength + extra + comment
+  for (const [name, { dataStart, compressed, method, size }] of entries) {
+    const data = zip.subarray(dataStart, dataStart + compressed)
+    const decoded = method === 0 ? Buffer.from(data) : inflateRawSync(data, { maxOutputLength: Math.max(1, size) })
+    if (decoded.length !== size) throw new Error('Invalid uncompressed ZIP size')
+    files.set(name, decoded)
   }
-  if (cursor !== end) throw new Error('Invalid ZIP directory length')
-  ranges.sort((a, b) => a.start - b.start)
-  for (let i = 1; i < ranges.length; i++) if (ranges[i]!.start < ranges[i - 1]!.end) throw new Error('Overlapping ZIP entries')
   validateGameTesterReportFiles(files)
   return files
 }
