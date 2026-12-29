@@ -31,9 +31,8 @@ def update(text):
         e.pop("modelPosition", None)
         e.pop("modelRotation", None)
         if model == "robot-surveyor":
-            # Its long Z footprint triggers the loader's Z-up heuristic.
-            # Restore the model's authored Y-up orientation after normalization.
-            e["modelRotation"] = [math.pi / 2, 0, 0]
+            # The authored front is +Z. The movement controller faces -Z.
+            e["modelRotation"] = [0, math.pi, 0]
         entities[:] = [p for p in entities if not p["id"].startswith("foundry-fragment-foot-" + entity_id + "-")]
         proxy_id = "foundry-body-" + entity_id
         if model == "robot-surveyor":

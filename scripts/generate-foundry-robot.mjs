@@ -22,6 +22,7 @@ const mats={
 }
 const root=new T.Group()
 root.name='FoundryRobot'
+root.userData.rennNodeSpeedLimits={angular:6,linear:3}
 const segments=[]
 let active
 function segment(name,pivot,parent=root){

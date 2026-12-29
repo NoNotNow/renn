@@ -33,6 +33,8 @@ export class QuadrupedFootPlant {
   private phase = 0
   private strength = 0
   private drop = 0
+  private moving = false
+  private stoppedTime = 0
   private base: Pose[] = []
   private targets: Contact[] | null = null
   private readonly lastPose = new Map<THREE.Object3D, Pose>()
@@ -122,6 +124,8 @@ export class QuadrupedFootPlant {
     this.body.quaternion.copy(this.restRotation)
     this.previous = null
     this.phase = this.strength = this.drop = 0
+    this.moving = false
+    this.stoppedTime = 0
     this.lastPose.clear()
     this.stepStart.clear()
     this.stepDt = 0
@@ -163,8 +167,20 @@ export class QuadrupedFootPlant {
     const speed = Math.max(velocity.length(), Math.abs(yawRate) * scale * .85)
     this.strength += (THREE.MathUtils.clamp(speed / (scale * .35), 0, 1) - this.strength) * (1 - Math.exp(-10 * dt))
     const stride = this.config.stride * scale
+    const wasMoving = this.moving
+    this.moving = speed > scale * (wasMoving ? .04 : .08)
+    this.stoppedTime = this.moving ? 0 : this.stoppedTime + dt
+    if (this.moving && !wasMoving && !this.legs.some(leg => leg.swing)) {
+      // Start a step immediately. Waiting for the next cycle boundary leaves
+      // all four feet planted while the chassis is already moving.
+      const boundaries = this.legs.map(leg => {
+        const boundary = leg.touchdown + .60
+        return boundary + Math.ceil(this.phase - boundary + 1e-7)
+      })
+      this.phase = Math.min(...boundaries) - 1e-7
+    }
     const previousPhase = this.phase
-    if (speed > scale * .025) this.phase += speed * dt / stride
+    if (this.moving) this.phase += speed * dt / stride
 
     for (const leg of this.legs) {
       const nominal = this.body.localToWorld(leg.nominal.clone())
@@ -178,17 +194,36 @@ export class QuadrupedFootPlant {
           leg.swing = null
         }
       }
-      // Swing begins a quarter cycle before the next touchdown.
-      const boundary = leg.touchdown + .75
+      // Allow more time in the air so the joints can respect their speed
+      // limits without dragging the foot through the stance surface.
+      const boundary = leg.touchdown + .60
       const crossed = Math.floor(this.phase - boundary) > Math.floor(previousPhase - boundary)
-      if (!leg.swing && crossed && speed > scale * .025 && leg.contact) {
-        const duration = .25 * stride / speed
-        const lead = duration + .375 * stride / speed
+      if (!leg.swing && crossed && this.moving && leg.contact) {
+        const duration = THREE.MathUtils.clamp(.40 * stride / speed, .18, .65)
+        const lead = duration + .30 * stride / speed
         const yawLead = new THREE.Quaternion().setFromAxisAngle(up, THREE.MathUtils.clamp(yawRate * lead, -.65, .65))
         const origin = this.body.getWorldPosition(new THREE.Vector3())
         const predicted = nominal.clone().sub(origin).applyQuaternion(yawLead).add(origin).addScaledVector(velocity, lead)
         const landing = this.surface(predicted, yawLead.clone().multiply(footRotation), query)
         if (landing) leg.swing = { from: leg.contact, to: landing, elapsed: 0, duration }
+      }
+    }
+    // Finish any airborne foot, then take one settling step at a time.
+    // Contacts otherwise remain behind the body indefinitely after braking.
+    if (!this.moving && this.stoppedTime > .12 && !this.legs.some(leg => leg.swing)) {
+      let candidate: { leg: Leg; landing: Contact; error: number } | null = null
+      for (const leg of this.legs) {
+        const contact = this.resolve(leg.contact)
+        const landing = this.surface(this.body.localToWorld(leg.nominal.clone()),
+          rotation.clone().multiply(leg.rotation), query)
+        if (!contact || !landing) continue
+        const error = contact.point.distanceTo(landing.point) / scale + contact.rotation.angleTo(landing.rotation) * .35
+        if (error > .025 && (!candidate || error > candidate.error)) candidate = { leg, landing, error }
+      }
+      if (candidate) {
+        const { leg, landing, error } = candidate
+        leg.swing = { from: leg.contact!, to: landing, elapsed: 0,
+          duration: THREE.MathUtils.clamp(.28 + error * .35, .35, .7) }
       }
     }
     const targets: Contact[] = []
@@ -197,9 +232,10 @@ export class QuadrupedFootPlant {
       const a = this.resolve(leg.swing.from), b = this.resolve(leg.swing.to)
       if (!a || !b) { this.reset(); return false }
       const t = THREE.MathUtils.clamp(leg.swing.elapsed / leg.swing.duration, 0, 1)
-      const ease = t * t * t * (10 + t * (-15 + t * 6))
+      const ease = t * t * (3 - 2 * t)
+      const lift = Math.sin(Math.PI * t) ** 2
       targets.push({
-        point: a.point.clone().lerp(b.point, ease).addScaledVector(up, this.config.lift * scale * Math.sin(Math.PI * t) ** 2),
+        point: a.point.clone().lerp(b.point, ease).addScaledVector(up, this.config.lift * scale * lift),
         rotation: a.rotation.clone().slerp(b.rotation, ease),
       })
     }
@@ -241,7 +277,7 @@ export class QuadrupedFootPlant {
     // Keep the chassis pivot near its authored centre, with a restrained weight transfer.
     const sway = Math.sin(this.phase * Math.PI * 2) * this.strength
     this.body.quaternion.copy(this.restRotation).multiply(new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(.025 * Math.sin(this.phase * Math.PI * 4) * this.strength, 0, .035 * sway)))
+      new THREE.Euler(.012 * Math.sin(this.phase * Math.PI * 4) * this.strength, 0, .018 * sway)))
     this.limitNode(this.body, false)
     this.body.updateWorldMatrix(true, true)
     const ankles = this.legs.map((leg, i) => targets[i]!.point.clone().sub(

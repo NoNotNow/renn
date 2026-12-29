@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { TransformInput } from '@/types/transformer'
 import { HumanoidFootPlant } from './humanoidFootPlant'
 import { QuadrupedFootPlant } from './quadrupedFootPlant'
+import { RobotNodeSpeedLimits } from './robotNodeSpeedLimits'
 import type { FootGroundQuery } from './explorerFootPlant'
 
 interface MotionNode {
@@ -140,6 +141,7 @@ export class ModelMotion {
   private readonly releaseTarget = new THREE.Vector3()
   private readonly bodyPitchAxis = new THREE.Vector3(1, 0, 0)
   private readonly footPlant: HumanoidFootPlant | QuadrupedFootPlant | null
+  private readonly speedLimits: RobotNodeSpeedLimits | null
   private readonly strikeRig: {
     waist: THREE.Object3D; shoulder: THREE.Object3D; elbow: THREE.Object3D; socket: THREE.Object3D
     elbowNeutral: THREE.Quaternion
@@ -151,6 +153,7 @@ export class ModelMotion {
 
   constructor(root: THREE.Object3D) {
     this.root = root
+    this.speedLimits = RobotNodeSpeedLimits.create(root)
     this.footPlant = HumanoidFootPlant.create(root) ?? QuadrupedFootPlant.create(root)
     this.previousPosition.copy(root.position)
     this.forward.set(0, 0, -1).applyQuaternion(root.quaternion)
@@ -355,6 +358,7 @@ export class ModelMotion {
       this.poseJoint(0, true)
     }
     this.poseStrike()
+    this.speedLimits?.apply(false)
   }
 
   /** Aim a motion pivot at a world position, or smoothly return it to its gait pose. */
@@ -389,6 +393,7 @@ export class ModelMotion {
       this.crouch = 0
       for (const joint of this.joints.values()) joint.node.quaternion.copy(joint.rest)
       this.joints.clear()
+      this.speedLimits?.reset()
     }
     this.frozen = frozen
   }
@@ -403,6 +408,7 @@ export class ModelMotion {
     const step = Math.hypot(dx, dz)
     this.previousPosition.copy(position)
     if (this.frozen) return
+    this.speedLimits?.begin(dt)
     // Ignore discontinuous moves such as reset or teleport.
     const speed = step > 2 ? 0 : step / dt
     const authoredUnitScale = this.coordinateSpace?.getWorldScale(this.worldScale).y || 1
@@ -455,14 +461,16 @@ export class ModelMotion {
       if (motion.mode === 'belt' && motion.track) {
         const t = motion.track
         const length = 4 * t.halfLength + 2 * Math.PI * t.radius
-        const travel = this.signedDistance - this.turn * t.x
+        const requestedTravel = this.signedDistance - this.turn * t.x
+        const travel = this.speedLimits?.drive(motion.node, requestedTravel, dt, t.radius) ?? requestedTravel
         sampleTrackPath(travel + t.phase * length, t.halfLength, t.radius, this.trackSample)
         motion.node.position.set(t.x, t.y + this.trackSample.x, t.z + this.trackSample.y)
         motion.node.quaternion.setFromAxisAngle(motion.axis, this.trackSample.z)
         continue
       }
       if (motion.mode === 'spin') {
-        const angle = ((this.signedDistance - this.turn * motion.sideOffset) * motion.cyclesPerMeter + this.elapsed * motion.cyclesPerSecond) * Math.PI * 2
+        const requestedAngle = ((this.signedDistance - this.turn * motion.sideOffset) * motion.cyclesPerMeter + this.elapsed * motion.cyclesPerSecond) * Math.PI * 2
+        const angle = this.speedLimits?.drive(motion.node, requestedAngle, dt) ?? requestedAngle
         this.rotation.setFromAxisAngle(motion.axis, angle)
         motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
         continue
@@ -510,6 +518,7 @@ export class ModelMotion {
       else node.quaternion.multiply(this.rotation)
       if (!this.looking && Math.abs(this.lookYaw) + Math.abs(this.lookPitch) < 0.001) this.lookNode = undefined
     }
+    this.speedLimits?.apply(true)
   }
 
   private poseReach(): void {

@@ -64,7 +64,7 @@ describe('Foundry sentinel visible strike contact', () => {
       setTransformerParam: (_id: string, _type: string, _name: string, value: Pose) => { pose = value },
     }
     try {
-      for (let frame = 0; frame < 110 && !hits; frame++) {
+      for (let frame = 0; frame < 240 && !hits; frame++) {
         update(ctx)
         motion.setJoints(undefined, [{ nodeName: 'Waist', pitch: pose.waist },
           { nodeName: 'R_Shoulder', pitch: pose.shoulder }, { nodeName: 'R_Elbow', pitch: pose.elbow }])
@@ -108,7 +108,7 @@ describe('Foundry sentinel visible strike contact', () => {
     let minGap = Infinity
     try {
       await new Promise(resolve => setTimeout(resolve, 0))
-      for (let frame = 0; frame < 110; frame++) {
+      for (let frame = 0; frame < 240; frame++) {
         registry.executeTransformers(1 / 60, undefined, frame)
         physics.step(1 / 60)
         registry.syncFromPhysics(1 / 60)
@@ -120,7 +120,7 @@ describe('Foundry sentinel visible strike contact', () => {
       if (targetId === 'plaza-coupe') {
         expect(impulse.mock.calls.length, `minimum gap ${minGap}, guard ${api.getPosition(sentinel.id)}`).toBe(1)
       }
-      else expect(api.getDamage()).toBe(15)
+      else expect(api.getDamage(), `minimum gap ${minGap}`).toBe(15)
     } finally { registry.clear(); physics.dispose() }
   })
 

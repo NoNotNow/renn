@@ -54,11 +54,11 @@ describe('model spin motion', () => {
     const motion = new ModelMotion(root)
     const rest = rotors.map(node => node.quaternion.clone())
     motion.advance(root.position, 0.03125)
-    rotors.forEach((node, i) => expect(node.quaternion.angleTo(rest[i]!)).toBeGreaterThan(0.4))
+    rotors.forEach((node, i) => expect(node.quaternion.angleTo(rest[i]!)).toBeCloseTo(6 * 0.03125))
     const afterIdle = rotors.map(node => node.quaternion.clone())
     root.position.y += 1
     motion.advance(root.position, 0.03125)
-    rotors.forEach((node, i) => expect(node.quaternion.angleTo(afterIdle[i]!)).toBeGreaterThan(0.4))
+    rotors.forEach((node, i) => expect(node.quaternion.angleTo(afterIdle[i]!)).toBeCloseTo(6 * 0.03125))
   })
 
   it('keeps ordinary spins driven by forward and reverse travel', () => {

@@ -15,7 +15,7 @@ async function surveyor(unlimited = false) {
   const root = await buildEntityMesh(
     { type: 'box', width: 6.8, height: 5.6, depth: 7.5 }, undefined,
     [418, 3.084, -131], [0, 0, 0], [1, 1, 1], resolver, 'global-surveyor',
-    [0, 0, 0], [Math.PI / 2, 0, 0], [8, 8, 8],
+    [0, 0, 0], [0, Math.PI, 0], [8, 8, 8],
   )
   const body = root.getObjectByName('SurveyorBody')!
   if (unlimited) {
@@ -32,6 +32,33 @@ async function surveyor(unlimited = false) {
 }
 
 describe('Foundry surveyor quadruped gait', () => {
+  it('steps promptly on start and settles its feet and chassis after braking', async () => {
+    const { root, body, motion, sole, ground, floor } = await surveyor()
+    const initial = [0, 1, 2, 3].map(sole)
+    const bodyRest = body.quaternion.clone()
+    const startZ = root.position.z
+    let firstLift = Infinity, maxTilt = 0
+    let settled: THREE.Vector3[] | null = null
+    for (let frame = 0; frame < 420; frame++) {
+      const speed = frame < 60 ? 4.55 * Math.min(1, (frame + 1) / 15) :
+        frame < 90 ? 4.55 * (90 - frame) / 30 : 0
+      root.position.z -= speed / 60
+      motion.advance(root.position, 1 / 60, ground)
+      if (firstLift === Infinity && [0, 1, 2, 3].some(i => sole(i).y > floor + .04)) firstLift = frame
+      maxTilt = Math.max(maxTilt, body.quaternion.angleTo(bodyRest))
+      if (frame === 360) settled = [0, 1, 2, 3].map(sole)
+    }
+    expect(firstLift).toBeLessThan(12)
+    expect(maxTilt).toBeLessThan(.06)
+    expect(body.quaternion.angleTo(bodyRest)).toBeLessThan(.01)
+    for (let i = 0; i < 4; i++) {
+      const expected = initial[i]!.clone()
+      expected.z += root.position.z - startZ
+      expect(sole(i).distanceTo(expected)).toBeLessThan(.16)
+      expect(sole(i).distanceTo(settled![i]!)).toBeLessThan(.015)
+    }
+  })
+
   it.each([30, 60, 120])('limits each local joint and chassis speed at %s Hz', async hz => {
     const { root, body, motion, ground } = await surveyor()
     const config = body.userData.rennQuadrupedGait
@@ -41,7 +68,7 @@ describe('Foundry surveyor quadruped gait', () => {
     let position = body.position.clone()
     let maxRate = 0
     for (let frame = 0; frame < hz * 3; frame++) {
-      if (frame < hz * 2) root.position.z += 4.55 / hz
+      if (frame < hz * 2) root.position.z -= 4.55 / hz
       if (frame >= hz && frame < hz * 2) root.rotation.y += .8 / hz
       motion.advance(root.position, 1 / hz, ground)
       nodes.forEach((node, i) => {
@@ -74,7 +101,7 @@ describe('Foundry surveyor quadruped gait', () => {
       expect(ground(sole(0))?.point.y).toBeCloseTo(.18, 2)
       let highest = 0
       for (let frame = 0; frame < 100; frame++) {
-        root.position.z += 4.5 / 60
+        root.position.z -= 4.5 / 60
         motion.advance(root.position, 1 / 60, ground)
         highest = Math.max(highest, ...[0, 1, 2, 3].map(i => sole(i).y))
       }
@@ -88,7 +115,7 @@ describe('Foundry surveyor quadruped gait', () => {
     const lifts = [0, 0, 0, 0], order: number[] = []
     let maxSlide = 0, maxLift = 0
     for (let frame = 0; frame < 360; frame++) {
-      root.position.z += 4.55 / 60
+      root.position.z -= 4.55 / 60
       motion.advance(root.position, 1 / 60, ground)
       const now = [0, 1, 2, 3].map(sole)
       for (let i = 0; i < 4; i++) {
@@ -127,9 +154,9 @@ describe('Foundry surveyor quadruped gait', () => {
     const nodes = config.legs.flatMap((leg: { hip: string; knee: string; foot: string }) =>
       [leg.hip, leg.knee, leg.foot].map(name => root.getObjectByName(name)!)) as THREE.Object3D[]
     const before = nodes.map(node => node.quaternion.clone())
-    root.position.z += 4.55 / 60
+    root.position.z -= 4.55 / 60
     motion.advance(root.position, 1 / 60, ground)
-    root.position.z += .02
+    root.position.z -= .02
     for (let render = 0; render < 5; render++) {
       motion.refreshFootPlant()
       nodes.forEach((node, i) => {
@@ -141,11 +168,11 @@ describe('Foundry surveyor quadruped gait', () => {
   it('reprojects planted contacts after display interpolation', async () => {
     const { root, motion, sole, ground } = await surveyor(true)
     for (let frame = 0; frame < 40; frame++) {
-      root.position.z += 4.55 / 60
+      root.position.z -= 4.55 / 60
       motion.advance(root.position, 1 / 60, ground)
     }
     const before = [0, 1, 2, 3].map(sole)
-    root.position.z += .02
+    root.position.z -= .02
     motion.refreshFootPlant()
     const after = [0, 1, 2, 3].map(sole)
     expect(Math.min(...before.map((p, i) => p.distanceTo(after[i]!)))).toBeLessThan(.01)

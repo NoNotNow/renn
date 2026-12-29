@@ -15,6 +15,8 @@ async function sentinel(footYawScale?: number, stride?: number) {
     [0, 7.15, 0], [0, 0, 0], [1, 1, 1], resolver, 'global-foundry-sentinel',
     [0, 0, 0], [0, Math.PI, 0], [14.3, 14.3, 14.3],
   )
+  // Exercise the contact solver independently of the robot's rate limiter.
+  delete root.getObjectByName('FoundryRobot')!.userData.rennNodeSpeedLimits
   if (footYawScale !== undefined) root.getObjectByName('Pelvis')!.userData.rennHumanoidGait.footYawScale = footYawScale
   if (stride !== undefined) root.getObjectByName('Pelvis')!.userData.rennHumanoidGait.stride = stride
   const motion = new ModelMotion(root)

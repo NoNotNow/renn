@@ -87,13 +87,14 @@ async function save(name, rotors=[], legs=[]) {
   if(legs.length===4) {
     const body=new T.Group()
     body.name='SurveyorBody'
+    body.userData.rennUpAxis='Y'
     body.position.y=1.6
     for(const child of [...scene.children]) {
       child.position.y-=1.6
       body.add(child)
     }
     body.userData.rennQuadrupedGait={
-      stride:1.35,lift:.27,maxDrop:.65,maxNodeAngularSpeed:6,maxBodyLinearSpeed:3,
+      stride:1.35,lift:.18,maxDrop:.65,maxNodeAngularSpeed:6,maxBodyLinearSpeed:3,
       legs:[
         {name:'Leg_-1_Rear',touchdown:0}, {name:'Leg_-1_Front',touchdown:.25},
         {name:'Leg_1_Rear',touchdown:.5}, {name:'Leg_1_Front',touchdown:.75},
@@ -118,6 +119,13 @@ async function save(name, rotors=[], legs=[]) {
     }
     node.add(new T.Mesh(mergeVertices(mergeGeometries(blades,false),1e-4),palette.steel))
     scene.add(node)
+  }
+  if(name==='robot-hover-drone') {
+    const root=new T.Group()
+    root.name='MaintenanceDrone'
+    root.userData.rennNodeSpeedLimits={angular:6,linear:3}
+    for(const child of [...scene.children]) root.add(child)
+    scene.add(root)
   }
   const bounds=new T.Box3().setFromObject(scene)
   const data=await new GLTFExporter().parseAsync(scene,{binary:true})
@@ -256,6 +264,7 @@ async function saveHaulerGuard() {
   const root=new T.Group()
   root.name='HaulerGuard'
   root.userData.rennUpAxis='Y'
+  root.userData.rennNodeSpeedLimits={angular:6,linear:3}
   function pivot(name,p,parent=root,motion=null) {
     const node=new T.Group()
     node.name=name

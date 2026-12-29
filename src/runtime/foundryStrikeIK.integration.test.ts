@@ -15,6 +15,8 @@ async function foundry(yaw = 0) {
     [12, 7.3, -4], [0, yaw, 0], [1, 1, 1], resolver, 'global-foundry-sentinel',
     [0, 0, 0], [0, Math.PI, 0], [14.3, 14.3, 14.3],
   )
+  // These tests check the IK solution itself. The full game-loop test covers rate-limited strikes.
+  delete root.getObjectByName('FoundryRobot')!.userData.rennNodeSpeedLimits
   return { root, motion: new ModelMotion(root), socket: root.getObjectByName('R_StrikeSocket')!,
     waist: root.getObjectByName('Waist')!, shoulder: root.getObjectByName('R_Shoulder')!,
     elbow: root.getObjectByName('R_Elbow')! }

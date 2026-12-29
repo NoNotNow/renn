@@ -59,7 +59,7 @@ export const GUARD_CHARACTERS: Record<string, GlobalCharacterDefinition> = {
     entity: {
       bodyType: 'kinematic', characterController: groundController,
       shape: { type: 'box', width: 6.8, height: 5.6, depth: 7.5 },
-      model: 'global-surveyor', modelScale: [8, 8, 8], modelRotation: [Math.PI / 2, 0, 0],
+      model: 'global-surveyor', modelScale: [8, 8, 8], modelRotation: [0, Math.PI, 0],
       transformers: [GUARD_INPUT, GUARD_WALK], avatar: camera(16, 7),
     },
     transformers: stages(GUARD_INPUT, GUARD_WALK),
