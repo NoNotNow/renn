@@ -152,16 +152,16 @@ export function useGameTesterSession({
     if (restoring) throw new Error('The game is being restored.')
     const moment = await sceneRef.current?.captureGameTesterMoment(worldId ?? undefined)
     if (!moment) throw new Error('The game is not ready to save.')
-    const capture = prepareGameTesterDocumentCapture(world, assets, moment, 'save')
+    const capture = prepareGameTesterDocumentCapture(moment, 'save')
     const preview = await gameTesterScreenshotThumbnail(moment.screenshot).catch(() => null)
     return { payload: capture.finish(), preview }
-  }, [assets, restoring, sceneRef, world, worldId])
+  }, [restoring, sceneRef, worldId])
 
   const captureMoment = useCallback(async (): Promise<GameTesterReportCaptureInput> => {
     if (restoring) throw new Error('The game is being restored.')
     const moment = await sceneRef.current?.captureGameTesterMoment(worldId ?? undefined)
     if (!moment) throw new Error('The game is not ready to capture.')
-    const capture = prepareGameTesterDocumentCapture(world, assets, moment, 'report')
+    const capture = prepareGameTesterDocumentCapture(moment, 'report')
     const { snapshot } = capture
     const diagnostics = collectGameTesterDiagnostics({
       worldId: snapshot.worldId, gameId: snapshot.worldId, buildId: snapshot.buildId, worldHash: snapshot.worldHash,
@@ -177,7 +177,7 @@ export function useGameTesterSession({
     } : undefined
     return { payload: capture.finish(),
       screenshot: moment.screenshot, diagnostics, hud }
-  }, [assets, restoring, sceneRef, world, worldId])
+  }, [restoring, sceneRef, worldId])
 
   const restoreCamera = useCallback((camera: GameTesterCameraSnapshot) =>
     sceneRef.current?.restoreGameTesterCamera(camera) ?? false, [sceneRef])

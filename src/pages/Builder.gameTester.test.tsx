@@ -6,6 +6,7 @@ import Builder from '@/pages/Builder'
 import { ProjectProvider } from '@/contexts/ProjectContext'
 import { sampleWorld } from '@/data/sampleWorld'
 import { gameTesterWorldHash, type GameTesterSavePayload, type GameTesterSnapshot } from '@/gameTester/snapshot'
+import { captureGameTesterDocument } from '@/gameTester/captureDocument'
 import type { RennWorld } from '@/types/world'
 
 /** SceneView handle stub: the tester handles record what the session asks the runtime to do. */
@@ -113,7 +114,7 @@ function savedSave(): GameTesterSavePayload {
 }
 
 function moment() {
-  const live = sceneViewProps.world as RennWorld
+  const live = (sceneViewProps.gameTesterSourceWorld ?? sceneViewProps.world) as RennWorld
   return {
     snapshot: {
       version: 1, worldId: null, worldHash: gameTesterWorldHash(live), buildId: 'build-1',
@@ -121,6 +122,7 @@ function moment() {
       simulation: { tick: 5, time: 0.08, entities: [], activeAvatarId: null, scripts: null },
       camera: null, diagnostics: { unsupported: [] },
     } as unknown as GameTesterSnapshot,
+    document: captureGameTesterDocument(live, sceneViewProps.assets as Map<string, Blob>),
     screenshot: null, fps: 60, frameTimesMs: [16], logs: [], hud: null,
   }
 }

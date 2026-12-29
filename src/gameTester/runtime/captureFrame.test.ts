@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PerspectiveCamera } from 'three'
 import { captureGameTesterCanvas, GameTesterFrameCaptureQueue, GameTesterFrameMetrics } from './captureFrame'
 import type { GameTesterSnapshot } from '../snapshot'
+import { captureGameTesterDocument } from '../captureDocument'
+import type { RennWorld } from '@/types/world'
+
+const world: RennWorld = { version: '1.0', world: {}, entities: [] }
+const documentAtFrame = () => captureGameTesterDocument(world, new Map())
 
 function snapshot(tick: number): GameTesterSnapshot {
   return {
@@ -30,9 +35,9 @@ describe('same-frame capture queue', () => {
     const queue = new GameTesterFrameCaptureQueue(encode)
     const first = queue.request(renderedCamera => {
       expect(renderedCamera).toBe(camera)
-      return { snapshot: snapshot(tick) }
+      return { snapshot: snapshot(tick), document: documentAtFrame() }
     })
-    const second = queue.request(() => ({ snapshot: snapshot(tick) }))
+    const second = queue.request(() => ({ snapshot: snapshot(tick), document: documentAtFrame() }))
     expect(queue.hasPending).toBe(true)
     queue.capture(canvas, camera)
     expect(encode).toHaveBeenCalledOnce()
@@ -48,11 +53,11 @@ describe('same-frame capture queue', () => {
 
   it('rejects a pending request when the scene is reloaded and supports a later request', async () => {
     const queue = new GameTesterFrameCaptureQueue(async () => ({ screenshot: null, warnings: [] }))
-    const first = queue.request(() => ({ snapshot: snapshot(1) }))
+    const first = queue.request(() => ({ snapshot: snapshot(1), document: documentAtFrame() }))
     const failed = expect(first).rejects.toThrow('closed or reloaded')
     queue.cancelPending()
     await failed
-    const second = queue.request(() => ({ snapshot: snapshot(2) }))
+    const second = queue.request(() => ({ snapshot: snapshot(2), document: documentAtFrame() }))
     queue.capture(document.createElement('canvas'), new PerspectiveCamera())
     expect(await second).toMatchObject({ snapshot: { simulation: { tick: 2 } } })
   })
@@ -71,7 +76,7 @@ describe('same-frame capture queue', () => {
 
   it('keeps state when image capture fails', async () => {
     const queue = new GameTesterFrameCaptureQueue(async () => { throw new Error('lost context') })
-    const pending = queue.request(() => ({ snapshot: snapshot(1) }))
+    const pending = queue.request(() => ({ snapshot: snapshot(1), document: documentAtFrame() }))
     queue.capture(document.createElement('canvas'), new PerspectiveCamera())
     expect(await pending).toMatchObject({ screenshot: null, warnings: ['Screenshot capture failed: lost context'], snapshot: { simulation: { tick: 1 } } })
   })

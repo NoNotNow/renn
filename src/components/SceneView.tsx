@@ -95,10 +95,13 @@ import { useLogicVerificationBrowserAttach } from '@/hooks/useLogicVerificationB
 import { registerAgentBuilderLiveSceneSync } from '@/agent/agentBuilderLiveSceneSync'
 import { readoptLogicVerificationAttachHost } from '@/agent/logicVerificationBrowserAttachHandler'
 import type { GameTesterSnapshot, GameTesterRestoreResult } from '@/gameTester/snapshot'
+import { captureGameTesterDocument } from '@/gameTester/captureDocument'
 import { captureBrowserSnapshot, restoreBrowserCamera, restoreBrowserSnapshot } from '@/gameTester/runtime/browserState'
 import { GameTesterFrameCaptureQueue, GameTesterFrameMetrics, type GameTesterMoment } from '@/gameTester/runtime/captureFrame'
+import { GameTesterSceneReadiness } from '@/gameTester/runtime/sceneReadiness'
 export interface SceneViewProps {
   gameTesterSourceWorld?: RennWorld
+  gameTesterWorldId?: string | null
   gameTesterRestore?: GameTesterSnapshot | null
   onGameTesterRestored?: (result: GameTesterRestoreResult) => void
   gameTesterPaused?: boolean
@@ -299,6 +302,7 @@ function SceneViewInner({
   shouldExitFullscreenOnEscape,
   playMode = false,
   gameTesterSourceWorld,
+  gameTesterWorldId,
   gameTesterRestore,
   onGameTesterRestored,
   gameTesterPaused = false,
@@ -347,6 +351,8 @@ function SceneViewInner({
   const gameTesterSpeedRef = useRef(gameTesterSpeed)
   gameTesterSpeedRef.current = gameTesterSpeed
   const gameTesterCaptureQueue = useMemo(() => new GameTesterFrameCaptureQueue(), [])
+  const gameTesterSceneReadiness = useMemo(() => new GameTesterSceneReadiness(), [])
+  const gameTesterRestartKeyRef = useRef<string | null>(null)
   const gameTesterFrameMetrics = useMemo(() => playMode ? new GameTesterFrameMetrics() : undefined, [playMode])
   const frameRef = useRef<number>(0)
   const frameTimingRef = useRef<SceneFrameTiming | null>(null)
@@ -429,6 +435,10 @@ function SceneViewInner({
   worldRef.current = world
   const assetsRef = useRef(_assets)
   assetsRef.current = _assets
+  const gameTesterSourceWorldRef = useRef(gameTesterSourceWorld)
+  gameTesterSourceWorldRef.current = gameTesterSourceWorld
+  const gameTesterWorldIdRef = useRef(gameTesterWorldId)
+  gameTesterWorldIdRef.current = gameTesterWorldId
   const [registryEpoch, setRegistryEpoch] = useState(0)
   const [schemaLoadWarnings, setSchemaLoadWarnings] = useState<string[]>([])
   const dismissSchemaLoadWarnings = useCallback(() => setSchemaLoadWarnings([]), [])
@@ -709,7 +719,10 @@ function SceneViewInner({
   const syncWorldEntities = useCallback(async (prev: RennWorld, next: RennWorld) => {
     const sceneObj = scene
     const registry = registryRef.current
-    if (!sceneObj || !registry) return
+    if (!sceneObj || !registry) {
+      gameTesterSceneReadiness.invalidate()
+      return
+    }
 
     if (worldPipeRegistryChanged(prev, next)) {
       registry.setWorldPipeRegistry(next.transformers ?? {}, next.transformerPipes ?? {})
@@ -741,7 +754,7 @@ function SceneViewInner({
       updateEntityPhysics: (id: string, patch: EntityPhysicsPatch) => registry.updatePhysics(id, patch),
       updateEntityShape: (id: string, ent: Entity) => registry.updateShape(id, ent),
       updateEntityMaterial: async (id: string, ent: Entity) => {
-        await registry.updateMaterial(id, ent, assetResolverRef.current ?? undefined)
+        await gameTesterSceneReadiness.track(() => registry.updateMaterial(id, ent, assetResolverRef.current ?? undefined))
       },
       updateEntityModelTransform: (
         id: string,
@@ -772,10 +785,10 @@ function SceneViewInner({
     if (structural || updated.length > 0) {
       readoptLogicVerificationAttachHost()
     }
-  }, [scene])
+  }, [scene, gameTesterSceneReadiness])
 
   const syncWorldEntitiesRef = useRef(syncWorldEntities)
-  syncWorldEntitiesRef.current = syncWorldEntities
+  syncWorldEntitiesRef.current = (prev, next) => gameTesterSceneReadiness.track(() => syncWorldEntities(prev, next))
 
   const gameTesterViewport = useCallback(() => ({
     width: sceneRootRef.current?.clientWidth ?? 0,
@@ -786,14 +799,20 @@ function SceneViewInner({
   useImperativeHandle(ref, () => ({
     captureGameTesterSnapshot: (worldId) => captureBrowserSnapshot(sceneRuntimeHandles, camera, worldId, gameTesterSourceWorld, gameTesterViewport()),
     captureGameTesterMoment: (worldId) => gameTesterCaptureQueue.request(renderedCamera => {
-      const snapshot = captureBrowserSnapshot(sceneRuntimeHandles, renderedCamera, worldId, gameTesterSourceWorld, gameTesterViewport())
+      if (!gameTesterRestartKeyRef.current || !gameTesterSceneReadiness.canCapture(gameTesterRestartKeyRef.current)) return null
+      // Requests can wait for a rendered frame while the editor changes documents.
+      // Read the current source, identity and assets together at the frame seam.
+      const sourceWorld = gameTesterSourceWorldRef.current ?? worldRef.current
+      const sourceWorldId = gameTesterWorldIdRef.current === undefined ? worldId : gameTesterWorldIdRef.current ?? undefined
+      const snapshot = captureBrowserSnapshot(sceneRuntimeHandles, renderedCamera, sourceWorldId, sourceWorld, gameTesterViewport())
       if (!snapshot) return null
+      const document = captureGameTesterDocument(sourceWorld, assetsRef.current)
       const hud = showGameHudRef.current ? {
         ...gameTesterHudRef.current,
         ...(lastHudDriveRef.current ?? { speedMs: 0, wheelAngle: 0 }),
         visibility: { ...hudVisibilityRef.current },
       } : undefined
-      return { snapshot, hud, ...gameTesterFrameMetrics?.snapshot() }
+      return { snapshot, document, hud, ...gameTesterFrameMetrics?.snapshot() }
     }),
     restoreGameTesterCamera: (snapshot) => restoreBrowserCamera(sceneRuntimeHandles, camera, snapshot),
     restoreGameTesterSnapshot: (snapshot) => restoreBrowserSnapshot(sceneRuntimeHandles, camera, snapshot, gameTesterSourceWorld),
@@ -819,7 +838,8 @@ function SceneViewInner({
       return registryRef.current?.updateShape(id, entity) ?? false
     },
     updateEntityMaterial: async (id: string, entity: Entity) => {
-      await registryRef.current?.updateMaterial(id, entity, assetResolverRef.current ?? undefined)
+      const registry = registryRef.current
+      if (registry) await gameTesterSceneReadiness.track(() => registry.updateMaterial(id, entity, assetResolverRef.current ?? undefined))
     },
     updateEntityModelTransform: (
       id: string,
@@ -885,7 +905,7 @@ function SceneViewInner({
     },
     syncWorldEntities: (prev, next) => syncWorldEntitiesRef.current(prev, next),
     toggleFullscreen: () => fullscreen.toggle(),
-  }), [camera, world.world.camera, editorFreePoseRef, fullscreen, gameTesterSourceWorld, gameTesterCaptureQueue, gameTesterFrameMetrics, gameTesterViewport])
+  }), [camera, world.world.camera, editorFreePoseRef, fullscreen, gameTesterSourceWorld, gameTesterCaptureQueue, gameTesterFrameMetrics, gameTesterViewport, gameTesterSceneReadiness])
 
   const sceneRuntimeRestartKey = useMemo(
     () =>
@@ -908,6 +928,7 @@ function SceneViewInner({
       world.world.meshletPipeline,
     ],
   )
+  gameTesterRestartKeyRef.current = sceneRuntimeRestartKey
 
   const sceneRuntimeHandles = useMemo(
     (): SceneRuntimeHandleBag => ({
@@ -1101,6 +1122,7 @@ function SceneViewInner({
     const container = containerRef.current
     if (!container) return
 
+    gameTesterSceneReadiness.start(sceneRuntimeRestartKey)
     const session = createSceneRuntimeSession(
       {
         world,
@@ -1122,7 +1144,10 @@ function SceneViewInner({
       sceneRuntimeDeps,
     )
     session.start()
-    return () => session.dispose()
+    return () => {
+      gameTesterSceneReadiness.stop()
+      session.dispose()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- restart key mirrors legacy effect deps; world/cameraConfig read from closure like before
   }, [
     sceneKey,

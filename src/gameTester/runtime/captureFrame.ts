@@ -1,6 +1,6 @@
 import type { PerspectiveCamera } from 'three'
 import type { HudVisibility } from '@/runtime/hudVisibility'
-import type { GameTesterSnapshot } from '../snapshot'
+import type { GameTesterSavePayload, GameTesterSnapshot } from '../snapshot'
 import { GameTesterEventBuffer, type GameTesterRuntimeLog } from '../reports/diagnostics'
 
 export interface GameTesterCapturedHud {
@@ -13,6 +13,7 @@ export interface GameTesterCapturedHud {
 
 interface FrameState {
   snapshot: GameTesterSnapshot
+  document: Pick<GameTesterSavePayload, 'world' | 'assets'>
   hud?: GameTesterCapturedHud
   frameTimesMs?: number[]
   fps?: number | null

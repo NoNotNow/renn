@@ -9,31 +9,36 @@ export function ensureGameTesterSnapshotWorldId(snapshot: GameTesterSnapshot): v
 }
 
 /**
- * Freeze the source document when a scene moment arrives. Reports get a privacy-filtered
- * snapshot, while local saves retain the original one. Both retain the scene's world identity
- * even if its hash differs from the cloned document's hash.
+ * Copy the source document and its referenced assets in the same frame as the snapshot.
+ * Blobs are immutable, so retaining their references is sufficient.
  */
+export function captureGameTesterDocument(world: RennWorld, assets: Map<string, Blob>) {
+  const capturedWorld = structuredClone(world)
+  const referenced = collectReferencedAssetIds(capturedWorld)
+  return {
+    world: capturedWorld,
+    assets: new Map([...assets].filter(([id]) => referenced.has(id))),
+  }
+}
+
+/** Prepare a captured frame for a local save or a privacy-filtered report. */
 export function prepareGameTesterDocumentCapture(
-  world: RennWorld,
-  assets: Map<string, Blob>,
   moment: GameTesterMoment,
   kind: 'save' | 'report',
 ) {
+  if (gameTesterWorldHash(moment.document.world) !== moment.snapshot.worldHash) {
+    throw new Error('The captured world does not match the game snapshot. Please capture again.')
+  }
   ensureGameTesterSnapshotWorldId(moment.snapshot)
   const snapshot = kind === 'report' ? sanitizeGameTesterReportSnapshot(moment.snapshot) : moment.snapshot
-  const capturedWorld = structuredClone(world)
-  snapshot.worldHash = gameTesterWorldHash(capturedWorld)
   if (kind === 'report' && !moment.screenshot) {
     snapshot.diagnostics.unsupported.push('The game canvas screenshot was unavailable.')
   }
-  const referenced = collectReferencedAssetIds(capturedWorld)
 
   return {
     snapshot,
-    // Resolve the asset map when packaging finishes, after the save preview or report diagnostics.
     finish: (): GameTesterSavePayload => ({
-      world: capturedWorld,
-      assets: new Map([...assets].filter(([id]) => referenced.has(id))),
+      ...moment.document,
       snapshot,
     }),
   }

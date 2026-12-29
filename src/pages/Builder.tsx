@@ -1147,6 +1147,7 @@ export default function Builder() {
                 shouldExitFullscreenOnEscape={useCallback(() => !workspaceOpen, [workspaceOpen])}
                 gameTesterRestore={tester.snapshot}
                 gameTesterSourceWorld={tester.world}
+                gameTesterWorldId={tester.worldId}
                 onGameTesterRestored={tester.onSceneRestored}
                 // Open panel: the tester owns the hold, so Schritt can advance while the editor is frozen.
                 gameTesterPaused={tester.open && tester.paused}

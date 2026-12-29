@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useGameTesterSession, type GameTesterSessionOptions } from './useGameTesterSession'
 import type { SceneViewHandle } from '@/components/SceneView'
 import { gameTesterWorldHash, type GameTesterSavePayload, type GameTesterSnapshot } from '@/gameTester/snapshot'
+import { captureGameTesterDocument } from '@/gameTester/captureDocument'
 import type { RennWorld } from '@/types/world'
 
 const editorWorld = {
@@ -51,7 +52,7 @@ function createSceneHandle(ready = true): Handles {
   return {
     captureGameTesterSnapshot: vi.fn(() => snapshotOf(editorWorld)),
     captureGameTesterMoment: vi.fn(async () => (ready ? {
-      snapshot: snapshotOf(editorWorld), screenshot: null, fps: 60, frameTimesMs: [16, 17], logs: [],
+      snapshot: snapshotOf(editorWorld), document: captureGameTesterDocument(editorWorld, editorAssets), screenshot: null, fps: 60, frameTimesMs: [16, 17], logs: [],
       hud: { score: 3, damage: 0, speedMs: 2, wheelAngle: 0.4, visibility: {} },
     } : null)),
     restoreGameTesterCamera: vi.fn(() => true),
@@ -126,7 +127,7 @@ describe('useGameTesterSession', () => {
     const world = structuredClone(editorWorld)
     const { result, handle } = renderSession({ world })
     handle.captureGameTesterMoment.mockResolvedValue({
-      snapshot: snapshotOf(world), screenshot: null, fps: 60, frameTimesMs: [], logs: [],
+      snapshot: snapshotOf(world), document: captureGameTesterDocument(world, editorAssets), screenshot: null, fps: 60, frameTimesMs: [], logs: [],
     })
     const { payload } = await result.current.captureWithPreview()
     world.entities[0]!.id = 'changed'
@@ -134,25 +135,26 @@ describe('useGameTesterSession', () => {
     expect(gameTesterWorldHash(payload.world)).toBe(payload.snapshot.worldHash)
   })
 
-  it('preserves the scene world identity while hashing the captured document', async () => {
+  it('uses the rendered document and preserves its identity for saves and reports', async () => {
     const { result, handle } = renderSession({ world: editorWorld, assets: editorAssets })
     const saveSnapshot = snapshotOf(savedWorld)
     const reportSnapshot = snapshotOf(savedWorld)
     const sceneHash = reportSnapshot.worldHash
+    const document = captureGameTesterDocument(savedWorld, savedAssets)
     handle.captureGameTesterMoment
-      .mockResolvedValueOnce({ snapshot: saveSnapshot, screenshot: null })
-      .mockResolvedValueOnce({ snapshot: reportSnapshot, screenshot: null })
+      .mockResolvedValueOnce({ snapshot: saveSnapshot, document, screenshot: null })
+      .mockResolvedValueOnce({ snapshot: reportSnapshot, document, screenshot: null })
 
     const { payload: save } = await result.current.captureWithPreview()
     const { payload: report } = await result.current.captureMoment()
 
     for (const payload of [save, report]) {
       expect(payload.snapshot.worldId).toBe(`document:${sceneHash}`)
-      expect(payload.snapshot.worldHash).toBe(gameTesterWorldHash(editorWorld))
-      expect(payload.world).toEqual(editorWorld)
-      expect(payload.world).not.toBe(editorWorld)
-      expect([...payload.assets.keys()]).toEqual(['tex-editor'])
-      expect(payload.assets.get('tex-editor')).toBe(editorAssets.get('tex-editor'))
+      expect(payload.snapshot.worldHash).toBe(sceneHash)
+      expect(payload.world).toEqual(savedWorld)
+      expect(payload.world).not.toBe(savedWorld)
+      expect([...payload.assets.keys()]).toEqual(['tex-saved'])
+      expect(payload.assets.get('tex-saved')).toBe(savedAssets.get('tex-saved'))
     }
     expect(save.snapshot).toBe(saveSnapshot)
     expect(report.snapshot).not.toBe(reportSnapshot)
@@ -161,6 +163,15 @@ describe('useGameTesterSession', () => {
     expect(reportSnapshot.diagnostics.unsupported).toEqual([])
     expect(report.snapshot.diagnostics.reportPrivacy).toEqual({ runtimeStateRedacted: false })
     expect(report.snapshot.diagnostics.unsupported).toContain('The game canvas screenshot was unavailable.')
+  })
+
+  it('rejects a mismatched rendered document rather than rewriting the snapshot hash', async () => {
+    const { result, handle } = renderSession()
+    handle.captureGameTesterMoment.mockResolvedValue({
+      snapshot: snapshotOf(savedWorld), document: captureGameTesterDocument(editorWorld, editorAssets), screenshot: null,
+    })
+    await expect(result.current.captureWithPreview()).rejects.toThrow()
+    await expect(result.current.captureMoment()).rejects.toThrow()
   })
 
   it('reports a missing capture and delegates the camera and the step to the scene', async () => {

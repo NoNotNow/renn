@@ -147,6 +147,7 @@ export default function Play() {
             fullscreenTargetRef={playHostRef}
             gameTesterRestore={tester.snapshot}
             gameTesterSourceWorld={world}
+            gameTesterWorldId={tester.worldId}
             onGameTesterRestored={tester.onSceneRestored}
             gameTesterPaused={tester.paused}
             gameTesterSpeed={tester.speed}

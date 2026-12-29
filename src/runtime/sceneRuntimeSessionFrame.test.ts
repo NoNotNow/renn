@@ -127,6 +127,7 @@ it('wires a capture request to the rendered RAF step and cancels pending request
     capturedAt: new Date().toISOString(), camera: null, diagnostics: { unsupported: [] },
     simulation: { tick: 8, time: 0.1, entities: [], activeAvatarId: null, scripts: null },
   }
+  const capturedDocument = { world: { version: '1.0', world: {}, entities: [] }, assets: new Map<string, Blob>() }
   vi.mocked(runSceneFrame).mockImplementation(input => {
     if (!input.skipRender) input.afterCanvasRender?.(canvas, camera)
   })
@@ -145,13 +146,13 @@ it('wires a capture request to the rendered RAF step and cancels pending request
   const dispose = scheduleSceneRuntimeFrameLoop(ctx)
   const planned = queue.request(renderedCamera => {
     expect(renderedCamera).toBe(camera)
-    return { snapshot }
+    return { snapshot, document: capturedDocument }
   })
   callback(100)
   expect(await planned).toMatchObject({ snapshot: { simulation: { tick: 8 } } })
   callback(120)
   expect(metrics.snapshot()).toMatchObject({ frameTimesMs: [20], fps: 50 })
-  const pending = expect(queue.request(() => ({ snapshot }))).rejects.toThrow('closed or reloaded')
+  const pending = expect(queue.request(() => ({ snapshot, document: capturedDocument }))).rejects.toThrow('closed or reloaded')
   dispose()
   await pending
 })
