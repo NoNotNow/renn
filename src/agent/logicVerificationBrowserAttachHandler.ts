@@ -65,6 +65,17 @@ export function createLogicVerificationBrowserAttachHandler(): {
   }
 
   let controller: LogicVerificationRunController | null = null
+  let activeMacro: AbortController | null = null
+
+  const cancelMacroForSceneChange = (): void => {
+    const macro = activeMacro
+    activeMacro = null
+    macro?.abort(new Error('The verification scene changed before the timed macro finished.'))
+  }
+
+  const requireNoActiveMacro = (): void => {
+    if (activeMacro) throw new Error('A timed verification macro is already running.')
+  }
 
   const ensureController = (): LogicVerificationRunController => {
     if (!controller) {
@@ -87,6 +98,7 @@ export function createLogicVerificationBrowserAttachHandler(): {
   }
 
   const adoptScene = (config: LogicVerificationLiveSceneConfig): void => {
+    cancelMacroForSceneChange()
     state.host?.dispose()
     state.host = LogicVerificationHost.adoptLiveScene(config)
   }
@@ -98,6 +110,7 @@ export function createLogicVerificationBrowserAttachHandler(): {
 
   const disposeHost = (): void => {
     readoptAttachHostFromLiveScene = null
+    cancelMacroForSceneChange()
     state.host?.dispose()
     state.host = null
     controller?.resetRunState()
@@ -125,6 +138,7 @@ export function createLogicVerificationBrowserAttachHandler(): {
         return run.registerProbes(probes)
       }
       case 'start_verification_run': {
+        requireNoActiveMacro()
         const result = await run.startVerificationRun(
           params as Parameters<LogicVerificationRunController['startVerificationRun']>[0],
         )
@@ -132,38 +146,42 @@ export function createLogicVerificationBrowserAttachHandler(): {
         return result
       }
       case 'stop_observation_run': {
+        requireNoActiveMacro()
         const result = await run.stopRun()
         state.runActive = false
         return result
       }
       case 'run_steps': {
+        requireNoActiveMacro()
         const { count } = params as { count: number }
         return run.runSteps(count)
       }
       case 'run_for_sim_time': {
+        requireNoActiveMacro()
         const { seconds } = params as { seconds: number }
         return run.runForSimTime(seconds)
       }
       case 'run_timed_macro': {
+        requireNoActiveMacro()
         const config = params as TimedVerificationMacroConfig
-        if (!state.host) {
+        const host = state.host
+        if (!host) {
           throw new Error('Builder scene not ready for logic verification attach')
         }
-        const runner = createHostTimedMacroRunner(state.host)
-        const wrappedRunner = {
-          ...runner,
-          runSteps: async (count: number, inputScript: Parameters<typeof state.host.runSteps>[1]) => {
-            enterLogicVerificationExclusiveStepping()
-            try {
-              return state.host!.runSteps(count, inputScript)
-            } finally {
-              exitLogicVerificationExclusiveStepping()
-            }
-          },
+        const macro = new AbortController()
+        activeMacro = macro
+        // Keep live rendering available while preventing unrecorded simulation
+        // steps between chunks, including during wall-clock pauses.
+        enterLogicVerificationExclusiveStepping()
+        try {
+          const result = await executeTimedVerificationMacro(createHostTimedMacroRunner(host), config, macro.signal)
+          if (macro.signal.aborted) throw macro.signal.reason
+          state.runActive = true
+          return result
+        } finally {
+          if (activeMacro === macro) activeMacro = null
+          exitLogicVerificationExclusiveStepping()
         }
-        const result = await executeTimedVerificationMacro(wrappedRunner, config)
-        state.runActive = true
-        return result
       }
       case 'get_observation': {
         const obs = await run.getObservation()

@@ -188,15 +188,32 @@ function collectInputBoundaryStepIndices(
   return [...boundaries].sort((a, b) => a - b)
 }
 
-async function sleepMs(ms: number): Promise<void> {
+function checkMacroCancellation(signal?: AbortSignal): void {
+  if (signal?.aborted) throw signal.reason ?? new Error('The timed verification macro was cancelled.')
+}
+
+async function sleepMs(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) return
-  await new Promise((resolve) => setTimeout(resolve, ms))
+  checkMacroCancellation(signal)
+  await new Promise<void>((resolve, reject) => {
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      reject(signal?.reason ?? new Error('The timed verification macro was cancelled.'))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 }
 
 export async function executeTimedVerificationMacro(
   runner: TimedMacroRunner,
   config: TimedVerificationMacroConfig,
+  signal?: AbortSignal,
 ): Promise<TimedVerificationMacroResult> {
+  checkMacroCancellation(signal)
   const err = validateTimedVerificationMacroConfig(config)
   if (err) throw new Error(err)
 
@@ -210,9 +227,11 @@ export async function executeTimedVerificationMacro(
   const samples = config.samples ?? []
   if (samples.length > 0) {
     await runner.registerProbes(macroSamplesToProbes(samples))
+    checkMacroCancellation(signal)
   }
 
   await runner.startObservationRun({ carryOverTimeline: config.carryOverTimeline })
+  checkMacroCancellation(signal)
 
   const events: TimedMacroEvent[] = [
     { simTime: macroStartSimTime, kind: 'macroStart', macroStartSimTime },
@@ -227,18 +246,22 @@ export async function executeTimedVerificationMacro(
       const chunk = boundary - prev
       if (chunk > 0) {
         await runner.runSteps(chunk, inputScript)
+        checkMacroCancellation(signal)
       }
       if (boundary > 0 && boundary < totalSteps) {
         events.push({ simTime: macroStartSimTime + boundary * dt, kind: 'segmentWallPause', pauseMs })
-        await sleepMs(pauseMs)
+        await sleepMs(pauseMs, signal)
+        checkMacroCancellation(signal)
       }
       prev = boundary
     }
     if (prev < totalSteps) {
       await runner.runSteps(totalSteps - prev, inputScript)
+      checkMacroCancellation(signal)
     }
   } else {
     await runner.runSteps(totalSteps, inputScript)
+    checkMacroCancellation(signal)
   }
 
   for (const step of [...(config.steps ?? [])].sort((a, b) => a.atSimTime - b.atSimTime)) {
@@ -251,6 +274,7 @@ export async function executeTimedVerificationMacro(
   }
 
   const obs = await runner.getObservation()
+  checkMacroCancellation(signal)
   return {
     macroStartSimTime,
     endedSimTime: obs.snapshot.simTime,
