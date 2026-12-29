@@ -116,7 +116,13 @@ export class AgentObservationSession {
   }
 
   startRun(options?: { carryOverTimeline?: boolean }): void {
-    if (this.running) return
+    if (this.running) {
+      if (!options?.carryOverTimeline) {
+        this.timeline.clear()
+        this.rebuildProbeStates()
+      }
+      return
+    }
     this.running = true
     if (!options?.carryOverTimeline) {
       this.timeline.clear()

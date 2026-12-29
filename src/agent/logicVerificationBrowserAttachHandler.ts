@@ -100,6 +100,9 @@ export function createLogicVerificationBrowserAttachHandler(): {
   const adoptScene = (config: LogicVerificationLiveSceneConfig): void => {
     cancelMacroForSceneChange()
     state.host?.dispose()
+    state.host = null
+    controller?.resetRunState()
+    state.runActive = false
     state.host = LogicVerificationHost.adoptLiveScene(config)
   }
 
@@ -139,7 +142,9 @@ export function createLogicVerificationBrowserAttachHandler(): {
       }
       case 'start_verification_run': {
         requireNoActiveMacro()
-        const result = await run.startVerificationRun(
+        const host = state.host
+        if (!host) throw new Error('Builder scene not ready for logic verification attach')
+        const result = run.startVerificationRunOnHost(host,
           params as Parameters<LogicVerificationRunController['startVerificationRun']>[0],
         )
         state.runActive = true
@@ -147,7 +152,9 @@ export function createLogicVerificationBrowserAttachHandler(): {
       }
       case 'stop_observation_run': {
         requireNoActiveMacro()
-        const result = await run.stopRun()
+        const host = state.host
+        if (!host) throw new Error('Builder scene not ready for logic verification attach')
+        const result = run.stopRunOnHost(host)
         state.runActive = false
         return result
       }
@@ -174,9 +181,15 @@ export function createLogicVerificationBrowserAttachHandler(): {
         // steps between chunks, including during wall-clock pauses.
         enterLogicVerificationExclusiveStepping()
         try {
-          const result = await executeTimedVerificationMacro(createHostTimedMacroRunner(host), config, macro.signal)
+          const runner = createHostTimedMacroRunner(host)
+          const result = await executeTimedVerificationMacro({
+            ...runner,
+            startObservationRun: options => {
+              run.startVerificationRunOnHost(host, { carryOverTimeline: options?.carryOverTimeline })
+              state.runActive = true
+            },
+          }, config, macro.signal)
           if (macro.signal.aborted) throw macro.signal.reason
-          state.runActive = true
           return result
         } finally {
           if (activeMacro === macro) activeMacro = null
