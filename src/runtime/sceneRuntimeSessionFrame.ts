@@ -1,13 +1,9 @@
 import * as THREE from 'three'
 import { resolveSimulationSettings } from '@/types/world'
 import { addSceneFrameTiming, emptySceneFrameTiming } from '@/runtime/frameTiming'
-import {
-  runSceneFrame,
-  advanceSemiFixedAccumulator,
-  advanceGameTesterSingleStep,
-  planSemiFixedPushFrames,
-  scaleGameTesterElapsed,
-} from '@/runtime/sceneFrameLoop'
+import { runSceneFrame } from '@/runtime/sceneFrameLoop'
+import { scheduleSceneFrame, type SceneFrameScheduleState } from '@/runtime/sceneFrameSchedule'
+export { rebaseSceneFrameAccumulator } from '@/runtime/sceneFrameSchedule'
 import {
   installBuilderPickAndGizmo,
 } from '@/editor/transformGizmoController'
@@ -93,31 +89,15 @@ export interface SceneRuntimeFrameLoopContext {
   loadedScene: THREE.Scene
 }
 
-/**
- * When the fixed timestep changes, carry only the fractional phase into the
- * new timestep. Whole ticks belong to the old timestep and are discarded.
- * A stable timestep retains the accumulator, including any pending backlog.
- */
-export function rebaseSceneFrameAccumulator(accumulator: number, previousFixedDt: number, fixedDt: number): number {
-  if (!Number.isFinite(accumulator) || accumulator < 0 ||
-    !Number.isFinite(previousFixedDt) || previousFixedDt <= 0 ||
-    !Number.isFinite(fixedDt) || fixedDt <= 0) return 0
-  if (previousFixedDt === fixedDt) return accumulator
-  const phase = (accumulator % previousFixedDt) / previousFixedDt
-  const rebased = phase * fixedDt
-  // Rounding can produce exactly one tick at the upper boundary.
-  if (rebased < fixedDt) return rebased
-  const upper = fixedDt * (1 - Number.EPSILON)
-  return upper < fixedDt ? upper : 0
-}
-
 /** Schedules the semi-fixed rAF loop (orchestration only; `runSceneFrame` unchanged). */
 export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext): () => void {
   const { handles, host, loadedScene } = ctx
   let lastRafTime: number | null = null
-  let simAccumulator = 0
-  let previousFixedDt: number | null = null
-  let nextTransformerFrameIndex = handles.gameTesterNextTransformerFrameRef?.current ?? 1
+  let scheduleState: SceneFrameScheduleState = {
+    accumulator: 0,
+    previousFixedDt: null,
+    nextTransformerFrameIndex: handles.gameTesterNextTransformerFrameRef?.current ?? 1,
+  }
 
   // World-owned effects live for as long as this loop: created here because this is the first
   // point where the scene, registry and physics refs are all reachable.
@@ -140,10 +120,6 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
 
     const sim = resolveSimulationSettings(handles.worldRef.current.world.simulation)
     const { fixedDt, maxStepsPerFrame, timeScale } = sim
-    if (previousFixedDt !== null && previousFixedDt !== fixedDt) {
-      simAccumulator = rebaseSceneFrameAccumulator(simAccumulator, previousFixedDt, fixedDt)
-    }
-    previousFixedDt = fixedDt
     const recordStats = handles.recordFrameStatsOverlayRef.current
 
     const rawElapsed = lastRafTime == null ? 0 : Math.max(0, (rafTime - lastRafTime) / 1000)
@@ -153,39 +129,22 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       (!handles.runPhysicsRef.current || !handles.physicsRef.current || handles.editNavigationModeRef.current)) {
       handles.registryRef.current?.advanceCharacterPreviews(Math.min(rawElapsed, 0.1))
     }
-    const paused = handles.gameTesterPausedRef?.current || handles.gameTesterRestoringRef?.current
-    // Game tester **Schritt** runs one queued tick while preserving the accumulator remainder.
-    // The frame after it is paused again, so the simulation stays put.
-    // A running restore keeps the request queued instead of stepping a half-applied snapshot.
-    const stepRequested =
-      Boolean(paused) &&
-      !handles.gameTesterRestoringRef?.current &&
-      (handles.gameTesterStepRequestRef?.current ?? 0) > 0
-    // Paused display frames do not consume the saved scheduling phase. A
-    // running RAF or a queued step consumes one index, shared by catch-up ticks.
-    const transformerFrameIndex = handles.gameTesterNextTransformerFrameRef?.current ?? nextTransformerFrameIndex
-    if (!paused || stepRequested) {
-      nextTransformerFrameIndex = transformerFrameIndex + 1
-      if (handles.gameTesterNextTransformerFrameRef) handles.gameTesterNextTransformerFrameRef.current = nextTransformerFrameIndex
+    const schedule = scheduleSceneFrame(scheduleState, {
+      fixedDt,
+      maxStepsPerFrame,
+      timeScale,
+      rawElapsed,
+      paused: Boolean(handles.gameTesterPausedRef?.current),
+      restoring: Boolean(handles.gameTesterRestoringRef?.current),
+      stepRequests: handles.gameTesterStepRequestRef?.current ?? 0,
+      speed: handles.gameTesterSpeedRef?.current,
+      transformerFrameIndex: handles.gameTesterNextTransformerFrameRef?.current,
+    })
+    scheduleState = schedule.state
+    const { transformerFrameIndex, paused, pausedFrame } = schedule
+    if (schedule.writeNextTransformerFrameIndex !== null && handles.gameTesterNextTransformerFrameRef) {
+      handles.gameTesterNextTransformerFrameRef.current = schedule.writeNextTransformerFrameIndex
     }
-    const pausedFrame = Boolean(paused) && !stepRequested
-    const elapsedSec = paused
-      ? stepRequested
-        ? fixedDt
-        : 0
-      : scaleGameTesterElapsed(rawElapsed * timeScale, handles.gameTesterSpeedRef?.current)
-
-    // A queued step replaces the wall-clock advance; every other frame keeps the plain accumulator.
-    const { accumulator: nextAcc, stepsToRun } = stepRequested
-      ? advanceGameTesterSingleStep({ accumulator: simAccumulator, fixedDt, maxStepsPerFrame })
-      : advanceSemiFixedAccumulator({
-        accumulator: simAccumulator,
-        elapsedSec,
-        fixedDt,
-        maxStepsPerFrame,
-      })
-    simAccumulator = nextAcc
-    const clampedElapsed = Math.min(Math.max(0, elapsedSec), maxStepsPerFrame * fixedDt)
 
     const tickStart = recordStats ? performance.now() : 0
     const frameTiming = recordStats ? emptySceneFrameTiming() : null
@@ -300,12 +259,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       })
     }
 
-    for (const plan of planSemiFixedPushFrames({
-      stepsToRun,
-      fixedDt,
-      simAccumulator,
-      clampedElapsed,
-    })) {
+    for (const plan of schedule.plans) {
       pushFrame(plan)
       const stepTiming = handles.frameTimingRef.current
       if (frameTiming && stepTiming) {
@@ -313,7 +267,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       }
     }
 
-    if (stepRequested && handles.gameTesterStepRequestRef) {
+    if (schedule.consumeStepRequest && handles.gameTesterStepRequestRef) {
       // One rAF frame consumed the queued tick; the next frame renders without advancing again.
       handles.gameTesterStepRequestRef.current = Math.max(0, handles.gameTesterStepRequestRef.current - 1)
     }

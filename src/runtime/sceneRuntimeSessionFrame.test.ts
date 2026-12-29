@@ -156,3 +156,47 @@ it('wires a capture request to the rendered RAF step and cancels pending request
   dispose()
   await pending
 })
+
+it('consumes a queued step only after the frame has executed', () => {
+  const request = { current: 2 }
+  const nextIndex = { current: 7 }
+  const restoring = { current: true }
+  let callback: FrameRequestCallback = () => {}
+  const seen: Array<{ requests: number; index: number | undefined; paused: boolean | undefined }> = []
+  vi.mocked(runSceneFrame).mockImplementation(input => {
+    seen.push({ requests: request.current, index: input.transformerFrameIndex, paused: input.gameTesterPaused })
+  })
+  const ctx = {
+    handles: {
+      worldRef: { current: { world: { simulation: { fixedDt: 0.02 } } } },
+      frameRef: { current: 0 }, frameTimingRef: { current: null },
+      recordFrameStatsOverlayRef: { current: false }, runPhysicsRef: { current: true },
+      runScriptsRef: { current: true }, showGameHudRef: { current: false },
+      css2dRendererRef: { current: null }, gameTesterPausedRef: { current: true },
+      gameTesterRestoringRef: restoring, gameTesterStepRequestRef: request,
+      gameTesterNextTransformerFrameRef: nextIndex,
+    },
+    requestAnimationFrame: (next: FrameRequestCallback) => { callback = next; return 1 },
+    isCancelled: () => false, host: { setHudDrive: () => {} },
+    cam: null, rend: null, loadedScene: null,
+  } as unknown as SceneRuntimeFrameLoopContext
+  const dispose = scheduleSceneRuntimeFrameLoop(ctx)
+  callback(0)
+  expect(request.current).toBe(2)
+  expect(nextIndex.current).toBe(7)
+  restoring.current = false
+  callback(20)
+  expect(request.current).toBe(1)
+  expect(nextIndex.current).toBe(8)
+  callback(40)
+  expect(request.current).toBe(0)
+  expect(nextIndex.current).toBe(9)
+  callback(60)
+  expect(seen).toEqual([
+    { requests: 2, index: 7, paused: true },
+    { requests: 2, index: 7, paused: false },
+    { requests: 1, index: 8, paused: false },
+    { requests: 0, index: 9, paused: true },
+  ])
+  dispose()
+})
