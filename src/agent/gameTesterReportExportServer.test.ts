@@ -22,7 +22,7 @@ import {
 // Wrap the real filesystem operations so failures can be injected at the install boundary.
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...actual, writeFile: vi.fn(actual.writeFile), rename: vi.fn(actual.rename) }
+  return { ...actual, readFile: vi.fn(actual.readFile), writeFile: vi.fn(actual.writeFile), rename: vi.fn(actual.rename) }
 })
 
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex')
@@ -90,6 +90,65 @@ afterEach(async () => {
 })
 
 describe('local report handoff', () => {
+  it.each([false, true])('loads the selected capture and retest from validated files (embedded=%s)', async includeAssets => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host, { worldId: 'project:test' })
+      const diagnostics = collectGameTesterDiagnostics({ worldId: 'project:test', worldHash: snapshot.worldHash })
+      const report = { id: 'selection', type: 'bug' as const, description: 'test', status: 'open' as const,
+        createdAt: snapshot.capturedAt, updatedAt: snapshot.capturedAt, worldId: 'project:test', worldHash: snapshot.worldHash,
+        buildId: null, captureIds: ['first', 'second'] }
+      const makeCapture = (id: string, assetId: string) => ({
+        id, reportId: report.id, tick: snapshot.simulation.tick, capturedAt: snapshot.capturedAt,
+        diagnostics, screenshot: null,
+        payload: { world: host.getWorld(), snapshot, assets: new Map([[assetId, new Blob([assetId], { type: 'image/png' })]]) },
+      })
+      const first = makeCapture('first', 'first-asset')
+      const second = makeCapture('second', 'second-asset')
+      const retest = { ...makeCapture('retest', 'retest-asset'), originalCaptureId: first.id,
+        outcome: 'fixed' as const, note: 'Verified', createdAt: snapshot.capturedAt,
+        buildId: null, worldHash: snapshot.worldHash }
+      const { blob } = await buildGameTesterReportArchive(report, [first, second], [retest], { includeAssets })
+      const written = await writeGameTesterReport(Buffer.from(await blob.arrayBuffer()))
+      const readFile = vi.mocked(fs.readFile)
+      for (const [id, assetId] of [['first', 'first-asset'], ['second', 'second-asset'], ['retest', 'retest-asset']] as const) {
+        readFile.mockClear()
+        const loaded = await loadGameTesterReportDirectory(written.path, id)
+        expect(loaded).toMatchObject({ captureId: id, snapshot: { worldHash: snapshot.worldHash }, world: host.getWorld() })
+        if (includeAssets) {
+          expect([...loaded.assets.keys()]).toEqual([assetId])
+          expect(await loaded.assets.get(assetId)!.text()).toBe(assetId)
+          expect(loaded.warnings).toEqual([])
+        } else {
+          expect(loaded.assets.size).toBe(0)
+          expect(loaded.warnings).toEqual(['1 asset file(s) are not part of this report; take them from the world source project:test'])
+          expect(readFile.mock.calls.filter(([file]) => file === path.join(written.path, 'assets.json'))).toHaveLength(1)
+        }
+      }
+      expect((await loadGameTesterReportDirectory(written.path)).captureId).toBe('first')
+      await expect(loadGameTesterReportDirectory(written.path, 'unknown')).rejects.toThrow('not found')
+    } finally { host.dispose() }
+  })
+
+  it.each(['snapshot', 'camera'] as const)('rejects a rehashed invalid %s in a report directory', async kind => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const written = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot))
+      const manifestFile = path.join(written.path, 'manifest.json')
+      const manifest = JSON.parse(await fs.readFile(manifestFile, 'utf8'))
+      const file = manifest.captures[0][kind === 'snapshot' ? 'snapshotPath' : 'cameraPath'] as string
+      const absolute = path.join(written.path, file)
+      const value = JSON.parse(await fs.readFile(absolute, 'utf8'))
+      if (kind === 'snapshot') value.simulation.tick++
+      const bytes = Buffer.from(JSON.stringify(kind === 'camera' ? { fov: 42 } : value))
+      await fs.writeFile(absolute, bytes)
+      manifest.files[file] = { bytes: bytes.length, sha256: hash(bytes) }
+      await fs.writeFile(manifestFile, JSON.stringify(manifest))
+      await expect(loadGameTesterReportDirectory(written.path)).rejects.toThrow(kind === 'snapshot' ? 'Invalid report snapshot' : 'Report camera differs from snapshot')
+    } finally { host.dispose() }
+  })
+
   it('validates and fingerprints each distinct world path once per file validation', async () => {
     const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
     try {

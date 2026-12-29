@@ -185,6 +185,11 @@ function reportStructureError(error: GameTesterArchiveStructureError): Error {
 
 /** Validate every referenced file and its hash. Unlisted files are rejected. */
 export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manifest {
+  return validateGameTesterReportData(files).manifest
+}
+
+/** Values retained for directory loading after the archive checks have succeeded. */
+function validateGameTesterReportData(files: Map<string, Buffer>, selectedCaptureId?: string | null) {
   const raw = parseJson(files.get('manifest.json'), 'manifest.json')
   try {
     const sizes = new Map([...files].map(([name, data]) => [name, data.length]))
@@ -202,6 +207,11 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
     if (!rootDiagnostics) throw new Error('Invalid report diagnostics')
     // The validated manifest bounds the number of paths, and this cache is discarded after the read.
     const worldHashes = new Map<string, string>()
+    const selected = selectedCaptureId === undefined ? undefined : selectedCaptureId
+      ? [...manifest.captures, ...(manifest.retests ?? [])].find(capture => capture.id === selectedCaptureId)
+      : manifest.captures[0]
+    let selectedWorld: RennWorld | undefined
+    let selectedSnapshot: GameTesterSnapshot | undefined
     for (const capture of [...manifest.captures, ...(manifest.retests ?? [])]) {
       let worldHash = worldHashes.get(capture.worldPath)
       if (!worldHash) {
@@ -209,6 +219,7 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
         try { validateWorldDocument(world) } catch { throw new Error('Invalid report world') }
         worldHash = gameTesterWorldHash(world)
         worldHashes.set(capture.worldPath, worldHash)
+        if (capture.worldPath === selected?.worldPath) selectedWorld = world as RennWorld
       }
       const diagnostics = validateGameTesterReportDiagnostics(readJson(capture.diagnosticsPath, 'capture diagnostics'))
       if (!diagnostics) throw new Error('Invalid report capture diagnostics')
@@ -222,13 +233,16 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
         throw new Error('Report first capture differs from report metadata')
       }
       if (JSON.stringify(camera) !== JSON.stringify(validatedSnapshot.camera)) throw new Error('Report camera differs from snapshot')
+      if (capture === selected) selectedSnapshot = validatedSnapshot
     }
+    let listing: unknown
     if (manifest.assetManifestPath) {
-      validateGameTesterAssetListing(readJson(manifest.assetManifestPath, 'asset list'), manifest, {
+      listing = readJson(manifest.assetManifestPath, 'asset list')
+      validateGameTesterAssetListing(listing, manifest, {
         requireMimeType: true, maxEntries: MAX_FILES,
       })
     }
-    return manifest
+    return { manifest, selectedWorld, selectedSnapshot, listing }
   } catch (error) {
     if (error instanceof GameTesterArchiveStructureError) throw reportStructureError(error)
     throw error
@@ -544,15 +558,10 @@ export async function loadGameTesterReportDirectory(directory: string, captureId
   }
   // An agent may only add the read-back result; everything else must match the manifest.
   await assertReportFolderFiles(resolved, new Set([...Object.keys(manifest.files), 'manifest.json', GAME_TESTER_RESULT_FILE]))
-  const validated = validateGameTesterReportFiles(files)
+  const { manifest: validated, selectedWorld: world, selectedSnapshot: snapshot, listing } = validateGameTesterReportData(files, captureId || null)
   const capture = captureId ? [...validated.captures, ...(validated.retests ?? [])].find(item => item.id === captureId) : validated.captures[0]
   if (!capture) throw new Error('Report capture not found')
-  const world = parseJson(files.get(capture.worldPath), 'world') as RennWorld
-  const snapshot = parseJson(files.get(capture.snapshotPath), 'snapshot') as GameTesterSnapshot
-  if (!isRecord(snapshot) || snapshot.version !== 1 || !isRecord(snapshot.simulation) ||
-    snapshot.worldHash !== capture.worldHash || snapshot.simulation.tick !== capture.tick) throw new Error('Invalid report snapshot')
-  const camera = parseJson(files.get(capture.cameraPath), 'camera')
-  if (JSON.stringify(camera) !== JSON.stringify(snapshot.camera)) throw new Error('Report camera differs from snapshot')
+  if (!world || !snapshot) throw new Error('Report capture data is missing')
   const assets = new Map<string, Blob>()
   let excluded = 0
   for (const asset of capture.assets) {
@@ -564,9 +573,8 @@ export async function loadGameTesterReportDirectory(directory: string, captureId
   const warnings: string[] = []
   if (excluded) {
     // A report without asset bytes is valid: the world source still holds them.
-    const listing = validated.assetManifestPath
-      ? await readBoundedJson(path.join(resolved, validated.assetManifestPath), MAX_INDEX_JSON_BYTES) : undefined
-    const source = isRecord(listing) && typeof listing.source === 'string' && listing.source ? listing.source : null
+    const boundedListing = validated.assetManifestPath && files.get(validated.assetManifestPath)!.length <= MAX_INDEX_JSON_BYTES ? listing : undefined
+    const source = isRecord(boundedListing) && typeof boundedListing.source === 'string' && boundedListing.source ? boundedListing.source : null
     warnings.push(`${excluded} asset file(s) are not part of this report; take them from the world source${source ? ` ${source}` : ''}`)
   }
   return { world, snapshot, assets, captureId: capture.id, warnings }
