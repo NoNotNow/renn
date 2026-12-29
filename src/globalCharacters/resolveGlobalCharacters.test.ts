@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { RennWorld } from '@/types/world'
 import { EXPLORER, EXPLORER_FAST } from '@/globalCharacters/explorer'
 import {
-  compactGlobalCharacters, enforceGlobalCharacters, globalCharacterAssetPath, resolveGlobalCharacters,
+  compactGlobalCharacters, enforceGlobalCharacters, findGlobalCharacterEditConflict, globalCharacterAssetPath, resolveGlobalCharacters,
 } from '@/globalCharacters/resolveGlobalCharacters'
 
 const readWorld = (id: string) => JSON.parse(readFileSync('public/exampleWorlds/' + id + '/world.json', 'utf8')) as RennWorld
@@ -82,6 +82,41 @@ describe('global characters', () => {
     })
     expect(moved.ok).toBe(true)
     if (moved.ok) expect(moved.nextWorld.entities.find(e => e.id === runner.id)?.position).toEqual([1, 2, 3])
+  })
+
+  it('uses the linked entities’ stage references when classifying world edits', () => {
+    const world = readWorld('terrace_village')
+    const runner = world.entities.find(entity => entity.characterRef)!
+    expect(findGlobalCharacterEditConflict(world, {
+      transformers: { 'explorer-walking': {} },
+    })).toBeUndefined()
+    runner.transformers = ['attached-stage']
+    expect(findGlobalCharacterEditConflict(world, {
+      transformers: { 'attached-stage': {} },
+    })).toEqual({ kind: 'transformer', id: 'attached-stage' })
+    expect(findGlobalCharacterEditConflict(world, {
+      entities: { update: { [runner.id]: { name: 'Runner', position: [1, 2, 3], rotation: [0, 0, 0], scripts: undefined } } },
+    })).toBeUndefined()
+  })
+
+  it('rejects identity edits before shared stage edits and pipe-stack edits', () => {
+    const world = resolveGlobalCharacters(readWorld('terrace_village'))
+    const runner = world.entities.find(entity => entity.characterRef)!
+    const transformers = { 'explorer-walking': { params: { runSpeed: 20 } } }
+    const entityPipeStack = [{ entityId: runner.id, enabled: false }]
+    for (const fields of [{ id: runner.id }, { characterRef: runner.characterRef }]) {
+      expect(applyLogicVerificationWorldPatch(world, {
+        entities: { update: { [runner.id]: fields } },
+        transformers,
+        entityPipeStack,
+      })).toEqual({ ok: false, message: `Entity ${runner.id} uses a global character. Edit its shared definition in src/globalCharacters/.` })
+    }
+    expect(applyLogicVerificationWorldPatch(world, { transformers, entityPipeStack })).toEqual({
+      ok: false, message: 'Transformer explorer-walking belongs to a global character. Edit it in src/globalCharacters/.',
+    })
+    expect(applyLogicVerificationWorldPatch(world, { entityPipeStack })).toEqual({
+      ok: false, message: 'Global character movement cannot be edited in a world.',
+    })
   })
 
   it('fails clearly for an unknown character and leaves ordinary entities unchanged', () => {

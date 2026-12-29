@@ -24,6 +24,40 @@ function characterPlacement(entity: Entity): Entity {
   return { id, name, position, rotation, scripts, characterRef }
 }
 
+type GlobalCharacterWorldEdits = {
+  entities?: { update?: Record<string, Partial<Entity>> }
+  transformers?: Record<string, unknown>
+  entityPipeStack?: ReadonlyArray<{ entityId: string }>
+}
+
+type GlobalCharacterEditConflict =
+  | { kind: 'entity'; id: string }
+  | { kind: 'transformer'; id: string }
+  | { kind: 'pipeStack' }
+
+const editablePlacementFields = new Set(['name', 'position', 'rotation', 'scripts'])
+
+/** Classify the first edit to shared fields or movement in the current world. */
+export function findGlobalCharacterEditConflict(
+  world: RennWorld,
+  edits: GlobalCharacterWorldEdits,
+): GlobalCharacterEditConflict | undefined {
+  const linked = world.entities.filter(entity => entity.characterRef)
+  const linkedIds = new Set(linked.map(entity => entity.id))
+  const sharedStages = new Set(linked.flatMap(entity => entity.transformers ?? []))
+  for (const [id, fields] of Object.entries(edits.entities?.update ?? {})) {
+    if (linkedIds.has(id) && Object.keys(fields).some(key => !editablePlacementFields.has(key))) {
+      return { kind: 'entity', id }
+    }
+  }
+  for (const id of Object.keys(edits.transformers ?? {})) {
+    if (sharedStages.has(id)) return { kind: 'transformer', id }
+  }
+  if (edits.entityPipeStack?.some(entry => linkedIds.has(entry.entityId))) {
+    return { kind: 'pipeStack' }
+  }
+}
+
 /** Expand references for the editor and simulation. The library owns every non-placement field. */
 export function resolveGlobalCharacters(world: RennWorld): RennWorld {
   if (!world || !Array.isArray(world.entities) || !world.entities.some(entity => entity.characterRef)) return world
