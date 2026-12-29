@@ -1,12 +1,12 @@
 import { resolveSimulationSettings, type RennWorld } from '@/types/world'
 import type { PerspectiveCamera } from 'three'
 import type { SceneRuntimeHandleBag } from '@/runtime/sceneRuntimeSession'
-import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, isSnapshotSocketGrabs, type GameTesterCameraSnapshot, type GameTesterRestoreResult, type GameTesterSnapshot } from '../snapshot'
+import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterCameraSnapshot, type GameTesterRestoreResult, type GameTesterSnapshot } from '../snapshot'
 import { captureGameTesterTransformerState, restoreGameTesterTransformerState } from './transformerState'
 import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from './entityState'
 import { applyGameTesterCamera, captureGameTesterCamera, type GameTesterViewport } from './cameraState'
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
-import { isGameTesterSnapshotCore } from '../snapshotValidation'
+import { getGameTesterSnapshotCoreError } from '../snapshotValidation'
 import { DEFAULT_FREE_FLY_KEYS } from '@/types/camera'
 
 const unsupported = [
@@ -63,17 +63,14 @@ export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
   const registry = handles.registryRef.current
   if (!registry) return { ok: false, fatal: true, warnings: ['Runtime is still initializing'] }
   // Reject an unusable snapshot before changing poses, scripts or camera state.
-  if (!isGameTesterSnapshotCore(snapshot)) {
-    return { ok: false, fatal: true, warnings: ['Invalid game tester snapshot'] }
+  const coreError = getGameTesterSnapshotCoreError(snapshot)
+  if (coreError) {
+    return { ok: false, fatal: true, warnings: [coreError === 'socketGrabs' ? 'Invalid socket grab state' : 'Invalid game tester snapshot'] }
   }
   if (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera)) {
     return { ok: false, fatal: true, warnings: ['Invalid camera snapshot'] }
   }
   if (snapshot.camera && !cam) return { ok: false, fatal: true, warnings: ['Camera runtime unavailable'] }
-  if (snapshot.simulation.grabs !== undefined &&
-    !isSnapshotSocketGrabs(snapshot.simulation.grabs, new Set(snapshot.simulation.entities.map(entity => entity.id)))) {
-    return { ok: false, fatal: true, warnings: ['Invalid socket grab state'] }
-  }
   try {
     return applyBrowserSnapshot(handles, cam, snapshot, registry)
   } catch (error) {

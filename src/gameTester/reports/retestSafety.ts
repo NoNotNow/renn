@@ -1,12 +1,11 @@
 import { resolveSimulationSettings, type RennWorld } from '@/types/world'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
-import { isGameTesterSnapshotCore, isSnapshotEntityCharacterStates } from '../snapshotValidation'
+import { getGameTesterSnapshotCoreError, isSnapshotEntityCharacterStates } from '../snapshotValidation'
 import {
   GAME_TESTER_SNAPSHOT_VERSION,
   gameTesterCanonicalWorldJson,
   gameTesterWorldHash,
-  isSnapshotSocketGrabs,
   type GameTesterSavePayload,
   type GameTesterSnapshot,
 } from '../snapshot'
@@ -164,9 +163,6 @@ function checkRuntimeState(snapshot: GameTesterSnapshot, world: RennWorld, reaso
   if (ids.size !== world.entities.length || world.entities.some(entity => !ids.has(entity.id))) {
     reasons.push('Die gespeicherten Laufzeitobjekte entsprechen nicht den Objekten der Ausgangswelt.')
   }
-  if (simulation.grabs !== undefined && !isSnapshotSocketGrabs(simulation.grabs, ids)) {
-    reasons.push('Der gespeicherte Zustand einer gehaltenen Verbindung ist ungültig.')
-  }
   if (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera)) {
     reasons.push('Die gespeicherte Kameraperspektive ist ungültig.')
   } else if (snapshot.camera === null) warnings.push('Die ursprüngliche Kameraperspektive ist nicht verfügbar.')
@@ -176,8 +172,10 @@ function checkRuntimeState(snapshot: GameTesterSnapshot, world: RennWorld, reaso
  * and SHA-256 asset bytes, not just the short world fingerprint or the asset names. */
 export async function verifyGameTesterRetestCompatibility(payload: GameTesterSavePayload, current: GameTesterRetestCurrentWorld): Promise<GameTesterRetestCompatibility> {
   const { snapshot, world } = payload
-  if (!isGameTesterSnapshotCore(snapshot)) {
-    return result(['Der gespeicherte Snapshot oder sein Physikzustand ist ungültig.'], [], false, true)
+  const coreError = getGameTesterSnapshotCoreError(snapshot)
+  if (coreError) {
+    return result([coreError === 'socketGrabs' ? 'Der gespeicherte Zustand einer gehaltenen Verbindung ist ungültig.' :
+      'Der gespeicherte Snapshot oder sein Physikzustand ist ungültig.'], [], false, true)
   }
   let currentHash: string
   try { currentHash = gameTesterWorldHash(current.world) }

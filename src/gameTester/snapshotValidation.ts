@@ -1,4 +1,4 @@
-import { GAME_TESTER_SNAPSHOT_VERSION, isSnapshotCharacterControllerMotion, isSnapshotCharacterGetUp, type SnapshotEntity } from './snapshot'
+import { GAME_TESTER_SNAPSHOT_VERSION, isSnapshotCharacterControllerMotion, isSnapshotCharacterGetUp, isSnapshotSocketGrabs, type SnapshotEntity } from './snapshot'
 import type { RawKeyboardState, RawWheelState } from '@/types/transformer'
 
 /** The pose and flags applied to a live entity. Character state is validated separately. */
@@ -79,12 +79,12 @@ export function isSnapshotEntityCharacterStates(value: unknown): boolean {
     (entity.characterControllerMotion === undefined || isSnapshotCharacterControllerMotion(entity.characterControllerMotion)))
 }
 
-/** Validate the shared restore envelope. Camera and optional character state have their own checks. */
-export function isGameTesterSnapshotCore(value: unknown): boolean {
+/** Identify restore failures that need a specific warning before any state is applied. */
+export function getGameTesterSnapshotCoreError(value: unknown): 'snapshot' | 'socketGrabs' | null {
   if (!record(value) || value.version !== GAME_TESTER_SNAPSHOT_VERSION || !record(value.simulation) ||
-    !record(value.diagnostics)) return false
+    !record(value.diagnostics)) return 'snapshot'
   const simulation = value.simulation
-  return Number.isSafeInteger(simulation.tick) && (simulation.tick as number) >= 0 &&
+  const valid = Number.isSafeInteger(simulation.tick) && (simulation.tick as number) >= 0 &&
     typeof simulation.time === 'number' && Number.isFinite(simulation.time) && simulation.time >= 0 &&
     (simulation.dt === undefined || (typeof simulation.dt === 'number' && Number.isFinite(simulation.dt) && simulation.dt > 0)) &&
     (simulation.nextTransformerFrameIndex === undefined ||
@@ -93,6 +93,15 @@ export function isGameTesterSnapshotCore(value: unknown): boolean {
     rawInput(simulation.input) &&
     scriptState(simulation.scripts) &&
     (simulation.transformers === undefined || transformerStates(simulation.transformers)) &&
-    isSnapshotEntityPoses(simulation.entities) && Array.isArray(value.diagnostics.unsupported) &&
+    Array.isArray(value.diagnostics.unsupported) &&
     Array.from(value.diagnostics.unsupported).every(warning => typeof warning === 'string')
+  if (!valid || !isSnapshotEntityPoses(simulation.entities)) return 'snapshot'
+  if (simulation.grabs !== undefined &&
+    !isSnapshotSocketGrabs(simulation.grabs, new Set(simulation.entities.map(entity => entity.id)))) return 'socketGrabs'
+  return null
+}
+
+/** Validate the shared restore envelope. Camera and optional character state have their own checks. */
+export function isGameTesterSnapshotCore(value: unknown): boolean {
+  return getGameTesterSnapshotCoreError(value) === null
 }

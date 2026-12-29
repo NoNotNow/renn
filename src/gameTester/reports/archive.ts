@@ -11,9 +11,9 @@ import {
 import type JSZip from 'jszip'
 import type { RennWorld } from '@/types/world'
 import { validateWorldDocument } from '@/schema/validate'
-import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, isSnapshotSocketGrabs, type GameTesterSnapshot } from '../snapshot'
+import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterSnapshot } from '../snapshot'
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
-import { isGameTesterSnapshotCore, isSnapshotEntityCharacterStates } from '../snapshotValidation'
+import { getGameTesterSnapshotCoreError, isSnapshotEntityCharacterStates } from '../snapshotValidation'
 import { gameTesterReportStore } from './store'
 import type { GameTesterReport, GameTesterReportCapture, GameTesterReportDiagnostics, GameTesterReportFields, GameTesterReportStatus, GameTesterReportRetest } from './types'
 
@@ -301,19 +301,18 @@ function editableFields(report: GameTesterReport): GameTesterReportFields {
 }
 
 function validateSnapshot(value: unknown, capture: GameTesterReportArchiveCapture, world: RennWorld): GameTesterSnapshot {
-  if (!object(value) || !isGameTesterSnapshotCore(value) || value.version !== GAME_TESTER_SNAPSHOT_VERSION || value.worldHash !== capture.worldHash ||
+  const coreError = getGameTesterSnapshotCoreError(value)
+  if (!object(value) || coreError === 'snapshot' || value.version !== GAME_TESTER_SNAPSHOT_VERSION || value.worldHash !== capture.worldHash ||
     value.worldHash !== gameTesterWorldHash(world) || value.capturedAt !== capture.capturedAt || !nullableString(value.worldId) || !nullableString(value.buildId) ||
     !object(value.simulation) || value.simulation.tick !== capture.tick || !finite(value.simulation.time) || value.simulation.time < 0 ||
     (value.simulation.dt !== undefined && (!finite(value.simulation.dt) || value.simulation.dt <= 0)) || !nullableString(value.simulation.activeAvatarId) ||
     !Array.isArray(value.simulation.entities) || !object(value.diagnostics) || !Array.isArray(value.diagnostics.unsupported) ||
     value.diagnostics.unsupported.some(item => typeof item !== 'string')) invalid('snapshot version, world hash, clock or structure differs from manifest')
-  const entityIds = new Set<string>()
   if (!isSnapshotEntityCharacterStates(value.simulation.entities)) invalid('invalid snapshot entity pose')
   for (const entity of value.simulation.entities) {
     if (!object(entity) || !nonempty(entity.id)) invalid('invalid snapshot entity pose')
-    entityIds.add(entity.id)
   }
-  if (value.simulation.grabs !== undefined && !isSnapshotSocketGrabs(value.simulation.grabs, entityIds)) invalid('invalid snapshot socket grabs')
+  if (coreError === 'socketGrabs') invalid('invalid snapshot socket grabs')
   if (value.camera !== null && !isGameTesterCameraSnapshot(value.camera)) invalid('invalid snapshot camera')
   if (value.simulation.scripts !== null && (!object(value.simulation.scripts) || !finite(value.simulation.scripts.score) || !finite(value.simulation.scripts.damage) ||
     !Array.isArray(value.simulation.scripts.timers))) invalid('invalid snapshot script state')
