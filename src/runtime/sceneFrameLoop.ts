@@ -1,6 +1,6 @@
 /**
- * Single-frame work for SceneView: physics, transformers, scripts, camera, HUD, render.
- * Keeps the hot path in one module for easier testing and LLM edits.
+ * Single-frame work for SceneView, including simulation, camera and HUD updates.
+ * The final canvas, mirror and label passes are handled by sceneFrameRenderPasses.
  */
 
 import * as THREE from 'three'
@@ -26,25 +26,15 @@ import type { RawMouseDragState } from '@/input/rawMouseDrag'
 import { addCharacterLook, type CharacterPointerState } from '@/input/characterPointerInput'
 import { averageUnlockedSelectionWorldPosition } from '@/editor/transformGizmoController'
 import { getForwardSpeed } from '@/utils/vec3'
-import { syncDirectionalLightShadowFocusToCamera } from '@/utils/shadowBounds'
+import { renderSceneFramePasses } from '@/runtime/sceneFrameRenderPasses'
 import { isLogicVerificationExclusiveStepping } from '@/agent/logicVerificationExclusiveStepping'
 import { emptySceneFrameTiming, type SceneFrameTiming } from '@/runtime/frameTiming'
 import { processActiveDebugForcesInPlace, type ActiveDebugForce } from '@/runtime/debugForces'
 import {
   REAR_VIEW_MAX_DISTANCE_M,
-  aimRearViewCamera,
-  ensureRearViewCamera,
-  renderRearViewMirror,
-  resolveRearViewEyeInto,
   resolveRearViewPaneRect,
 } from '@/runtime/rearViewMirror'
-import {
-  rendererDrawCalls,
-  rendererGeometryCount,
-  rendererTriangles,
-  resetRendererInfo,
-  type SceneRenderer,
-} from '@/runtime/sceneRenderer'
+import type { SceneRenderer } from '@/runtime/sceneRenderer'
 import { tdLoop } from '@/input/touchDiagnostics'
 import type { CullingCamera } from '@/utils/screenSpaceCulling'
 import type { CullingViewContext } from '@/runtime/renderItemRegistryDistanceCulling'
@@ -175,8 +165,6 @@ export function sceneCameraCancelPressed(
 
 const hudVelScratch: Vec3 = [0, 0, 0]
 const hudFwdScratch: Vec3 = [0, 0, 0]
-const rearViewEyeScratch: Vec3 = [0, 0, 0]
-const rearViewFwdScratch: Vec3 = [0, 0, 0]
 
 /**
  * Culling entry point the frame loop needs from the registry. It is not part of
@@ -306,54 +294,6 @@ function resolveViewportHeightPx(rend: SceneRenderer): number {
     if (bufferHeight > 0) return bufferHeight
   }
   return 0
-}
-
-/** What the HUD rear-view mirror looks at: a world position plus the heading it belongs to. */
-interface RearViewPose {
-  eye: Vec3
-  forward: Vec3
-}
-
-/**
- * Mirror target: the followed body (the HUD camera `target`, i.e. the player car) — the camera goes
- * *behind* it (see `resolveRearViewEyeInto`) so the pane shows the road instead of the inside of the car.
- * Without a target the drive camera itself is mirrored, so a free/orbit play camera still gets a view of
- * what is behind it.
- */
-function resolveRearViewPose(input: {
-  cameraCtrlRef: MutableRefObject<CameraController | null>
-  registryRef: MutableRefObject<SimulationFramePort | null>
-  camera: THREE.PerspectiveCamera
-}): RearViewPose | null {
-  const targetId = (input.cameraCtrlRef.current?.getConfig().target ?? '').trim()
-  const registry = input.registryRef.current
-  if (targetId && registry) {
-    const bodyCentre = registry.getPosition(targetId)
-    if (
-      bodyCentre &&
-      registry.getForwardVectorInto(targetId, rearViewFwdScratch) &&
-      resolveRearViewEyeInto(
-        { bodyCentre, forward: rearViewFwdScratch, bodySize: registry.getWorldSize(targetId) },
-        rearViewEyeScratch,
-      )
-    ) {
-      return { eye: rearViewEyeScratch, forward: rearViewFwdScratch }
-    }
-  }
-  // Camera looks down its local −Z; the third column of the world matrix is that axis.
-  const m = input.camera.matrixWorld.elements
-  const fx = -m[8]
-  const fy = -m[9]
-  const fz = -m[10]
-  if (!(fx !== 0 || fy !== 0 || fz !== 0)) return null
-  rearViewFwdScratch[0] = fx
-  rearViewFwdScratch[1] = fy
-  rearViewFwdScratch[2] = fz
-  const p = input.camera.position
-  rearViewEyeScratch[0] = p.x
-  rearViewEyeScratch[1] = p.y
-  rearViewEyeScratch[2] = p.z
-  return { eye: rearViewEyeScratch, forward: rearViewFwdScratch }
 }
 
 export interface SceneFrameLoopInputs {
@@ -864,73 +804,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   }
 
   if (!skipRender && rend && loadedScene && cam && !isCancelled()) {
-    input.beforeWebGlRender?.()
-    syncDirectionalLightShadowFocusToCamera(loadedScene, cam)
-    // `info.autoReset` is off (see `SceneView`), so each pass is read as a delta: reset, render, read.
-    // `resetRendererInfo` and the two counter reads go through `sceneRenderer.ts`, which knows the
-    // WebGL/WebGPU `info` field differences. No allocation and no extra per-frame work here.
-    resetRendererInfo(rend)
-    // Wall clock of the main pass *including* the shadow map, which three.js draws inside `render()`.
-    const mainStart = record ? performance.now() : 0
-    // `MeshletDrawingPipeline` eligibility, as this call is the only place the main pass is issued:
-    // - no renderer clipping planes and no `localClippingEnabled` (Renn sets neither anywhere),
-    // - no custom render-object function (`setRenderObjectFunction` is never called),
-    // - `cam` is the scene's `PerspectiveCamera` (meshlet drawing needs a perspective camera),
-    // - no cube/3D render targets and no `ArrayCamera` (the frame path renders to the canvas only).
-    // The rear-view mirror below is a second perspective pass into a scissored canvas region, which
-    // is eligible but not free — see the benchmark plan in `agent-context/plan-webgpu-meshlet.md`.
-    // Effects may displace the camera for this pass only; `endRender` restores it immediately so the
-    // shake never leaks into the mirror pass, the CSS2D labels or the next frame's camera update.
-    if (effects) effects.beginRender(cam)
-    rend.render(loadedScene, cam)
-    const renderedCamera = input.afterCanvasRender ? cam.clone() : null
-    if (effects) effects.endRender(cam)
-    if (timing) {
-      // Read straight after the main pass, before the mirror pass resets `info.render`, so
-      // `renderCalls` / `renderTriangles` keep meaning "main pass" for existing consumers.
-      timing.renderCalls = rendererDrawCalls(rend)
-      timing.renderTriangles = rendererTriangles(rend)
-    }
-    if (renderStats) {
-      renderStats.mainRenderMs = record ? performance.now() - mainStart : 0
-      renderStats.drawCalls = rendererDrawCalls(rend)
-      renderStats.triangles = rendererTriangles(rend)
-    }
-
-    // HUD rear-view mirror: second pass into the pane rect, after the main pass filled the canvas.
-    // `resolveRearViewPose` reads the camera world matrix, which the render above just refreshed.
-    if (showGameHud && input.showRearViewMirror !== false) {
-      const rearCam = ensureRearViewCamera(input.rearViewCameraRef, cam)
-      const pane = resolveRearViewPaneRect(
-        rend.domElement?.clientWidth ?? 0,
-        rend.domElement?.clientHeight ?? 0,
-      )
-      const pose = rearCam && pane.width > 0 ? resolveRearViewPose({ cameraCtrlRef, registryRef, camera: cam }) : null
-      if (
-        rearCam &&
-        pose &&
-        aimRearViewCamera({
-          camera: rearCam,
-          eye: pose.eye,
-          forward: pose.forward,
-          aspect: pane.width / pane.height,
-        })
-      ) {
-        resetRendererInfo(rend)
-        const rearStart = record ? performance.now() : 0
-        const drew = renderRearViewMirror({ renderer: rend, scene: loadedScene, camera: rearCam, pane })
-        if (renderStats) {
-          renderStats.rearViewDrawCalls = drew ? rendererDrawCalls(rend) : 0
-          renderStats.rearViewRenderMs = drew && record ? performance.now() - rearStart : 0
-        }
-      }
-    }
-
-    if (renderedCamera) input.afterCanvasRender?.(rend.domElement, renderedCamera)
-    input.css2dRenderer?.render(loadedScene, cam)
-    if (timing) {
-      timing.geometries = rendererGeometryCount(rend)
-    }
+    renderSceneFramePasses(input, rend, loadedScene, cam, timing, renderStats, record)
   }
   if (timing) {
     const n = performance.now()

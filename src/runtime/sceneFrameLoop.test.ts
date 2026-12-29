@@ -1604,3 +1604,72 @@ describe('game tester canvas capture hook', () => {
     expect(afterCanvasRender).toHaveBeenCalledOnce()
   })
 })
+
+describe('runSceneFrame — render failure', () => {
+  it.each(['render', 'camera clone'] as const)('restores the camera and stops later passes when %s fails', failure => {
+    const error = new Error(failure)
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.x = 2
+    const renderer = makeRenderer()
+    const afterCanvasRender = vi.fn()
+    const labels = vi.fn()
+    const rearViewCameraRef = { current: null as THREE.PerspectiveCamera | null }
+    const endRender = vi.fn((cam: THREE.PerspectiveCamera) => { cam.position.x = 2 })
+    if (failure === 'render') {
+      vi.mocked(renderer.render).mockImplementation(() => { throw error })
+    } else {
+      vi.spyOn(camera, 'clone').mockImplementation(() => { throw error })
+    }
+    const input = makeBaseInput({
+      cam: camera,
+      rend: renderer,
+      loadedScene: new THREE.Scene(),
+      showGameHud: true,
+      rearViewCameraRef,
+      afterCanvasRender,
+      css2dRenderer: { render: labels },
+      effects: {
+        update: () => {},
+        applyCamera: () => {},
+        beginRender: cam => { cam.position.x = 5 },
+        endRender,
+      },
+    })
+
+    expect(() => runSceneFrame(input)).toThrow(error)
+    expect(endRender).toHaveBeenCalledOnce()
+    expect(endRender).toHaveBeenCalledWith(camera)
+    expect(camera.position.x).toBe(2)
+    expect(rearViewCameraRef.current).toBeNull()
+    expect(afterCanvasRender).not.toHaveBeenCalled()
+    expect(labels).not.toHaveBeenCalled()
+  })
+
+  it('propagates a failed begin without ending or rendering the pass', () => {
+    const error = new Error('begin')
+    const renderer = makeRenderer()
+    const endRender = vi.fn()
+    const afterCanvasRender = vi.fn()
+    const rearViewCameraRef = { current: null as THREE.PerspectiveCamera | null }
+    const input = makeBaseInput({
+      cam: new THREE.PerspectiveCamera(),
+      rend: renderer,
+      loadedScene: new THREE.Scene(),
+      showGameHud: true,
+      rearViewCameraRef,
+      afterCanvasRender,
+      effects: {
+        update: () => {},
+        applyCamera: () => {},
+        beginRender: () => { throw error },
+        endRender,
+      },
+    })
+
+    expect(() => runSceneFrame(input)).toThrow(error)
+    expect(endRender).not.toHaveBeenCalled()
+    expect(renderer.render).not.toHaveBeenCalled()
+    expect(rearViewCameraRef.current).toBeNull()
+    expect(afterCanvasRender).not.toHaveBeenCalled()
+  })
+})
