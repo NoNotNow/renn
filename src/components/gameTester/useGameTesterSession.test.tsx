@@ -134,6 +134,35 @@ describe('useGameTesterSession', () => {
     expect(gameTesterWorldHash(payload.world)).toBe(payload.snapshot.worldHash)
   })
 
+  it('preserves the scene world identity while hashing the captured document', async () => {
+    const { result, handle } = renderSession({ world: editorWorld, assets: editorAssets })
+    const saveSnapshot = snapshotOf(savedWorld)
+    const reportSnapshot = snapshotOf(savedWorld)
+    const sceneHash = reportSnapshot.worldHash
+    handle.captureGameTesterMoment
+      .mockResolvedValueOnce({ snapshot: saveSnapshot, screenshot: null })
+      .mockResolvedValueOnce({ snapshot: reportSnapshot, screenshot: null })
+
+    const { payload: save } = await result.current.captureWithPreview()
+    const { payload: report } = await result.current.captureMoment()
+
+    for (const payload of [save, report]) {
+      expect(payload.snapshot.worldId).toBe(`document:${sceneHash}`)
+      expect(payload.snapshot.worldHash).toBe(gameTesterWorldHash(editorWorld))
+      expect(payload.world).toEqual(editorWorld)
+      expect(payload.world).not.toBe(editorWorld)
+      expect([...payload.assets.keys()]).toEqual(['tex-editor'])
+      expect(payload.assets.get('tex-editor')).toBe(editorAssets.get('tex-editor'))
+    }
+    expect(save.snapshot).toBe(saveSnapshot)
+    expect(report.snapshot).not.toBe(reportSnapshot)
+    expect(reportSnapshot.worldId).toBe(`document:${sceneHash}`)
+    expect(reportSnapshot.worldHash).toBe(sceneHash)
+    expect(reportSnapshot.diagnostics.unsupported).toEqual([])
+    expect(report.snapshot.diagnostics.reportPrivacy).toEqual({ runtimeStateRedacted: false })
+    expect(report.snapshot.diagnostics.unsupported).toContain('The game canvas screenshot was unavailable.')
+  })
+
   it('reports a missing capture and delegates the camera and the step to the scene', async () => {
     const { result, handle } = renderSession({}, false)
     await expect(result.current.captureWithPreview()).rejects.toThrow('The game is not ready to save.')

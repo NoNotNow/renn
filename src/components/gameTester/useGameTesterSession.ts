@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { SceneViewHandle } from '@/components/SceneView'
 import {
-  gameTesterWorldHash,
   type GameTesterCameraSnapshot,
   type GameTesterRestoreResult,
   type GameTesterSavePayload,
   type GameTesterSnapshot,
 } from '@/gameTester/snapshot'
+import { ensureGameTesterSnapshotWorldId, prepareGameTesterDocumentCapture } from '@/gameTester/captureDocument'
 import type { GameTesterReportCaptureInput } from '@/gameTester/reports/types'
 import { collectGameTesterDiagnostics } from '@/gameTester/reports/diagnostics'
-import { sanitizeGameTesterReportSnapshot } from '@/gameTester/reports/privacy'
 import { gameTesterScreenshotThumbnail } from '@/gameTester/saves/thumbnail'
 import { GAME_TESTER_SPEED_DEFAULT, type GameTesterSpeedFactor } from '@/runtime/sceneFrameLoop'
 import { resolveHudVisibility } from '@/runtime/hudVisibility'
 import type { RennWorld } from '@/types/world'
-import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 
 /** A world document plus the assets it references — the unit a restore swaps in. */
 export interface GameTesterDocument {
@@ -139,7 +137,7 @@ export function useGameTesterSession({
   const captureSnapshot = useCallback((): GameTesterSavePayload['snapshot'] | null => {
     if (restoring) return null
     const snapshot = sceneRef.current?.captureGameTesterSnapshot(worldId ?? undefined) ?? null
-    if (snapshot && !snapshot.worldId) snapshot.worldId = `document:${snapshot.worldHash}`
+    if (snapshot) ensureGameTesterSnapshotWorldId(snapshot)
     return snapshot
   }, [restoring, sceneRef, worldId])
 
@@ -147,25 +145,17 @@ export function useGameTesterSession({
     if (restoring) throw new Error('The game is being restored.')
     const moment = await sceneRef.current?.captureGameTesterMoment(worldId ?? undefined)
     if (!moment) throw new Error('The game is not ready to save.')
-    const snapshot = moment.snapshot
-    if (!snapshot.worldId) snapshot.worldId = `document:${snapshot.worldHash}`
-    const capturedWorld = structuredClone(world)
-    snapshot.worldHash = gameTesterWorldHash(capturedWorld)
-    const referenced = collectReferencedAssetIds(capturedWorld)
+    const capture = prepareGameTesterDocumentCapture(world, assets, moment, 'save')
     const preview = await gameTesterScreenshotThumbnail(moment.screenshot).catch(() => null)
-    return { payload: { world: capturedWorld, assets: new Map([...assets].filter(([id]) => referenced.has(id))), snapshot }, preview }
+    return { payload: capture.finish(), preview }
   }, [assets, restoring, sceneRef, world, worldId])
 
   const captureMoment = useCallback(async (): Promise<GameTesterReportCaptureInput> => {
     if (restoring) throw new Error('The game is being restored.')
     const moment = await sceneRef.current?.captureGameTesterMoment(worldId ?? undefined)
     if (!moment) throw new Error('The game is not ready to capture.')
-    if (!moment.snapshot.worldId) moment.snapshot.worldId = `document:${moment.snapshot.worldHash}`
-    const snapshot = sanitizeGameTesterReportSnapshot(moment.snapshot)
-    const capturedWorld = structuredClone(world)
-    snapshot.worldHash = gameTesterWorldHash(capturedWorld)
-    if (!moment.screenshot) snapshot.diagnostics.unsupported.push('The game canvas screenshot was unavailable.')
-    const referenced = collectReferencedAssetIds(capturedWorld)
+    const capture = prepareGameTesterDocumentCapture(world, assets, moment, 'report')
+    const { snapshot } = capture
     const diagnostics = collectGameTesterDiagnostics({
       worldId: snapshot.worldId, gameId: snapshot.worldId, buildId: snapshot.buildId, worldHash: snapshot.worldHash,
       userAgent: navigator.userAgent, fps: moment.fps, frameTimesMs: moment.frameTimesMs,
@@ -178,7 +168,7 @@ export function useGameTesterSession({
       wheelAngle: Number.isFinite(moment.hud.wheelAngle) ? moment.hud.wheelAngle : 0,
       visibility: resolveHudVisibility(moment.hud.visibility),
     } : undefined
-    return { payload: { world: capturedWorld, assets: new Map([...assets].filter(([id]) => referenced.has(id))), snapshot },
+    return { payload: capture.finish(),
       screenshot: moment.screenshot, diagnostics, hud }
   }, [assets, restoring, sceneRef, world, worldId])
 
