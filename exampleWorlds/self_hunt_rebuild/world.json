@@ -138277,8 +138277,8 @@
       ],
       "colliderEnabled": true,
       "modelRotation": [
-        1.5707963267948966,
         0,
+        3.141592653589793,
         0
       ],
       "transformers": [
