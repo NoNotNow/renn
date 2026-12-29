@@ -13,8 +13,9 @@ import type { RennWorld } from '@/types/world'
 import { validateWorldDocument } from '@/schema/validate'
 import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterSnapshot } from '../snapshot'
 import { validateCaptureSnapshot } from './captureSnapshotValidation'
+import { validateGameTesterReportMetadata, validateGameTesterReportDiagnostics, matchesGameTesterReportRoot } from './reportPayloadValidation'
 import { gameTesterReportStore } from './store'
-import type { GameTesterReport, GameTesterReportCapture, GameTesterReportDiagnostics, GameTesterReportFields, GameTesterReportStatus, GameTesterReportRetest } from './types'
+import type { GameTesterReport, GameTesterReportCapture, GameTesterReportFields, GameTesterReportStatus, GameTesterReportRetest } from './types'
 
 export {
   GAME_TESTER_REPORT_ARCHIVE_FORMAT, GAME_TESTER_REPORT_ARCHIVE_VERSION, GAME_TESTER_REPORT_ASSET_MANIFEST,
@@ -30,7 +31,6 @@ const MAX_ARCHIVE_BYTES = 1024 * MIB
 const MAX_FILE_BYTES = 512 * MIB
 const MAX_JSON_BYTES = 64 * MIB
 const MAX_FILES = 4096
-const STATUSES = new Set<GameTesterReportStatus>(['draft', 'open', 'handedOff', 'readyForRetest', 'resolved'])
 
 export interface GameTesterReportArchiveOptions {
   /** Embed every referenced asset. Off by default so a report stays small. */
@@ -271,25 +271,17 @@ export function readGameTesterZipEntry(zip: JSZip, path: string, bytes: number):
   })
 }
 
-function object(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-function timestamp(value: unknown): value is string { return typeof value === 'string' && Number.isFinite(Date.parse(value)) }
-function finite(value: unknown): value is number { return typeof value === 'number' && Number.isFinite(value) }
-function nullableString(value: unknown): boolean { return value === null || typeof value === 'string' }
 function parseJson(bytes: Uint8Array, path: string): unknown {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) }
   catch { return invalid(`malformed JSON in ${path}`) }
 }
 
 function validateReport(value: unknown, manifest: GameTesterReportArchiveManifest): GameTesterReport {
-  if (!object(value) || value.id !== manifest.reportId || (value.type !== 'bug' && value.type !== 'improvement') || typeof value.description !== 'string' ||
-    !STATUSES.has(value.status as GameTesterReportStatus) || !timestamp(value.createdAt) || !timestamp(value.updatedAt) || !nullableString(value.worldId) ||
-    !nullableString(value.buildId) || value.worldHash !== manifest.captures[0]!.worldHash || !Array.isArray(value.captureIds) ||
-    value.captureIds.length !== manifest.captures.length || value.captureIds.some((id, i) => id !== manifest.captures[i]!.id)) invalid('report metadata differs from manifest')
-  for (const key of ['title', 'expected', 'actual', 'steps', 'priority', 'frequency']) if (value[key] !== undefined && typeof value[key] !== 'string') invalid(`invalid report field ${key}`)
-  if (value.tags !== undefined && (!Array.isArray(value.tags) || value.tags.some(tag => typeof tag !== 'string'))) invalid('invalid report tags')
-  return value as unknown as GameTesterReport
+  const result = validateGameTesterReportMetadata(value, manifest)
+  if (result.error === 'field') return invalid(`invalid report field ${result.detail}`)
+  if (result.error === 'tags') return invalid('invalid report tags')
+  if (result.error) return invalid('report metadata differs from manifest')
+  return result.report
 }
 
 function editableFields(report: GameTesterReport): GameTesterReportFields {
@@ -310,10 +302,8 @@ function validateSnapshot(value: unknown, capture: GameTesterReportArchiveCaptur
   return result.snapshot
 }
 
-function validateDiagnostics(value: unknown): GameTesterReportDiagnostics {
-  if (!object(value) || !object(value.identity) || !object(value.browser) || !Array.isArray(value.frameTimesMs) || !Array.isArray(value.logs) ||
-    !value.frameTimesMs.every(finite) || value.frameTimesMs.length > 120 || value.logs.length > 50 || (value.fps !== null && !finite(value.fps))) invalid('invalid capture diagnostics')
-  return value as unknown as GameTesterReportDiagnostics
+function validateDiagnostics(value: unknown) {
+  return validateGameTesterReportDiagnostics(value) ?? invalid('invalid capture diagnostics')
 }
 
 /** Verify every file and every capture relation before returning anything to persistence. */
@@ -372,7 +362,7 @@ export async function readGameTesterReportArchive(blob: Blob): Promise<ReadGameT
     const camera = await readJson(entry.cameraPath)
     if (JSON.stringify(camera) !== JSON.stringify(snapshot.camera)) invalid('camera file differs from snapshot')
     const diagnostics = validateDiagnostics(await readJson(entry.diagnosticsPath))
-    if (entry.id === manifest.captures[0]!.id && (JSON.stringify(diagnostics) !== JSON.stringify(rootDiagnostics) || snapshot.worldId !== report.worldId || snapshot.buildId !== report.buildId)) invalid('first capture differs from report metadata')
+    if (entry.id === manifest.captures[0]!.id && !matchesGameTesterReportRoot(report, rootDiagnostics, snapshot, diagnostics)) invalid('first capture differs from report metadata')
     let screenshot: Blob | null = null
     if (entry.screenshotPath) {
       const bytes = await readVerified(entry.screenshotPath)

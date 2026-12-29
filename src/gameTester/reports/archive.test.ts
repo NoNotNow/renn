@@ -120,6 +120,25 @@ async function expectBothReadersToReject(zip: JSZip, message?: string) {
 }
 
 describe('game tester report archive', () => {
+  it.each([
+    ['report timestamp', 'report', (value: Record<string, unknown>) => { value.createdAt = 'invalid' }],
+    ['report tags', 'report', (value: Record<string, unknown>) => { value.tags = [42] }],
+    ['report world identity', 'report', (value: Record<string, unknown>) => { value.worldId = 'project:other' }],
+    ['report build identity', 'report', (value: Record<string, unknown>) => { value.buildId = 'other' }],
+    ['root diagnostics shape', 'root', (value: Record<string, unknown>) => { value.frameTimesMs = 'bad' }],
+    ['capture diagnostics shape', 'capture', (value: Record<string, unknown>) => { value.logs = null }],
+    ['root diagnostics mismatch', 'root', (value: Record<string, unknown>) => { value.fps = 12 }],
+  ])('rejects rehashed %s in both readers', async (_label, target, mutate) => {
+    const zip = await zipFromArchive()
+    const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as GameTesterReportArchiveManifest
+    const path = target === 'report' ? manifest.reportPath : target === 'root' ? manifest.diagnosticsPath : manifest.captures[0]!.diagnosticsPath
+    const value = JSON.parse(await zip.file(path)!.async('string'))
+    mutate(value)
+    replaceManifestFile(zip, manifest, path, new TextEncoder().encode(JSON.stringify(value)))
+    saveManifest(zip, manifest)
+    await expectBothReadersToReject(zip)
+  })
+
   it('parses, validates and fingerprints each distinct world path once per import', async () => {
     const { zip, manifest } = await pairedArchive(false)
     const paths = [...new Set([...manifest.captures, ...manifest.retests!].map(entry => entry.worldPath))]

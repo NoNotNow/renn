@@ -22,7 +22,7 @@ import {
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
 async function makeZip(
-  world: unknown, snapshot: { worldHash: string; capturedAt: string; camera: unknown; simulation: { tick: number } }, reportId = 'report',
+  world: unknown, snapshot: ReturnType<typeof captureGameTesterHeadless>, reportId = 'report',
   options: {
     worldId?: string
     /** Assets the manifest references; `withFile: false` keeps their bytes out of the ZIP. */
@@ -35,11 +35,14 @@ async function makeZip(
   const add = (name: string, value: unknown) => { contents[name] = Buffer.from(JSON.stringify(value)) }
   contents['README.md'] = Buffer.from('Report')
   add('world.json', world)
-  add('report.json', { id: reportId, captureIds: ['capture'], type: 'bug', description: 'test', status: 'open', title: `Titel ${reportId}`, worldId: options.worldId ?? 'game-a' })
-  add('diagnostics.json', {})
-  add('captures/001/snapshot.json', snapshot)
+  const worldId = options.worldId ?? 'game-a'
+  const diagnostics = collectGameTesterDiagnostics({ worldId, worldHash: snapshot.worldHash, buildId: snapshot.buildId })
+  add('report.json', { id: reportId, captureIds: ['capture'], type: 'bug', description: 'test', status: 'open', title: `Titel ${reportId}`, worldId,
+    worldHash: snapshot.worldHash, buildId: snapshot.buildId, createdAt: snapshot.capturedAt, updatedAt: snapshot.capturedAt })
+  add('diagnostics.json', diagnostics)
+  add('captures/001/snapshot.json', { ...snapshot, worldId })
   add('captures/001/camera.json', snapshot.camera)
-  add('captures/001/diagnostics.json', {})
+  add('captures/001/diagnostics.json', diagnostics)
   const assets = (options.assets ?? []).map((asset) => {
     const digest = hash(asset.bytes)
     const path = `assets/${digest}.bin`
@@ -168,13 +171,44 @@ describe('local report handoff', () => {
         manifest.files[file] = { bytes: bytes.length, sha256: hash(bytes) }
         zip.file('manifest.json', JSON.stringify(manifest))
         const modified = await zip.generateAsync({ type: 'nodebuffer' })
-        expect(() => readGameTesterReportZip(modified), field).toThrow('Invalid report snapshot')
-        await expect(writeGameTesterReport(modified), field).rejects.toThrow('Invalid report snapshot')
+        const error = field === 'worldHash' ? 'Invalid report metadata' : 'Invalid report snapshot'
+        expect(() => readGameTesterReportZip(modified), field).toThrow(error)
+        await expect(writeGameTesterReport(modified), field).rejects.toThrow(error)
       }
       expect(await fs.readdir(root)).toEqual([])
     } finally {
       host.dispose()
     }
+  })
+
+  it('rejects rehashed malformed report metadata and inconsistent diagnostics', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const original = await makeZip(host.getWorld(), snapshot)
+      for (const [file, field, value] of [
+        ['report.json', 'createdAt', 'invalid'],
+        ['report.json', 'tags', [42]],
+        ['report.json', 'worldId', 'other'],
+        ['report.json', 'buildId', 'other'],
+        ['diagnostics.json', 'frameTimesMs', 'bad'],
+        ['captures/001/diagnostics.json', 'logs', null],
+        ['diagnostics.json', 'fps', 12],
+      ] as const) {
+        const zip = await JSZip.loadAsync(original)
+        const manifest = JSON.parse(await zip.file('manifest.json')!.async('string'))
+        const document = JSON.parse(await zip.file(file)!.async('string'))
+        document[field] = value
+        const bytes = Buffer.from(JSON.stringify(document))
+        zip.file(file, bytes)
+        manifest.files[file] = { bytes: bytes.length, sha256: hash(bytes) }
+        zip.file('manifest.json', JSON.stringify(manifest))
+        const modified = await zip.generateAsync({ type: 'nodebuffer' })
+        expect(() => readGameTesterReportZip(modified), `${file} ${field}`).toThrow()
+        await expect(writeGameTesterReport(modified), `${file} ${field}`).rejects.toThrow()
+      }
+      expect(await fs.readdir(root)).toEqual([])
+    } finally { host.dispose() }
   })
 
   it('exports, validates and loads a capture through the MCP session', async () => {
@@ -477,7 +511,8 @@ describe('local report handoff', () => {
       const first = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot))
       await fs.writeFile(path.join(first.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'report', status: 'resolved', note: 'behoben' }))
       const changedSnapshot = { ...snapshot, camera: {
-        position: [0, 0, 0], quaternion: [0, 0, 0, 1], up: [0, 1, 0], fov: 70, aspect: 1, focus: null,
+        position: [0, 0, 0] as [number, number, number], quaternion: [0, 0, 0, 1] as [number, number, number, number],
+        up: [0, 1, 0] as [number, number, number], fov: 70, aspect: 1, focus: null,
       } }
       const second = await writeGameTesterReport(await makeZip(host.getWorld(), changedSnapshot))
       expect(second.path).toBe(first.path)

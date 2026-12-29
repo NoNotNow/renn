@@ -19,6 +19,7 @@ import { resolveMcpDevToken, verifyMcpDevToken } from './logicVerificationMcpAut
 import type { GameTesterSnapshot } from '@/gameTester/snapshot'
 import { gameTesterWorldHash } from '../gameTester/snapshot'
 import { validateCaptureSnapshot } from '../gameTester/reports/captureSnapshotValidation'
+import { validateGameTesterReportMetadata, validateGameTesterReportDiagnostics, matchesGameTesterReportRoot } from '../gameTester/reports/reportPayloadValidation'
 import { validateWorldDocument } from '../schema/validate'
 import type { RennWorld } from '@/types/world'
 
@@ -193,9 +194,12 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
       if (sha256(files.get(name)!) !== info.sha256) throw new Error(`Report file hash mismatch: ${name}`)
     }
     const readJson = (name: string, label: string) => parseJson(files.get(name), label)
-    readJson(manifest.reportPath, 'report')
+    const reportResult = validateGameTesterReportMetadata(readJson(manifest.reportPath, 'report'), manifest)
+    if (reportResult.error) throw new Error('Invalid report metadata')
+    const report = reportResult.report
     const rootWorld = readJson(manifest.worldPath, 'world')
-    readJson(manifest.diagnosticsPath, 'diagnostics')
+    const rootDiagnostics = validateGameTesterReportDiagnostics(readJson(manifest.diagnosticsPath, 'diagnostics'))
+    if (!rootDiagnostics) throw new Error('Invalid report diagnostics')
     // The validated manifest bounds the number of paths, and this cache is discarded after the read.
     const worldHashes = new Map<string, string>()
     for (const capture of [...manifest.captures, ...(manifest.retests ?? [])]) {
@@ -206,13 +210,17 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
         worldHash = gameTesterWorldHash(world)
         worldHashes.set(capture.worldPath, worldHash)
       }
-      readJson(capture.diagnosticsPath, 'capture diagnostics')
+      const diagnostics = validateGameTesterReportDiagnostics(readJson(capture.diagnosticsPath, 'capture diagnostics'))
+      if (!diagnostics) throw new Error('Invalid report capture diagnostics')
       const snapshot = readJson(capture.snapshotPath, 'capture snapshot')
       const camera = readJson(capture.cameraPath, 'capture camera')
       const result = validateCaptureSnapshot(snapshot, capture, worldHash)
       if (result.error === 'camera' || result.error === 'object') throw new Error('Invalid report camera snapshot')
       if (result.error) throw new Error('Invalid report snapshot')
       const validatedSnapshot = result.snapshot
+      if (capture === manifest.captures[0] && !matchesGameTesterReportRoot(report, rootDiagnostics, validatedSnapshot, diagnostics)) {
+        throw new Error('Report first capture differs from report metadata')
+      }
       if (JSON.stringify(camera) !== JSON.stringify(validatedSnapshot.camera)) throw new Error('Report camera differs from snapshot')
     }
     if (manifest.assetManifestPath) {
