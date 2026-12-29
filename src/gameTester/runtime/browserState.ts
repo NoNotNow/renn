@@ -2,8 +2,9 @@ import { resolveSimulationSettings, type RennWorld } from '@/types/world'
 import type { PerspectiveCamera } from 'three'
 import type { SceneRuntimeHandleBag } from '@/runtime/sceneRuntimeSession'
 import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterCameraSnapshot, type GameTesterRestoreResult, type GameTesterSnapshot } from '../snapshot'
-import { captureGameTesterTransformerState, restoreGameTesterTransformerState } from './transformerState'
-import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from './entityState'
+import { captureGameTesterTransformerState } from './transformerState'
+import { captureSnapshotEntities, captureSnapshotGrabs } from './entityState'
+import { restoreOrderedSnapshotState } from './orderedSnapshotRestore'
 import { applyGameTesterCamera, captureGameTesterCamera, type GameTesterViewport } from './cameraState'
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
 import { getGameTesterSnapshotCoreError } from '../snapshotValidation'
@@ -83,25 +84,18 @@ function applyBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCa
   const warnings = [...snapshot.diagnostics.unsupported]
   if (snapshot.buildId !== buildId()) warnings.push('Snapshot build differs from current build')
   if (!snapshot.buildId) warnings.push('Build identity unavailable')
-  const entityRestore = restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities, snapshot.simulation.grabs)
-  let entitiesComplete = entityRestore.ok
-  const errors = entityRestore.ok ? [] : [...entityRestore.warnings]
-  if (entityRestore.ok) warnings.push(...entityRestore.warnings)
-  const avatar = handles.avatarSessionRef.current
-  if (snapshot.simulation.activeAvatarId && !avatar?.setCurrentAvatar(snapshot.simulation.activeAvatarId)) errors.push('Could not restore controlled avatar')
-  if (snapshot.simulation.scripts) {
-    const runner = handles.scriptRunnerRef.current
-    if (runner) {
-      errors.push(...runner.restoreGameTesterState(snapshot.simulation.scripts))
-      // Sampling vehicle animations can move the actor and set locks; reapply authoritative body state.
-      const reapplied = restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities, snapshot.simulation.grabs)
-      entitiesComplete &&= reapplied.ok
-      if (reapplied.ok) warnings.push(...reapplied.warnings)
-      else errors.push(...reapplied.warnings)
-    }
-    else errors.push('Script runtime unavailable')
-  }
-  if (snapshot.simulation.transformers) errors.push(...restoreGameTesterTransformerState(registry, snapshot.simulation.transformers))
+  let avatar: SceneRuntimeHandleBag['avatarSessionRef']['current'] = null
+  const restored = restoreOrderedSnapshotState(registry, handles.physicsRef.current, snapshot.simulation, {
+    host: 'browser',
+    afterEntities: () => {
+      avatar = handles.avatarSessionRef.current
+      return snapshot.simulation.activeAvatarId && !avatar?.setCurrentAvatar(snapshot.simulation.activeAvatarId)
+        ? ['Could not restore controlled avatar'] : []
+    },
+    restoreScripts: scripts => handles.scriptRunnerRef.current?.restoreGameTesterState(scripts) ?? null,
+  })
+  const { entitiesComplete, errors } = restored
+  warnings.push(...restored.warnings)
   handles.timeRef.current = snapshot.simulation.time
   if (handles.gameTesterTickRef) handles.gameTesterTickRef.current = snapshot.simulation.tick
   if (handles.gameTesterNextTransformerFrameRef && snapshot.simulation.nextTransformerFrameIndex !== undefined) {
@@ -115,7 +109,8 @@ function applyBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCa
   const wheel = handles.rawWheelRef.current
   if (wheel) for (const key of Object.keys(wheel) as (keyof typeof wheel)[]) wheel[key] = 0
   if (handles.touchDriveRef?.current) handles.touchDriveRef.current = { steer: 0, drive: 0 }
-  avatar?.setInteractionDown(false)
+  const restoredAvatar = avatar as SceneRuntimeHandleBag['avatarSessionRef']['current']
+  restoredAvatar?.setInteractionDown(false)
   handles.activeDebugForcesRef.current = []
   return { ok: entitiesComplete && errors.length === 0, warnings: [...errors, ...warnings] }
 }

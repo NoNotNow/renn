@@ -1,7 +1,8 @@
 import { LogicVerificationHost } from '@/agent/logicVerificationHost'
 import { prepareWorldForLogicVerification } from '@/agent/prepareWorldForLogicVerification'
-import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from '@/gameTester/runtime/entityState'
-import { captureGameTesterTransformerState, restoreGameTesterTransformerState } from '@/gameTester/runtime/transformerState'
+import { captureSnapshotEntities, captureSnapshotGrabs } from '@/gameTester/runtime/entityState'
+import { restoreOrderedSnapshotState } from '@/gameTester/runtime/orderedSnapshotRestore'
+import { captureGameTesterTransformerState } from '@/gameTester/runtime/transformerState'
 import { getGameTesterSnapshotCoreError } from '@/gameTester/snapshotValidation'
 import {
   GAME_TESTER_SNAPSHOT_VERSION,
@@ -73,7 +74,7 @@ export async function restoreGameTesterHeadless(
   if (dt !== undefined && (!Number.isFinite(dt) || dt <= 0)) {
     return { ok: false, warnings: ['A positive finite simulation timestep is required'], host: null }
   }
-  const { tick, time, entities, activeAvatarId, input } = snapshot.simulation
+  const { tick, time, activeAvatarId, input } = snapshot.simulation
   const host = await LogicVerificationHost.create({
     world, assets, dt,
     ...(snapshot.simulation.scripts ? { gameTesterScripts: 'restore' as const, controlledEntityId: activeAvatarId } :
@@ -84,27 +85,18 @@ export async function restoreGameTesterHeadless(
     if (snapshot.simulation.nextTransformerFrameIndex !== undefined) {
       registry.restoreGameTesterNextTransformerFrameIndex(snapshot.simulation.nextTransformerFrameIndex)
     }
-    const entityRestore = restoreSnapshotEntities(registry, physicsWorld, entities, snapshot.simulation.grabs)
-    let entitiesComplete = entityRestore.ok
-    const warnings = [...entityRestore.warnings]
-    host.restoreGameTesterClock(tick, time, input)
-    if (snapshot.simulation.scripts) {
-      const scriptWarnings = host.restoreGameTesterScripts(snapshot.simulation.scripts)
-      if (scriptWarnings.length) {
-        host.dispose()
-        return { ok: false, warnings: [...warnings, ...scriptWarnings], host: null }
-      }
-      // Vehicle animation sampling can change body poses and transition locks.
-      const reapplied = restoreSnapshotEntities(registry, physicsWorld, entities, snapshot.simulation.grabs)
-      entitiesComplete &&= reapplied.ok
-      warnings.push(...reapplied.warnings)
-    }
-    if (snapshot.simulation.transformers) {
-      const transformerWarnings = restoreGameTesterTransformerState(registry, snapshot.simulation.transformers)
-      if (transformerWarnings.length) {
-        host.dispose()
-        return { ok: false, warnings: [...warnings, ...transformerWarnings], host: null }
-      }
+    const restored = restoreOrderedSnapshotState(registry, physicsWorld, snapshot.simulation, {
+      host: 'headless',
+      afterEntities: () => {
+        host.restoreGameTesterClock(tick, time, input)
+        return []
+      },
+      restoreScripts: scripts => host.restoreGameTesterScripts(scripts),
+    })
+    const { entitiesComplete, warnings } = restored
+    if (restored.aborted) {
+      host.dispose()
+      return { ok: false, warnings, host: null }
     }
     if (snapshot.camera) warnings.push('Camera cannot be restored in the headless verification host')
     if (!entitiesComplete) {
