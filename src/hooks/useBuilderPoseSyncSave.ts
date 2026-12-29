@@ -27,7 +27,6 @@ export interface UseBuilderPoseSyncSaveParams {
   saveProjectAs: (name: string) => Promise<boolean>
   saveToProject: (id: string) => Promise<boolean>
   syncPosesFromScene: (poses: ScenePoses) => void
-  syncPosesToRefOnly: (poses: ScenePoses) => void
   newProject: () => void
   loadProject: (id: string) => void
   reloadWorld: () => Promise<boolean>
@@ -62,7 +61,6 @@ export function useBuilderPoseSyncSave({
   saveProjectAs,
   saveToProject,
   syncPosesFromScene,
-  syncPosesToRefOnly,
   newProject,
   loadProject,
   reloadWorld,
@@ -85,15 +83,10 @@ export function useBuilderPoseSyncSave({
   const syncPosesThen = useCallback(
     async (fn: () => Promise<void>) => {
       const allPoses = sceneViewRef.current?.getAllPoses()
-      if (allPoses) {
-        syncPosesToRefOnly(allPoses)
-        await fn()
-        syncPosesFromScene(allPoses)
-      } else {
-        await fn()
-      }
+      if (allPoses) syncPosesFromScene(allPoses)
+      await fn()
     },
-    [sceneViewRef, syncPosesFromScene, syncPosesToRefOnly],
+    [sceneViewRef, syncPosesFromScene],
   )
 
   const handleNew = useCallback(() => {
@@ -124,10 +117,9 @@ export function useBuilderPoseSyncSave({
 
   const handleSave = useCallback(async () => {
     if (currentProject.repositoryWorldId) {
-      // Flush live poses before taking the repository snapshot; never reapply them after network IO.
-      const poses = sceneViewRef.current?.getAllPoses()
-      if (poses) syncPosesFromScene(poses)
-      if (await saveProject()) showSaveSnackbar('Saved to repository')
+      await syncPosesThen(async () => {
+        if (await saveProject()) showSaveSnackbar('Saved to repository')
+      })
       return
     }
     if (!currentProject.id) {
@@ -139,7 +131,7 @@ export function useBuilderPoseSyncSave({
       saved = await saveProject()
     })
     if (saved) showSaveSnackbar('Project saved')
-  }, [currentProject.id, currentProject.repositoryWorldId, sceneViewRef, syncPosesFromScene, syncPosesThen, saveProject, showSaveSnackbar])
+  }, [currentProject.id, currentProject.repositoryWorldId, syncPosesThen, saveProject, showSaveSnackbar])
 
   const handleSaveAs = useCallback(() => {
     setShowSaveDialog(true)

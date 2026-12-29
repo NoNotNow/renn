@@ -18,6 +18,7 @@ import { sampleWorld } from '@/data/sampleWorld'
 import SplashScreen from '@/components/SplashScreen'
 import { uiLogger } from '@/utils/uiLogger'
 import { sanitizeZipExportBasename } from '@/utils/assetExport'
+import { generateProjectId } from '@/utils/idGenerator'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import type { EditorSnapshot } from '@/editor/editorHistory'
 import { useCameraState } from '@/hooks/useCameraState'
@@ -65,6 +66,11 @@ type DocumentSource =
   | { kind: 'new' | 'json' | 'baseline' }
   | { kind: 'loaded'; id: string; name: string; assets: Map<string, Blob>; history?: string[] }
   | { kind: 'example'; name: string; assets?: Map<string, Blob>; syncToRepository?: boolean }
+
+type SaveDestination =
+  | { kind: 'current' | 'new'; id: string; name: string }
+  | { kind: 'existing'; id: string }
+  | { kind: 'repository'; id: string }
 
 interface ProjectContextState {
   initialLoadPending: boolean
@@ -114,8 +120,6 @@ interface ProjectContextActions {
   
   // State sync
   syncPosesFromScene: (poses: Map<string, { position: Vec3; rotation: Rotation; scale?: Vec3 }>) => void
-  /** Updates only worldRef (no re-render). Use before save so save uses latest poses; flush state after save. */
-  syncPosesToRefOnly: (poses: Map<string, { position: Vec3; rotation: Rotation; scale?: Vec3 }>) => void
   
   // Export/Import
   exportProject: () => void
@@ -157,12 +161,18 @@ type ProjectContextValue = ProjectContextState & ProjectContextActions
 const ProjectContext = createContext<ProjectContextValue | null>(null)
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
-  const [currentProject, setCurrentProject] = useState<CurrentProject>({
+  const [currentProject, setCurrentProjectState] = useState<CurrentProject>({
     id: null,
     name: 'Untitled',
     isDirty: false,
   })
   
+  const currentProjectRef = useRef(currentProject)
+  const setCurrentProject = useCallback((next: CurrentProject | ((prev: CurrentProject) => CurrentProject)) => {
+    currentProjectRef.current = typeof next === 'function' ? next(currentProjectRef.current) : next
+    setCurrentProjectState(currentProjectRef.current)
+  }, [])
+
   const [world, setWorld] = useState<RennWorld>(sampleWorld)
   // worldRef mirrors world state synchronously so save functions never read a stale closure value
   const worldRef = useRef<RennWorld>(sampleWorld)
@@ -172,12 +182,15 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     worldReloadBaselineRef.current = cloneWorldDocument(w)
   }, [])
   const worldRevisionRef = useRef(0)
+  const documentEpochRef = useRef(0)
+  const saveRequestIdRef = useRef(0)
+  const saveTailRef = useRef<Promise<unknown>>(Promise.resolve())
   const repositorySavePendingRef = useRef(false)
   const markProjectDirty = useCallback(() => {
     worldRevisionRef.current += 1
     setCurrentProject((prev) => ({ ...prev, isDirty: true }))
-  }, [])
-  const { assets, setAssets, updateAssets } = usePersistedAssets(persistence, markProjectDirty)
+  }, [setCurrentProject])
+  const { assets, assetsRef, setAssets, updateAssets } = usePersistedAssets(persistence, markProjectDirty)
   const {
     entityWorkHistory,
     entityWorkHistoryRef,
@@ -216,8 +229,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [])
   
   const replaceDocument = useCallback((w: RennWorld, source: DocumentSource) => {
-    // Reloading an unsaved baseline keeps its identity and revision bookkeeping.
-    if (source.kind !== 'baseline') worldRevisionRef.current += 1
+    documentEpochRef.current += 1
+    worldRevisionRef.current += 1
     worldRef.current = w
     setWorld(w)
     resetCameraFromWorld(w)
@@ -263,10 +276,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
     if (source.kind !== 'baseline') captureWorldReloadBaseline(w)
     setVersion((v) => v + 1)
-    setDocumentEpoch((e) => e + 1)
+    setDocumentEpoch(documentEpochRef.current)
     if (source.kind === 'loaded') setLastProjectId(source.id)
     else if (source.kind !== 'baseline') clearLastProjectId()
-  }, [resetCameraFromWorld, setAssets, replaceEntityWorkHistoryFromLoaded, resetEntityWorkHistory, captureWorldReloadBaseline])
+  }, [resetCameraFromWorld, setAssets, replaceEntityWorkHistoryFromLoaded, resetEntityWorkHistory, captureWorldReloadBaseline, setCurrentProject])
 
   const newProject = useCallback(() => {
     uiLogger.click('Builder', 'New project')
@@ -384,128 +397,109 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     [cameraStateRef],
   )
 
-  /**
-   * World to persist, with stage code that byte-matches a shipped library entry stored as a reference
-   * (custom / modified stage code still embeds in full; loaders accept both forms).
-   */
-  const getWorldToSaveCompact = useCallback(async (): Promise<RennWorld> => {
-    const index = await getShippedStageCodeIndex()
-    return applyStageCodeReferences(getWorldToSave(), index)
-  }, [getWorldToSave])
-
-  const saveProject = useCallback(async (): Promise<boolean> => {
-    const repositoryWorldId = currentProject.repositoryWorldId
-    if (import.meta.env.DEV && repositoryWorldId) {
+  /** Capture all mutable save inputs before looking up the destination or compacting stage code. */
+  const saveRequest = useCallback(async (destination: SaveDestination): Promise<boolean> => {
+    if (destination.kind === 'repository') {
       if (repositorySavePendingRef.current) return false
       repositorySavePendingRef.current = true
-      const revision = worldRevisionRef.current
-      const worldToSave = getWorldToSave()
-      try {
+    }
+
+    const document = documentEpochRef.current
+    const revision = worldRevisionRef.current
+    const cameraAtSave = cameraStateRef.current
+    const requestId = ++saveRequestIdRef.current
+    const errorMessage = destination.kind === 'existing' ? 'Failed to save to project' : 'Failed to save project'
+    try {
+      const worldToSave = cloneWorldDocument(getWorldToSave())
+      const assetsToSave = new Map(assetsRef.current)
+      const historyToSave = [...entityWorkHistoryRef.current]
+      const isCurrentRequest = () => documentEpochRef.current === document && saveRequestIdRef.current === requestId
+      const isSnapshotCurrent = () => worldRevisionRef.current === revision && cameraStateRef.current === cameraAtSave
+
+      // Preserve issuance order even if destinations require different asynchronous lookups.
+      const save = saveTailRef.current.then(async () => {
+        const { id } = destination
         const compact = applyStageCodeReferences(worldToSave, await getShippedStageCodeIndex())
-        await syncExampleWorldToDisk(repositoryWorldId, compact, assets)
-        if (worldRevisionRef.current === revision) {
-          setCurrentProject((prev) => prev.repositoryWorldId === repositoryWorldId ? { ...prev, isDirty: false } : prev)
+        if (destination.kind === 'repository') {
+          await syncExampleWorldToDisk(id, compact, assetsToSave)
+          if (isCurrentRequest()) {
+            setCurrentProject((prev) => ({ ...prev, isDirty: !isSnapshotCurrent() }))
+          }
+          return
         }
-        return true
-      } catch (err) {
+
+        let name: string
+        if (destination.kind === 'existing') {
+          const allProjects = await persistence.listProjects()
+          name = allProjects.find((p) => p.id === id)?.name ?? `Project ${id}`
+        } else {
+          name = destination.name
+        }
+        if (destination.kind === 'current' && import.meta.env.DEV) {
+          let totalBlobBytes = 0
+          for (const blob of assetsToSave.values()) totalBlobBytes += blob?.size ?? 0
+          console.log('[Save] Starting save', { projectId: id, projectName: name, assetsCount: assetsToSave.size, totalBlobBytes })
+        }
+        const action = destination.kind === 'existing' ? 'Save to existing project'
+          : destination.kind === 'new' ? 'Save as new project' : 'Save project'
+        uiLogger.click('Builder', action, { projectId: id, projectName: name })
+        await persistence.saveProject(id, name, {
+          world: compact,
+          assets: assetsToSave,
+          entityWorkHistory: historyToSave,
+        })
+        if (isCurrentRequest()) {
+          setCurrentProject({ id, name, isDirty: !isSnapshotCurrent() })
+          setLastProjectId(id)
+        }
+        refreshProjects()
+      })
+      saveTailRef.current = save.catch(() => {})
+      await save
+      return true
+    } catch (err) {
+      if (destination.kind === 'repository') {
         console.error('Failed to save repository world:', err)
         alert(`Failed to save repository world: ${err instanceof Error ? err.message : String(err)}`)
-        return false
-      } finally {
-        repositorySavePendingRef.current = false
+      } else {
+        console.error(`${errorMessage}:`, err)
+        if (destination.kind === 'current') {
+          const e = err as Error & { code?: number }
+          console.error('[Save] Error details', {
+            name: e?.name,
+            message: e?.message,
+            code: e?.code,
+            stack: e?.stack,
+            toString: err != null ? String(err) : undefined,
+            userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+          })
+        }
+        alert(errorMessage)
       }
-    }
-    try {
-      const id = currentProject.id ?? `proj_${Date.now()}`
-      // Generate name dynamically to avoid dependency on projects.length
-      const name = currentProject.name === 'Untitled'
-        ? `World ${Date.now()}`
-        : currentProject.name
-
-      const assetsSize = assets.size
-      let totalBlobBytes = 0
-      for (const blob of assets.values()) {
-        totalBlobBytes += blob?.size ?? 0
-      }
-      if (import.meta.env.DEV) console.log('[Save] Starting save', { projectId: id, projectName: name, assetsCount: assetsSize, totalBlobBytes })
-
-      uiLogger.click('Builder', 'Save project', { projectId: id, projectName: name })
-      await persistence.saveProject(id, name, {
-        world: await getWorldToSaveCompact(),
-        assets,
-        entityWorkHistory: entityWorkHistoryRef.current,
-      })
-
-      setCurrentProject({
-        id,
-        name,
-        isDirty: false,
-      })
-      setLastProjectId(id)
-      refreshProjects()
-      return true
-    } catch (err) {
-      const e = err as Error & { code?: number }
-      console.error('Failed to save project:', err)
-      console.error('[Save] Error details', {
-        name: e?.name,
-        message: e?.message,
-        code: e?.code,
-        stack: e?.stack,
-        toString: err != null ? String(err) : undefined,
-        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
-      })
-      alert('Failed to save project')
       return false
+    } finally {
+      if (destination.kind === 'repository') repositorySavePendingRef.current = false
     }
-  }, [currentProject, assets, refreshProjects, getWorldToSaveCompact, getWorldToSave, entityWorkHistoryRef])
+  }, [assetsRef, cameraStateRef, entityWorkHistoryRef, getWorldToSave, refreshProjects, setCurrentProject])
 
-  const saveToProject = useCallback(async (id: string): Promise<boolean> => {
-    try {
-      const allProjects = await persistence.listProjects()
-      const meta = allProjects.find((p) => p.id === id)
-      const name = meta?.name ?? `Project ${id}`
-      uiLogger.click('Builder', 'Save to existing project', { projectId: id, projectName: name })
-      await persistence.saveProject(id, name, {
-        world: await getWorldToSaveCompact(),
-        assets,
-        entityWorkHistory: entityWorkHistoryRef.current,
-      })
-      setCurrentProject({ id, name, isDirty: false })
-      setLastProjectId(id)
-      refreshProjects()
-      return true
-    } catch (err) {
-      console.error('Failed to save to project:', err)
-      alert('Failed to save to project')
-      return false
+  const saveProject = useCallback((): Promise<boolean> => {
+    const project = currentProjectRef.current
+    if (import.meta.env.DEV && project.repositoryWorldId) {
+      return saveRequest({ kind: 'repository', id: project.repositoryWorldId })
     }
-  }, [assets, refreshProjects, getWorldToSaveCompact, entityWorkHistoryRef])
+    const now = Date.now()
+    return saveRequest({
+      kind: 'current',
+      id: project.id ?? generateProjectId(),
+      name: project.name === 'Untitled' ? `World ${now}` : project.name,
+    })
+  }, [saveRequest])
 
-  const saveProjectAs = useCallback(async (name: string): Promise<boolean> => {
-    try {
-      const id = `proj_${Date.now()}`
-      uiLogger.click('Builder', 'Save as new project', { projectId: id, projectName: name })
-      await persistence.saveProject(id, name, {
-        world: await getWorldToSaveCompact(),
-        assets,
-        entityWorkHistory: entityWorkHistoryRef.current,
-      })
-      
-      setCurrentProject({
-        id,
-        name,
-        isDirty: false,
-      })
-      setLastProjectId(id)
-      refreshProjects()
-      return true
-    } catch (err) {
-      console.error('Failed to save project:', err)
-      alert('Failed to save project')
-      return false
-    }
-  }, [assets, refreshProjects, getWorldToSaveCompact, entityWorkHistoryRef])
+  const saveToProject = useCallback((id: string): Promise<boolean> =>
+    saveRequest({ kind: 'existing', id }), [saveRequest])
+
+  const saveProjectAs = useCallback((name: string): Promise<boolean> =>
+    saveRequest({ kind: 'new', id: generateProjectId(), name }), [saveRequest])
 
   const deleteProject = useCallback(async (id: string) => {
     if (!confirm('Delete this project?')) return
@@ -576,10 +570,6 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       }
     }),
   }), [])
-
-  const syncPosesToRefOnly = useCallback((poses: Map<string, { position: Vec3; rotation: Rotation; scale?: Vec3 }>) => {
-    worldRef.current = mergePosesIntoWorld(poses)
-  }, [mergePosesIntoWorld])
 
   const syncPosesFromScene = useCallback((poses: Map<string, { position: Vec3; rotation: Rotation; scale?: Vec3 }>) => {
     const merged = mergePosesIntoWorld(poses)
@@ -722,7 +712,6 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     bumpVersion,
     applyEditorSnapshot,
     syncPosesFromScene,
-    syncPosesToRefOnly,
     exportProject,
     copyWorldToClipboard,
     importProject,
@@ -779,7 +768,6 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     bumpVersion,
     applyEditorSnapshot,
     syncPosesFromScene,
-    syncPosesToRefOnly,
     exportProject,
     copyWorldToClipboard,
     importProject,

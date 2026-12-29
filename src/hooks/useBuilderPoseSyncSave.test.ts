@@ -43,7 +43,6 @@ function makeParams(overrides: Partial<Parameters<typeof useBuilderPoseSyncSave>
     saveProjectAs: vi.fn().mockResolvedValue(true),
     saveToProject: vi.fn().mockResolvedValue(true),
     syncPosesFromScene: vi.fn(),
-    syncPosesToRefOnly: vi.fn(),
     newProject: vi.fn(),
     loadProject: vi.fn(),
     reloadWorld: vi.fn().mockResolvedValue(true),
@@ -61,12 +60,9 @@ describe('useBuilderPoseSyncSave', () => {
     vi.unstubAllGlobals()
   })
 
-  it('syncPosesThen runs ref-only sync, IO, then scene sync when poses exist', async () => {
+  it('flushes live poses before saving when poses exist', async () => {
     const params = makeParams()
     const order: string[] = []
-    vi.mocked(params.syncPosesToRefOnly).mockImplementation(() => {
-      order.push('ref')
-    })
     vi.mocked(params.syncPosesFromScene).mockImplementation(() => {
       order.push('scene')
     })
@@ -81,11 +77,30 @@ describe('useBuilderPoseSyncSave', () => {
       await result.current.handleSave()
     })
 
-    expect(order).toEqual(['ref', 'io', 'scene'])
-    expect(params.syncPosesToRefOnly).toHaveBeenCalledTimes(1)
+    expect(order).toEqual(['scene', 'io'])
     expect(params.syncPosesFromScene).toHaveBeenCalledTimes(1)
     expect(params.saveProject).toHaveBeenCalledTimes(1)
   })
+
+  it.each(['handleSave', 'handleSaveDialogSaveNew', 'handleSaveDialogOverwrite'] as const)(
+    '%s does not reapply captured poses after delayed save completion', async (handler) => {
+      const params = makeParams()
+      let completeSave!: (saved: boolean) => void
+      const delayedSave = new Promise<boolean>((resolve) => { completeSave = resolve })
+      vi.mocked(params.saveProject).mockReturnValue(delayedSave)
+      vi.mocked(params.saveProjectAs).mockReturnValue(delayedSave)
+      vi.mocked(params.saveToProject).mockReturnValue(delayedSave)
+      const { result } = renderHook(() => useBuilderPoseSyncSave(params))
+      let pending!: Promise<void>
+      act(() => { pending = result.current[handler]('project-2') })
+      expect(params.syncPosesFromScene).toHaveBeenCalledTimes(1)
+
+      // A newer scene edit (or replacement document) can arrive while storage is pending.
+      vi.mocked(params.syncPosesFromScene).mockClear()
+      await act(async () => { completeSave(true); await pending })
+      expect(params.syncPosesFromScene).not.toHaveBeenCalled()
+    },
+  )
 
   it('save skips pose sync when getAllPoses returns null', async () => {
     const params = makeParams({
@@ -102,7 +117,6 @@ describe('useBuilderPoseSyncSave', () => {
       await result.current.handleSave()
     })
 
-    expect(params.syncPosesToRefOnly).not.toHaveBeenCalled()
     expect(params.syncPosesFromScene).not.toHaveBeenCalled()
     expect(params.saveProject).toHaveBeenCalledTimes(1)
   })
@@ -133,7 +147,6 @@ describe('useBuilderPoseSyncSave', () => {
     await act(async () => { await result.current.handleSave() })
 
     expect(order).toEqual(['scene', 'io'])
-    expect(params.syncPosesToRefOnly).not.toHaveBeenCalled()
     expect(result.current.showSaveDialog).toBe(false)
     expect(result.current.saveSnackbarMessage).toBe('Saved to repository')
   })

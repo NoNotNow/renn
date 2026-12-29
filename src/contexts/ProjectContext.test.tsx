@@ -218,6 +218,159 @@ describe('ProjectContext – save includes synced poses', () => {
   })
 })
 
+
+describe('ProjectContext – browser save lifecycle', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockListProjects.mockResolvedValue([])
+    mockLoadAllAssets.mockResolvedValue(new Map())
+    createLocalStorageMock()
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps edits made during an existing project save dirty', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    await act(async () => { expect(await context().saveProjectAs('Original')).toBe(true) })
+    const projectId = context().currentProject.id
+    let complete!: () => void
+    mockSaveProject.mockImplementationOnce(() => new Promise<void>((resolve) => { complete = resolve }))
+    let pending!: Promise<boolean>
+    await act(async () => { pending = context().saveProject() })
+    act(() => context().updateWorld((world) => ({ ...world, world: { ...world.world, gravity: [0, -4, 0] } })))
+    await act(async () => { complete(); expect(await pending).toBe(true) })
+    expect(context().currentProject).toMatchObject({ id: projectId, name: 'Original', isDirty: true })
+    expect(context().world.world.gravity).toEqual([0, -4, 0])
+  })
+  it.each(['save', 'save as', 'save to'] as const)('does not adopt the old identity when a document is replaced during %s', async (operation) => {
+    mockListProjects.mockResolvedValue([{ id: 'target', name: 'Target', updatedAt: 1 }])
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    let complete!: () => void
+    mockSaveProject.mockImplementationOnce(() => new Promise<void>((resolve) => { complete = resolve }))
+    let pending!: Promise<boolean>
+    await act(async () => {
+      pending = operation === 'save' ? context().saveProject()
+        : operation === 'save as' ? context().saveProjectAs('Old World')
+        : context().saveToProject('target')
+    })
+    act(() => {
+      context().loadExampleWorld(context().world, 'replacement')
+      context().updateWorld((world) => ({ ...world, world: { ...world.world, gravity: [0, -6, 0] } }))
+    })
+    await act(async () => { complete(); expect(await pending).toBe(true) })
+    expect(context().currentProject).toEqual({ id: null, name: 'replacement', exampleWorldId: 'replacement', isDirty: true })
+    expect(context().world.world.gravity).toEqual([0, -6, 0])
+    expect(localStorage.getItem('renn-last-project-id')).toBeNull()
+  })
+
+  it.each(['save as', 'save to'] as const)('adopts the destination and keeps later edits dirty during %s', async (operation) => {
+    mockListProjects.mockResolvedValue([{ id: 'target', name: 'Target', updatedAt: 1 }])
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    let complete!: () => void
+    mockSaveProject.mockImplementationOnce(() => new Promise<void>((resolve) => { complete = resolve }))
+    let pending!: Promise<boolean>
+    await act(async () => {
+      pending = operation === 'save as' ? context().saveProjectAs('Copy') : context().saveToProject('target')
+    })
+    act(() => context().recordEntityWorkHistory(CAR_ID))
+    await act(async () => { complete(); expect(await pending).toBe(true) })
+    const destinationId = operation === 'save as' ? mockSaveProject.mock.calls[0][0] : 'target'
+    const destinationName = operation === 'save as' ? 'Copy' : 'Target'
+    expect(context().currentProject).toEqual({ id: destinationId, name: destinationName, isDirty: true })
+    expect(context().entityWorkHistory).toEqual([CAR_ID])
+    expect(localStorage.getItem('renn-last-project-id')).toBe(destinationId)
+  })
+
+  it('saves a coherent world, asset map and history from the invocation during save to', async () => {
+    mockListProjects.mockResolvedValue([{ id: 'target', name: 'Target', updatedAt: 1 }])
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    const blob = new Blob(['initial'])
+    act(() => { context().updateAssets(() => new Map([['initial', blob]])) })
+    const initialGravity = context().world.world.gravity
+    let resolveList!: (projects: Array<{ id: string; name: string; updatedAt: number }>) => void
+    mockListProjects.mockImplementationOnce(() => new Promise((resolve) => { resolveList = resolve }))
+    let pending!: Promise<boolean>
+    await act(async () => { pending = context().saveToProject('target') })
+    act(() => {
+      context().updateWorld((world) => ({ ...world, world: { ...world.world, gravity: [0, -4, 0] } }))
+      context().updateAssets(() => new Map([['later', new Blob(['later'])]]))
+      context().recordEntityWorkHistory(CAR_ID)
+    })
+    await act(async () => {
+      resolveList([{ id: 'target', name: 'Target', updatedAt: 1 }])
+      expect(await pending).toBe(true)
+    })
+    expect(mockSaveProject).toHaveBeenCalledOnce()
+    expect(mockSaveProject.mock.calls[0][2]).toMatchObject({
+      world: { world: { gravity: initialGravity } },
+      assets: new Map([['initial', blob]]),
+      entityWorkHistory: [],
+    })
+    expect(context().currentProject).toEqual({ id: 'target', name: 'Target', isDirty: true })
+  })
+
+  it('captures same-tick camera and asset changes before saving', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    const blob = new Blob(['same tick'])
+    let saving!: Promise<boolean>
+    await act(async () => {
+      captured.current!.setCameraControl('follow')
+      captured.current!.setCameraTarget('car')
+      captured.current!.updateAssets(() => new Map([['same-tick', blob]]))
+      saving = captured.current!.saveProjectAs('Snapshot')
+      expect(await saving).toBe(true)
+    })
+    expect(mockSaveProject.mock.calls[0][2]).toMatchObject({
+      world: { world: { camera: { control: 'follow', target: 'car' } } },
+      assets: new Map([['same-tick', blob]]),
+    })
+  })
+
+  it('persists overlapping saves to the same project in request order', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    let complete!: () => void
+    mockSaveProject.mockImplementationOnce(() => new Promise<void>((resolve) => { complete = resolve }))
+    let first!: Promise<boolean>
+    let second!: Promise<boolean>
+    await act(async () => { first = context().saveToProject('target') })
+    act(() => context().updateWorld((world) => ({ ...world, world: { ...world.world, gravity: [0, -3, 0] } })))
+    await act(async () => { second = context().saveToProject('target') })
+    expect(mockSaveProject).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      complete()
+      expect(await first).toBe(true)
+      expect(await second).toBe(true)
+    })
+    expect(mockSaveProject).toHaveBeenCalledTimes(2)
+    expect(mockSaveProject.mock.calls[1][2].world.world.gravity).toEqual([0, -3, 0])
+    expect(context().currentProject).toMatchObject({ id: 'target', isDirty: false })
+  })
+
+  it('keeps camera changes made during a save dirty', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    let complete!: () => void
+    mockSaveProject.mockImplementationOnce(() => new Promise<void>((resolve) => { complete = resolve }))
+    let saving!: Promise<boolean>
+    await act(async () => { saving = captured.current!.saveProjectAs('Camera') })
+    act(() => captured.current!.setCameraTarget('another-target'))
+    await act(async () => { complete(); expect(await saving).toBe(true) })
+    expect(captured.current!.currentProject.isDirty).toBe(true)
+  })
+
+})
+
 describe('ProjectContext – repository sync', () => {
   beforeEach(() => {
     vi.clearAllMocks()

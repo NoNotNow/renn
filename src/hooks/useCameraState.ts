@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useRef, useState, type MutableRefObject } from 'react'
 import type { CameraControl, CameraMode, FluidOrbitDirection, RennWorld } from '@/types/world'
 import {
   CAMERA_LAG_MAX,
@@ -101,22 +101,23 @@ export interface UseCameraStateResult {
  * provider focused on project lifecycle rather than camera plumbing.
  */
 export function useCameraState(initialWorld: RennWorld, initialTargetFallback = ''): UseCameraStateResult {
-  const [cameraState, setCameraState] = useState<CameraState>(() =>
+  const [cameraState, setCameraStateValue] = useState<CameraState>(() =>
     cameraStateFromWorld(initialWorld, initialTargetFallback),
   )
-  const cameraStateRef = useRef<CameraState>(cameraStateFromWorld(initialWorld, initialTargetFallback))
-
-  useEffect(() => {
-    cameraStateRef.current = cameraState
-  }, [cameraState])
+  const cameraStateRef = useRef(cameraState)
+  const setCameraState = useCallback((action: CameraState | ((prev: CameraState) => CameraState)) => {
+    const next = typeof action === 'function' ? action(cameraStateRef.current) : action
+    cameraStateRef.current = next
+    setCameraStateValue(next)
+  }, [])
 
   const setCameraControl = useCallback((control: CameraControl) => {
     setCameraState((prev) => ({ ...prev, control }))
-  }, [])
+  }, [setCameraState])
 
   const setCameraTarget = useCallback((target: string) => {
     setCameraState((prev) => ({ ...prev, target }))
-  }, [])
+  }, [setCameraState])
 
   const setCameraMode = useCallback(
     (mode: CameraMode | ((prev: CameraMode) => CameraMode)) => {
@@ -125,59 +126,59 @@ export function useCameraState(initialWorld: RennWorld, initialTargetFallback = 
         mode: typeof mode === 'function' ? mode(prev.mode) : mode,
       }))
     },
-    [],
+    [setCameraState],
   )
 
   const setCameraTargetVerticalAngle = useCallback((degrees: number) => {
     const clamped = Math.min(45, Math.max(-45, degrees))
     setCameraState((prev) => ({ ...prev, targetVerticalAngle: clamped }))
-  }, [])
+  }, [setCameraState])
 
   const setFluidOrbitSpeed = useCallback((degreesPerSecond: number) => {
     setCameraState((prev) => ({
       ...prev,
       fluidOrbitSpeed: clampFluidOrbitSpeed(degreesPerSecond),
     }))
-  }, [])
+  }, [setCameraState])
 
   const setFluidOrbitDirection = useCallback((direction: FluidOrbitDirection) => {
     setCameraState((prev) => ({
       ...prev,
       fluidOrbitDirection: direction === -1 ? -1 : 1,
     }))
-  }, [])
+  }, [setCameraState])
 
   const setFluidOrbitHeight = useCallback((height: number) => {
     setCameraState((prev) => ({
       ...prev,
       fluidOrbitHeight: clampFluidOrbitHeight(height),
     }))
-  }, [])
+  }, [setCameraState])
 
   const setFluidOrbitDistance = useCallback((distance: number) => {
     setCameraState((prev) => ({
       ...prev,
       fluidOrbitDistance: clampFluidOrbitDistance(distance),
     }))
-  }, [])
+  }, [setCameraState])
 
   const setCameraTargetLag = useCallback((lag: number) => {
     setCameraState((prev) => ({
       ...prev,
       cameraTargetLag: clampCameraLag(lag),
     }))
-  }, [])
+  }, [setCameraState])
 
   const setCameraPositionLag = useCallback((lag: number) => {
     setCameraState((prev) => ({
       ...prev,
       cameraPositionLag: clampCameraLag(lag),
     }))
-  }, [])
+  }, [setCameraState])
 
   const resetFromWorld = useCallback((world: RennWorld, targetFallback?: string) => {
     setCameraState(cameraStateFromWorld(world, targetFallback))
-  }, [])
+  }, [setCameraState])
 
   return {
     cameraState,
