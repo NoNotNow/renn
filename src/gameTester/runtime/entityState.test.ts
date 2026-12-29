@@ -28,7 +28,7 @@ it('restores a moving body into a freshly initialized world including rotation a
     original.physics.setColliderSensor('car', true)
     original.registry.get('car')!.vehicleTransitionLocked = true
     const snapshot = captureSnapshotEntities(original.registry, original.physics)
-    expect(restoreSnapshotEntities(restored.registry, restored.physics, snapshot)).toEqual([])
+    expect(restoreSnapshotEntities(restored.registry, restored.physics, snapshot)).toEqual({ ok: true, warnings: [] })
     const car = captureSnapshotEntities(restored.registry, restored.physics).find(item => item.id === 'car')!
     expect(car.position).toEqual([5, 6, 7])
     expect(car.linearVelocity).toEqual([4, 0, -8])
@@ -58,7 +58,7 @@ it('restores Rapier-computed velocity of a position-based kinematic body without
     expect(Math.abs(entity!.linearVelocity![0])).toBeGreaterThan(1)
     const body = restoredPhysics.getBody('explorer')!
     const originalType = body.bodyType()
-    expect(restoreSnapshotEntities(restoredRegistry, restoredPhysics, [entity!])).toEqual([])
+    expect(restoreSnapshotEntities(restoredRegistry, restoredPhysics, [entity!])).toEqual({ ok: true, warnings: [] })
     expect(body.bodyType()).toBe(originalType)
     expect(body.linvel().x).toBeCloseTo(entity!.linearVelocity![0], 4)
     expect(body.angvel().y).toBeCloseTo(entity!.angularVelocity![1], 4)
@@ -94,7 +94,7 @@ it('preserves a character’s ballistic motion after saving in midair', async ()
     expect(saved.find(e => e.id === 'explorer')?.characterControllerMotion?.angularVelocity?.[1]).toBeGreaterThan(1)
     // Prime the fresh world's Rapier query index, as with any first physics step.
     restored.physics.step(dt)
-    expect(restoreSnapshotEntities(restored.registry, restored.physics, saved)).toEqual([])
+    expect(restoreSnapshotEntities(restored.registry, restored.physics, saved)).toEqual({ ok: true, warnings: [] })
     for (let i = 0; i < 15; i++) {
       original.physics.step(dt)
       restored.physics.step(dt)
@@ -128,7 +128,7 @@ it('restores the sleeping state of dynamic bodies', async () => {
     const saved = captureSnapshotEntities(registry, physics)
     expect(saved[0]?.sleeping).toBe(true)
     body.wakeUp()
-    expect(restoreSnapshotEntities(registry, physics, saved)).toEqual([])
+    expect(restoreSnapshotEntities(registry, physics, saved)).toEqual({ ok: true, warnings: [] })
     expect(body.isSleeping()).toBe(true)
   } finally { registry.clear(); physics.dispose() }
 })

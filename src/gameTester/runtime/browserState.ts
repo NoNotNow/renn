@@ -107,7 +107,10 @@ function applyBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCa
   const warnings = [...snapshot.diagnostics.unsupported]
   if (snapshot.buildId !== buildId()) warnings.push('Snapshot build differs from current build')
   if (!snapshot.buildId) warnings.push('Build identity unavailable')
-  const errors = restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities, snapshot.simulation.grabs)
+  const entityRestore = restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities, snapshot.simulation.grabs)
+  let entitiesComplete = entityRestore.ok
+  const errors = entityRestore.ok ? [] : [...entityRestore.warnings]
+  if (entityRestore.ok) warnings.push(...entityRestore.warnings)
   const avatar = handles.avatarSessionRef.current
   if (snapshot.simulation.activeAvatarId && !avatar?.setCurrentAvatar(snapshot.simulation.activeAvatarId)) errors.push('Could not restore controlled avatar')
   if (snapshot.simulation.scripts) {
@@ -115,7 +118,10 @@ function applyBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCa
     if (runner) {
       errors.push(...runner.restoreGameTesterState(snapshot.simulation.scripts))
       // Sampling vehicle animations can move the actor and set locks; reapply authoritative body state.
-      errors.push(...restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities, snapshot.simulation.grabs))
+      const reapplied = restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities, snapshot.simulation.grabs)
+      entitiesComplete &&= reapplied.ok
+      if (reapplied.ok) warnings.push(...reapplied.warnings)
+      else errors.push(...reapplied.warnings)
     }
     else errors.push('Script runtime unavailable')
   }
@@ -132,5 +138,5 @@ function applyBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCa
   if (handles.touchDriveRef?.current) handles.touchDriveRef.current = { steer: 0, drive: 0 }
   avatar?.setInteractionDown(false)
   handles.activeDebugForcesRef.current = []
-  return { ok: errors.length === 0, warnings: [...errors, ...warnings] }
+  return { ok: entitiesComplete && errors.length === 0, warnings: [...errors, ...warnings] }
 }

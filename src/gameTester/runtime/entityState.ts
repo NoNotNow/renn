@@ -39,20 +39,32 @@ export function captureSnapshotEntities(registry: RenderItemRegistry, physics: P
   })
 }
 
-export function restoreSnapshotEntities(registry: RenderItemRegistry, physics: PhysicsWorld | null, entities: SnapshotEntity[], grabs?: SocketGrabSnapshot[]): string[] {
+export interface SnapshotEntityRestoreResult {
+  /** False when any requested entity or grab state could not be restored. */
+  ok: boolean
+  warnings: string[]
+}
+
+export function restoreSnapshotEntities(registry: RenderItemRegistry, physics: PhysicsWorld | null, entities: SnapshotEntity[], grabs?: SocketGrabSnapshot[]): SnapshotEntityRestoreResult {
   const warnings: string[] = []
+  let ok = true
+  const issue = (...messages: string[]): void => {
+    if (!messages.length) return
+    ok = false
+    warnings.push(...messages)
+  }
   const live = registry.getAllPoses()
   // Release previous joints and restore target body modes before applying and
   // verifying entity velocities. This also clears grabs for legacy snapshots.
   const validGrabs = grabs === undefined || isSnapshotSocketGrabs(grabs, new Set(live.keys()))
-  if (!validGrabs) warnings.push('Invalid socket grab state')
-  if (physics) warnings.push(...physics.restoreGameTesterGrabs(validGrabs ? grabs ?? [] : []))
-  else if (grabs?.length) warnings.push('Socket grab physics unavailable')
+  if (!validGrabs) issue('Invalid socket grab state')
+  if (physics) issue(...physics.restoreGameTesterGrabs(validGrabs ? grabs ?? [] : []))
+  else if (grabs?.length) issue('Socket grab physics unavailable')
   for (const entity of entities) {
     const current = live.get(entity.id)
-    if (!current) { warnings.push(`Missing entity ${entity.id}`); continue }
+    if (!current) { issue(`Missing entity ${entity.id}`); continue }
     if (![...entity.position, ...entity.quaternion, ...entity.scale, ...(entity.linearVelocity ?? []), ...(entity.angularVelocity ?? [])].every(Number.isFinite)) {
-      warnings.push(`Invalid pose for ${entity.id}`); continue
+      issue(`Invalid pose for ${entity.id}`); continue
     }
     if (!close(current.scale, entity.scale)) registry.setScale(entity.id, entity.scale)
     registry.setPosition(entity.id, entity.position)
@@ -61,17 +73,17 @@ export function restoreSnapshotEntities(registry: RenderItemRegistry, physics: P
     const item = registry.get(entity.id)
     if (item && entity.vehicleTransitionLocked !== undefined) item.vehicleTransitionLocked = entity.vehicleTransitionLocked
     if (entity.characterGetUp !== undefined && !isSnapshotCharacterGetUp(entity.characterGetUp)) {
-      warnings.push(`Invalid get-up state for ${entity.id}`)
+      issue(`Invalid get-up state for ${entity.id}`)
     } else if (item?.characterAnimation) {
-      if (!item.characterAnimation.restoreGetUpState(entity.characterGetUp)) warnings.push(`Could not restore get-up state for ${entity.id}`)
+      if (!item.characterAnimation.restoreGetUpState(entity.characterGetUp)) issue(`Could not restore get-up state for ${entity.id}`)
     } else if (entity.characterGetUp !== undefined) {
-      warnings.push(`Character animation unavailable for ${entity.id}`)
+      issue(`Character animation unavailable for ${entity.id}`)
     }
     if (entity.characterControllerMotion !== undefined) {
       if (!isSnapshotCharacterControllerMotion(entity.characterControllerMotion)) {
-        warnings.push(`Invalid character controller motion for ${entity.id}`)
+        issue(`Invalid character controller motion for ${entity.id}`)
       } else if (!physics?.restoreCharacterControllerMotion(entity.id, entity.characterControllerMotion)) {
-        warnings.push(`Character controller unavailable for ${entity.id}`)
+        issue(`Character controller unavailable for ${entity.id}`)
       }
     }
     if (entity.colliderSensor !== undefined) physics?.setColliderSensor(entity.id, entity.colliderSensor)
@@ -103,7 +115,7 @@ export function restoreSnapshotEntities(registry: RenderItemRegistry, physics: P
     }
     live.delete(entity.id)
   }
-  for (const id of live.keys()) warnings.push(`Unexpected runtime entity ${id}`)
+  for (const id of live.keys()) issue(`Unexpected runtime entity ${id}`)
   const restored = new Map(captureSnapshotEntities(registry, physics).map(entity => [entity.id, entity]))
   for (const entity of entities) {
     const actual = restored.get(entity.id)
@@ -114,7 +126,7 @@ export function restoreSnapshotEntities(registry: RenderItemRegistry, physics: P
       (entity.sleeping !== undefined && actual.sleeping !== entity.sleeping) ||
       (entity.vehicleTransitionLocked !== undefined && actual.vehicleTransitionLocked !== entity.vehicleTransitionLocked) ||
       (entity.linearVelocity && (!actual.linearVelocity || !close(actual.linearVelocity, entity.linearVelocity))) ||
-      (entity.angularVelocity && (!actual.angularVelocity || !close(actual.angularVelocity, entity.angularVelocity)))) warnings.push(`Pose or velocity mismatch for ${entity.id}`)
+      (entity.angularVelocity && (!actual.angularVelocity || !close(actual.angularVelocity, entity.angularVelocity)))) issue(`Pose or velocity mismatch for ${entity.id}`)
   }
-  return warnings
+  return { ok, warnings }
 }

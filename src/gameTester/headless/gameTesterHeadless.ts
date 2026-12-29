@@ -78,7 +78,9 @@ export async function restoreGameTesterHeadless(
   })
   try {
     const { registry, physicsWorld } = host.getLiveSceneConfig()
-    const warnings = restoreSnapshotEntities(registry, physicsWorld, entities, snapshot.simulation.grabs)
+    const entityRestore = restoreSnapshotEntities(registry, physicsWorld, entities, snapshot.simulation.grabs)
+    let entitiesComplete = entityRestore.ok
+    const warnings = [...entityRestore.warnings]
     host.restoreGameTesterClock(tick, time, input)
     if (snapshot.simulation.scripts) {
       const scriptWarnings = host.restoreGameTesterScripts(snapshot.simulation.scripts)
@@ -87,7 +89,9 @@ export async function restoreGameTesterHeadless(
         return { ok: false, warnings: [...warnings, ...scriptWarnings], host: null }
       }
       // Vehicle animation sampling can change body poses and transition locks.
-      warnings.push(...restoreSnapshotEntities(registry, physicsWorld, entities, snapshot.simulation.grabs))
+      const reapplied = restoreSnapshotEntities(registry, physicsWorld, entities, snapshot.simulation.grabs)
+      entitiesComplete &&= reapplied.ok
+      warnings.push(...reapplied.warnings)
     }
     if (snapshot.simulation.transformers) {
       const transformerWarnings = restoreGameTesterTransformerState(registry, snapshot.simulation.transformers)
@@ -97,7 +101,7 @@ export async function restoreGameTesterHeadless(
       }
     }
     if (snapshot.camera) warnings.push('Camera cannot be restored in the headless verification host')
-    if (warnings.some(w => /^(Missing entity|Invalid pose|Unexpected runtime entity|Pose or velocity mismatch|Invalid socket grab state|Socket grab physics unavailable|Invalid socket grab snapshot|Cannot restore socket grab)/.test(w))) {
+    if (!entitiesComplete) {
       host.dispose()
       return { ok: false, warnings, host: null }
     }
