@@ -47,6 +47,8 @@ const IDENTITY_QUATERNION = new THREE.Quaternion()
 export interface CameraControllerOptions {
   camera: THREE.PerspectiveCamera
   scene: THREE.Scene
+  /** Initial camera settings supplied by the caller, when different from the World. */
+  cameraConfig?: CameraConfig
   getEntityPosition: (entityId: string) => THREE.Vector3 | null
   getEntityQuaternion?: (entityId: string) => THREE.Quaternion | null
 }
@@ -109,7 +111,9 @@ export class CameraController {
     this.camera = options.camera
     this.getEntityPosition = options.getEntityPosition
     this.getEntityQuaternion = options.getEntityQuaternion ?? (() => null)
-    const cam = (options.scene.userData.camera as CameraConfig) ?? {
+    // Avatar focus can mutate the orbit config. Keep a supplied configuration
+    // independent of the caller's document or React state.
+    const cam = (options.cameraConfig ? { ...options.cameraConfig } : undefined) ?? (options.scene.userData.camera as CameraConfig) ?? {
       control: 'free' as CameraControl,
       mode: 'follow',
       target: '',

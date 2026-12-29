@@ -554,6 +554,33 @@ describe('createSceneRuntimeSession load path', () => {
     vi.clearAllMocks()
   })
 
+  it('initializes the camera orbit from the supplied config during scene load', async () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    const scene = new THREE.Scene()
+    const documentCamera = { control: 'follow', mode: 'thirdPerson', target: 'player', distance: 18 } as const
+    const cameraConfig = { ...documentCamera, distance: 4.5 }
+    scene.userData.camera = { ...documentCamera }
+    const world: RennWorld = { ...minimalWorld, world: { ...minimalWorld.world, camera: documentCamera } }
+    const deps = createSessionTestDeps(vi.fn(async () => ({
+      scene, entities: [], world, assetResolver: null, warnings: [],
+    })) as never)
+    const session = createSceneRuntimeSession({
+      world, cameraConfig, restartKey: 'camera-config', host, handles,
+      container: document.createElement('div'), runPhysics: false, runScripts: false, shadowsEnabled: true,
+    }, deps)
+    try {
+      session.start()
+      await vi.waitFor(() => expect(handles.cameraCtrlRef.current).not.toBeNull())
+      expect(handles.cameraCtrlRef.current?.captureAvatarFocusState()).toMatchObject({
+        control: 'follow', mode: 'thirdPerson', target: 'player', distance: 4.5, orbitDistance: 4.5,
+      })
+      expect(scene.userData.camera).toEqual(documentCamera)
+    } finally {
+      session.dispose()
+    }
+  })
+
   it('completes load path with fake loadWorld and clears bootstrap pending', async () => {
     const host = createHostSpy()
     const handles = createMinimalHandleBag()

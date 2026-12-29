@@ -193,6 +193,7 @@ export async function executeSceneRuntimeLoadPath(
   const cameraCtrl = new CameraController({
     camera: cam,
     scene: loadedScene,
+    cameraConfig: config.cameraConfig,
     getEntityPosition,
     getEntityQuaternion,
   })
