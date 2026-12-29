@@ -18,6 +18,7 @@ type Leg = {
 type Swing = { leg: number; from: Contact; to: Contact; elapsed: number; duration: number }
 type GaitConfig = {
   stride: number; lift: number; maxDrop: number
+  maxSwingDuration?: number
   alternateSteps?: boolean
   footYawScale?: number
   walkSpeed?: [number, number]; body?: string
@@ -238,7 +239,9 @@ export class HumanoidFootPlant {
         ? 1 - this.lastLeg : mostDisplaced
       if (errors[mostDisplaced]! > threshold) {
         let duration = effectiveSpeed < 0.07 * unit ? 0.22 :
-          THREE.MathUtils.clamp(stride * 0.24 / effectiveSpeed, 0.12, 0.62)
+          THREE.MathUtils.clamp(stride * 0.24 / effectiveSpeed, 0.12,
+            finite(this.config.maxSwingDuration) && this.config.maxSwingDuration >= 0.12
+              ? this.config.maxSwingDuration : 0.62)
         if (this.config.alternateSteps && Math.abs(this.yawVelocity) > 0.01) {
           // A slow straight-walk cadence leaves a planted foot behind the
           // body during a tight turn. Shorten the swing without changing

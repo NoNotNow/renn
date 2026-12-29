@@ -243,7 +243,7 @@ motion('Head',[0,1,0],.04,Math.PI,0,.035,.25)
 // Opt in to world-space sole planting. Values use this model's authored units.
 // The ankle-local contact point lies on the centre of the broad tread.
 pelvis.userData.rennHumanoidGait={
-  stride:3.185,lift:.24,maxDrop:.34,alternateSteps:true,footYawScale:.5,
+  stride:6.1,lift:.24,maxDrop:.6,maxSwingDuration:1.2,alternateSteps:true,footYawScale:.5,
   shoulders:['L_Shoulder','R_Shoulder'],elbows:['L_Elbow','R_Elbow'],waist:'Waist',
   legs:['L','R'].map(side=>({
     hip:side+'_Hip',knee:side+'_Knee',ankle:side+'_Ankle',sole:[0,-.828,.25]

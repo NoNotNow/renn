@@ -30,20 +30,28 @@ async function sentinel(footYawScale?: number, stride?: number) {
 }
 
 describe('Foundry sentinel foot planting', () => {
-  it('takes longer forward steps than the previous stride while keeping the soles planted', async () => {
+  it.each([2.99, 6.5])('approximately doubles forward step length at %s m/s', async speed => {
     const measure = async (stride?: number) => {
       const { root, motion, soles, ground } = await sentinel(undefined, stride)
+      if (stride !== undefined) {
+        const gait = root.getObjectByName('Pelvis')!.userData.rennHumanoidGait
+        gait.maxDrop = 0.34
+        delete gait.maxSwingDuration
+      }
       const previous = soles.map(s => s())
       const starts: (THREE.Vector3 | null)[] = [null, null]
       const distances: number[] = []
-      for (let frame = 0; frame < 600; frame++) {
-        root.position.z -= 2.99 / 60
+      for (let frame = 0; frame < 1200; frame++) {
+        root.position.z -= speed / 60
         motion.advance(root.position, 1 / 60, ground)
+        if (stride === undefined && frame > 120) {
+          expect(Math.min(...soles.map(sole => sole().y))).toBeLessThan(0.01)
+        }
         soles.forEach((sole, i) => {
           const point = sole()
           if (point.y > 0.05 && !starts[i]) starts[i] = previous[i]!.clone()
           if (Math.abs(point.y) < 1e-5 && starts[i]) {
-            if (frame > 60) distances.push(Math.abs(point.z - starts[i]!.z))
+            if (frame > 120) distances.push(Math.abs(point.z - starts[i]!.z))
             starts[i] = null
           }
           previous[i] = point
@@ -52,8 +60,9 @@ describe('Foundry sentinel foot planting', () => {
       expect(distances.length).toBeGreaterThan(10)
       return distances.reduce((sum, distance) => sum + distance, 0) / distances.length
     }
-    const old = await measure(2.45), current = await measure()
-    expect(current / old).toBeCloseTo(1.3, 1)
+    const old = await measure(3.185), current = await measure()
+    expect(current / old).toBeGreaterThan(1.8)
+    expect(current / old).toBeLessThan(2.2)
   })
 
   it('halves sole yaw per turn step without moving a planted sole', async () => {
@@ -113,7 +122,7 @@ describe('Foundry sentinel foot planting', () => {
         lifted[i] = high
       }
     }
-    expect(steps.length).toBeGreaterThan(15)
+    expect(steps.length).toBeGreaterThan(7)
     expect(steps.slice(1).every((side, i) => side !== steps[i])).toBe(true)
     expect(sideways).toBeLessThan(0.002)
   })
@@ -134,7 +143,8 @@ describe('Foundry sentinel foot planting', () => {
         if (point.y > 0.05 && !swings[i]) swings[i] = { start: previous[i]!, speed }
         if (Math.abs(point.y) < 1e-5 && swings[i]) {
           const swing = swings[i]!
-          if (Math.abs(swing.speed) > 1) {
+          // A swing that ends after stopping can move back toward the neutral pose.
+          if (Math.abs(swing.speed) > 1 && Math.abs(speed) > 1 && Math.sign(speed) === Math.sign(swing.speed)) {
             const progress = (swing.start.z - point.z) * Math.sign(swing.speed)
             expect(progress).toBeGreaterThan(0.05)
             movingSteps++
@@ -144,7 +154,7 @@ describe('Foundry sentinel foot planting', () => {
         previous[i] = point
       }
     }
-    expect(movingSteps).toBeGreaterThan(15)
+    expect(movingSteps).toBeGreaterThan(8)
   })
 
   it('swings the arms against the feet and turns the waist with the stride', async () => {
@@ -242,7 +252,7 @@ describe('Foundry sentinel foot planting', () => {
     const displayed = await sentinel()
     const authoritative = await sentinel()
     const dt = 1 / 60
-    for (let frame = 0; frame < 60; frame++) {
+    for (let frame = 0; frame < 180; frame++) {
       for (const actor of [displayed, authoritative]) {
         actor.root.position.z -= 5 * dt
         actor.motion.advance(actor.root.position, dt, actor.ground)
