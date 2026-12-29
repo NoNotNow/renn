@@ -3,7 +3,7 @@ import type { PerspectiveCamera } from 'three'
 import type { SceneRuntimeHandleBag } from '@/runtime/sceneRuntimeSession'
 import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterCameraSnapshot, type GameTesterRestoreResult, type GameTesterSnapshot } from '../snapshot'
 import { captureGameTesterTransformerState, restoreGameTesterTransformerState } from './transformerState'
-import { captureSnapshotEntities, restoreSnapshotEntities } from './entityState'
+import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from './entityState'
 import { applyGameTesterCamera, captureGameTesterCamera, type GameTesterViewport } from './cameraState'
 
 const unsupported = [
@@ -22,6 +22,7 @@ export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
   const wheel = handles.rawWheelRef.current
   const touch = handles.touchDriveRef?.current
   const entities = captureSnapshotEntities(registry, handles.physicsRef.current)
+  const grabs = captureSnapshotGrabs(handles.physicsRef.current)
   const transformers = captureGameTesterTransformerState(registry, entities.map(entity => entity.id))
   const scripts = handles.scriptRunnerRef.current?.captureGameTesterState() ?? null
   return {
@@ -30,6 +31,7 @@ export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
     simulation: {
       tick: handles.gameTesterTickRef?.current ?? 0, dt: resolveSimulationSettings(handles.worldRef.current.world.simulation).fixedDt, time: handles.timeRef.current,
       entities,
+      ...(grabs ? { grabs } : {}),
       transformers: transformers.states,
       activeAvatarId: handles.avatarSessionRef.current?.getCurrentAvatarId() ?? null,
       scripts,
@@ -57,7 +59,7 @@ export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
   const warnings = [...snapshot.diagnostics.unsupported]
   if (snapshot.buildId !== buildId()) warnings.push('Snapshot build differs from current build')
   if (!snapshot.buildId) warnings.push('Build identity unavailable')
-  const errors = restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities)
+  const errors = restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities, snapshot.simulation.grabs)
   const avatar = handles.avatarSessionRef.current
   if (snapshot.simulation.activeAvatarId && !avatar?.setCurrentAvatar(snapshot.simulation.activeAvatarId)) errors.push('Could not restore controlled avatar')
   if (snapshot.simulation.scripts) {
@@ -65,7 +67,7 @@ export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
     if (runner) {
       errors.push(...runner.restoreGameTesterState(snapshot.simulation.scripts))
       // Sampling vehicle animations can move the actor and set locks; reapply authoritative body state.
-      errors.push(...restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities))
+      errors.push(...restoreSnapshotEntities(registry, handles.physicsRef.current, snapshot.simulation.entities, snapshot.simulation.grabs))
     }
     else errors.push('Script runtime unavailable')
   }

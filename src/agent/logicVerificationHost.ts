@@ -234,16 +234,19 @@ export class LogicVerificationHost {
     await initRapier()
 
     const world = prepareWorldForLogicVerification(config.world)
+    // Runtime pose operations write to each RenderItem's entity. Keep those
+    // objects separate from the authored document used for patches and saves.
+    const runtimeWorld = structuredClone(world)
     const dt = config.dt ?? DEFAULT_LOGIC_VERIFICATION_DT
 
     let entities: LoadedEntity[]
     let assetResolver: DisposableAssetResolver | null = null
     if (config.assets && config.assets.size > 0) {
-      const loaded = await loadWorld(world, config.assets)
+      const loaded = await loadWorld(runtimeWorld, config.assets)
       entities = loaded.entities
       assetResolver = loaded.assetResolver
     } else {
-      entities = buildLoadedEntities(world)
+      entities = buildLoadedEntities(runtimeWorld)
     }
 
     const physicsWorld = await createPhysicsWorld(world, entities)
@@ -488,9 +491,12 @@ export class LogicVerificationHost {
         const entityRecord = this.entities.find((e) => e.entity.id === entityId)
         const nextEntity = this.world.entities.find((e) => e.id === entityId)
         if (entityRecord && nextEntity) {
-          entityRecord.entity = nextEntity
+          const runtimeEntity = structuredClone(nextEntity)
+          entityRecord.entity = runtimeEntity
+          const item = this.registry.get(entityId)
+          if (item) item.entity = runtimeEntity
           if (entityRecord.mesh.userData.entity !== undefined) {
-            entityRecord.mesh.userData.entity = nextEntity
+            entityRecord.mesh.userData.entity = runtimeEntity
           }
         }
       }
@@ -530,17 +536,18 @@ export class LogicVerificationHost {
   }
 
   private async installEntity(entity: Entity): Promise<void> {
-    const mesh = createHeadlessMeshForEntity(entity)
-    this.entities.push({ entity, mesh })
-    this.registry.addLoadedEntity(entity, mesh, this.world.scripts)
+    const runtimeEntity = structuredClone(entity)
+    const mesh = createHeadlessMeshForEntity(runtimeEntity)
+    this.entities.push({ entity: runtimeEntity, mesh })
+    this.registry.addLoadedEntity(runtimeEntity, mesh, this.world.scripts)
     await this.resyncTransformerChainsForEntities([entity.id])
-    this.gameTesterScripts?.addEntity(entity, this.world)
+    this.gameTesterScripts?.addEntity(runtimeEntity, this.world)
   }
 
   private async resyncTransformerChainsForEntities(entityIds: string[]): Promise<void> {
     const rawInputGetter = (): RawInput => this.inputState.raw
     for (const entityId of entityIds) {
-      const entity = this.world.entities.find((e) => e.id === entityId)
+      const entity = this.registry.get(entityId)?.entity
       if (!entity?.transformers?.length) continue
       const configs = entity.transformers
         .map((id) => this.world.transformers?.[id])

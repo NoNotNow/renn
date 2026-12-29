@@ -18,6 +18,9 @@ import { CharacterPosture } from './characterPosture'
 import { characterAngularVelocity } from './characterAngularMotion'
 import { CharacterMantle, type CharacterMantleMotion } from './characterMantle'
 import { resolveCollisionGroups } from './collisionGroups'
+import { isSocketGrabSnapshot, type SocketGrabQuaternion, type SocketGrabSnapshot } from './socketGrabSnapshot'
+
+export { isSocketGrabSnapshot, type SocketGrabQuaternion, type SocketGrabSnapshot } from './socketGrabSnapshot'
 
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
 
@@ -75,6 +78,31 @@ export type CachedTransform = {
   isSleeping: boolean
 }
 
+type GrabMotion = {
+  originalBodyType: 2 | 3
+  position: { x: number; y: number; z: number }
+  rotation: { x: number; y: number; z: number; w: number }
+  velocity: { x: number; y: number; z: number }
+  angularVelocity: { x: number; y: number; z: number }
+}
+
+function vectorTuple(vector: { x: number; y: number; z: number }): Vec3 {
+  return [vector.x, vector.y, vector.z]
+}
+
+function quaternionTuple(rotation: { x: number; y: number; z: number; w: number }): SocketGrabQuaternion {
+  return [rotation.x, rotation.y, rotation.z, rotation.w]
+}
+
+function tupleVector([x, y, z]: Vec3): { x: number; y: number; z: number } {
+  return { x, y, z }
+}
+
+function tupleQuaternion([x, y, z, w]: SocketGrabQuaternion): { x: number; y: number; z: number; w: number } {
+  const length = Math.hypot(x, y, z, w)
+  return { x: x / length, y: y / length, z: z / length, w: w / length }
+}
+
 export class PhysicsWorld {
   private readonly world: RAPIER.World
   private readonly bodyMap: Map<string, RAPIER.RigidBody> = new Map()
@@ -84,12 +112,7 @@ export class PhysicsWorld {
   private readonly grabs = new Map<string, {
     targetId: string
     joint: RAPIER.ImpulseJoint
-    motion?: {
-      position: { x: number; y: number; z: number }
-      rotation: { x: number; y: number; z: number; w: number }
-      velocity: { x: number; y: number; z: number }
-      angularVelocity: { x: number; y: number; z: number }
-    }
+    motion?: GrabMotion
   }>()
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
   /** Extra colliders that follow model nodes (see {@link Entity.modelColliders}). */
@@ -448,6 +471,83 @@ export class PhysicsWorld {
     return nearestId
   }
 
+  /** Capture the actual local joint frames, including contact offsets and release motion. */
+  captureGameTesterGrabs(): SocketGrabSnapshot[] {
+    const snapshots: SocketGrabSnapshot[] = []
+    for (const [ownerId, { targetId, joint, motion }] of this.grabs) {
+      if (!joint.isValid()) continue
+      snapshots.push({
+        ownerId,
+        targetId,
+        anchor1: vectorTuple(joint.anchor1()),
+        anchor2: vectorTuple(joint.anchor2()),
+        frame1: quaternionTuple(joint.frameX1()),
+        frame2: quaternionTuple(joint.frameX2()),
+        contactsEnabled: joint.contactsEnabled(),
+        ...(motion ? { motion: {
+          originalBodyType: motion.originalBodyType,
+          position: vectorTuple(motion.position),
+          rotation: quaternionTuple(motion.rotation),
+          velocity: vectorTuple(motion.velocity),
+          angularVelocity: vectorTuple(motion.angularVelocity),
+        } } : {}),
+      })
+    }
+    return snapshots
+  }
+
+  /** Replace the current grabs using saved local frames, without testing current reach. */
+  restoreGameTesterGrabs(grabs: SocketGrabSnapshot[]): string[] {
+    for (const ownerId of Array.from(this.grabs.keys())) this.releaseGrab(ownerId)
+    const warnings: string[] = []
+    if (!Array.isArray(grabs)) return ['Invalid socket grab snapshots']
+    for (const grab of grabs) {
+      if (!isSocketGrabSnapshot(grab)) {
+        warnings.push('Invalid socket grab snapshot')
+        continue
+      }
+      const owner = this.bodyMap.get(grab.ownerId)
+      const target = this.bodyMap.get(grab.targetId)
+      if (!owner || !target || this.grabs.has(grab.ownerId) || this.isGrabbed(grab.targetId)
+        || (!target.isDynamic() && !(grab.motion && target.isKinematic()))) {
+        warnings.push(`Cannot restore socket grab ${grab.ownerId} → ${grab.targetId}`)
+        continue
+      }
+      const joint = this.world.createImpulseJoint(RAPIER.JointData.fixed(
+        tupleVector(grab.anchor1), tupleQuaternion(grab.frame1),
+        tupleVector(grab.anchor2), tupleQuaternion(grab.frame2),
+      ), owner, target, true)
+      joint.setContactsEnabled(grab.contactsEnabled)
+      if (grab.motion) this.prepareBorrowedGrab(grab.targetId)
+      const motion: GrabMotion | undefined = grab.motion ? {
+        originalBodyType: grab.motion.originalBodyType,
+        position: tupleVector(grab.motion.position),
+        rotation: tupleQuaternion(grab.motion.rotation),
+        velocity: tupleVector(grab.motion.velocity),
+        angularVelocity: tupleVector(grab.motion.angularVelocity),
+      } : undefined
+      this.grabs.set(grab.ownerId, { targetId: grab.targetId, joint, motion })
+      this.clearVehicleControl(grab.targetId)
+      target.resetForces(true)
+      target.resetTorques(true)
+      target.wakeUp()
+    }
+    return warnings
+  }
+
+  /** Suspend a kinematic character controller while its body is held by a joint. */
+  private prepareBorrowedGrab(targetId: string): void {
+    const target = this.bodyMap.get(targetId)
+    if (target?.isKinematic()) this.setBodyType(targetId, 'dynamic')
+    const character = this.characters.get(targetId)
+    if (!character) return
+    character.grounded = false
+    character.target = character.targetRotation = character.targetYaw = undefined
+    character.motion = undefined
+    character.pendingJumpTime = undefined
+    character.mantle?.reset()
+  }
+
   /** Attach a body to a moving socket. Kinematic targets require explicit opt-in. */
   updateGrab(ownerId: string, request?: { targetId: string; localPoint: THREE.Vector3; reach: number; preserveContact?: boolean; allowKinematic?: boolean }): void {
     const existing = this.grabs.get(ownerId)
@@ -477,17 +577,8 @@ export class PhysicsWorld {
     const targetPosition = new THREE.Vector3(tp.x, tp.y, tp.z)
     if (point.distanceTo(targetPosition) > request.reach) return
     const restoreKinematic = target.isKinematic()
-    if (restoreKinematic) {
-      this.setBodyType(request.targetId, 'dynamic')
-      const character = this.characters.get(request.targetId)
-      if (character) {
-        character.grounded = false
-        character.target = character.targetRotation = character.targetYaw = undefined
-        character.motion = undefined
-        character.pendingJumpTime = undefined
-        character.mantle?.reset()
-      }
-    }
+    const originalBodyType: 2 | 3 = target.bodyType() === RAPIER.RigidBodyType.KinematicVelocityBased ? 3 : 2
+    if (restoreKinematic) this.prepareBorrowedGrab(request.targetId)
     const tq = target.rotation()
     const targetQ = new THREE.Quaternion(tq.x, tq.y, tq.z, tq.w)
     const frame = ownerQ.invert().multiply(targetQ)
@@ -499,7 +590,8 @@ export class PhysicsWorld {
       owner, target, true
     )
     joint.setContactsEnabled(false)
-    const motion = restoreKinematic ? {
+    const motion: GrabMotion | undefined = restoreKinematic ? {
+      originalBodyType,
       position: { x: tp.x, y: tp.y, z: tp.z },
       rotation: { x: tq.x, y: tq.y, z: tq.z, w: tq.w },
       velocity: { x: 0, y: 0, z: 0 },
@@ -527,8 +619,14 @@ export class PhysicsWorld {
     const linear = grab.motion.velocity
     const angular = grab.motion.angularVelocity
     this.setBodyType(grab.targetId, 'kinematic')
-    target.setNextKinematicTranslation(position)
-    target.setNextKinematicRotation(rotation)
+    if (grab.motion.originalBodyType === RAPIER.RigidBodyType.KinematicVelocityBased) {
+      target.setBodyType(RAPIER.RigidBodyType.KinematicVelocityBased, true)
+      target.setLinvel(velocity ? tupleVector(velocity) : linear, true)
+      target.setAngvel(angular, true)
+    } else {
+      target.setNextKinematicTranslation(position)
+      target.setNextKinematicRotation(rotation)
+    }
     const character = this.characters.get(grab.targetId)
     if (character) {
       character.velocity = velocity

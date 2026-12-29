@@ -1,6 +1,7 @@
 import { Quaternion } from 'three'
 import type { RigidBodyType } from '@dimforge/rapier3d-compat'
-import { isSnapshotCharacterControllerMotion, isSnapshotCharacterGetUp, type SnapshotEntity } from '../snapshot'
+import { isSnapshotCharacterControllerMotion, isSnapshotCharacterGetUp, isSnapshotSocketGrabs, type SnapshotEntity } from '../snapshot'
+import type { SocketGrabSnapshot } from '@/physics/socketGrabSnapshot'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import type { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { quaternionToEuler } from '@/utils/rotationUtils'
@@ -12,6 +13,12 @@ const vec = ({ x, y, z }: { x: number; y: number; z: number }): Vec3 => [x, y, z
 const KINEMATIC_VELOCITY_BASED: RigidBodyType = 3
 export const SNAPSHOT_NUMERIC_TOLERANCE = 1e-4
 const close = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]!) <= SNAPSHOT_NUMERIC_TOLERANCE)
+
+/** Empty grab lists are omitted for compatibility with older snapshots. */
+export function captureSnapshotGrabs(physics: PhysicsWorld | null): SocketGrabSnapshot[] | undefined {
+  const grabs = physics?.captureGameTesterGrabs()
+  return grabs?.length ? grabs : undefined
+}
 
 export function captureSnapshotEntities(registry: RenderItemRegistry, physics: PhysicsWorld | null): SnapshotEntity[] {
   return Array.from(registry.getAllPoses(), ([id, pose]) => {
@@ -32,9 +39,15 @@ export function captureSnapshotEntities(registry: RenderItemRegistry, physics: P
   })
 }
 
-export function restoreSnapshotEntities(registry: RenderItemRegistry, physics: PhysicsWorld | null, entities: SnapshotEntity[]): string[] {
+export function restoreSnapshotEntities(registry: RenderItemRegistry, physics: PhysicsWorld | null, entities: SnapshotEntity[], grabs?: SocketGrabSnapshot[]): string[] {
   const warnings: string[] = []
   const live = registry.getAllPoses()
+  // Release previous joints and restore target body modes before applying and
+  // verifying entity velocities. This also clears grabs for legacy snapshots.
+  const validGrabs = grabs === undefined || isSnapshotSocketGrabs(grabs, new Set(live.keys()))
+  if (!validGrabs) warnings.push('Invalid socket grab state')
+  if (physics) warnings.push(...physics.restoreGameTesterGrabs(validGrabs ? grabs ?? [] : []))
+  else if (grabs?.length) warnings.push('Socket grab physics unavailable')
   for (const entity of entities) {
     const current = live.get(entity.id)
     if (!current) { warnings.push(`Missing entity ${entity.id}`); continue }

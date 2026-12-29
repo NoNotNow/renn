@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { LogicVerificationHost, buildScriptedRawInput } from '@/agent/logicVerificationHost'
 import { loadAgentVerificationCarWorld } from '@/agent/fixtures/agentVerificationCarWorld'
 import { captureSnapshotEntities } from '@/gameTester/runtime/entityState'
+import { gameTesterWorldHash } from '@/gameTester/snapshot'
+import type { RennWorld } from '@/types/world'
 import { captureGameTesterHeadless, restoreGameTesterHeadless } from './gameTesterHeadless'
 
 describe('headless game tester checkpoints', () => {
@@ -76,5 +78,67 @@ describe('headless game tester checkpoints', () => {
     } finally {
       host.dispose()
     }
+  })
+
+  it('accepts the original document after host preparation but rejects different content', async () => {
+    const world: RennWorld = {
+      version: '1.0', world: { gravity: [0, 0, 0] },
+      entities: [{ id: 'box', bodyType: 'dynamic', shape: { type: 'box', width: 1, height: 1, depth: 1 }, position: [0, 0, 0] }],
+    }
+    const original = structuredClone(world)
+    const host = await LogicVerificationHost.create({ world })
+    let restored: LogicVerificationHost | null = null
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      expect(gameTesterWorldHash(world)).not.toBe(snapshot.worldHash)
+      const result = await restoreGameTesterHeadless({ world, assets: new Map(), snapshot })
+      restored = result.host
+      expect(result.ok, result.warnings.join('; ')).toBe(true)
+      expect(restored).not.toBeNull()
+      expect(world).toEqual(original)
+
+      const changed = structuredClone(world)
+      changed.entities[0]!.position = [9, 0, 0]
+      const rejected = await restoreGameTesterHeadless({ world: changed, assets: new Map(), snapshot })
+      expect(rejected).toEqual({ ok: false, warnings: ['World content differs from the snapshot'], host: null })
+    } finally { restored?.dispose(); host.dispose() }
+  })
+
+  it.each([false, true])('keeps the document separate from runtime poses and patches (assets %s)', async (withAssets) => {
+    const world: RennWorld = {
+      version: '1.0', world: { gravity: [0, 0, 0] },
+      entities: [{ id: 'box', bodyType: 'dynamic', shape: { type: 'box', width: 1, height: 1, depth: 1 }, position: [0, 0, 0] }],
+    }
+    const assets = withAssets ? new Map([['unused', new Blob(['unused'])]]) : new Map<string, Blob>()
+    const host = await LogicVerificationHost.create({ world, assets })
+    let restored: LogicVerificationHost | null = null
+    try {
+      const source = structuredClone(host.getWorld())
+      const { registry } = host.getLiveSceneConfig()
+      registry.setPosition('box', [4, 5, 6])
+      registry.setRotation('box', [0, 1, 0])
+      expect(host.getWorld()).toEqual(source)
+      const snapshot = captureGameTesterHeadless(host)
+      expect(snapshot.worldHash).toBe(gameTesterWorldHash(source))
+      const result = await restoreGameTesterHeadless({ world: host.getWorld(), assets, snapshot })
+      restored = result.host
+      expect(result.ok, result.warnings.join('; ')).toBe(true)
+      expect(restored!.getWorld()).toEqual(source)
+
+      const patch = await host.applyWorldPatch({ entities: { update: { box: { name: 'Renamed' } } } })
+      expect(patch.ok).toBe(true)
+      const patched = structuredClone(host.getWorld())
+      expect(patched.entities[0]!.name).toBe('Renamed')
+      registry.setPosition('box', [7, 8, 9])
+      expect(host.getWorld()).toEqual(patched)
+
+      const added = await host.applyWorldPatch({ allowSceneRebuild: true, entities: { add: [
+        { id: 'added', bodyType: 'dynamic', shape: { type: 'box', width: 1, height: 1, depth: 1 }, position: [2, 0, 0] },
+      ] } })
+      expect(added.ok).toBe(true)
+      const withAdded = structuredClone(host.getWorld())
+      registry.setPosition('added', [3, 0, 0])
+      expect(host.getWorld()).toEqual(withAdded)
+    } finally { restored?.dispose(); host.dispose() }
   })
 })

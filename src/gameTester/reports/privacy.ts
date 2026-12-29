@@ -1,4 +1,4 @@
-import type { GameTesterSnapshot } from '@/gameTester/snapshot'
+import { isSnapshotSocketGrabs, type GameTesterSnapshot } from '@/gameTester/snapshot'
 import { collectGameTesterDiagnostics } from './diagnostics'
 
 const MAX_DEPTH = 8
@@ -31,6 +31,26 @@ export function sanitizeGameTesterReportSnapshot(snapshot: GameTesterSnapshot): 
   let visited = 0
   const markRedacted = (): void => { runtimeStateRedacted = true }
   const discard = (): null => { markRedacted(); return null }
+  // Socket state contains only entity references already present in the
+  // snapshot and numeric physics data. Copy the known fields so additional
+  // properties cannot carry private values into a report.
+  if (copy.simulation.grabs !== undefined) {
+    if (!isSnapshotSocketGrabs(copy.simulation.grabs, ids)) {
+      delete copy.simulation.grabs
+      markRedacted()
+    } else {
+      copy.simulation.grabs = copy.simulation.grabs.map(grab => ({
+        ownerId: grab.ownerId, targetId: grab.targetId, contactsEnabled: grab.contactsEnabled,
+        anchor1: [...grab.anchor1], anchor2: [...grab.anchor2],
+        frame1: [...grab.frame1], frame2: [...grab.frame2],
+        ...(grab.motion ? { motion: {
+          originalBodyType: grab.motion.originalBodyType,
+          position: [...grab.motion.position], rotation: [...grab.motion.rotation],
+          velocity: [...grab.motion.velocity], angularVelocity: [...grab.motion.angularVelocity],
+        } } : {}),
+      }))
+    }
+  }
   const sanitize = (value: unknown, depth: number): unknown => {
     if (++visited > MAX_VALUES || depth > MAX_DEPTH) return discard()
     if (value === null || typeof value === 'boolean' || typeof value === 'number' || value === undefined) return value

@@ -4,6 +4,7 @@ import {
   GAME_TESTER_SNAPSHOT_VERSION,
   gameTesterCanonicalWorldJson,
   gameTesterWorldHash,
+  isSnapshotSocketGrabs,
   type GameTesterSavePayload,
   type GameTesterSnapshot,
 } from '../snapshot'
@@ -169,6 +170,9 @@ function checkRuntimeState(snapshot: GameTesterSnapshot, world: RennWorld, reaso
     reasons.push('Mindestens ein gespeicherter Physikzustand ist ungültig.')
   } else if (ids.size !== world.entities.length || world.entities.some(entity => !ids.has(entity.id))) {
     reasons.push('Die gespeicherten Laufzeitobjekte entsprechen nicht den Objekten der Ausgangswelt.')
+  }
+  if (simulation.grabs !== undefined && !isSnapshotSocketGrabs(simulation.grabs, ids)) {
+    reasons.push('Der gespeicherte Zustand einer gehaltenen Verbindung ist ungültig.')
   }
   if (snapshot.camera !== null && (!snapshot.camera || !finiteVector(snapshot.camera.position, 3) || !finiteVector(snapshot.camera.quaternion, 4) ||
     Math.hypot(...snapshot.camera.quaternion) < 1e-8 || !finiteVector(snapshot.camera.up, 3) || Math.hypot(...snapshot.camera.up) < 1e-8 ||

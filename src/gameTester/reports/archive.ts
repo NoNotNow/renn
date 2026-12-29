@@ -11,7 +11,7 @@ import {
 import type JSZip from 'jszip'
 import type { RennWorld } from '@/types/world'
 import { validateWorldDocument } from '@/schema/validate'
-import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, isSnapshotCharacterControllerMotion, isSnapshotCharacterGetUp, type GameTesterSnapshot } from '../snapshot'
+import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, isSnapshotCharacterControllerMotion, isSnapshotCharacterGetUp, isSnapshotSocketGrabs, type GameTesterSnapshot } from '../snapshot'
 import { gameTesterReportStore } from './store'
 import type { GameTesterReport, GameTesterReportCapture, GameTesterReportDiagnostics, GameTesterReportFields, GameTesterReportStatus, GameTesterReportRetest } from './types'
 
@@ -315,6 +315,7 @@ function validateSnapshot(value: unknown, capture: GameTesterReportArchiveCaptur
       (entity.characterControllerMotion !== undefined && !isSnapshotCharacterControllerMotion(entity.characterControllerMotion))) invalid('invalid snapshot entity pose')
     entityIds.add(entity.id)
   }
+  if (value.simulation.grabs !== undefined && !isSnapshotSocketGrabs(value.simulation.grabs, entityIds)) invalid('invalid snapshot socket grabs')
   if (value.camera !== null && (!object(value.camera) || !vector(value.camera.position, 3) || !vector(value.camera.quaternion, 4) ||
     Math.hypot(...value.camera.quaternion) < 1e-8 || !vector(value.camera.up, 3) || !finite(value.camera.fov) || value.camera.fov <= 0 || value.camera.fov >= 180 ||
     !finite(value.camera.aspect) || value.camera.aspect <= 0)) invalid('invalid snapshot camera')

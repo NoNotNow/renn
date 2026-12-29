@@ -2,9 +2,23 @@ import type { GameTesterTransformerState } from './runtime/transformerState'
 import type { RawInput } from '@/types/transformer'
 import type { AvatarFocusSnapshot, CameraMode, RennWorld, Vec3 } from '@/types/world'
 import type { CharacterControllerMotionSnapshot } from '@/physics/characterMovement'
+import { isSocketGrabSnapshot, type SocketGrabSnapshot } from '@/physics/socketGrabSnapshot'
 
 export const GAME_TESTER_SNAPSHOT_VERSION = 1
 export type SnapshotQuaternion = [number, number, number, number]
+
+export function isSnapshotSocketGrabs(value: unknown, entityIds: ReadonlySet<string>): value is SocketGrabSnapshot[] {
+  if (!Array.isArray(value)) return false
+  const owners = new Set<string>()
+  const targets = new Set<string>()
+  for (const grab of value) {
+    if (!isSocketGrabSnapshot(grab) || !entityIds.has(grab.ownerId) || !entityIds.has(grab.targetId) ||
+      owners.has(grab.ownerId) || targets.has(grab.targetId)) return false
+    owners.add(grab.ownerId)
+    targets.add(grab.targetId)
+  }
+  return true
+}
 export interface SnapshotCharacterGetUp {
   phase: 'waiting' | 'playing' | 'done'
   time: number
@@ -75,6 +89,8 @@ export interface GameTesterSnapshot {
     tick: number
     time: number
     entities: SnapshotEntity[]
+    /** Absent in older snapshots and when no socket is holding an entity. */
+    grabs?: SocketGrabSnapshot[]
     activeAvatarId: string | null
     scripts: SnapshotScripts | null
     transformers?: GameTesterTransformerState[]

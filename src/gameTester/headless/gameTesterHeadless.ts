@@ -1,5 +1,6 @@
 import { LogicVerificationHost } from '@/agent/logicVerificationHost'
-import { captureSnapshotEntities, restoreSnapshotEntities } from '@/gameTester/runtime/entityState'
+import { prepareWorldForLogicVerification } from '@/agent/prepareWorldForLogicVerification'
+import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from '@/gameTester/runtime/entityState'
 import { captureGameTesterTransformerState, restoreGameTesterTransformerState } from '@/gameTester/runtime/transformerState'
 import {
   GAME_TESTER_SNAPSHOT_VERSION,
@@ -16,6 +17,7 @@ export function captureGameTesterHeadless(
 ): GameTesterSnapshot {
   const { world, registry, physicsWorld, dt } = host.getLiveSceneConfig()
   const entities = captureSnapshotEntities(registry, physicsWorld)
+  const grabs = captureSnapshotGrabs(physicsWorld)
   const transformers = captureGameTesterTransformerState(registry, entities.map(entity => entity.id))
   const scripts = host.captureGameTesterScripts()
   return {
@@ -30,6 +32,7 @@ export function captureGameTesterHeadless(
       dt,
       input: host.getGameTesterInput(),
       entities,
+      ...(grabs ? { grabs } : {}),
       transformers: transformers.states,
       activeAvatarId: host.getControlledEntityId(),
       scripts,
@@ -50,6 +53,16 @@ export async function restoreGameTesterHeadless(
   options: { dt?: number } = {},
 ): Promise<GameTesterRestoreResult & { host: LogicVerificationHost | null }> {
   const { snapshot, world, assets } = payload
+  // Headless captures use the host's migrated document. A caller may still
+  // supply the original document passed to create(), which is prepared again
+  // by the host. Compare both representations without mutating the caller.
+  if (gameTesterWorldHash(world) !== snapshot.worldHash) {
+    let preparedHash: string | null = null
+    try { preparedHash = gameTesterWorldHash(prepareWorldForLogicVerification(world)) } catch { /* Invalid document */ }
+    if (preparedHash !== snapshot.worldHash) {
+      return { ok: false, warnings: ['World content differs from the snapshot'], host: null }
+    }
+  }
   const dt = options.dt ?? snapshot.simulation.dt
   if (dt !== undefined && (!Number.isFinite(dt) || dt <= 0)) {
     return { ok: false, warnings: ['A positive finite simulation timestep is required'], host: null }
@@ -65,7 +78,7 @@ export async function restoreGameTesterHeadless(
   })
   try {
     const { registry, physicsWorld } = host.getLiveSceneConfig()
-    const warnings = restoreSnapshotEntities(registry, physicsWorld, entities)
+    const warnings = restoreSnapshotEntities(registry, physicsWorld, entities, snapshot.simulation.grabs)
     host.restoreGameTesterClock(tick, time, input)
     if (snapshot.simulation.scripts) {
       const scriptWarnings = host.restoreGameTesterScripts(snapshot.simulation.scripts)
@@ -74,7 +87,7 @@ export async function restoreGameTesterHeadless(
         return { ok: false, warnings: [...warnings, ...scriptWarnings], host: null }
       }
       // Vehicle animation sampling can change body poses and transition locks.
-      warnings.push(...restoreSnapshotEntities(registry, physicsWorld, entities))
+      warnings.push(...restoreSnapshotEntities(registry, physicsWorld, entities, snapshot.simulation.grabs))
     }
     if (snapshot.simulation.transformers) {
       const transformerWarnings = restoreGameTesterTransformerState(registry, snapshot.simulation.transformers)
@@ -84,7 +97,7 @@ export async function restoreGameTesterHeadless(
       }
     }
     if (snapshot.camera) warnings.push('Camera cannot be restored in the headless verification host')
-    if (warnings.some(w => /^(Missing entity|Invalid pose|Unexpected runtime entity|Pose or velocity mismatch)/.test(w))) {
+    if (warnings.some(w => /^(Missing entity|Invalid pose|Unexpected runtime entity|Pose or velocity mismatch|Invalid socket grab state|Socket grab physics unavailable|Invalid socket grab snapshot|Cannot restore socket grab)/.test(w))) {
       host.dispose()
       return { ok: false, warnings, host: null }
     }
