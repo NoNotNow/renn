@@ -10,7 +10,7 @@ export const EXPLORER = {
       "maxSlopeAngle": 0.7853981633974483,
       "snapToGroundDistance": 0.2,
       "verticalMotion": {
-        "jumpSpeed": 20,
+        "jumpSpeed": 14,
         "climbHeight": 0.85,
         "automaticClimb": true,
         "crouchHeightRatio": 0.68
