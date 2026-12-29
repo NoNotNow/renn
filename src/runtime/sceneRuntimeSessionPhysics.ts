@@ -5,6 +5,7 @@ import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { restoreInitialPosesIntoRegistry } from '@/runtime/restoreInitialPoses'
 import {
   isStaleSceneRuntimeLoadGeneration,
+  type SceneRuntimeCancellation,
 } from '@/runtime/sceneRuntimeSessionLoad'
 import type {
   SceneRuntimeHandleBag,
@@ -15,11 +16,11 @@ import type {
 
 /** Mirrors post-load registry attach guard (`!cancelled && effectId` match). */
 export function canApplySceneRuntimeRegistryGeneration(
-  cancelled: boolean,
+  cancelled: SceneRuntimeCancellation,
   effectIdRef: SceneRuntimeHandleBag['effectIdRef'],
   currentEffectId: number,
 ): boolean {
-  return !cancelled && effectIdRef.current === currentEffectId
+  return !isStaleSceneRuntimeLoadGeneration(cancelled, effectIdRef, currentEffectId)
 }
 
 export interface SceneRuntimePhysicsRegistryContext {
@@ -27,12 +28,14 @@ export interface SceneRuntimePhysicsRegistryContext {
   host: SceneRuntimeHostCallbacks
   handles: SceneRuntimeHandleBag
   deps: SceneRuntimeRuntimeDeps
-  cancelled: boolean
+  cancelled: SceneRuntimeCancellation
   currentEffectId: number
   loadedWorld: RennWorld
   entities: LoadedEntity[]
   controlledEntityIdRef?: { current: string | null }
   installPickGizmoIfBuilder: () => void
+  onPhysicsAdopted?: (physics: NonNullable<SceneRuntimeHandleBag['physicsRef']['current']>) => void
+  onRegistryAdopted?: (registry: RenderItemRegistry) => void
   onRegistryReady?: () => void
   onRegistryError?: (error: unknown) => void
 }
@@ -62,14 +65,17 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
   const applyRegistryIfActive = (registry: ReturnType<typeof RenderItemRegistry.create>): void => {
     if (canApplySceneRuntimeRegistryGeneration(cancelled, handles.effectIdRef, currentEffectId)) {
       handles.registryRef.current = registry
+      ctx.onRegistryAdopted?.(registry)
       restoreInitialPosesIntoRegistry(registry, config.initialPosesRef, config.onPosesRestored)
       if (config.gameTesterRestore) {
         void registry.waitForTransformerInitialization().then(() => {
           if (canApplySceneRuntimeRegistryGeneration(cancelled, handles.effectIdRef, currentEffectId)) ctx.onRegistryReady?.()
         }).catch(reportRestoreError)
       } else ctx.onRegistryReady?.()
-      installPickGizmoIfBuilder()
-      host.setRegistryEpoch((n) => n + 1)
+      if (canApplySceneRuntimeRegistryGeneration(cancelled, handles.effectIdRef, currentEffectId)) {
+        installPickGizmoIfBuilder()
+        host.setRegistryEpoch((n) => n + 1)
+      }
     }
   }
 
@@ -78,6 +84,7 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
   if (config.runPhysics) {
     const gravity = loadedWorld.world.gravity ?? DEFAULT_GRAVITY
     const physicsSetup = deps.importRapierPhysics().then((mod) => {
+      if (isStaleSceneRuntimeLoadGeneration(cancelled, handles.effectIdRef, currentEffectId)) return
       return mod.createPhysicsWorld(loadedWorld, entities).then((pw) => {
         // Check if this effect is still active
         if (isStaleSceneRuntimeLoadGeneration(cancelled, handles.effectIdRef, currentEffectId)) {
@@ -86,6 +93,7 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
         }
         pw.setGravity(gravity)
         handles.physicsRef.current = pw
+        ctx.onPhysicsAdopted?.(pw)
         const registry = RenderItemRegistry.create(
           entities,
           pw,
@@ -97,7 +105,7 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
         applyRegistryIfActive(registry)
       })
     })
-    if (config.gameTesterRestore) void physicsSetup.catch(reportRestoreError)
+    void physicsSetup.catch(reportRestoreError)
   } else {
     const registry = RenderItemRegistry.create(
       entities,

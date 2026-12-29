@@ -10,7 +10,6 @@ import {
   type Vec3,
 } from '@/types/world'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
-import { releaseAll } from '@/loader/sharedAssets'
 import {
   createSceneRenderer,
   disposeSceneRenderer,
@@ -38,13 +37,16 @@ import type {
   SceneRuntimeSessionConfig,
 } from './sceneRuntimeSession'
 
-/** Mirrors pre-extract stale checks on `loadWorld` completion (`cancelled` + `effectId`). */
+/** A getter lets asynchronous work observe cancellation after an await. */
+export type SceneRuntimeCancellation = () => boolean
+
+/** Check the current cancellation state and the shared effect ID together. */
 export function isStaleSceneRuntimeLoadGeneration(
-  cancelled: boolean,
+  cancelled: SceneRuntimeCancellation,
   effectIdRef: MutableRefObject<number>,
   currentEffectId: number,
 ): boolean {
-  return cancelled || effectIdRef.current !== currentEffectId
+  return cancelled() || effectIdRef.current !== currentEffectId
 }
 
 /** Disposes resolver when async load completes after cancel or effect restart. */
@@ -58,14 +60,13 @@ export function disposeAssetResolverIfStaleLoadWorld(
 
 /**
  * Releases the meshes of a load that lost its generation. The loader already acquired one shared
- * geometry/material reference per entity, so dropping the result without this leak holds the whole
- * cache alive (mirrors the registry's own teardown: release the items, then sweep).
+ * geometry/material reference per entity. Other loads may hold references to the same cache, so
+ * only release the references belonging to these entities.
  */
 export function disposeStaleLoadWorldEntities(entities: readonly LoadedEntity[]): void {
   for (const { mesh } of entities) {
     disposeMeshHierarchy(mesh)
   }
-  releaseAll()
 }
 
 export interface SceneRuntimeLoadWorldResult {
@@ -92,10 +93,12 @@ export interface SceneRuntimeLoadPathContext {
   config: SceneRuntimeSessionConfig
   host: SceneRuntimeHostCallbacks
   handles: SceneRuntimeHandleBag
-  cancelled: boolean
+  cancelled: SceneRuntimeCancellation
   currentEffectId: number
   scriptSnackbarTimer: { id: number | undefined }
   loadResult: SceneRuntimeLoadWorldResult
+  /** Register the renderer before publishing it or returning across a microtask boundary. */
+  onRendererCreated?: (renderer: SceneRenderer, cam: THREE.PerspectiveCamera, cameraCtrl: CameraController) => void
 }
 
 /**
@@ -111,34 +114,34 @@ export async function executeSceneRuntimeLoadPath(
 ): Promise<SceneRuntimeLoadPathResult | null> {
   const { config, host, handles, loadResult } = ctx
   const { scene: loadedScene, entities, world: loadedWorld, assetResolver, warnings } = loadResult
+  const isStale = () => isStaleSceneRuntimeLoadGeneration(ctx.cancelled, handles.effectIdRef, ctx.currentEffectId)
 
-  if (isStaleSceneRuntimeLoadGeneration(ctx.cancelled, handles.effectIdRef, ctx.currentEffectId)) {
-    disposeAssetResolverIfStaleLoadWorld(assetResolver)
-    disposeStaleLoadWorldEntities(entities)
+  if (isStale()) {
     return null
   }
 
   host.setWorldLoadError(null)
+  if (isStale()) return null
 
   if (warnings.length > 0) {
     host.setSchemaLoadWarnings(warnings)
   }
+  if (isStale()) return null
 
   setMobileTextureQuality(loadedScene, handles.mobilePerformanceRef?.current === true)
   if (handles.mobilePerformanceRef?.current) {
     await setMobileVisualGeometry(loadedScene, true).catch((error: unknown) => {
       console.warn('Unable to apply mobile visual geometry:', error)
     })
-    if (isStaleSceneRuntimeLoadGeneration(ctx.cancelled, handles.effectIdRef, ctx.currentEffectId)) {
+    if (isStale()) {
       disposeMobileVisualGeometry(loadedScene)
-      disposeAssetResolverIfStaleLoadWorld(assetResolver)
-      disposeStaleLoadWorldEntities(entities)
       return null
     }
     if (!handles.mobilePerformanceRef.current) disposeMobileVisualGeometry(loadedScene)
   }
   handles.entitiesRef.current = entities
   host.setScene(loadedScene)
+  if (isStale()) return null
   handles.assetResolverRef.current = assetResolver
 
   const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 1000)
@@ -172,6 +175,7 @@ export async function executeSceneRuntimeLoadPath(
     cam.lookAt(0, 0, 0)
   }
   host.setCamera(cam)
+  if (isStale()) return null
 
   const getEntityPosition = (entityId: string): THREE.Vector3 | null => {
     const reg = handles.registryRef.current
@@ -225,11 +229,13 @@ export async function executeSceneRuntimeLoadPath(
   const getForwardVectorForGame = (id: string): Vec3 | null =>
     handles.registryRef.current?.getForwardVector(id) ?? null
   const onScriptSnackbar = (message: string, durationSeconds: number) => {
+    if (isStale()) return
     if (ctx.scriptSnackbarTimer.id !== undefined) {
       window.clearTimeout(ctx.scriptSnackbarTimer.id)
       ctx.scriptSnackbarTimer.id = undefined
     }
     host.setScriptSnackbarMessage(message)
+    if (isStale()) return
     const ms = Math.max(durationSeconds * 1000, 10_000)
     ctx.scriptSnackbarTimer.id = window.setTimeout(() => {
       ctx.scriptSnackbarTimer.id = undefined
@@ -237,7 +243,9 @@ export async function executeSceneRuntimeLoadPath(
     }, ms)
   }
   setTransformerSnackbarFn(onScriptSnackbar)
-  const onHudPatch = (patch: HudPatch) => handles.hudPatchBridgeRef.current(patch)
+  const onHudPatch = (patch: HudPatch) => {
+    if (!isStale()) handles.hudPatchBridgeRef.current(patch)
+  }
   setTransformerHudFn(onHudPatch)
   const gameApi = createGameAPI(
     getPositionForGame,
@@ -262,6 +270,7 @@ export async function executeSceneRuntimeLoadPath(
   if (!config.gameTesterRestore) {
     for (const { entity } of entities) {
       scriptRunner.runOnSpawn(entity.id)
+      if (isStale()) return null
     }
   }
 
@@ -280,24 +289,22 @@ export async function executeSceneRuntimeLoadPath(
   const rend = created.renderer
   const w = Math.max(config.container.clientWidth || 800, 1)
   const h = Math.max(config.container.clientHeight || 600, 1)
-  if (isStaleSceneRuntimeLoadGeneration(ctx.cancelled, handles.effectIdRef, ctx.currentEffectId)) {
+  if (isStale()) {
     disposeSceneRenderer(rend)
     if (rend.domElement.parentNode === config.container) {
       config.container.removeChild(rend.domElement)
     }
-    if (handles.assetResolverRef.current === assetResolver) {
-      disposeAssetResolverIfStaleLoadWorld(assetResolver)
-      handles.assetResolverRef.current = null
-    }
-    disposeStaleLoadWorldEntities(entities)
     return null
   }
+  ctx.onRendererCreated?.(rend, cam, cameraCtrl)
   host.setRenderer(rend)
+  if (isStale()) return null
   host.setRendererDiagnostics?.({
     backend: created.backend,
     meshlets: created.meshlets,
     fallbackReason: created.fallbackReason,
   })
+  if (isStale()) return null
 
   const css2d = new CSS2DRenderer()
   css2d.setSize(w, h)
@@ -346,13 +353,17 @@ export interface SceneRuntimeGpuWarmUpInput {
   loadedScene: THREE.Scene
   loadedWorld: RennWorld
   assetResolver: DisposableAssetResolver | null
+  isActiveGeneration?: () => boolean
 }
 
 /** GPU warm-up, bootstrap completion, and idle texture prefetch after load path. */
 export function runSceneRuntimeGpuWarmUp(input: SceneRuntimeGpuWarmUpInput): PrefetchDisposer | null {
   const { host, handles, deps, rend, loadedScene, loadedWorld, assetResolver } = input
+  if (input.isActiveGeneration && !input.isActiveGeneration()) return null
   deps.warmUpRendererTextures(rend, loadedScene)
+  if (input.isActiveGeneration && !input.isActiveGeneration()) return null
   host.setSceneBootstrapPending(false)
+  if (input.isActiveGeneration && !input.isActiveGeneration()) return null
 
   if (assetResolver) {
     return deps.scheduleMaterialTextureDecodePrefetch(

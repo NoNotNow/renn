@@ -41,14 +41,18 @@ import {
 } from '@/loader/prefetchMaterialTextures'
 import {
   executeSceneRuntimeLoadPath,
+  disposeAssetResolverIfStaleLoadWorld,
+  disposeStaleLoadWorldEntities,
+  isStaleSceneRuntimeLoadGeneration,
   runSceneRuntimeGpuWarmUp,
 } from '@/runtime/sceneRuntimeSessionLoad'
 import { disposeSceneRuntimeSession } from '@/runtime/sceneRuntimeSessionTeardown'
+import { disposeMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import type { GameTesterFrameCaptureQueue, GameTesterFrameMetrics } from '@/gameTester/runtime/captureFrame'
 import type { GameTesterSnapshot, GameTesterRestoreResult } from '@/gameTester/snapshot'
 import { restoreBrowserSnapshot } from '@/gameTester/runtime/browserState'
 import type { AvatarSession } from '@/runtime/avatarSession'
-import type { RendererDiagnostics, SceneRenderer } from '@/runtime/sceneRenderer'
+import { disposeSceneRenderer, type RendererDiagnostics, type SceneRenderer } from '@/runtime/sceneRenderer'
 
 
 /**
@@ -251,6 +255,10 @@ export interface SceneRuntimeHandles {
   readonly generation: number
 }
 
+// A handle bag can outlive a session. Stop its previous owner before publishing a new run,
+// including when a different session object starts with the same bag.
+const sceneRuntimeOwners = new WeakMap<MutableRefObject<number>, () => void>()
+
 export function createSceneRuntimeSession(
   config: SceneRuntimeSessionConfig,
   deps: SceneRuntimeRuntimeDeps = createDefaultSceneRuntimeRuntimeDeps(),
@@ -258,37 +266,7 @@ export function createSceneRuntimeSession(
   const { host, handles } = config
   let disposed = false
   let generation = 0
-  let cancelled = false
-  const scriptSnackbarTimer = { id: undefined as number | undefined }
-  let cam: THREE.PerspectiveCamera | null = null
-  let rend: SceneRenderer | null = null
-  let cameraCtrl: CameraController | null = null
-  let sessionScene: THREE.Scene | null = null
-  let ro: ResizeObserver | null = null
-  let removeAvatarKeydown: (() => void) | undefined
-  let disposeEffects: (() => void) | null = null
-  let prefetchDisposer: PrefetchDisposer | null = null
-
-  const disposeImpl = (): void => {
-    disposeSceneRuntimeSession({
-      config,
-      host,
-      handles,
-      deps,
-      scriptSnackbarTimer,
-      prefetchDisposer,
-      gpu: { cam, rend, cameraCtrl, loadedScene: sessionScene },
-      listeners: { ro, removeAvatarKeydown },
-      disposeEffects,
-      markCancelled: () => {
-        cancelled = true
-      },
-    })
-    prefetchDisposer = null
-    disposeEffects = null
-    ro = null
-    removeAvatarKeydown = undefined
-  }
+  let stopCurrent: (() => void) | null = null
 
   return {
     get generation() {
@@ -296,65 +274,142 @@ export function createSceneRuntimeSession(
     },
     start(): void {
       if (disposed) return
-      generation += 1
-      host.setSceneBootstrapPending(true)
-
-      // Increment effect ID to detect stale async operations
+      const requestedGeneration = ++generation
+      sceneRuntimeOwners.get(handles.effectIdRef)?.()
+      // Teardown callbacks may have started a newer session synchronously.
+      if (disposed || generation !== requestedGeneration || sceneRuntimeOwners.has(handles.effectIdRef)) return
       handles.effectIdRef.current += 1
       const currentEffectId = handles.effectIdRef.current
+      let cancelled = false
+      const isActiveGeneration = () =>
+        !isStaleSceneRuntimeLoadGeneration(() => cancelled, handles.effectIdRef, currentEffectId)
+      const isCancelled = () => !isActiveGeneration()
+      const scriptSnackbarTimer = { id: undefined as number | undefined }
+      let cam: THREE.PerspectiveCamera | null = null
+      let rend: SceneRenderer | null = null
+      let cameraCtrl: CameraController | null = null
+      let sessionScene: THREE.Scene | null = null
+      let ownedLoad: { entities: readonly LoadedEntity[]; assetResolver: DisposableAssetResolver | null } | null = null
+      let ownedRegistry: RenderItemRegistry | null = null
+      let ownedPhysics: PhysicsWorld | null = null
+      let loadPathPending = false
+      let ro: ResizeObserver | null = null
+      let removeAvatarKeydown: (() => void) | undefined
+      let disposeEffects: (() => void) | null = null
+      let prefetchDisposer: PrefetchDisposer | null = null
 
-      // Dispose previous asset resolver if it exists
-      if (handles.assetResolverRef.current) {
-        handles.assetResolverRef.current.dispose()
-        handles.assetResolverRef.current = null
+      const releaseUnregisteredLoad = (): void => {
+        if (!ownedLoad) return
+        if (sessionScene) disposeMobileVisualGeometry(sessionScene)
+        disposeAssetResolverIfStaleLoadWorld(ownedLoad.assetResolver)
+        disposeStaleLoadWorldEntities(ownedLoad.entities)
+        if (handles.assetResolverRef.current === ownedLoad.assetResolver) handles.assetResolverRef.current = null
+        if (handles.entitiesRef.current === ownedLoad.entities) handles.entitiesRef.current = []
+        ownedLoad = null
       }
 
-      cancelled = false
+      const stop = (): void => {
+        if (cancelled) return
+        const ownsHandles = isActiveGeneration()
+        // Host callbacks during teardown may synchronously stop or restart us.
+        cancelled = true
+        if (sceneRuntimeOwners.get(handles.effectIdRef) === stop) sceneRuntimeOwners.delete(handles.effectIdRef)
+        if (stopCurrent === stop) stopCurrent = null
+        if (ownsHandles) {
+          disposeSceneRuntimeSession({
+            config, host, handles, deps, scriptSnackbarTimer, prefetchDisposer, ownedLoad,
+            deferOwnedLoadRelease: loadPathPending,
+            gpu: { cam, rend, cameraCtrl, loadedScene: sessionScene },
+            listeners: { ro, removeAvatarKeydown },
+            disposeEffects,
+            markCancelled: () => { cancelled = true },
+          })
+        } else {
+          // The shared effect ID was changed outside this session. Keep the newer
+          // generation's handles and bridges intact and release only local resources.
+          prefetchDisposer?.cancel()
+          disposeEffects?.()
+          removeAvatarKeydown?.()
+          ro?.disconnect()
+          if (rend) {
+            disposeSceneRenderer(rend)
+            if (rend.domElement.parentNode === config.container) config.container.removeChild(rend.domElement)
+          }
+          if (ownedRegistry) {
+            ownedRegistry.clear()
+            if (handles.registryRef.current === ownedRegistry) handles.registryRef.current = null
+            if (sessionScene) disposeMobileVisualGeometry(sessionScene)
+            disposeAssetResolverIfStaleLoadWorld(ownedLoad?.assetResolver)
+            if (handles.assetResolverRef.current === ownedLoad?.assetResolver) handles.assetResolverRef.current = null
+            ownedLoad = null
+          } else if (!loadPathPending) releaseUnregisteredLoad()
+          if (ownedPhysics) {
+            ownedPhysics.dispose()
+            if (handles.physicsRef.current === ownedPhysics) handles.physicsRef.current = null
+          }
+        }
+      }
+      stopCurrent = stop
+      sceneRuntimeOwners.set(handles.effectIdRef, stop)
+
+      host.setSceneBootstrapPending(true)
+      if (!isActiveGeneration()) return
       if (handles.gameTesterTickRef) handles.gameTesterTickRef.current = 0
       if (handles.gameTesterRestoringRef) handles.gameTesterRestoringRef.current = Boolean(config.gameTesterRestore)
-      scriptSnackbarTimer.id = undefined
-      cam = null
-      sessionScene = null
-      rend = null
-      cameraCtrl = null
-      ro = null
-      removeAvatarKeydown = undefined
-      prefetchDisposer = null
-      disposeEffects = null
-
       host.setSchemaLoadWarnings([])
+      if (!isActiveGeneration()) return
       host.setWorldLoadError(null)
+      if (!isActiveGeneration()) return
       host.setHudScore(0)
+      if (!isActiveGeneration()) return
       host.setHudDamage(0)
+      if (!isActiveGeneration()) return
 
       let restoreReported = false
       const reportRestore = (result: GameTesterRestoreResult): void => {
-        if (!config.gameTesterRestore || restoreReported || cancelled || handles.effectIdRef.current !== currentEffectId) return
+        if (!config.gameTesterRestore || restoreReported || !isActiveGeneration()) return
         restoreReported = true
         if (result.ok && handles.gameTesterRestoringRef) handles.gameTesterRestoringRef.current = false
         config.onGameTesterRestored?.(result)
       }
-      const reportRestoreError = (error: unknown): void => {
-        reportRestore({ ok: false, warnings: [error instanceof Error ? error.message : String(error)] })
+      const reportError = (err: unknown): void => {
+        if (!isActiveGeneration()) return
+        console.error('Failed to load world:', err)
+        const msg = err instanceof Error
+          ? err.message
+          : typeof err === 'string' ? err : 'Unknown error while loading the world.'
+        host.setWorldLoadError(msg)
+        if (!isActiveGeneration()) return
+        host.setSceneBootstrapPending(false)
+        reportRestore({ ok: false, warnings: [msg] })
       }
 
-      // Load world asynchronously with assets (getter keeps blob URLs valid for VideoTextures after load)
       deps.loadWorld(config.world, () => handles.assetsRef.current).then(async (loadResult) => {
+        if (!isActiveGeneration()) {
+          disposeAssetResolverIfStaleLoadWorld(loadResult.assetResolver)
+          disposeStaleLoadWorldEntities(loadResult.entities)
+          return
+        }
         sessionScene = loadResult.scene
-        const loadPath = await executeSceneRuntimeLoadPath({
-          config,
-          host,
-          handles,
-          cancelled,
-          currentEffectId,
-          scriptSnackbarTimer,
-          loadResult,
-        })
-        if (!loadPath) return
+        ownedLoad = { entities: loadResult.entities, assetResolver: loadResult.assetResolver }
+        loadPathPending = true
+        let loadPath: Awaited<ReturnType<typeof executeSceneRuntimeLoadPath>>
+        try {
+          loadPath = await executeSceneRuntimeLoadPath({
+            config, host, handles, cancelled: isCancelled, currentEffectId, scriptSnackbarTimer, loadResult,
+            onRendererCreated: (renderer, camera, controller) => {
+              rend = renderer
+              cam = camera
+              cameraCtrl = controller
+            },
+          })
+        } finally {
+          loadPathPending = false
+          // A pending renderer can still be compiling this scene after stop().
+          if (!isActiveGeneration()) releaseUnregisteredLoad()
+        }
+        if (!loadPath || !isActiveGeneration()) return
 
-        cam = loadPath.cam
-        rend = loadPath.rend
-        cameraCtrl = loadPath.cameraCtrl
         const loadedScene = loadPath.loadedScene
         const loadedWorld = loadPath.loadedWorld
         const entities = loadPath.entities
@@ -364,82 +419,47 @@ export function createSceneRuntimeSession(
 
         const installPickGizmoIfBuilder = (): void => {
           installSceneRuntimeBuilderPickGizmo({
-            isActiveGeneration: () =>
-              !cancelled && handles.effectIdRef.current === currentEffectId,
-            loadedScene,
-            cam,
-            rend,
-            handles,
+            isActiveGeneration, loadedScene, cam, rend, handles,
           })
         }
 
         runSceneRuntimePhysicsAndRegistry({
-          config,
-          host,
-          handles,
-          deps,
-          cancelled,
-          currentEffectId,
-          loadedWorld,
-          entities,
-          controlledEntityIdRef,
-          installPickGizmoIfBuilder,
+          config, host, handles, deps, cancelled: isCancelled, currentEffectId,
+          loadedWorld, entities, controlledEntityIdRef, installPickGizmoIfBuilder,
+          onPhysicsAdopted: (physics) => { ownedPhysics = physics },
+          onRegistryAdopted: (registry) => { ownedRegistry = registry },
           onRegistryReady: () => {
-            if (!config.gameTesterRestore || cancelled) return
+            if (!config.gameTesterRestore || !isActiveGeneration()) return
             const result = restoreBrowserSnapshot(handles, cam, config.gameTesterRestore, config.gameTesterSourceWorld)
             reportRestore(result)
           },
-          onRegistryError: reportRestoreError,
+          onRegistryError: reportError,
         })
 
+        // Host callbacks can synchronously stop or restart a session.
+        if (!isActiveGeneration()) return
         prefetchDisposer = runSceneRuntimeGpuWarmUp({
-          config,
-          host,
-          handles,
-          deps,
-          rend,
-          loadedScene,
-          loadedWorld,
-          assetResolver,
+          config, host, handles, deps, rend: loadPath.rend, loadedScene, loadedWorld, assetResolver, isActiveGeneration,
         })
+        if (!isActiveGeneration()) {
+          prefetchDisposer?.cancel()
+          return
+        }
 
         disposeEffects = scheduleSceneRuntimeFrameLoop({
-          isCancelled: () => cancelled,
-          handles,
-          host,
-          requestAnimationFrame: deps.requestAnimationFrame,
-          cam,
-          rend,
-          loadedScene,
+          isCancelled, handles, host, requestAnimationFrame: deps.requestAnimationFrame,
+          cam, rend, loadedScene,
         })
-
         removeAvatarKeydown = installSceneRuntimeAvatarCycleKeydown(avatarSession, handles)
-
         ro = installSceneRuntimeResizeHandling({
-          container: config.container,
-          handles,
-          getCam: () => cam,
-          getRend: () => rend,
+          container: config.container, handles, getCam: () => cam, getRend: () => rend,
         })
-      }).catch((err) => {
-        if (!cancelled) {
-          console.error('Failed to load world:', err)
-          const msg =
-            err instanceof Error
-              ? err.message
-              : typeof err === 'string'
-                ? err
-                : 'Unknown error while loading the world.'
-          host.setWorldLoadError(msg)
-          host.setSceneBootstrapPending(false)
-          reportRestoreError(err)
-        }
-      })
+      }).catch(reportError)
     },
     dispose(): void {
       if (disposed) return
       disposed = true
-      disposeImpl()
+      stopCurrent?.()
     },
   }
 }

@@ -10,13 +10,16 @@ import {
 } from './sceneRuntimeSession'
 import {
   disposeAssetResolverIfStaleLoadWorld,
+  disposeStaleLoadWorldEntities,
   isStaleSceneRuntimeLoadGeneration,
 } from './sceneRuntimeSessionLoad'
+import { acquireGeometry, acquireMaterial } from '@/loader/sharedAssets'
 import {
   canApplySceneRuntimeRegistryGeneration,
   runSceneRuntimePhysicsAndRegistry,
 } from './sceneRuntimeSessionPhysics'
 import { disposeSceneRuntimeSession } from './sceneRuntimeSessionTeardown'
+import { createSceneRenderer } from './sceneRenderer'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { restoreInitialPosesIntoRegistry } from '@/runtime/restoreInitialPoses'
 import type { RennWorld } from '@/types/world'
@@ -36,6 +39,11 @@ vi.mock('three', async (importOriginal) => {
     ...actual,
     WebGLRenderer: MockWebGLRenderer,
   }
+})
+
+vi.mock('./sceneRenderer', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./sceneRenderer')>()
+  return { ...actual, createSceneRenderer: vi.fn(actual.createSceneRenderer) }
 })
 
 const minimalWorld: RennWorld = {
@@ -165,15 +173,15 @@ describe('buildSceneRuntimeRestartKey', () => {
 
 describe('isStaleSceneRuntimeLoadGeneration', () => {
   it('is stale when cancelled', () => {
-    expect(isStaleSceneRuntimeLoadGeneration(true, { current: 1 }, 1)).toBe(true)
+    expect(isStaleSceneRuntimeLoadGeneration(() => true, { current: 1 }, 1)).toBe(true)
   })
 
   it('is stale when effectId differs', () => {
-    expect(isStaleSceneRuntimeLoadGeneration(false, { current: 2 }, 1)).toBe(true)
+    expect(isStaleSceneRuntimeLoadGeneration(() => false, { current: 2 }, 1)).toBe(true)
   })
 
   it('is fresh when active and effectId matches', () => {
-    expect(isStaleSceneRuntimeLoadGeneration(false, { current: 3 }, 3)).toBe(false)
+    expect(isStaleSceneRuntimeLoadGeneration(() => false, { current: 3 }, 3)).toBe(false)
   })
 })
 
@@ -189,15 +197,15 @@ vi.mock('@/runtime/restoreInitialPoses', () => ({
 
 describe('canApplySceneRuntimeRegistryGeneration', () => {
   it('is false when cancelled', () => {
-    expect(canApplySceneRuntimeRegistryGeneration(true, { current: 1 }, 1)).toBe(false)
+    expect(canApplySceneRuntimeRegistryGeneration(() => true, { current: 1 }, 1)).toBe(false)
   })
 
   it('is false when effectId differs', () => {
-    expect(canApplySceneRuntimeRegistryGeneration(false, { current: 2 }, 1)).toBe(false)
+    expect(canApplySceneRuntimeRegistryGeneration(() => false, { current: 2 }, 1)).toBe(false)
   })
 
   it('is true when active and effectId matches', () => {
-    expect(canApplySceneRuntimeRegistryGeneration(false, { current: 3 }, 3)).toBe(true)
+    expect(canApplySceneRuntimeRegistryGeneration(() => false, { current: 3 }, 3)).toBe(true)
   })
 })
 
@@ -225,7 +233,7 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
       host,
       handles,
       deps: createSessionTestDeps(vi.fn() as never),
-      cancelled: false,
+      cancelled: () => false,
       currentEffectId: handles.effectIdRef.current,
       loadedWorld: minimalWorld,
       entities: [],
@@ -264,7 +272,7 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
           camera: null, diagnostics: { unsupported: [] },
         },
       },
-      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: false,
+      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: () => false,
       currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
       installPickGizmoIfBuilder: vi.fn(), onRegistryReady,
     })
@@ -295,7 +303,7 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
           camera: null, diagnostics: { unsupported: [] },
         },
       },
-      host, handles, deps, cancelled: false,
+      host, handles, deps, cancelled: () => false,
       currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
       installPickGizmoIfBuilder: vi.fn(), onRegistryReady, onRegistryError,
     })
@@ -304,9 +312,10 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
     expect(onRegistryReady).not.toHaveBeenCalled()
   })
 
-  it('ignores a transformer failure after a new scene generation starts', async () => {
+  it.each(['new generation', 'disposal'] as const)('ignores a transformer failure after %s', async (reason) => {
     const host = createHostSpy()
     const handles = createMinimalHandleBag()
+    let cancelled = false
     let reject!: (error: Error) => void
     const ready = new Promise<void>((_resolve, onReject) => { reject = onReject })
     const onRegistryError = vi.fn()
@@ -322,11 +331,12 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
           camera: null, diagnostics: { unsupported: [] },
         },
       },
-      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: false,
+      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: () => cancelled,
       currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
       installPickGizmoIfBuilder: vi.fn(), onRegistryError,
     })
-    handles.effectIdRef.current += 1
+    if (reason === 'new generation') handles.effectIdRef.current += 1
+    else cancelled = true
     reject(new Error('stale'))
     await Promise.resolve()
     await Promise.resolve()
@@ -361,7 +371,7 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
       host,
       handles,
       deps,
-      cancelled: false,
+      cancelled: () => false,
       currentEffectId: 1,
       loadedWorld: minimalWorld,
       entities: [],
@@ -407,7 +417,7 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
       host,
       handles,
       deps,
-      cancelled: false,
+      cancelled: () => false,
       currentEffectId: 1,
       loadedWorld: minimalWorld,
       entities: [],
@@ -434,6 +444,26 @@ describe('disposeAssetResolverIfStaleLoadWorld', () => {
 
   it('no-ops when resolver is null', () => {
     expect(() => disposeAssetResolverIfStaleLoadWorld(null)).not.toThrow()
+  })
+})
+
+describe('stale scene resource cleanup', () => {
+  it('releases only the stale scene reference to shared geometry and materials', () => {
+    const geometry = acquireGeometry('runtime-ownership-geometry', () => new THREE.BoxGeometry())
+    const material = acquireMaterial('runtime-ownership-material', () => new THREE.MeshBasicMaterial())
+    const freshGeometry = acquireGeometry('runtime-ownership-geometry', () => new THREE.BoxGeometry())
+    const freshMaterial = acquireMaterial('runtime-ownership-material', () => new THREE.MeshBasicMaterial())
+    const geometryDispose = vi.spyOn(geometry, 'dispose')
+    const materialDispose = vi.spyOn(material, 'dispose')
+    const stale = { mesh: new THREE.Mesh(geometry, material) }
+    const fresh = { mesh: new THREE.Mesh(freshGeometry, freshMaterial) }
+
+    disposeStaleLoadWorldEntities([stale] as never)
+    expect(geometryDispose).not.toHaveBeenCalled()
+    expect(materialDispose).not.toHaveBeenCalled()
+    disposeStaleLoadWorldEntities([fresh] as never)
+    expect(geometryDispose).toHaveBeenCalledOnce()
+    expect(materialDispose).toHaveBeenCalledOnce()
   })
 })
 
@@ -600,6 +630,245 @@ describe('createSceneRuntimeSession load path', () => {
       expect(host.setScene).toHaveBeenCalledWith(freshScene)
     })
     expect(staleResolverDispose).toHaveBeenCalledTimes(1)
+    session.dispose()
+  })
+})
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+  return { promise, resolve }
+}
+
+function createOwnershipSession(
+  deps: SceneRuntimeRuntimeDeps,
+  runPhysics = false,
+) {
+  const host = createHostSpy()
+  const handles = createMinimalHandleBag()
+  const container = document.createElement('div')
+  const session = createSceneRuntimeSession({
+    world: minimalWorld,
+    restartKey: 'ownership',
+    host,
+    container,
+    handles,
+    runPhysics,
+    runScripts: false,
+    shadowsEnabled: true,
+  }, deps)
+  return { host, handles, container, session }
+}
+
+function ownershipLoadResult(scene = new THREE.Scene()) {
+  const geometry = new THREE.BoxGeometry()
+  const material = new THREE.MeshBasicMaterial()
+  const mesh = new THREE.Mesh(geometry, material)
+  const geometryDispose = vi.spyOn(geometry, 'dispose')
+  const materialDispose = vi.spyOn(material, 'dispose')
+  const resolverDispose = vi.fn()
+  scene.add(mesh)
+  return {
+    result: {
+      scene,
+      entities: [{ entity: { id: 'ownership-entity' }, mesh }],
+      world: minimalWorld,
+      assetResolver: { dispose: resolverDispose },
+      warnings: [],
+    },
+    geometryDispose,
+    materialDispose,
+    resolverDispose,
+  }
+}
+
+// All continuations in these tests are promises. A task boundary lets the full
+// load, renderer and physics chains settle before checking that nothing attached.
+async function settleOwnershipContinuations() {
+  await new Promise<void>((resolve) => setTimeout(resolve, 0))
+}
+
+describe('scene runtime asynchronous ownership', () => {
+  it('lets a restart requested during teardown supersede the earlier restart', () => {
+    const pending = deferred<unknown>()
+    const loadWorld = vi.fn(() => pending.promise)
+    const { session, host } = createOwnershipSession(createSessionTestDeps(loadWorld as never))
+    session.start()
+    let restarted = false
+    vi.mocked(host.setSceneBootstrapPending).mockImplementation((pending) => {
+      if (!pending && !restarted) {
+        restarted = true
+        session.start()
+      }
+    })
+
+    session.start()
+    expect(restarted).toBe(true)
+    expect(loadWorld).toHaveBeenCalledTimes(2)
+    session.dispose()
+  })
+
+  beforeEach(() => {
+    vi.mocked(createSceneRenderer).mockClear()
+  })
+
+  it('releases the loaded scene without publishing it after disposal', async () => {
+    const load = deferred<unknown>()
+    const owned = ownershipLoadResult()
+    const deps = createSessionTestDeps(vi.fn(() => load.promise) as never)
+    const { session, host, handles, container } = createOwnershipSession(deps)
+    session.start()
+    session.dispose()
+    vi.clearAllMocks()
+
+    load.resolve(owned.result)
+    await settleOwnershipContinuations()
+
+    expect(owned.resolverDispose).toHaveBeenCalledTimes(1)
+    expect(owned.geometryDispose).toHaveBeenCalledTimes(1)
+    expect(owned.materialDispose).toHaveBeenCalledTimes(1)
+    expect(host.setScene).not.toHaveBeenCalled()
+    expect(host.setRenderer).not.toHaveBeenCalled()
+    expect(handles.entitiesRef.current).toEqual([])
+    expect(handles.assetResolverRef.current).toBeNull()
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('disposes a renderer that finishes after the session is disposed', async () => {
+    const rendererReady = deferred<unknown>()
+    const owned = ownershipLoadResult()
+    const rendererDispose = vi.fn()
+    const canvas = document.createElement('canvas')
+    vi.mocked(createSceneRenderer).mockImplementationOnce(() => rendererReady.promise as never)
+    const deps = createSessionTestDeps(vi.fn(async () => owned.result) as never)
+    const { session, host, handles, container } = createOwnershipSession(deps)
+    session.start()
+    await vi.waitFor(() => expect(createSceneRenderer).toHaveBeenCalled())
+
+    session.dispose()
+    vi.clearAllMocks()
+    container.appendChild(canvas)
+    rendererReady.resolve({
+      renderer: { domElement: canvas, dispose: rendererDispose },
+      backend: 'webgl',
+      meshlets: false,
+      fallbackReason: null,
+    })
+    await settleOwnershipContinuations()
+
+    expect(rendererDispose).toHaveBeenCalledTimes(1)
+    expect(owned.resolverDispose).toHaveBeenCalledTimes(1)
+    expect(owned.geometryDispose).toHaveBeenCalledTimes(1)
+    expect(owned.materialDispose).toHaveBeenCalledTimes(1)
+    expect(host.setRenderer).not.toHaveBeenCalled()
+    expect(host.setCamera).not.toHaveBeenCalled()
+    expect(handles.cameraCtrlRef.current).toBeNull()
+    expect(handles.scriptRunnerRef.current).toBeNull()
+    expect(handles.css2dRendererRef.current).toBeNull()
+    expect(container.children).toHaveLength(0)
+  })
+
+  it('disposes a physics world that finishes after the session is disposed', async () => {
+    const physicsReady = deferred<unknown>()
+    const physics = { dispose: vi.fn(), setGravity: vi.fn() }
+    const createPhysicsWorld = vi.fn(() => physicsReady.promise)
+    const owned = ownershipLoadResult()
+    const deps = createSessionTestDeps(vi.fn(async () => owned.result) as never)
+    deps.importRapierPhysics = vi.fn(async () => ({ createPhysicsWorld }) as never)
+    const { session, host, handles } = createOwnershipSession(deps, true)
+    session.start()
+    await vi.waitFor(() => expect(createPhysicsWorld).toHaveBeenCalled())
+
+    session.dispose()
+    vi.clearAllMocks()
+    physicsReady.resolve(physics)
+    await settleOwnershipContinuations()
+
+    expect(physics.dispose).toHaveBeenCalledTimes(1)
+    expect(physics.setGravity).not.toHaveBeenCalled()
+    expect(handles.physicsRef.current).toBeNull()
+    expect(handles.registryRef.current).toBeNull()
+    expect(host.setRegistryEpoch).not.toHaveBeenCalled()
+  })
+
+  it('releases an older load without disturbing a newer scene', async () => {
+    const oldLoad = deferred<unknown>()
+    const old = ownershipLoadResult()
+    const fresh = ownershipLoadResult()
+    const loadWorld = vi.fn()
+      .mockReturnValueOnce(oldLoad.promise)
+      .mockResolvedValueOnce(fresh.result)
+    const { session, host, handles } = createOwnershipSession(createSessionTestDeps(loadWorld as never))
+    session.start()
+    session.start()
+    await vi.waitFor(() => expect(host.setScene).toHaveBeenCalledWith(fresh.result.scene))
+    await settleOwnershipContinuations()
+    const freshCamera = handles.cameraCtrlRef.current
+    const freshRegistry = handles.registryRef.current
+    const freshResolver = handles.assetResolverRef.current
+    vi.mocked(host.setScene).mockClear()
+    vi.mocked(host.setRenderer).mockClear()
+
+    oldLoad.resolve(old.result)
+    await settleOwnershipContinuations()
+
+    expect(old.resolverDispose).toHaveBeenCalledTimes(1)
+    expect(old.geometryDispose).toHaveBeenCalledTimes(1)
+    expect(old.materialDispose).toHaveBeenCalledTimes(1)
+    expect(fresh.resolverDispose).not.toHaveBeenCalled()
+    expect(handles.cameraCtrlRef.current).toBe(freshCamera)
+    expect(handles.registryRef.current).toBe(freshRegistry)
+    expect(handles.assetResolverRef.current).toBe(freshResolver)
+    expect(host.setScene).not.toHaveBeenCalled()
+    expect(host.setRenderer).not.toHaveBeenCalled()
+    session.dispose()
+  })
+
+  it('keeps the newer scene and handles when an older renderer finishes', async () => {
+    const rendererReady = deferred<unknown>()
+    const old = ownershipLoadResult()
+    const fresh = ownershipLoadResult()
+    const oldRendererDispose = vi.fn()
+    const canvas = document.createElement('canvas')
+    vi.mocked(createSceneRenderer).mockImplementationOnce(() => rendererReady.promise as never)
+    const loadWorld = vi.fn()
+      .mockResolvedValueOnce(old.result)
+      .mockResolvedValueOnce(fresh.result)
+    const deps = createSessionTestDeps(loadWorld as never)
+    const { session, host, handles, container } = createOwnershipSession(deps)
+    session.start()
+    await vi.waitFor(() => expect(createSceneRenderer).toHaveBeenCalled())
+    session.start()
+    await vi.waitFor(() => expect(host.setScene).toHaveBeenCalledWith(fresh.result.scene))
+    await settleOwnershipContinuations()
+    const freshCamera = handles.cameraCtrlRef.current
+    const freshRegistry = handles.registryRef.current
+    const freshResolver = handles.assetResolverRef.current
+    vi.mocked(host.setScene).mockClear()
+    vi.mocked(host.setRenderer).mockClear()
+
+    container.appendChild(canvas)
+    rendererReady.resolve({
+      renderer: { domElement: canvas, dispose: oldRendererDispose },
+      backend: 'webgl',
+      meshlets: false,
+      fallbackReason: null,
+    })
+    await settleOwnershipContinuations()
+
+    expect(oldRendererDispose).toHaveBeenCalledTimes(1)
+    expect(old.resolverDispose).toHaveBeenCalledTimes(1)
+    expect(old.geometryDispose).toHaveBeenCalledTimes(1)
+    expect(old.materialDispose).toHaveBeenCalledTimes(1)
+    expect(fresh.resolverDispose).not.toHaveBeenCalled()
+    expect(handles.cameraCtrlRef.current).toBe(freshCamera)
+    expect(handles.registryRef.current).toBe(freshRegistry)
+    expect(handles.assetResolverRef.current).toBe(freshResolver)
+    expect(host.setScene).not.toHaveBeenCalled()
+    expect(host.setRenderer).not.toHaveBeenCalled()
+    expect(canvas.parentNode).toBeNull()
     session.dispose()
   })
 })

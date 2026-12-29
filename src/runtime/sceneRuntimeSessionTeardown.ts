@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import type { CameraController } from '@/camera/cameraController'
 import { setTransformerHudFn, setTransformerSnackbarFn } from '@/transformers/customCodeTransformer'
-import { releaseAll } from '@/loader/sharedAssets'
+import type { LoadedEntity } from '@/loader/loadWorld'
+import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
+import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
 import { disposeSceneRenderer, type SceneRenderer } from '@/runtime/sceneRenderer'
 import { setVariableOverlayFn } from '@/runtime/variableOverlayBridge'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
@@ -34,6 +36,10 @@ export interface DisposeSceneRuntimeSessionArgs {
   deps: SceneRuntimeRuntimeDeps
   scriptSnackbarTimer: { id: number | undefined }
   prefetchDisposer: PrefetchDisposer | null
+  /** Resources owned by this load before the registry takes ownership. */
+  ownedLoad?: { entities: readonly LoadedEntity[]; assetResolver: DisposableAssetResolver | null } | null
+  /** An in-flight renderer may still be using the load's resources. */
+  deferOwnedLoadRelease?: boolean
   gpu: SceneRuntimeTeardownGpu
   listeners: SceneRuntimeTeardownListeners
   /** Disposes world-owned effects (particles, launch state) created by the frame loop. */
@@ -54,7 +60,7 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
   markCancelled()
   handles.gameTesterCaptureQueue?.cancelPending()
   handles.gameTesterFrameMetrics?.clear()
-  if (gpu.loadedScene) disposeMobileVisualGeometry(gpu.loadedScene)
+  if (gpu.loadedScene && !args.deferOwnedLoadRelease) disposeMobileVisualGeometry(gpu.loadedScene)
   args.prefetchDisposer?.cancel()
 
   setTransformerSnackbarFn(null)
@@ -74,10 +80,9 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
   // `useSkyDome` and `useWorldAudio` own their own dispose; they re-run when
   // `scene` flips to null (below) and on hook unmount.
 
-  if (handles.assetResolverRef.current) {
-    handles.assetResolverRef.current.dispose()
-    handles.assetResolverRef.current = null
-  }
+  const assetResolver = args.ownedLoad === undefined ? handles.assetResolverRef.current : args.ownedLoad?.assetResolver
+  if (!args.deferOwnedLoadRelease) assetResolver?.dispose()
+  if (handles.assetResolverRef.current === assetResolver) handles.assetResolverRef.current = null
 
   if (cam && cameraCtrl) {
     const camConfig = cameraCtrl.getConfig()
@@ -118,14 +123,14 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
   handles.cameraCtrlRef.current = null
   handles.scriptRunnerRef.current = null
 
-  handles.registryRef.current?.clear()
+  const registry = handles.registryRef.current
+  registry?.clear()
   handles.registryRef.current = null
+  if (!registry && args.ownedLoad && !args.deferOwnedLoadRelease) {
+    for (const { mesh } of args.ownedLoad.entities) disposeMeshHierarchy(mesh)
+  }
+  if (args.ownedLoad && handles.entitiesRef.current === args.ownedLoad.entities) handles.entitiesRef.current = []
   handles.activeDebugForcesRef.current = []
-
-  // Registry clear above released one reference per entity. Sweep the shared caches only afterwards:
-  // `releaseAll` disposes whatever is still held (a load that never reached the registry, a mesh a
-  // second path already forgot), and it is idempotent, so a repeated teardown finds nothing to do.
-  releaseAll()
 
   if (pw) {
     try {
