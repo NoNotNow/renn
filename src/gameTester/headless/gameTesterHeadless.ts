@@ -2,6 +2,7 @@ import { LogicVerificationHost } from '@/agent/logicVerificationHost'
 import { prepareWorldForLogicVerification } from '@/agent/prepareWorldForLogicVerification'
 import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from '@/gameTester/runtime/entityState'
 import { captureGameTesterTransformerState, restoreGameTesterTransformerState } from '@/gameTester/runtime/transformerState'
+import { isGameTesterSnapshotCore } from '@/gameTester/snapshotValidation'
 import {
   GAME_TESTER_SNAPSHOT_VERSION,
   gameTesterWorldHash,
@@ -53,6 +54,9 @@ export async function restoreGameTesterHeadless(
   options: { dt?: number } = {},
 ): Promise<GameTesterRestoreResult & { host: LogicVerificationHost | null }> {
   const { snapshot, world, assets } = payload
+  if (!isGameTesterSnapshotCore(snapshot)) {
+    return { ok: false, warnings: ['Invalid game tester snapshot'], host: null }
+  }
   // Headless captures use the host's migrated document. A caller may still
   // supply the original document passed to create(), which is prepared again
   // by the host. Compare both representations without mutating the caller.
@@ -68,9 +72,6 @@ export async function restoreGameTesterHeadless(
     return { ok: false, warnings: ['A positive finite simulation timestep is required'], host: null }
   }
   const { tick, time, entities, activeAvatarId, input } = snapshot.simulation
-  if (tick === null || !Number.isSafeInteger(tick) || tick < 0 || !Number.isFinite(time) || time < 0) {
-    return { ok: false, warnings: ['A valid simulation tick and time are required'], host: null }
-  }
   const host = await LogicVerificationHost.create({
     world, assets, dt,
     ...(snapshot.simulation.scripts ? { gameTesterScripts: 'restore' as const, controlledEntityId: activeAvatarId } :

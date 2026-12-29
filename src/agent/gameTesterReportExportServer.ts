@@ -18,6 +18,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolveMcpDevToken, verifyMcpDevToken } from './logicVerificationMcpAuth'
 import type { GameTesterSnapshot } from '@/gameTester/snapshot'
 import { isGameTesterCameraSnapshot } from '../gameTester/cameraSnapshotValidation'
+import { isGameTesterSnapshotCore, isSnapshotEntityCharacterStates } from '../gameTester/snapshotValidation'
 import type { RennWorld } from '@/types/world'
 
 export const GAME_TESTER_REPORT_ENDPOINT = '/__renn-agent/dev/game-tester-report'
@@ -202,6 +203,8 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
       if (!isRecord(snapshot) || (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera))) {
         throw new Error('Invalid report camera snapshot')
       }
+      if (!isGameTesterSnapshotCore(snapshot) || !isRecord(snapshot.simulation) ||
+        !isSnapshotEntityCharacterStates(snapshot.simulation.entities)) throw new Error('Invalid report snapshot')
       if (JSON.stringify(camera) !== JSON.stringify(snapshot.camera)) throw new Error('Report camera differs from snapshot')
     }
     if (manifest.assetManifestPath) {

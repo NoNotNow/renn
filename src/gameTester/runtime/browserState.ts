@@ -6,6 +6,7 @@ import { captureGameTesterTransformerState, restoreGameTesterTransformerState } 
 import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from './entityState'
 import { applyGameTesterCamera, captureGameTesterCamera, type GameTesterViewport } from './cameraState'
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
+import { isGameTesterSnapshotCore } from '../snapshotValidation'
 import { DEFAULT_FREE_FLY_KEYS } from '@/types/camera'
 
 const unsupported = [
@@ -56,35 +57,11 @@ export function restoreBrowserCamera(handles: SceneRuntimeHandleBag, cam: Perspe
   return true
 }
 
-function finiteTuple(value: unknown, length: number): value is number[] {
-  return Array.isArray(value) && value.length === length && Array.from(value).every(Number.isFinite)
-}
-
-function validSnapshotEntities(entities: unknown): entities is GameTesterSnapshot['simulation']['entities'] {
-  if (!Array.isArray(entities)) return false
-  const ids = new Set<string>()
-  for (const entity of entities) {
-    if (!entity || typeof entity.id !== 'string' || !entity.id || ids.has(entity.id) ||
-      !finiteTuple(entity.position, 3) || !finiteTuple(entity.quaternion, 4) || !finiteTuple(entity.scale, 3) ||
-      (entity.linearVelocity !== null && !finiteTuple(entity.linearVelocity, 3)) ||
-      (entity.angularVelocity !== null && !finiteTuple(entity.angularVelocity, 3))) return false
-    const squaredLength = entity.quaternion.reduce((sum: number, value: number) => sum + value * value, 0)
-    if (!Number.isFinite(squaredLength) || squaredLength < 1e-16) return false
-    ids.add(entity.id)
-  }
-  return true
-}
-
 export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, snapshot: GameTesterSnapshot, _sourceWorld?: RennWorld): GameTesterRestoreResult {
   const registry = handles.registryRef.current
   if (!registry) return { ok: false, fatal: true, warnings: ['Runtime is still initializing'] }
   // Reject an unusable snapshot before changing poses, scripts or camera state.
-  if (!snapshot || snapshot.version !== GAME_TESTER_SNAPSHOT_VERSION || !snapshot.simulation ||
-    !Number.isSafeInteger(snapshot.simulation.tick) || snapshot.simulation.tick < 0 ||
-    !Number.isFinite(snapshot.simulation.time) || snapshot.simulation.time < 0 ||
-    !validSnapshotEntities(snapshot.simulation.entities) ||
-    !snapshot.diagnostics || !Array.isArray(snapshot.diagnostics.unsupported) ||
-    snapshot.diagnostics.unsupported.some(warning => typeof warning !== 'string')) {
+  if (!isGameTesterSnapshotCore(snapshot)) {
     return { ok: false, fatal: true, warnings: ['Invalid game tester snapshot'] }
   }
   if (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera)) {

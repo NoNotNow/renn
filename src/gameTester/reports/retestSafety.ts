@@ -1,6 +1,7 @@
 import { resolveSimulationSettings, type RennWorld } from '@/types/world'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
+import { isGameTesterSnapshotCore, isSnapshotEntityCharacterStates } from '../snapshotValidation'
 import {
   GAME_TESTER_SNAPSHOT_VERSION,
   gameTesterCanonicalWorldJson,
@@ -133,10 +134,6 @@ function assetHash(blob: Blob): Promise<string> {
   return hash
 }
 
-function finiteVector(value: unknown, length: number): value is number[] {
-  return Array.isArray(value) && value.length === length && value.every(component => typeof component === 'number' && Number.isFinite(component))
-}
-
 function checkRuntimeState(snapshot: GameTesterSnapshot, world: RennWorld, reasons: string[], warnings: string[]): void {
   const simulation = snapshot.simulation
   const privacy = snapshot.diagnostics?.reportPrivacy
@@ -160,16 +157,11 @@ function checkRuntimeState(snapshot: GameTesterSnapshot, world: RennWorld, reaso
       reasons.push('Die gespeicherte Simulationsschrittweite ist ungültig oder entspricht nicht der aktuellen Welt.')
     }
   } else warnings.push('Die ursprüngliche Simulationsschrittweite wurde nicht gespeichert.')
-  const ids = new Set<string>()
-  if (!Array.isArray(simulation.entities) || simulation.entities.some(entity => {
-    if (!entity || typeof entity.id !== 'string' || ids.has(entity.id)) return true
-    ids.add(entity.id)
-    return !finiteVector(entity.position, 3) || !finiteVector(entity.quaternion, 4) || Math.hypot(...entity.quaternion) < 1e-8 ||
-      !finiteVector(entity.scale, 3) || (entity.linearVelocity !== null && !finiteVector(entity.linearVelocity, 3)) ||
-      (entity.angularVelocity !== null && !finiteVector(entity.angularVelocity, 3))
-  })) {
-    reasons.push('Mindestens ein gespeicherter Physikzustand ist ungültig.')
-  } else if (ids.size !== world.entities.length || world.entities.some(entity => !ids.has(entity.id))) {
+  const ids = new Set(simulation.entities.map(entity => entity.id))
+  if (!isSnapshotEntityCharacterStates(simulation.entities)) {
+    reasons.push('Mindestens ein gespeicherter Charakterzustand ist ungültig.')
+  }
+  if (ids.size !== world.entities.length || world.entities.some(entity => !ids.has(entity.id))) {
     reasons.push('Die gespeicherten Laufzeitobjekte entsprechen nicht den Objekten der Ausgangswelt.')
   }
   if (simulation.grabs !== undefined && !isSnapshotSocketGrabs(simulation.grabs, ids)) {
@@ -184,6 +176,9 @@ function checkRuntimeState(snapshot: GameTesterSnapshot, world: RennWorld, reaso
  * and SHA-256 asset bytes, not just the short world fingerprint or the asset names. */
 export async function verifyGameTesterRetestCompatibility(payload: GameTesterSavePayload, current: GameTesterRetestCurrentWorld): Promise<GameTesterRetestCompatibility> {
   const { snapshot, world } = payload
+  if (!isGameTesterSnapshotCore(snapshot)) {
+    return result(['Der gespeicherte Snapshot oder sein Physikzustand ist ungültig.'], [], false, true)
+  }
   let currentHash: string
   try { currentHash = gameTesterWorldHash(current.world) }
   catch { return result(['Die aktuelle Welt kann nicht verifiziert werden.'], [], false, true) }

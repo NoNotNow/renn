@@ -11,8 +11,9 @@ import {
 import type JSZip from 'jszip'
 import type { RennWorld } from '@/types/world'
 import { validateWorldDocument } from '@/schema/validate'
-import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, isSnapshotCharacterControllerMotion, isSnapshotCharacterGetUp, isSnapshotSocketGrabs, type GameTesterSnapshot } from '../snapshot'
+import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, isSnapshotSocketGrabs, type GameTesterSnapshot } from '../snapshot'
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
+import { isGameTesterSnapshotCore, isSnapshotEntityCharacterStates } from '../snapshotValidation'
 import { gameTesterReportStore } from './store'
 import type { GameTesterReport, GameTesterReportCapture, GameTesterReportDiagnostics, GameTesterReportFields, GameTesterReportStatus, GameTesterReportRetest } from './types'
 
@@ -277,7 +278,6 @@ function object(value: unknown): value is Record<string, unknown> {
 function nonempty(value: unknown): value is string { return typeof value === 'string' && value.length > 0 && value.length <= 1024 }
 function timestamp(value: unknown): value is string { return typeof value === 'string' && Number.isFinite(Date.parse(value)) }
 function finite(value: unknown): value is number { return typeof value === 'number' && Number.isFinite(value) }
-function vector(value: unknown, length: number): value is number[] { return Array.isArray(value) && value.length === length && value.every(finite) }
 function nullableString(value: unknown): boolean { return value === null || typeof value === 'string' }
 function parseJson(bytes: Uint8Array, path: string): unknown {
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) }
@@ -301,19 +301,16 @@ function editableFields(report: GameTesterReport): GameTesterReportFields {
 }
 
 function validateSnapshot(value: unknown, capture: GameTesterReportArchiveCapture, world: RennWorld): GameTesterSnapshot {
-  if (!object(value) || value.version !== GAME_TESTER_SNAPSHOT_VERSION || value.worldHash !== capture.worldHash ||
+  if (!object(value) || !isGameTesterSnapshotCore(value) || value.version !== GAME_TESTER_SNAPSHOT_VERSION || value.worldHash !== capture.worldHash ||
     value.worldHash !== gameTesterWorldHash(world) || value.capturedAt !== capture.capturedAt || !nullableString(value.worldId) || !nullableString(value.buildId) ||
     !object(value.simulation) || value.simulation.tick !== capture.tick || !finite(value.simulation.time) || value.simulation.time < 0 ||
     (value.simulation.dt !== undefined && (!finite(value.simulation.dt) || value.simulation.dt <= 0)) || !nullableString(value.simulation.activeAvatarId) ||
     !Array.isArray(value.simulation.entities) || !object(value.diagnostics) || !Array.isArray(value.diagnostics.unsupported) ||
     value.diagnostics.unsupported.some(item => typeof item !== 'string')) invalid('snapshot version, world hash, clock or structure differs from manifest')
   const entityIds = new Set<string>()
+  if (!isSnapshotEntityCharacterStates(value.simulation.entities)) invalid('invalid snapshot entity pose')
   for (const entity of value.simulation.entities) {
-    if (!object(entity) || !nonempty(entity.id) || entityIds.has(entity.id) || !vector(entity.position, 3) || !vector(entity.quaternion, 4) ||
-      Math.hypot(...entity.quaternion) < 1e-8 || !vector(entity.scale, 3) || (entity.linearVelocity !== null && !vector(entity.linearVelocity, 3)) ||
-      (entity.angularVelocity !== null && !vector(entity.angularVelocity, 3)) ||
-      (entity.characterGetUp !== undefined && !isSnapshotCharacterGetUp(entity.characterGetUp)) ||
-      (entity.characterControllerMotion !== undefined && !isSnapshotCharacterControllerMotion(entity.characterControllerMotion))) invalid('invalid snapshot entity pose')
+    if (!object(entity) || !nonempty(entity.id)) invalid('invalid snapshot entity pose')
     entityIds.add(entity.id)
   }
   if (value.simulation.grabs !== undefined && !isSnapshotSocketGrabs(value.simulation.grabs, entityIds)) invalid('invalid snapshot socket grabs')
