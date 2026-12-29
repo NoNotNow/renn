@@ -1,6 +1,7 @@
 import type { GameTesterTransformerState } from './runtime/transformerState'
 import type { RawInput } from '@/types/transformer'
 import type { AvatarFocusSnapshot, CameraMode, RennWorld, Vec3 } from '@/types/world'
+import type { CharacterControllerMotionSnapshot } from '@/physics/characterMovement'
 
 export const GAME_TESTER_SNAPSHOT_VERSION = 1
 export type SnapshotQuaternion = [number, number, number, number]
@@ -16,6 +17,15 @@ export function isSnapshotCharacterGetUp(value: unknown): value is SnapshotChara
   return (state.phase === 'waiting' || state.phase === 'playing' || state.phase === 'done') &&
     typeof state.time === 'number' && Number.isFinite(state.time) && state.time >= 0 &&
     typeof state.weight === 'number' && Number.isFinite(state.weight) && state.weight >= 0 && state.weight <= 1
+}
+
+export function isSnapshotCharacterControllerMotion(value: unknown): value is CharacterControllerMotionSnapshot {
+  if (!value || typeof value !== 'object') return false
+  const state = value as Partial<CharacterControllerMotionSnapshot>
+  return Array.isArray(state.velocity) && state.velocity.length === 3 && state.velocity.every(Number.isFinite) &&
+    (state.angularVelocity === undefined || (Array.isArray(state.angularVelocity) && state.angularVelocity.length === 3 && state.angularVelocity.every(Number.isFinite))) &&
+    typeof state.grounded === 'boolean' && typeof state.jumpHeld === 'boolean' &&
+    (state.pendingJumpTime === undefined || (Number.isFinite(state.pendingJumpTime) && state.pendingJumpTime >= 0))
 }
 export interface GameTesterCameraSnapshot {
   /** World-space position and orientation. */
@@ -43,6 +53,7 @@ export interface SnapshotEntity {
   vehicleTransitionLocked?: boolean
   colliderSensor?: boolean
   characterGetUp?: SnapshotCharacterGetUp
+  characterControllerMotion?: CharacterControllerMotionSnapshot
 }
 export interface SnapshotScripts {
   timers: { entityId: string; scriptId: string; elapsed: number }[]

@@ -1,6 +1,6 @@
 /**
  * CarTransformer2: WASD drive impulses + optional jump (semantic action `jump`, e.g. Space);
- * addRotation for steering. Physics output only while touching another collider.
+ * addRotation for steering. Physics output requires a supporting contact.
  */
 
 import { BaseTransformer } from '../transformer'
@@ -101,7 +101,7 @@ export class CarTransformer2 extends BaseTransformer {
     }
 
     const forwardVector = this.getForwardVector(input.rotation)
-    const touching = input.environment.isTouchingObject === true
+    const touching = input.environment.isGrounded ?? input.environment.isTouchingObject === true
 
     if (!touching) {
       return { earlyExit: false }

@@ -20,10 +20,13 @@ const position = (world: PhysicsWorld, id: string) => world.getBody(id)!.transla
 
 describe('character movement in PhysicsWorld', () => {
   it('resolves obstacles on the first step after loading', () => {
-    const world = new PhysicsWorld([0, 0, 0])
+    const world = new PhysicsWorld([0, -9.81, 0])
     try {
+      add(world, box('floor', [0, -0.5, 0], [20, 1, 20]))
       add(world, box('wall', [2, 1, 0], [0.2, 4, 10]))
       add(world, character('controlled', [0, 1, 0]))
+      for (let i = 0; i < 10; i++) tick(world)
+      expect(world.isCharacterGrounded('controlled')).toBe(true)
       world.setNextKinematicPose('controlled', 4, 1, 0, [0, 0, 0])
       tick(world)
       expect(position(world, 'controlled').x).toBeLessThan(1.51)
@@ -34,12 +37,14 @@ describe('character movement in PhysicsWorld', () => {
   })
 
   it('blocks opt-in movement while preserving direct kinematic movement', () => {
-    const world = new PhysicsWorld([0, 0, 0])
+    const world = new PhysicsWorld([0, -9.81, 0])
     try {
+      add(world, box('floor', [0, -0.5, 0], [20, 1, 20]))
       add(world, box('wall', [2, 1, 0], [0.2, 4, 10]))
       add(world, character('controlled', [0, 1, 0]))
       add(world, { ...character('direct', [0, 1, 3]), characterController: undefined })
-      tick(world)
+      for (let i = 0; i < 10; i++) tick(world)
+      expect(world.isCharacterGrounded('controlled')).toBe(true)
       world.setNextKinematicPose('controlled', 4, 1, 0, [0, 0, 0])
       world.setNextKinematicPose('direct', 4, 1, 3, [0, 0, 0])
       tick(world)
@@ -61,14 +66,15 @@ describe('character movement in PhysicsWorld', () => {
   })
 
   it('reconfigures and removes controllers independently for multiple characters', () => {
-    const world = new PhysicsWorld([0, 0, 0])
+    const world = new PhysicsWorld([0, -9.81, 0])
     const first = character('first', [0, 1, 0])
     const second = character('second', [0, 1, 3])
     try {
+      add(world, box('floor', [0, -0.5, 0], [20, 1, 20]))
       add(world, box('wall', [2, 1, 0], [0.2, 4, 10]))
       add(world, first)
       add(world, second)
-      tick(world)
+      for (let i = 0; i < 10; i++) tick(world)
       world.configureCharacter('first', { ...first, characterController: undefined })
       world.setNextKinematicPose('first', 4, 1, 0, [0, 0, 0])
       world.setNextKinematicPose('second', 4, 1, 3, [0, 0, 0])

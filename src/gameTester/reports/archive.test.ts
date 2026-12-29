@@ -118,6 +118,17 @@ async function expectBothReadersToReject(zip: JSZip) {
 }
 
 describe('game tester report archive', () => {
+
+  it('rejects malformed controller motion when importing a snapshot', async () => {
+    const zip = await zipFromArchive()
+    const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as GameTesterReportArchiveManifest
+    const path = manifest.captures[0]!.snapshotPath
+    const snapshot = JSON.parse(await zip.file(path)!.async('string'))
+    snapshot.simulation.entities[0].characterControllerMotion = { velocity: [0, 'bad', 1], grounded: false, jumpHeld: false }
+    replaceManifestFile(zip, manifest, path, new TextEncoder().encode(JSON.stringify(snapshot)))
+    saveManifest(zip, manifest)
+    await expect(readGameTesterReportArchive(await blobFromZip(zip))).rejects.toThrow('snapshot entity pose')
+  })
   it.each([false, true])('accepts a report with a retest in both readers (includeAssets=%s)', async includeAssets => {
     const { zip } = await pairedArchive(includeAssets)
     const blob = await blobFromZip(zip)

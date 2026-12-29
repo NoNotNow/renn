@@ -1659,6 +1659,12 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
           env.supportVelocity = undefined
         }
       }
+      // Legacy Car2 uses body contacts instead of suspension rays. A wall
+      // alone cannot supply traction, even though it is an object contact.
+      if (!env.vehicleSuspension && item.transformerChain.getAll().some(t => t.enabled && t.type === 'car2')) {
+        env.isGrounded = cachedTouch?.supported === true
+        env.supportVelocity = cachedTouch?.groundVelocity
+      }
 
       // Execute transformer chain
       let traceSteps: TransformerTraceStep[] | undefined
@@ -1731,12 +1737,13 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         if (output.torque) {
           this.physicsWorld.applyTorqueFromTransformer(item.entity.id, output.torque)
         }
-        if (output.addRotation != null) {
+        // A suspended vehicle can steer only through supported wheels.
+        // Keep its physical angular velocity intact while it is airborne.
+        if (output.addRotation != null && (!env.vehicleSuspension || env.isGrounded === true)) {
           this._addRotationBuf[0] = this._tfRotation[0] + output.addRotation[0]
           this._addRotationBuf[1] = this._tfRotation[1] + output.addRotation[1]
           this._addRotationBuf[2] = this._tfRotation[2] + output.addRotation[2]
-          this.physicsWorld.setRotation(item.entity.id, this._addRotationBuf)
-          this.physicsWorld.setAngularVelocity(item.entity.id, 0, 0, 0)
+          this.physicsWorld.applyRotationFromTransformer(item.entity.id, this._addRotationBuf)
         }
         if (output.setPose) {
           const p = output.setPose.position

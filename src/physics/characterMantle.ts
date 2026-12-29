@@ -246,6 +246,8 @@ export type CharacterMantleMotion = {
 type MantleStepInput = {
   dt: number
   delta: RAPIER.Vector
+  /** Requested movement can release a held ledge without steering free flight. */
+  controlDelta?: RAPIER.Vector
   jumpPressed: boolean
   grounded: boolean
   crouch: boolean
@@ -299,6 +301,7 @@ export class CharacterMantle {
   /** A returned position consumes this movement step. A release only updates grounded/velocity state. */
   step(world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, input: MantleStepInput): MantleStep | undefined {
     const { dt, delta, jumpPressed, crouch, crouchAmount, gravityScale } = input
+    const controlDelta = input.controlDelta ?? delta
     let grounded = input.grounded
     let aborted = false
     const vertical = this.vertical
@@ -347,7 +350,7 @@ export class CharacterMantle {
     }
     if (this.grab) {
       const grab = this.grab
-      const toward = delta.x * (grab.climb.end.x - grab.hang.x) + delta.z * (grab.climb.end.z - grab.hang.z)
+      const toward = controlDelta.x * (grab.climb.end.x - grab.hang.x) + controlDelta.z * (grab.climb.end.z - grab.hang.z)
       if (crouch || toward < -0.005 || !world.colliders.contains(grab.climb.support)) {
         this.grab = undefined
         this.clearSearch()
@@ -388,7 +391,7 @@ export class CharacterMantle {
     }
     if (this.direct) {
       const mantle = this.direct
-      const toward = delta.x * (mantle.end.x - mantle.start.x) + delta.z * (mantle.end.z - mantle.start.z)
+      const toward = controlDelta.x * (mantle.end.x - mantle.start.x) + controlDelta.z * (mantle.end.z - mantle.start.z)
       if (toward < -0.005 || crouch) {
         this.direct = undefined
         grounded = false

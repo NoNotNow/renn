@@ -1,6 +1,6 @@
 import { Quaternion } from 'three'
 import type { RigidBodyType } from '@dimforge/rapier3d-compat'
-import { isSnapshotCharacterGetUp, type SnapshotEntity } from '../snapshot'
+import { isSnapshotCharacterControllerMotion, isSnapshotCharacterGetUp, type SnapshotEntity } from '../snapshot'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import type { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { quaternionToEuler } from '@/utils/rotationUtils'
@@ -18,6 +18,7 @@ export function captureSnapshotEntities(registry: RenderItemRegistry, physics: P
     const body = physics?.getBody(id)
     const q = body?.rotation() ?? registry.getRotationAsQuaternion(id) ?? new Quaternion()
     const characterGetUp = registry.get(id)?.characterAnimation?.captureGetUpState()
+    const characterControllerMotion = physics?.captureCharacterControllerMotion(id)
     return {
       id, position: body ? vec(body.translation()) : [...pose.position], quaternion: [q.x, q.y, q.z, q.w],
       scale: [...pose.scale], linearVelocity: body ? vec(body.linvel()) : null,
@@ -26,6 +27,7 @@ export function captureSnapshotEntities(registry: RenderItemRegistry, physics: P
       vehicleTransitionLocked: registry.get(id)?.vehicleTransitionLocked,
       colliderSensor: body && body.numColliders() ? body.collider(0).isSensor() : undefined,
       ...(characterGetUp ? { characterGetUp } : {}),
+      ...(characterControllerMotion ? { characterControllerMotion } : {}),
     }
   })
 }
@@ -51,6 +53,13 @@ export function restoreSnapshotEntities(registry: RenderItemRegistry, physics: P
       if (!item.characterAnimation.restoreGetUpState(entity.characterGetUp)) warnings.push(`Could not restore get-up state for ${entity.id}`)
     } else if (entity.characterGetUp !== undefined) {
       warnings.push(`Character animation unavailable for ${entity.id}`)
+    }
+    if (entity.characterControllerMotion !== undefined) {
+      if (!isSnapshotCharacterControllerMotion(entity.characterControllerMotion)) {
+        warnings.push(`Invalid character controller motion for ${entity.id}`)
+      } else if (!physics?.restoreCharacterControllerMotion(entity.id, entity.characterControllerMotion)) {
+        warnings.push(`Character controller unavailable for ${entity.id}`)
+      }
     }
     if (entity.colliderSensor !== undefined) physics?.setColliderSensor(entity.id, entity.colliderSensor)
     if (body && entity.linearVelocity && entity.angularVelocity) {

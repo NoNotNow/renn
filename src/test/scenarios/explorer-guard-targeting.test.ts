@@ -97,14 +97,16 @@ it('moves the Nox guard toward the explorer through the physics pipeline', async
   const at = (id: string, position: [number, number, number]) => ({
     ...world.entities.find((e) => e.id === id)!,
     position, rotation: [0, 0, 0] as [number, number, number],
-    characterController: { maxStepHeight: 0.3, maxSlopeAngle: Math.PI / 4, snapToGroundDistance: 0.2, gravityScale: 0 },
+    characterController: { maxStepHeight: 0.3, maxSlopeAngle: Math.PI / 4, snapToGroundDistance: 0.2 },
   })
-  const nox = at('myth-landmark-vine-emissary', [0, 0, 0])
-  const explorer = at('explorer-player', [0, 0, -20])
+  const nox = at('myth-landmark-vine-emissary', [0, 6.25, 0])
+  const explorer = at('explorer-player', [0, 0.93, -20])
   const car = at('plaza-coupe', [300, 0, 0])
-  const entities = [nox, explorer, car]
+  const floor = { id: 'floor', bodyType: 'static' as const, position: [0, -0.5, 0] as [number, number, number],
+    shape: { type: 'box' as const, width: 100, height: 1, depth: 100 } }
+  const entities = [nox, explorer, car, floor]
   const testWorld: RennWorld = {
-    version: '1.0', world: { gravity: [0, 0, 0] }, entities, transformers: world.transformers,
+    version: '1.0', world: { gravity: [0, -9.81, 0] }, entities, transformers: world.transformers,
   }
   const loaded = entities.map(entity => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())

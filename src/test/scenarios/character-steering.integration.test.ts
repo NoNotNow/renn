@@ -274,14 +274,15 @@ describe('explorer steering through physics rotations', () => {
     )) as RennWorld)
     const authored = source.entities.find((e) => e.id === 'explorer-player')!
     const entity = {
-      ...authored, position: [0, 0, 0] as [number, number, number],
-      characterController: { ...authored.characterController, gravityScale: 0 },
+      ...authored, position: [0, 1, 0] as [number, number, number],
     }
+    const floor = { id: 'floor', bodyType: 'static' as const, position: [0, -0.5, 0] as [number, number, number],
+      shape: { type: 'box' as const, width: 200, height: 1, depth: 200 } }
     const world: RennWorld = {
-      version: '1.0', world: { gravity: [0, 0, 0] },
-      entities: [entity], transformers: source.transformers,
+      version: '1.0', world: { gravity: [0, -9.81, 0] },
+      entities: [entity, floor], transformers: source.transformers,
     }
-    const loaded = [{ entity, mesh: new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()) }]
+    const loaded = world.entities.map(entity => ({ entity, mesh: new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()) }))
     const controlled = { current: entity.id as string | null }
     const raw: RawInput = {
       keys: { w: true, a: false, s: false, d: false, space: false, shift: false,
@@ -301,7 +302,8 @@ describe('explorer steering through physics rotations', () => {
     const body = pw.getBody(entity.id)!
     const dt = 1 / 60
     // Prime the Rapier query index before the first character movement.
-    pw.step(dt)
+    for (let i = 0; i < 10; i++) pw.step(dt)
+    expect(pw.isCharacterGrounded(entity.id)).toBe(true)
     registry.syncFromPhysics(dt)
     const turnRate = (world.transformers!['explorer-fast-walking']!.params!.turnRate as number)
     let heading = authored.rotation![1]
@@ -317,7 +319,7 @@ describe('explorer steering through physics rotations', () => {
       for (let i = 0; i < 960; i++) {
         if (i === 720) {
           // Teleport and rotate externally, then verify the next step uses the new pose.
-          pw.setPosition(entity.id, 12, 0, -7)
+          pw.setPosition(entity.id, 12, body.translation().y, -7)
           pw.setRotation(entity.id, [0, -2.2, 0])
           heading = -2.2
           expectedX = 12
@@ -328,10 +330,11 @@ describe('explorer steering through physics rotations', () => {
         raw.keys.d = phase === 1
         raw.keys.shift = phase === 1 || phase === 3
         raw.lookYaw = phase === 2 ? -4 : phase === 3 ? 1 : 0
+        const before = body.translation()
         const commanded = oracle({ isControlled: true,
           actions: { forward: 1, walk: Number(raw.keys.shift), turn_left: Number(raw.keys.a),
             turn_right: Number(raw.keys.d), look_yaw: raw.lookYaw },
-          position: [expectedX, 0, expectedZ],
+          position: [before.x, 0, before.z],
           quaternion: [0, Math.sin(heading / 2), 0, Math.cos(heading / 2)],
         }, dt, config.params!, oracleState, {}).setPose!.position
         expectedX = commanded[0]!
@@ -349,7 +352,8 @@ describe('explorer steering through physics rotations', () => {
         maxPositionError = Math.max(maxPositionError, Math.hypot(p.x - expectedX, p.z - expectedZ))
       }
       expect(maxHeadingError).toBeLessThan(0.00002)
-      expect(maxPositionError).toBeLessThan(0.0001)
+      // The grounded controller may correct small floor penetrations during a step.
+      expect(maxPositionError).toBeLessThan(0.02)
       console.info('Physics steering sweep', { steps: 960, maxHeadingError, maxPositionError })
     } finally {
       pw.dispose()

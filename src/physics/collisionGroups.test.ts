@@ -17,29 +17,39 @@ describe('collision groups', () => {
   })
 
   it('respects character filters and passes through trigger sensors', () => {
-    const world = new PhysicsWorld([0, 0, 0])
+    const world = new PhysicsWorld([0, -9.81, 0])
     const add = (entity: Entity) => world.addEntity(entity, new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()))
     const shape = { type: 'box', width: 1, height: 2, depth: 1 } as const
+    const floor: Entity = {
+      id: 'floor', bodyType: 'static', position: [0, -0.5, 0],
+      shape: { type: 'box', width: 30, height: 1, depth: 30 },
+      // Keep support available when the character filters out environment walls.
+      collisionGroups: { membership: COLLISION_GROUPS.kinematic },
+    }
     try {
+      add(floor)
       add({ id: 'trigger', position: [1, 1, 0], shape, colliderSensor: true })
       add({ id: 'wall', position: [3, 1, 0], shape })
       add({ id: 'character', bodyType: 'kinematic', position: [0, 1, 0], shape, characterController: {} })
-      world.step(1 / 60)
+      for (let i = 0; i < 10; i++) world.step(1 / 60)
+      expect(world.isCharacterGrounded('character')).toBe(true)
       world.setNextKinematicPose('character', 5, 1, 0, [0, 0, 0])
       world.step(1 / 60)
       expect(world.getBody('character')!.translation().x).toBeLessThan(2.01)
       expect(world.getBody('character')!.translation().x).toBeGreaterThan(1.9)
     } finally { world.dispose() }
 
-    const filtered = new PhysicsWorld([0, 0, 0])
+    const filtered = new PhysicsWorld([0, -9.81, 0])
     try {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+      filtered.addEntity(floor, mesh)
       filtered.addEntity({ id: 'wall', position: [3, 1, 0], shape }, mesh)
       filtered.addEntity({
         id: 'character', bodyType: 'kinematic', position: [0, 1, 0], shape,
         characterController: {}, collisionGroups: { filter: ALL_COLLISION_GROUPS ^ COLLISION_GROUPS.environment },
       }, mesh)
-      filtered.step(1 / 60)
+      for (let i = 0; i < 10; i++) filtered.step(1 / 60)
+      expect(filtered.isCharacterGrounded('character')).toBe(true)
       filtered.setNextKinematicPose('character', 5, 1, 0, [0, 0, 0])
       filtered.step(1 / 60)
       expect(filtered.getBody('character')!.translation().x).toBeCloseTo(5)

@@ -67,6 +67,54 @@ it('restores Rapier-computed velocity of a position-based kinematic body without
   }
 })
 
+it('preserves a character’s ballistic motion after saving in midair', async () => {
+  const world: RennWorld = { version: '1.0', world: { gravity: [0, -9.81, 0] }, entities: [
+    { id: 'floor', bodyType: 'static', shape: { type: 'box', width: 40, height: 1, depth: 40 }, position: [0, -0.5, 0] },
+    { id: 'explorer', bodyType: 'kinematic', shape: { type: 'capsule', radius: .28, height: 1.85 },
+      position: [0, 0.94, 0], characterController: { verticalMotion: { jumpSpeed: 5 } } },
+  ] }
+  const load = async () => {
+    const { entities } = await loadWorld(structuredClone(world))
+    const physics = await createPhysicsWorld(world, entities)
+    return { physics, registry: RenderItemRegistry.create(entities, physics) }
+  }
+  const original = await load()
+  const restored = await load()
+  const dt = 1 / 60
+  try {
+    for (let i = 0; i < 10; i++) original.physics.step(dt)
+    for (let i = 0; i < 12; i++) {
+      const p = original.physics.getBody('explorer')!.translation()
+      original.physics.setNextKinematicPose('explorer', p.x + 0.04, p.y, p.z, [0, i === 9 ? 0.1 : 0, 0])
+      original.physics.setCharacterMotion('explorer', { jump: i === 9, crouch: false })
+      original.physics.step(dt)
+    }
+    const saved = structuredClone(captureSnapshotEntities(original.registry, original.physics))
+    expect(saved.find(e => e.id === 'explorer')?.characterControllerMotion?.velocity[0]).toBeGreaterThan(1)
+    expect(saved.find(e => e.id === 'explorer')?.characterControllerMotion?.angularVelocity?.[1]).toBeGreaterThan(1)
+    // Prime the fresh world's Rapier query index, as with any first physics step.
+    restored.physics.step(dt)
+    expect(restoreSnapshotEntities(restored.registry, restored.physics, saved)).toEqual([])
+    for (let i = 0; i < 15; i++) {
+      original.physics.step(dt)
+      restored.physics.step(dt)
+    }
+    const a = original.physics.getBody('explorer')!.translation()
+    const b = restored.physics.getBody('explorer')!.translation()
+    expect(b.x).toBeCloseTo(a.x, 4)
+    expect(b.y).toBeCloseTo(a.y, 4)
+    expect(b.z).toBeCloseTo(a.z, 4)
+    const qa = original.physics.getBody('explorer')!.rotation()
+    const qb = restored.physics.getBody('explorer')!.rotation()
+    expect(qb.x).toBeCloseTo(qa.x, 4)
+    expect(qb.y).toBeCloseTo(qa.y, 4)
+    expect(qb.z).toBeCloseTo(qa.z, 4)
+    expect(qb.w).toBeCloseTo(qa.w, 4)
+  } finally {
+    for (const runtime of [original, restored]) { runtime.registry.clear(); runtime.physics.dispose() }
+  }
+})
+
 it('restores the sleeping state of dynamic bodies', async () => {
   const world: RennWorld = { version: '1.0', world: { gravity: [0, 0, 0] }, entities: [
     { id: 'body', bodyType: 'dynamic', mass: 1, shape: { type: 'box', width: 1, height: 1, depth: 1 }, position: [0, 0, 0] },

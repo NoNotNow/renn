@@ -3,15 +3,26 @@ import { eulerToRapierQuaternion } from '@/utils/rotationUtils'
 import type { CharacterController, CharacterVerticalMotionSettings } from './characterController'
 import type { CharacterPosture } from './characterPosture'
 import type { CharacterMantle } from './characterMantle'
+import { characterAngularVelocity, integrateCharacterRotation } from './characterAngularMotion'
 
 export type CharacterMotionInput = { jump: boolean; crouch: boolean }
+
+export type CharacterControllerMotionSnapshot = {
+  velocity: [number, number, number]
+  angularVelocity?: [number, number, number]
+  grounded: boolean
+  jumpHeld: boolean
+  pendingJumpTime?: number
+}
 
 export type CharacterState = {
   controller: CharacterController
   key: string
   gravityScale: number
   velocity: { x: number; y: number; z: number }
+  angularVelocity: { x: number; y: number; z: number }
   target?: { x: number; y: number; z: number }
+  targetRotation?: { x: number; y: number; z: number; w: number }
   targetYaw?: number
   vehicleTurnRate?: number
   grounded: boolean
@@ -40,16 +51,35 @@ export function stepCharacterMovement(
     character.posture?.update(motion?.crouch === true, dt, rate, world, body)
   }
   const velocity = character.velocity
+  const wasGrounded = character.grounded
+  let hadRotationChange = false
+  if (character.vehicleTurnRate === undefined) {
+    const rotation = body.rotation()
+    if (wasGrounded) {
+      if (character.targetRotation) {
+        const requestedVelocity = characterAngularVelocity(rotation, character.targetRotation, dt)
+        // A pose may be sent every frame even when its orientation is unchanged.
+        // Keep the previous rate until support is resolved so takeoff can carry it.
+        hadRotationChange = Math.hypot(requestedVelocity.x, requestedVelocity.y, requestedVelocity.z) * dt > 1e-6
+        if (hadRotationChange) character.angularVelocity = requestedVelocity
+      }
+      if (character.targetRotation) body.setNextKinematicRotation(character.targetRotation)
+    } else {
+      body.setNextKinematicRotation(integrateCharacterRotation(rotation, character.angularVelocity, dt))
+    }
+    character.targetRotation = undefined
+  }
   velocity.x += gravity.x * character.gravityScale * dt
   velocity.y += gravity.y * character.gravityScale * dt
   velocity.z += gravity.z * character.gravityScale * dt
-  const target = character.target
+  // Pose commands cannot accelerate, brake, or redirect an unsupported body.
+  const target = wasGrounded ? character.target : undefined
   const delta = {
     x: (target ? target.x - position.x : 0) + velocity.x * dt,
     y: (target ? target.y - position.y : 0) + velocity.y * dt,
     z: (target ? target.z - position.z : 0) + velocity.z * dt,
   }
-  if (character.vehicleTurnRate !== undefined) {
+  if (character.vehicleTurnRate !== undefined && wasGrounded) {
     const q = body.rotation()
     const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x))
     const difference = character.targetYaw === undefined ? 0
@@ -64,12 +94,19 @@ export function stepCharacterMovement(
     delta.z = forwardZ * travel
     body.setNextKinematicRotation(eulerToRapierQuaternion([0, nextYaw, 0]))
     character.targetYaw = undefined
+  } else if (character.vehicleTurnRate !== undefined) {
+    // Steering cannot rotate the chassis in flight. Preserve world-space drift.
+    body.setNextKinematicRotation(body.rotation())
+    character.targetYaw = undefined
   }
   const filter = { filterGroups: collider.collisionGroups() }
   const jumpPressed = motion?.jump === true && !character.jumpHeld
   const rig = vertical?.ledgeGrab
   const mantleStep = character.mantle?.step(world, body, collider, {
-    dt, delta, jumpPressed, grounded: character.grounded, crouch: motion?.crouch === true,
+    dt, delta, controlDelta: character.target ? {
+      x: character.target.x - position.x, y: character.target.y - position.y, z: character.target.z - position.z,
+    } : undefined,
+    jumpPressed, grounded: character.grounded, crouch: motion?.crouch === true,
     crouchAmount: character.posture?.crouch ?? 0, gravityScale: character.gravityScale,
   })
   if (mantleStep) {
@@ -78,6 +115,7 @@ export function stepCharacterMovement(
     if (mantleStep.position) {
       // Keep body alignment fixed until the measured hand contacts release.
       body.setNextKinematicRotation(body.rotation())
+      character.angularVelocity = { x: 0, y: 0, z: 0 }
       body.setNextKinematicTranslation(mantleStep.position)
       character.jumpHeld = motion?.jump === true
       character.target = undefined
@@ -130,8 +168,17 @@ export function stepCharacterMovement(
   character.jumpHeld = motion?.jump === true
   if (vertical && velocity.y > 0 && result.movement.y < delta.y - 0.005) velocity.y = 0
   character.grounded = result.grounded && (!vertical || velocity.y <= 0)
+  if (!character.grounded && dt > 0) {
+    // Carry the resolved velocity through flight, including collision clipping.
+    velocity.x = result.movement.x / dt
+    velocity.z = result.movement.z / dt
+  }
   if (character.grounded) character.mantle?.clearSearch()
   if (result.grounded && velocity.y < 0) velocity.x = velocity.y = velocity.z = 0
+  if (character.grounded && !wasGrounded) velocity.x = velocity.z = 0
+  if (character.grounded && character.vehicleTurnRate === undefined && (!wasGrounded || !hadRotationChange)) {
+    character.angularVelocity = { x: 0, y: 0, z: 0 }
+  }
   body.setNextKinematicTranslation({
     x: position.x + result.movement.x,
     y: position.y + result.movement.y,

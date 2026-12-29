@@ -13,7 +13,7 @@ import { updateVehicleRecoveryTime, updateVehicleInstabilityTime, VEHICLE_RECOVE
 import { findVehicleRecoveryTarget } from './vehicleRecoveryTarget'
 import { CharacterController } from './characterController'
 import type { CharacterControllerSettings } from './characterController'
-import { stepCharacterMovement, type CharacterMotionInput, type CharacterState } from './characterMovement'
+import { stepCharacterMovement, type CharacterControllerMotionSnapshot, type CharacterMotionInput, type CharacterState } from './characterMovement'
 import { CharacterPosture } from './characterPosture'
 import { CharacterMantle, type CharacterMantleMotion } from './characterMantle'
 import { resolveCollisionGroups } from './collisionGroups'
@@ -117,7 +117,7 @@ export class PhysicsWorld {
    * which otherwise create thousands of temporary WASM wrapper objects per frame
    * (each triggering FinalizationRegistry register/unregister overhead).
    */
-  private readonly touchingCache: Map<string, { touching: boolean; touchingSide?: boolean; supportVelocity?: [number, number, number] }> = new Map()
+  private readonly touchingCache: Map<string, { touching: boolean; touchingSide?: boolean; supported?: boolean; supportVelocity?: [number, number, number]; groundVelocity?: [number, number, number] }> = new Map()
   /** Entity ids that need touching cache rebuilt each step (set by caller). */
   private readonly touchingCacheEntityIds: Set<string> = new Set()
   /** Bodies disabled via distance-culling sleep (Rapier `setEnabled(false)`). */
@@ -305,7 +305,7 @@ export class PhysicsWorld {
           ? Math.max(0, Number.isFinite(entity.kinematicVehicleController.maxTurnRate)
             ? entity.kinematicVehicleController.maxTurnRate! : Math.PI / 2)
           : undefined,
-        velocity: { x: 0, y: 0, z: 0 }, grounded: false,
+        velocity: { x: 0, y: 0, z: 0 }, angularVelocity: { x: 0, y: 0, z: 0 }, grounded: false,
         verticalMotion,
         mantle: verticalMotion ? new CharacterMantle(verticalMotion, entity.characterController?.maxStepHeight ?? 0.3) : undefined,
         posture: verticalMotion ? CharacterPosture.create(collider,
@@ -331,6 +331,34 @@ export class PhysicsWorld {
       verticalVelocity: character.velocity.y,
       ...(mantle ? { mantle } : {}),
     }
+  }
+
+  /** Position-based kinematic bodies do not retain the controller's ballistic velocity. */
+  captureCharacterControllerMotion(id: string): CharacterControllerMotionSnapshot | undefined {
+    const character = this.characters.get(id)
+    if (!character) return undefined
+    const { velocity, angularVelocity, grounded, jumpHeld, pendingJumpTime } = character
+    return {
+      velocity: [velocity.x, velocity.y, velocity.z], grounded, jumpHeld: jumpHeld === true,
+      angularVelocity: [angularVelocity.x, angularVelocity.y, angularVelocity.z],
+      ...(pendingJumpTime === undefined ? {} : { pendingJumpTime }),
+    }
+  }
+
+  restoreCharacterControllerMotion(id: string, saved: CharacterControllerMotionSnapshot): boolean {
+    const character = this.characters.get(id)
+    if (!character || !saved.velocity.every(Number.isFinite)) return false
+    const [x, y, z] = saved.velocity
+    character.velocity = { x, y, z }
+    const [ax, ay, az] = saved.angularVelocity ?? [0, 0, 0]
+    character.angularVelocity = { x: ax, y: ay, z: az }
+    character.grounded = saved.grounded
+    character.jumpHeld = saved.jumpHeld
+    character.pendingJumpTime = saved.pendingJumpTime
+    character.target = undefined
+    character.targetRotation = undefined
+    character.targetYaw = undefined
+    return true
   }
 
   /** Recreate wheel geometry when the body or its dimensions change. */
@@ -780,7 +808,7 @@ export class PhysicsWorld {
    * Read cached touching/support state for an entity (from last step).
    * Falls back to live query if entity is not in the cache set.
    */
-  getCachedTouching(entityId: string): { touching: boolean; touchingSide?: boolean; supportVelocity?: [number, number, number] } | undefined {
+  getCachedTouching(entityId: string): { touching: boolean; touchingSide?: boolean; supported?: boolean; supportVelocity?: [number, number, number]; groundVelocity?: [number, number, number] } | undefined {
     return this.touchingCache.get(entityId)
   }
 
@@ -820,20 +848,31 @@ export class PhysicsWorld {
         const entry = this.touchingCache.get(entityId)
         if (entry) {
           entry.touching = false
+          entry.touchingSide = false
+          entry.supported = false
           entry.supportVelocity = undefined
+          entry.groundVelocity = undefined
         }
         continue
       }
 
       let touching = false
       let side = false
+      let supported = false
       let sx = 0, sy = 0, sz = 0, n = 0
+      let gx = 0, gy = 0, gz = 0, gn = 0
 
       this.world.contactPairsWith(collider, (other) => {
         const otherEntityId = this.colliderHandleToEntityId.get(other.handle)
         if (!otherEntityId || otherEntityId === entityId) return
-        this.world.contactPair(collider, other, (manifold, _flipped) => {
-          if (manifold.numContacts() > 0 && Math.abs(manifold.normal().y) < 0.5) side = true
+        this.world.contactPair(collider, other, (manifold, flipped) => {
+          const contacts = manifold.numContacts()
+          const normalY = contacts > 0 ? manifold.normal().y : 0
+          if (contacts > 0 && Math.abs(normalY) < 0.5) side = true
+          // The manifold normal points from the first collider toward the
+          // second. A supporting surface is below this body, including slopes.
+          const groundContact = contacts > 0 && normalY * (flipped ? -1 : 1) <= -0.65
+          if (groundContact) supported = true
           const ns = manifold.numSolverContacts()
           if (ns > 0) {
             touching = true
@@ -844,6 +883,7 @@ export class PhysicsWorld {
                 const v = otherBody.velocityAtPoint(p)
                 sx += v.x; sy += v.y; sz += v.z
                 n++
+                if (groundContact) { gx += v.x; gy += v.y; gz += v.z; gn++ }
               }
             }
           } else if (manifold.numContacts() > 0) {
@@ -853,6 +893,7 @@ export class PhysicsWorld {
               const v = otherBody.linvel()
               sx += v.x; sy += v.y; sz += v.z
               n++
+              if (groundContact) { gx += v.x; gy += v.y; gz += v.z; gn++ }
             }
           }
         })
@@ -865,6 +906,8 @@ export class PhysicsWorld {
       }
       entry.touching = touching
       entry.touchingSide = side
+      entry.supported = supported
+      entry.groundVelocity = gn > 0 ? [gx / gn, gy / gn, gz / gn] : undefined
       if (n > 0) {
         if (!entry.supportVelocity) {
           entry.supportVelocity = [sx / n, sy / n, sz / n]
@@ -1121,7 +1164,9 @@ export class PhysicsWorld {
     if (character) character.target = { x, y, z }
     else body.setNextKinematicTranslation({ x, y, z })
     if (character?.vehicleTurnRate !== undefined) character.targetYaw = rotation[1]
-    else body.setNextKinematicRotation(quat)
+    else if (character) {
+      if (character.grounded) character.targetRotation = quat
+    } else body.setNextKinematicRotation(quat)
   }
 
   /** Resolve movement before each fixed physics step, including gravity when no transformer runs. */
@@ -1144,6 +1189,19 @@ export class PhysicsWorld {
 
   isCharacterGrounded(entityId: string): boolean {
     return this.characters.get(entityId)?.grounded ?? false
+  }
+
+  /** Stage authored steering through the controller without overriding flight. */
+  applyRotationFromTransformer(entityId: string, rotation: Rotation): void {
+    const character = this.characters.get(entityId)
+    if (character) {
+      if (!character.grounded) return
+      if (character.vehicleTurnRate !== undefined) character.targetYaw = rotation[1]
+      else character.targetRotation = eulerToRapierQuaternion(rotation)
+      return
+    }
+    this.setRotation(entityId, rotation)
+    this.setAngularVelocity(entityId, 0, 0, 0)
   }
 
   setRotation(entityId: string, rotation: [number, number, number]): void {

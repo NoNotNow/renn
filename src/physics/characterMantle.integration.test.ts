@@ -139,14 +139,13 @@ describe('airborne ledge grabs', () => {
     } finally { world.dispose() }
   })
 
-  it('finds the far edge when forward movement begins after takeoff', () => {
+  it('finds the far edge using momentum established at takeoff', () => {
     const world = setup(2.4, 0, 3, 0.2791, 5, 1)
     try {
-      expect(tick(world, true).mantle).toBeUndefined()
-      for (let i = 0; i < 5; i++) tick(world)
+      expect(tick(world, true, 12).mantle).toBeUndefined()
       let caught = false
       for (let i = 0; i < 50; i++) {
-        if (tick(world, false, 12).mantle) { caught = true; break }
+        if (tick(world).mantle) { caught = true; break }
       }
       expect(caught).toBe(true)
     } finally { world.dispose() }

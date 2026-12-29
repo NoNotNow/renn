@@ -11,7 +11,7 @@ import {
 import type JSZip from 'jszip'
 import type { RennWorld } from '@/types/world'
 import { validateWorldDocument } from '@/schema/validate'
-import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, isSnapshotCharacterGetUp, type GameTesterSnapshot } from '../snapshot'
+import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, isSnapshotCharacterControllerMotion, isSnapshotCharacterGetUp, type GameTesterSnapshot } from '../snapshot'
 import { gameTesterReportStore } from './store'
 import type { GameTesterReport, GameTesterReportCapture, GameTesterReportDiagnostics, GameTesterReportFields, GameTesterReportStatus, GameTesterReportRetest } from './types'
 
@@ -311,7 +311,8 @@ function validateSnapshot(value: unknown, capture: GameTesterReportArchiveCaptur
     if (!object(entity) || !nonempty(entity.id) || entityIds.has(entity.id) || !vector(entity.position, 3) || !vector(entity.quaternion, 4) ||
       Math.hypot(...entity.quaternion) < 1e-8 || !vector(entity.scale, 3) || (entity.linearVelocity !== null && !vector(entity.linearVelocity, 3)) ||
       (entity.angularVelocity !== null && !vector(entity.angularVelocity, 3)) ||
-      (entity.characterGetUp !== undefined && !isSnapshotCharacterGetUp(entity.characterGetUp))) invalid('invalid snapshot entity pose')
+      (entity.characterGetUp !== undefined && !isSnapshotCharacterGetUp(entity.characterGetUp)) ||
+      (entity.characterControllerMotion !== undefined && !isSnapshotCharacterControllerMotion(entity.characterControllerMotion))) invalid('invalid snapshot entity pose')
     entityIds.add(entity.id)
   }
   if (value.camera !== null && (!object(value.camera) || !vector(value.camera.position, 3) || !vector(value.camera.quaternion, 4) ||
