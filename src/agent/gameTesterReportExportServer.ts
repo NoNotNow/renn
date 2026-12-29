@@ -4,6 +4,12 @@
  * agent can read them repeatedly, fix them in bulk and record a `result.json` per report.
  */
 import { inspectZipDirectory } from '../gameTester/reports/zipDirectory'
+import {
+  GAME_TESTER_REPORT_ASSET_MANIFEST as GAME_TESTER_ASSET_LISTING_FILE,
+  GAME_TESTER_REPORT_ASSET_MANIFEST_FORMAT as GAME_TESTER_ASSET_LISTING_FORMAT,
+  GameTesterArchiveStructureError, validateGameTesterArchiveStructure, validateGameTesterAssetListing,
+  type GameTesterReportArchiveManifest as Manifest,
+} from '../gameTester/reports/archiveStructure'
 import { createHash } from 'node:crypto'
 import { inflateRawSync } from 'node:zlib'
 import * as fs from 'node:fs/promises'
@@ -24,8 +30,7 @@ const MAX_RESULT_JSON_BYTES = 64 * 1024
 export const MAX_RESULT_NOTE_LENGTH = 2000
 export const MAX_RESULT_COMMIT_LENGTH = 80
 export const GAME_TESTER_RESULT_FILE = 'result.json'
-export const GAME_TESTER_ASSET_LISTING_FILE = 'assets.json'
-export const GAME_TESTER_ASSET_LISTING_FORMAT = 'renn.game-tester-assets'
+export { GAME_TESTER_ASSET_LISTING_FILE, GAME_TESTER_ASSET_LISTING_FORMAT }
 export const GAME_TESTER_REPORT_INDEX_FILE = 'index.md'
 export const GAME_TESTER_REPORT_WORKFLOW_FILE = 'WORKFLOW.md'
 const MAX_FOLDER_DEPTH = 8
@@ -33,28 +38,6 @@ const MAX_FOLDER_SLUG_LENGTH = 100
 
 export type GameTesterResultStatus = 'readyForRetest' | 'resolved'
 const RESULT_STATUSES: readonly GameTesterResultStatus[] = ['readyForRetest', 'resolved']
-
-interface ManifestAsset {
-  id: string; path: string; mimeType: string
-  /** SHA-256 of the asset bytes. Older archives omit it; the path then carries the digest. */
-  sha256?: string
-  /** False marks an asset whose bytes stay in the world source. */
-  included?: boolean
-}
-interface ManifestCapture {
-  id: string; tick: number; capturedAt: string; worldHash: string
-  worldPath: string; snapshotPath: string; cameraPath: string; diagnosticsPath: string
-  hudPath?: string; screenshotPath?: string
-  assets: ManifestAsset[]
-}
-interface Manifest {
-  format: 'renn.game-tester-report'; version: 1; reportId: string
-  reportPath: string; worldPath: string; diagnosticsPath: string
-  files: Record<string, { bytes: number; sha256: string }>; captures: ManifestCapture[]
-  /** Root listing of assets whose bytes are not part of the archive. */
-  assetManifestPath?: 'assets.json'
-  retests?: (ManifestCapture & { originalCaptureId: string; outcome: string; note: string; createdAt: string })[]
-}
 
 /** Outcome of one report sync. `unchanged` means the folder already held this exact report. */
 export interface GameTesterReportWriteResult {
@@ -175,110 +158,55 @@ export function readGameTesterReportZip(zip: Buffer): Map<string, Buffer> {
   return files
 }
 
+/** Preserve the server's diagnostics while sharing the archive grammar with browser imports. */
+function reportStructureError(error: GameTesterArchiveStructureError): Error {
+  const { code, detail } = error
+  switch (code) {
+    case 'manifest': return new Error('Invalid report manifest')
+    case 'fileList': return new Error('Unexpected report files')
+    case 'fileEntry': return new Error('Invalid file manifest entry')
+    case 'fileSize': return new Error(`Report file hash mismatch: ${detail}`)
+    case 'capture': return new Error('Invalid report capture')
+    case 'asset': return new Error('Invalid asset reference')
+    case 'assetHash': return new Error('Invalid asset hash')
+    case 'missingAsset': return new Error(`Missing asset bytes: ${detail}`)
+    case 'excludedAsset': return new Error('Excluded asset bytes are present')
+    case 'retestList': return new Error('Invalid retest list')
+    case 'retest': return new Error('Invalid retest result')
+    case 'listing': return new Error('Invalid asset list')
+    case 'listingEntry': return new Error('Invalid asset list entry')
+    case 'missingListingAsset': return new Error(`Asset ${detail} is missing from the asset list`)
+  }
+}
+
 /** Validate every referenced file and its hash. Unlisted files are rejected. */
 export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manifest {
   const raw = parseJson(files.get('manifest.json'), 'manifest.json')
-  if (!isRecord(raw) || raw.format !== 'renn.game-tester-report' || raw.version !== 1 ||
-    typeof raw.reportId !== 'string' || !raw.reportId || raw.reportId.length > 1024 || raw.reportPath !== 'report.json' ||
-    raw.worldPath !== 'world.json' || raw.diagnosticsPath !== 'diagnostics.json' || !isRecord(raw.files) || !Array.isArray(raw.captures) ||
-    raw.captures.length < 1 || raw.captures.length > 100) throw new Error('Invalid report manifest')
-  const manifest = raw as unknown as Manifest
-  const entries = Object.entries(manifest.files)
-  if (entries.length + 1 !== files.size || entries.length > MAX_FILES - 1) throw new Error('Unexpected report files')
-  for (const [name, info] of entries) {
-    if (!safePath(name) || name === 'manifest.json' || !isRecord(info) || !Number.isSafeInteger(info.bytes) ||
-      typeof info.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(info.sha256)) throw new Error('Invalid file manifest entry')
-    const data = files.get(name)
-    if (!data || data.length !== info.bytes || sha256(data) !== info.sha256) throw new Error(`Report file hash mismatch: ${name}`)
-  }
-  const requireFile = (name: unknown): string => {
-    if (!safePath(name) || !files.has(name) || name === 'manifest.json') throw new Error('Invalid report file reference')
-    return name
-  }
-  parseJson(files.get(requireFile(manifest.reportPath)), 'report')
-  parseJson(files.get(requireFile(manifest.worldPath)), 'world')
-  parseJson(files.get(requireFile(manifest.diagnosticsPath)), 'diagnostics')
-  const expected = new Set(['README.md', 'report.json', 'world.json', 'diagnostics.json'])
-  if (manifest.assetManifestPath !== undefined) {
-    if (manifest.assetManifestPath !== GAME_TESTER_ASSET_LISTING_FILE) throw new Error('Invalid report manifest')
-    expected.add(GAME_TESTER_ASSET_LISTING_FILE)
-  }
-  const ids = new Set<string>()
-  /** Assets the archive only names; their bytes must be taken from the world source. */
-  const excluded: { id: string; sha256: string }[] = []
-  const validateCapture = (capture: ManifestCapture, folder: string, first: boolean) => {
-    if (!isRecord(capture) || typeof capture.id !== 'string' || !Number.isSafeInteger(capture.tick) || capture.tick < 0 ||
-      !capture.id || ids.has(capture.id) || !Number.isFinite(Date.parse(capture.capturedAt)) ||
-      typeof capture.worldHash !== 'string' || !/^fnv1a32:[0-9a-f]{8}$/.test(capture.worldHash) ||
-      !/^(?:world\.json|worlds\/\d{3}\.json)$/.test(capture.worldPath) || (first && capture.worldPath !== 'world.json') ||
-      capture.snapshotPath !== `${folder}/snapshot.json` || capture.cameraPath !== `${folder}/camera.json` ||
-      capture.diagnosticsPath !== `${folder}/diagnostics.json` || (capture.hudPath !== undefined && capture.hudPath !== `${folder}/hud.json`) ||
-      (capture.screenshotPath !== undefined && capture.screenshotPath !== `${folder}/screenshot.png`) || !Array.isArray(capture.assets)) throw new Error('Invalid report capture')
-    ids.add(capture.id)
-    for (const name of [capture.worldPath, capture.snapshotPath, capture.cameraPath, capture.diagnosticsPath]) {
-      expected.add(name)
-      parseJson(files.get(requireFile(name)), 'capture JSON')
+  try {
+    const sizes = new Map([...files].map(([name, data]) => [name, data.length]))
+    const manifest = validateGameTesterArchiveStructure(raw, sizes, { maxFiles: MAX_FILES, rejectExcludedAssetFiles: true })
+    for (const [name, info] of Object.entries(manifest.files)) {
+      // The structural validator has already checked that every named file exists.
+      if (sha256(files.get(name)!) !== info.sha256) throw new Error(`Report file hash mismatch: ${name}`)
     }
-    if (capture.hudPath) { expected.add(capture.hudPath); requireFile(capture.hudPath) }
-    if (capture.screenshotPath) { expected.add(capture.screenshotPath); requireFile(capture.screenshotPath) }
-    const assetIds = new Set<string>()
-    for (const asset of capture.assets) {
-      if (!isRecord(asset) || typeof asset.id !== 'string' || !asset.id || assetIds.has(asset.id) ||
-        typeof asset.mimeType !== 'string' || !/^[\x20-\x7e]{0,255}$/.test(asset.mimeType) ||
-        typeof asset.path !== 'string' || !/^assets\/[a-f0-9]{64}\.bin$/.test(asset.path) ||
-        (asset.included !== undefined && typeof asset.included !== 'boolean')) throw new Error('Invalid asset reference')
-      const digest = typeof asset.sha256 === 'string' ? asset.sha256 : asset.path.slice(7, -4)
-      if (!/^[a-f0-9]{64}$/.test(digest) || digest !== asset.path.slice(7, -4)) throw new Error('Invalid asset hash')
-      assetIds.add(asset.id)
-      // An excluded asset must not carry a file; an included one must, with matching bytes.
-      if (asset.included === false) {
-        if (files.has(asset.path) || manifest.files[asset.path]) throw new Error('Excluded asset bytes are present')
-        excluded.push({ id: asset.id, sha256: digest })
-        continue
+    const readJson = (name: string, label: string) => parseJson(files.get(name), label)
+    readJson(manifest.reportPath, 'report')
+    readJson(manifest.worldPath, 'world')
+    readJson(manifest.diagnosticsPath, 'diagnostics')
+    for (const capture of [...manifest.captures, ...(manifest.retests ?? [])]) {
+      for (const name of [capture.worldPath, capture.snapshotPath, capture.cameraPath, capture.diagnosticsPath]) {
+        readJson(name, 'capture JSON')
       }
-      if (!files.has(asset.path)) throw new Error(`Missing asset bytes: ${asset.path}`)
-      expected.add(asset.path)
-      requireFile(asset.path)
-      if (manifest.files[asset.path]?.sha256 !== digest) throw new Error('Invalid asset reference')
     }
-  }
-  for (const [index, capture] of manifest.captures.entries()) validateCapture(capture, `captures/${String(index + 1).padStart(3, '0')}`, index === 0)
-  if (manifest.retests !== undefined) {
-    if (!Array.isArray(manifest.retests) || manifest.retests.length > 100) throw new Error('Invalid retest list')
-    const originals = new Set(manifest.captures.map(capture => capture.id))
-    for (const [index, retest] of manifest.retests.entries()) {
-      if (!isRecord(retest) || typeof retest.originalCaptureId !== 'string' || !originals.has(retest.originalCaptureId) ||
-        !['fixed', 'stillPresent', 'notReproducible'].includes(retest.outcome) || typeof retest.note !== 'string' ||
-        !retest.note.trim() || retest.note.length > 10000 || !Number.isFinite(Date.parse(retest.createdAt))) throw new Error('Invalid retest result')
-      validateCapture(retest, `retests/${String(index + 1).padStart(3, '0')}`, false)
+    if (manifest.assetManifestPath) {
+      validateGameTesterAssetListing(readJson(manifest.assetManifestPath, 'asset list'), manifest, {
+        requireMimeType: true, maxEntries: MAX_FILES,
+      })
     }
-  }
-  if (manifest.assetManifestPath === GAME_TESTER_ASSET_LISTING_FILE) {
-    validateAssetListing(parseJson(files.get(requireFile(GAME_TESTER_ASSET_LISTING_FILE)), 'asset list'), manifest, excluded)
-  }
-  if (entries.length !== expected.size || entries.some(([name]) => !expected.has(name))) throw new Error('Unexpected report files')
-  return manifest
-}
-
-/**
- * `assets.json` names the assets whose bytes stay in the world source. Every excluded asset of the
- * manifest must appear there with the same digest, so a reader can reconstruct the file list.
- */
-function validateAssetListing(raw: unknown, manifest: Manifest, excluded: { id: string; sha256: string }[]): void {
-  if (!isRecord(raw) || raw.format !== GAME_TESTER_ASSET_LISTING_FORMAT || raw.version !== 1 ||
-    raw.reportId !== manifest.reportId || !Array.isArray(raw.assets) || raw.assets.length > MAX_FILES) {
-    throw new Error('Invalid asset list')
-  }
-  const listed = new Set<string>()
-  for (const entry of raw.assets) {
-    if (!isRecord(entry) || typeof entry.id !== 'string' || !entry.id || typeof entry.sha256 !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(entry.sha256) || typeof entry.path !== 'string' ||
-      !/^assets\/[a-f0-9]{64}\.bin$/.test(entry.path) || entry.path.slice(7, -4) !== entry.sha256 ||
-      typeof entry.mimeType !== 'string') throw new Error('Invalid asset list entry')
-    listed.add(`${entry.id} ${entry.sha256}`)
-  }
-  for (const asset of excluded) {
-    if (!listed.has(`${asset.id} ${asset.sha256}`)) throw new Error(`Asset ${asset.id} is missing from the asset list`)
+    return manifest
+  } catch (error) {
+    if (error instanceof GameTesterArchiveStructureError) throw reportStructureError(error)
+    throw error
   }
 }
 

@@ -64,7 +64,7 @@ describe('Bericht bearbeiten', () => {
     const props = editorProps()
     render(<GameTesterReportEditor {...props} />)
     const description = await screen.findByRole('textbox', { name: 'Beschreibung' })
-    expect(description).toHaveFocus()
+    await waitFor(() => expect(description).toHaveFocus())
     expect(screen.getByRole('button', { name: 'Als offen markieren' })).toBeDisabled()
     expect(await screen.findByRole('img', { name: 'Bild der Aufnahme 1' })).toHaveAttribute('src', 'blob:test-capture')
     fireEvent.change(screen.getByRole('combobox', { name: 'Art des Berichts' }), { target: { value: 'improvement' } })

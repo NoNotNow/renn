@@ -1,5 +1,6 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
 import { describe, expect, it } from 'vitest'
@@ -12,7 +13,7 @@ import {
   buildGameTesterReportArchive, readGameTesterReportArchive, GAME_TESTER_REPORT_ARCHIVE_FORMAT,
   type GameTesterReportArchiveAssets, type GameTesterReportArchiveManifest,
 } from './archive'
-import type { GameTesterReport, GameTesterReportCapture } from './types'
+import type { GameTesterReport, GameTesterReportCapture, GameTesterReportRetest } from './types'
 
 const PNG = Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+sL1kAAAAASUVORK5CYII=', 'base64'))
 
@@ -77,7 +78,148 @@ async function blobFromZip(zip: JSZip): Promise<Blob> {
   return new Blob([await zip.generateAsync({ type: 'uint8array' })], { type: 'application/zip' })
 }
 
+/** Use the actual exporter, including a retest with an independent capture ID. */
+async function pairedArchive(includeAssets: boolean) {
+  const { report, captures } = fixture()
+  const retest: GameTesterReportRetest = {
+    ...captures[1]!, id: 'retest', originalCaptureId: captures[0]!.id, outcome: 'fixed',
+    note: 'Verified', createdAt: '2026-01-02T00:00:00.000Z',
+    buildId: 'build', worldHash: captures[1]!.payload.snapshot.worldHash,
+    payload: { ...captures[1]!.payload, assets: new Map([...captures[1]!.payload.assets, ['retest-only', new Blob(['retest bytes'])]]) },
+  }
+  const { blob } = await buildGameTesterReportArchive(report, captures, [retest], { includeAssets })
+  const zip = await JSZip.loadAsync(await blob.arrayBuffer())
+  const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as GameTesterReportArchiveManifest
+  return { zip, manifest }
+}
+
+function saveManifest(zip: JSZip, manifest: GameTesterReportArchiveManifest) {
+  zip.file('manifest.json', JSON.stringify(manifest), { createFolders: false })
+}
+
+async function moveManifestFile(zip: JSZip, manifest: GameTesterReportArchiveManifest, from: string, to: string) {
+  const bytes = await zip.file(from)!.async('uint8array')
+  zip.remove(from)
+  zip.file(to, bytes, { createFolders: false })
+  manifest.files[to] = manifest.files[from]!
+  delete manifest.files[from]
+}
+
+function replaceManifestFile(zip: JSZip, manifest: GameTesterReportArchiveManifest, path: string, bytes: Uint8Array) {
+  zip.file(path, bytes, { createFolders: false })
+  manifest.files[path] = { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }
+}
+
+async function expectBothReadersToReject(zip: JSZip) {
+  const blob = await blobFromZip(zip)
+  const bytes = Buffer.from(await blob.arrayBuffer())
+  await expect(readGameTesterReportArchive(blob)).rejects.toThrow()
+  expect(() => readGameTesterReportZip(bytes)).toThrow()
+}
+
 describe('game tester report archive', () => {
+  it.each([false, true])('accepts a report with a retest in both readers (includeAssets=%s)', async includeAssets => {
+    const { zip } = await pairedArchive(includeAssets)
+    const blob = await blobFromZip(zip)
+    const browser = await readGameTesterReportArchive(blob)
+    const server = readGameTesterReportZip(Buffer.from(await blob.arrayBuffer()))
+    expect(server.has('retests/001/snapshot.json')).toBe(true)
+    expect(browser.retests[0]).toMatchObject({ id: 'retest', originalCaptureId: 'first', outcome: 'fixed' })
+    expect(browser.retests[0]!.payload.assets.size).toBe(includeAssets ? 3 : 0)
+    expect(server.has('assets.json')).toBe(!includeAssets)
+  })
+
+  it('accepts older embedded assets without an explicit digest or inclusion flag', async () => {
+    const { zip, manifest } = await pairedArchive(true)
+    for (const capture of [...manifest.captures, ...manifest.retests!]) {
+      for (const asset of capture.assets) {
+        Reflect.deleteProperty(asset, 'sha256')
+        Reflect.deleteProperty(asset, 'included')
+      }
+    }
+    saveManifest(zip, manifest)
+    const blob = await blobFromZip(zip)
+    expect((await readGameTesterReportArchive(blob)).retests[0]!.payload.assets.size).toBe(3)
+    expect(readGameTesterReportZip(Buffer.from(await blob.arrayBuffer())).has('retests/001/snapshot.json')).toBe(true)
+  })
+
+  it('leaves snapshot content validation to the browser after the server verifies archive integrity', async () => {
+    const { zip, manifest } = await pairedArchive(true)
+    const path = manifest.captures[0]!.snapshotPath
+    const snapshot = JSON.parse(await zip.file(path)!.async('string'))
+    snapshot.simulation.tick = 999
+    replaceManifestFile(zip, manifest, path, new TextEncoder().encode(JSON.stringify(snapshot)))
+    saveManifest(zip, manifest)
+    const blob = await blobFromZip(zip)
+    expect(readGameTesterReportZip(Buffer.from(await blob.arrayBuffer())).has(path)).toBe(true)
+    await expect(readGameTesterReportArchive(blob)).rejects.toThrow('snapshot')
+  })
+
+  it.each([
+    ['capture snapshot in another folder', true, async (zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      const capture = manifest.captures[0]!
+      const path = 'captures/999/snapshot.json'
+      await moveManifestFile(zip, manifest, capture.snapshotPath, path)
+      capture.snapshotPath = path
+    }],
+    ['capture world with an invalid number', true, async (zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      const capture = manifest.captures[1]!
+      const path = 'worlds/2.json'
+      await moveManifestFile(zip, manifest, capture.worldPath, path)
+      capture.worldPath = path
+    }],
+    ['retest camera in a capture folder', true, async (zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      const retest = manifest.retests![0]!
+      const path = 'captures/999/camera.json'
+      await moveManifestFile(zip, manifest, retest.cameraPath, path)
+      retest.cameraPath = path
+    }],
+    ['retest referring to an unknown capture', true, async (_zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      manifest.retests![0]!.originalCaptureId = 'unknown'
+    }],
+    ['retest with an invalid outcome', true, async (_zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      Reflect.set(manifest.retests![0]!, 'outcome', 'unknown')
+    }],
+    ['asset path with an invalid digest', false, async (_zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      manifest.captures[0]!.assets[0]!.path = 'assets/not-a-digest.bin'
+    }],
+    ['asset path and declared digest disagree', false, async (_zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      manifest.captures[0]!.assets[0]!.sha256 = '0'.repeat(64)
+    }],
+    ['embedded bytes disagree with the digest in their path', true, async (zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      replaceManifestFile(zip, manifest, manifest.captures[0]!.assets[0]!.path, new TextEncoder().encode('different bytes'))
+    }],
+    ['excluded asset has bytes in the archive', false, async (zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      replaceManifestFile(zip, manifest, manifest.captures[0]!.assets[0]!.path, new TextEncoder().encode('original bytes'))
+    }],
+    ['embedded asset bytes are absent', true, async (zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      const path = manifest.captures[0]!.assets[0]!.path
+      zip.remove(path)
+      delete manifest.files[path]
+    }],
+    ['excluded asset is missing from the listing', false, async (zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      const listing = JSON.parse(await zip.file('assets.json')!.async('string')) as GameTesterReportArchiveAssets
+      listing.assets = listing.assets.filter(entry => entry.id !== manifest.captures[0]!.assets[0]!.id)
+      replaceManifestFile(zip, manifest, 'assets.json', new TextEncoder().encode(JSON.stringify(listing)))
+    }],
+    ['excluded retest asset is missing from the listing', false, async (zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      const listing = JSON.parse(await zip.file('assets.json')!.async('string')) as GameTesterReportArchiveAssets
+      const retestOnly = manifest.retests![0]!.assets.find(asset => asset.id === 'retest-only')!
+      listing.assets = listing.assets.filter(entry => entry.id !== retestOnly.id)
+      replaceManifestFile(zip, manifest, 'assets.json', new TextEncoder().encode(JSON.stringify(listing)))
+    }],
+    ['listing path and digest disagree', false, async (zip: JSZip, manifest: GameTesterReportArchiveManifest) => {
+      const listing = JSON.parse(await zip.file('assets.json')!.async('string')) as GameTesterReportArchiveAssets
+      listing.assets[0]!.sha256 = '0'.repeat(64)
+      replaceManifestFile(zip, manifest, 'assets.json', new TextEncoder().encode(JSON.stringify(listing)))
+    }],
+  ])('rejects %s in both readers', async (_name, includeAssets, mutate) => {
+    const { zip, manifest } = await pairedArchive(includeAssets)
+    await mutate(zip, manifest)
+    saveManifest(zip, manifest)
+    await expectBothReadersToReject(zip)
+  })
+
   it('round-trips an immutable multi-capture report with independent world versions and asset bytes/MIME', async () => {
     const original = fixture()
     const result = await buildGameTesterReportArchive(original.report, original.captures, [], { includeAssets: true })
