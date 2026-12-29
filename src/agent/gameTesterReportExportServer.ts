@@ -17,6 +17,7 @@ import * as path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolveMcpDevToken, verifyMcpDevToken } from './logicVerificationMcpAuth'
 import type { GameTesterSnapshot } from '@/gameTester/snapshot'
+import { isGameTesterCameraSnapshot } from '../gameTester/cameraSnapshotValidation'
 import type { RennWorld } from '@/types/world'
 
 export const GAME_TESTER_REPORT_ENDPOINT = '/__renn-agent/dev/game-tester-report'
@@ -194,9 +195,14 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
     readJson(manifest.worldPath, 'world')
     readJson(manifest.diagnosticsPath, 'diagnostics')
     for (const capture of [...manifest.captures, ...(manifest.retests ?? [])]) {
-      for (const name of [capture.worldPath, capture.snapshotPath, capture.cameraPath, capture.diagnosticsPath]) {
-        readJson(name, 'capture JSON')
+      readJson(capture.worldPath, 'capture world')
+      readJson(capture.diagnosticsPath, 'capture diagnostics')
+      const snapshot = readJson(capture.snapshotPath, 'capture snapshot')
+      const camera = readJson(capture.cameraPath, 'capture camera')
+      if (!isRecord(snapshot) || (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera))) {
+        throw new Error('Invalid report camera snapshot')
       }
+      if (JSON.stringify(camera) !== JSON.stringify(snapshot.camera)) throw new Error('Report camera differs from snapshot')
     }
     if (manifest.assetManifestPath) {
       validateGameTesterAssetListing(readJson(manifest.assetManifestPath, 'asset list'), manifest, {

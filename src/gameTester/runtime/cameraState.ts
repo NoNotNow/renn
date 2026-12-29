@@ -1,6 +1,7 @@
 import { Euler, Quaternion, Vector3, type PerspectiveCamera } from 'three'
 import type { AvatarFocusSnapshot } from '@/types/world'
 import type { GameTesterCameraSnapshot } from '../snapshot'
+import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
 
 export type GameTesterViewport = NonNullable<GameTesterCameraSnapshot['viewport']>
 
@@ -23,13 +24,8 @@ export function captureGameTesterCamera(
 
 /** Restore a world-space view. Reject malformed imported cameras before touching the scene. */
 export function applyGameTesterCamera(camera: PerspectiveCamera, saved: GameTesterCameraSnapshot): boolean {
-  if (![...saved.position, ...saved.quaternion, ...saved.up, saved.fov, saved.aspect].every(Number.isFinite) ||
-    saved.fov <= 0 || saved.fov >= 180 || saved.aspect <= 0 || Math.hypot(...saved.quaternion) < 1e-8 ||
-    Math.hypot(...saved.up) < 1e-8) return false
+  if (!isGameTesterCameraSnapshot(saved)) return false
   const projection = saved.projection
-  if (projection && (projection.type !== 'perspective' || !Number.isFinite(projection.near) ||
-    !Number.isFinite(projection.far) || !Number.isFinite(projection.zoom) ||
-    projection.near <= 0 || projection.far <= projection.near || projection.zoom <= 0)) return false
   const position = new Vector3(...saved.position)
   const rotation = new Quaternion(...saved.quaternion).normalize()
   if (camera.parent) {

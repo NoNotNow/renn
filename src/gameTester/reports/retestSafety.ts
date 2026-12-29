@@ -1,5 +1,6 @@
 import { resolveSimulationSettings, type RennWorld } from '@/types/world'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
+import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
 import {
   GAME_TESTER_SNAPSHOT_VERSION,
   gameTesterCanonicalWorldJson,
@@ -174,10 +175,7 @@ function checkRuntimeState(snapshot: GameTesterSnapshot, world: RennWorld, reaso
   if (simulation.grabs !== undefined && !isSnapshotSocketGrabs(simulation.grabs, ids)) {
     reasons.push('Der gespeicherte Zustand einer gehaltenen Verbindung ist ungültig.')
   }
-  if (snapshot.camera !== null && (!snapshot.camera || !finiteVector(snapshot.camera.position, 3) || !finiteVector(snapshot.camera.quaternion, 4) ||
-    Math.hypot(...snapshot.camera.quaternion) < 1e-8 || !finiteVector(snapshot.camera.up, 3) || Math.hypot(...snapshot.camera.up) < 1e-8 ||
-    !Number.isFinite(snapshot.camera.fov) || snapshot.camera.fov <= 0 || snapshot.camera.fov >= 180 ||
-    !Number.isFinite(snapshot.camera.aspect) || snapshot.camera.aspect <= 0)) {
+  if (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera)) {
     reasons.push('Die gespeicherte Kameraperspektive ist ungültig.')
   } else if (snapshot.camera === null) warnings.push('Die ursprüngliche Kameraperspektive ist nicht verfügbar.')
 }

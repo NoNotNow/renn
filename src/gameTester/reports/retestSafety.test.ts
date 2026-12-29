@@ -65,6 +65,27 @@ describe('retest identity preview', () => {
 })
 
 describe('full retest safety verification', () => {
+  it.each([
+    ['short position', { position: [1, 2] }],
+    ['long quaternion', { quaternion: [0, 0, 0, 1, 2] }],
+    ['zero quaternion', { quaternion: [0, 0, 0, 0] }],
+    ['zero up', { up: [0, 0, 0] }],
+    ['invalid projection type', { projection: { type: 'orthographic', near: .1, far: 100, zoom: 1 } }],
+    ['null projection', { projection: null }],
+    ['reversed planes', { projection: { type: 'perspective', near: 5, far: 4, zoom: 1 } }],
+    ['invalid zoom', { projection: { type: 'perspective', near: .1, far: 100, zoom: 0 } }],
+  ])('blocks a capture with %s', async (_label, patch) => {
+    const result = await check(payload => { Object.assign(payload.snapshot.camera!, patch) })
+    expect(result).toMatchObject({ status: 'blocked', ok: false, reasons: expect.arrayContaining([expect.stringContaining('Kameraperspektive')]) })
+  })
+
+  it('accepts both legacy and valid projected camera snapshots', async () => {
+    expect(await check()).toMatchObject({ status: 'compatible' })
+    expect(await check(payload => {
+      payload.snapshot.camera!.projection = { type: 'perspective', near: .1, far: 1000, zoom: 1.5 }
+    })).toMatchObject({ status: 'compatible' })
+  })
+
   it('accepts equal canonical world and referenced bytes while ignoring unrelated library assets', async () => {
     const { payload, current } = fixture()
     const before = structuredClone(payload.snapshot)

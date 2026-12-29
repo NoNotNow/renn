@@ -5,6 +5,7 @@ import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterCamer
 import { captureGameTesterTransformerState, restoreGameTesterTransformerState } from './transformerState'
 import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from './entityState'
 import { applyGameTesterCamera, captureGameTesterCamera, type GameTesterViewport } from './cameraState'
+import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
 
 const unsupported = [
   'Custom script globals and non-serializable inventory or mission state',
@@ -56,6 +57,10 @@ export function restoreBrowserCamera(handles: SceneRuntimeHandleBag, cam: Perspe
 export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, snapshot: GameTesterSnapshot, _sourceWorld?: RennWorld): GameTesterRestoreResult {
   const registry = handles.registryRef.current
   if (!registry) return { ok: false, warnings: ['Runtime is still initializing'] }
+  // Reject malformed camera data before changing poses, scripts or controller state.
+  if (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera)) {
+    return { ok: false, warnings: ['Invalid camera snapshot'] }
+  }
   const warnings = [...snapshot.diagnostics.unsupported]
   if (snapshot.buildId !== buildId()) warnings.push('Snapshot build differs from current build')
   if (!snapshot.buildId) warnings.push('Build identity unavailable')

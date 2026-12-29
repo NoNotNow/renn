@@ -407,7 +407,9 @@ describe('local report handoff', () => {
       const snapshot = captureGameTesterHeadless(host)
       const first = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot))
       await fs.writeFile(path.join(first.path, GAME_TESTER_RESULT_FILE), JSON.stringify({ reportId: 'report', status: 'resolved', note: 'behoben' }))
-      const changedSnapshot = { ...snapshot, camera: { ...(snapshot.camera ?? {}), fov: 70 } }
+      const changedSnapshot = { ...snapshot, camera: {
+        position: [0, 0, 0], quaternion: [0, 0, 0, 1], up: [0, 1, 0], fov: 70, aspect: 1, focus: null,
+      } }
       const second = await writeGameTesterReport(await makeZip(host.getWorld(), changedSnapshot))
       expect(second.path).toBe(first.path)
       expect(second.unchanged).toBe(false)

@@ -3,6 +3,7 @@ import { Euler, Group, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import type { SceneRuntimeHandleBag } from '@/runtime/sceneRuntimeSession'
 import { restoreBrowserCamera } from './browserState'
 import { applyGameTesterCamera, captureGameTesterCamera } from './cameraState'
+import type { GameTesterCameraSnapshot } from '../snapshot'
 
 describe('game tester camera', () => {
   it('captures world pose, readable angles, lens and viewport and restores them under a parent', () => {
@@ -37,5 +38,52 @@ describe('game tester camera', () => {
     expect(camera.position.toArray()).toEqual([2, 3, 4])
     expect(applyAvatarFocusState).toHaveBeenCalledWith(focus)
     expect(restoreBrowserCamera(handles, camera, { ...saved, fov: NaN })).toBe(false)
+  })
+})
+
+describe('camera snapshot validation', () => {
+  const valid: GameTesterCameraSnapshot = {
+    position: [1, 2, 3], quaternion: [0, 0, 0, 1], up: [0, 1, 0], fov: 60, aspect: 1.5, focus: null,
+    projection: { type: 'perspective', near: .2, far: 1000, zoom: 2 },
+  }
+
+  it.each([
+    ['short position', { position: [1, 2] }],
+    ['long quaternion', { quaternion: [0, 0, 0, 1, 2] }],
+    ['short up', { up: [0, 1] }],
+    ['zero quaternion', { quaternion: [0, 0, 0, 0] }],
+    ['zero up', { up: [0, 0, 0] }],
+    ['non-finite position', { position: [0, Infinity, 0] }],
+    ['invalid fov', { fov: 180 }],
+    ['invalid aspect', { aspect: 0 }],
+    ['invalid projection type', { projection: { type: 'orthographic', near: .2, far: 1000, zoom: 1 } }],
+    ['null projection', { projection: null }],
+    ['invalid near', { projection: { type: 'perspective', near: 0, far: 1000, zoom: 1 } }],
+    ['reversed planes', { projection: { type: 'perspective', near: 5, far: 4, zoom: 1 } }],
+    ['invalid zoom', { projection: { type: 'perspective', near: .2, far: 1000, zoom: NaN } }],
+    ['overflowing quaternion', { quaternion: [1e300, 0, 0, 1] }],
+    ['invalid focus', { focus: { control: 'follow', mode: 'thirdPerson', target: 'actor', orbitYaw: 0, orbitPitch: 0 } }],
+    ['invalid angles', { angles: { degrees: [0, 0], order: 'YXZ', space: 'world' } }],
+    ['invalid viewport', { viewport: { width: 1280, height: 720, pixelRatio: 0 } }],
+  ])('rejects %s without changing the camera or focus', (_label, patch) => {
+    const camera = new PerspectiveCamera(45, 2, .5, 500)
+    camera.position.set(7, 8, 9)
+    const focus = { control: 'follow' as const, mode: 'thirdPerson' as const, target: 'actor', orbitYaw: 0, orbitPitch: 0, orbitDistance: 4 }
+    const applyAvatarFocusState = vi.fn()
+    const handles = { cameraCtrlRef: { current: { applyAvatarFocusState } } } as unknown as SceneRuntimeHandleBag
+    const saved = { ...valid, focus, ...patch } as unknown as GameTesterCameraSnapshot
+    const before = captureGameTesterCamera(camera, null)
+    expect(restoreBrowserCamera(handles, camera, saved)).toBe(false)
+    expect(captureGameTesterCamera(camera, null)).toEqual(before)
+    expect(applyAvatarFocusState).not.toHaveBeenCalled()
+  })
+
+  it('restores a projected view and accepts an older snapshot without projection', () => {
+    const camera = new PerspectiveCamera(45, 2, .5, 500)
+    expect(applyGameTesterCamera(camera, valid)).toBe(true)
+    expect([camera.near, camera.far, camera.zoom]).toEqual([.2, 1000, 2])
+    const { projection: _projection, ...legacy } = valid
+    expect(applyGameTesterCamera(camera, legacy)).toBe(true)
+    expect([camera.near, camera.far, camera.zoom]).toEqual([.2, 1000, 2])
   })
 })
