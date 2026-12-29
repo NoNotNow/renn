@@ -62,8 +62,21 @@ if (attack.targetId && target) {
     const gap = fist && ctx.getColliderPointDistance(attack.targetId, fist);
     if (gap !== null && gap !== undefined && gap <= .20) {
       attack.checked = true;
-      if (driving && forward) ctx.applyImpulse(attack.targetId, forward[0] * 900, 0, forward[2] * 900);
-      else ctx.setDamage(Math.min(100, ctx.getDamage() + 15));
+      if (forward) ctx.applyImpact(attack.targetId,
+        [forward[0] * 3000, driving ? -1800 : 2800, forward[2] * 3000], fist);
+      if (!driving) ctx.setDamage(Math.min(100, ctx.getDamage() + 15));
+    } else if (fist && forward) {
+      // Loose dynamic props can intercept the swing.
+      let nearest = null, nearestGap = .20;
+      for (const entity of ctx.entities || []) {
+        if (entity.id === id || entity.id === attack.targetId || entity.bodyType !== "dynamic") continue;
+        const distance = ctx.getColliderPointDistance(entity.id, fist);
+        if (distance !== null && distance <= nearestGap) { nearest = entity.id; nearestGap = distance; }
+      }
+      if (nearest) {
+        attack.checked = true;
+        ctx.applyImpact(nearest, [forward[0] * 3000, -1800, forward[2] * 3000], fist);
+      }
     }
   }
   if (t >= 1.95) { reset(); shoulder = 0; waist = 0; weight = 0; }

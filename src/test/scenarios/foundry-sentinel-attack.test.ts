@@ -42,7 +42,7 @@ function makeAttack() {
       const target = getPosition(id)
       return target ? Math.hypot(...point.map((v, i) => v - target[i]!)) : null
     },
-    applyImpulse: vi.fn(),
+    applyImpact: vi.fn(),
     getForwardVector: () => [0, 0, -1],
     getDamage: () => damage,
     setDamage: vi.fn((value: number) => { damage = value }),
@@ -133,14 +133,25 @@ describe('Foundry sentinel fist strike', () => {
     const attack = makeAttack()
     attack.setPlayer('plaza-coupe')
     attack.step(1)
-    expect(attack.ctx.applyImpulse).toHaveBeenCalledTimes(1)
+    expect(attack.ctx.applyImpact).toHaveBeenCalledTimes(1)
     expect(attack.ctx.setDamage).not.toHaveBeenCalled()
     const empty = makeAttack()
     empty.setPlayer(null)
     empty.removeHuman()
     empty.step(1)
-    expect(empty.ctx.applyImpulse).not.toHaveBeenCalled()
+    expect(empty.ctx.applyImpact).not.toHaveBeenCalled()
     expect(empty.ctx.setDamage).not.toHaveBeenCalled()
+  })
+
+  it('transfers the strike to a loose object that intercepts the fist', () => {
+    const attack = makeAttack()
+    Object.assign(attack.ctx, {
+      entities: [{ id: 'crate', bodyType: 'dynamic' }],
+      getColliderPointDistance: (id: string) => id === 'crate' ? .1 : 2,
+    })
+    attack.step(1)
+    expect(attack.ctx.applyImpact).toHaveBeenCalledWith('crate', [0, -1800, -3000], expect.any(Array))
+    expect(attack.ctx.setDamage).not.toHaveBeenCalled()
   })
 
   it('turns toward a nearby human gradually through the movement stage', () => {

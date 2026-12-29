@@ -3,7 +3,7 @@
  * Scripts receive this as global `game`.
  * Pose read/write goes through the runtime registry (getPosition/setPosition).
  */
-import type { Entity } from '@/types/world'
+import type { Entity, Vec3 } from '@/types/world'
 import type { PhysicsWorld, RaycastResult } from '@/physics/rapierPhysics'
 export type { RaycastResult }
 import type { AvatarSession } from '@/runtime/avatarSession'
@@ -39,6 +39,7 @@ export interface GameAPI {
   getColor(id: string): [number, number, number] | null
   applyForce(id: string, x: number, y: number, z: number): void
   applyImpulse(id: string, x: number, y: number, z: number): void
+  applyImpact(id: string, impulse: Vec3, point: Vec3): void
   /** Entity ids in narrow-phase contact with this entity (last physics step); empty if no collider or world. */
   getTouchingEntityIds(id: string): string[]
   // Transformer control
@@ -130,6 +131,20 @@ export function createGameAPI(
   let hudScore = 0
   let hudDamage = 0
   const getEntities = (): Entity[] => (typeof entities === 'function' ? entities() : entities)
+  function colliderPoint(id: string, point: Vec3): Vec3 | null {
+    if (!point.every(Number.isFinite)) return null
+    const physics = getPhysicsWorld()
+    const mesh = getRenderItemRegistry()?.get(id)?.mesh
+    const cached = physics?.getCachedTransform(id)
+    if (!mesh || !cached) return point
+    const visualPosition = mesh.getWorldPosition(new Vector3())
+    const visualRotation = mesh.getWorldQuaternion(new Quaternion()).invert()
+    const physicalRotation = applyVisualBase(new Quaternion(
+      cached.rotation.x, cached.rotation.y, cached.rotation.z, cached.rotation.w,
+    ), mesh)
+    return new Vector3(...point).sub(visualPosition).applyQuaternion(visualRotation)
+      .applyQuaternion(physicalRotation).add(new Vector3(cached.position.x, cached.position.y, cached.position.z)).toArray()
+  }
   function groundPoint(id: string, marker: 'VehicleDoorApproach' | 'VehicleExitGround', checkSpace: boolean): [number, number, number] | null {
     const item = getRenderItemRegistry()?.get(id)
     const physics = getPhysicsWorld()
@@ -169,20 +184,8 @@ export function createGameAPI(
     },
     getColliderPointDistance(id, point) {
       const physics = getPhysicsWorld()
-      if (!physics || !point.every(Number.isFinite)) return null
-      const mesh = getRenderItemRegistry()?.get(id)?.mesh
-      const cached = physics.getCachedTransform(id)
-      if (!mesh || !cached) return physics.getColliderPointDistance(id, point)
-      // Scripts run after visual interpolation. Project the displayed point into
-      // the collider's current physics pose before querying the solid shape.
-      const visualPosition = mesh.getWorldPosition(new Vector3())
-      const visualRotation = mesh.getWorldQuaternion(new Quaternion()).invert()
-      const physicalRotation = applyVisualBase(new Quaternion(
-        cached.rotation.x, cached.rotation.y, cached.rotation.z, cached.rotation.w,
-      ), mesh)
-      const physicalPoint = new Vector3(...point).sub(visualPosition).applyQuaternion(visualRotation)
-        .applyQuaternion(physicalRotation).add(new Vector3(cached.position.x, cached.position.y, cached.position.z))
-      return physics.getColliderPointDistance(id, physicalPoint.toArray())
+      const physicalPoint = colliderPoint(id, point)
+      return physics && physicalPoint ? physics.getColliderPointDistance(id, physicalPoint) : null
     },
     setPosition(id: string, x: number, y: number, z: number) {
       setPosition(id, x, y, z)
@@ -226,6 +229,10 @@ export function createGameAPI(
       if (physics) {
         physics.applyImpulse(id, x, y, z)
       }
+    },
+    applyImpact(id, impulse, point) {
+      const physicalPoint = colliderPoint(id, point)
+      if (physicalPoint) getPhysicsWorld()?.applyImpact(id, impulse, physicalPoint)
     },
     getTouchingEntityIds(id: string): string[] {
       const physics = getPhysicsWorld()

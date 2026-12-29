@@ -44,6 +44,7 @@ function makeGameAPI(overrides: Partial<GameAPI> = {}): GameAPI {
     getColor: vi.fn().mockReturnValue(null),
     applyForce: vi.fn(),
     applyImpulse: vi.fn(),
+    applyImpact: vi.fn(),
     getTouchingEntityIds: vi.fn().mockReturnValue([]),
     setTransformerEnabled: vi.fn(),
     setTransformerParam: vi.fn(),

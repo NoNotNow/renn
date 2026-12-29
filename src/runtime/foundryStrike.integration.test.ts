@@ -51,6 +51,7 @@ describe('Foundry sentinel visible strike contact', () => {
       hits++
       distanceAtHit = physics.getColliderPointDistance(id, fist()) ?? Infinity
     }
+    const impact = vi.fn(() => { if (id === 'plaza-coupe') record() })
     const ctx = {
       entity: { id: 'baked-visual-nocturne-sentinel-west' }, dt: 1 / 60,
       getCurrentAvatar: () => id,
@@ -59,7 +60,7 @@ describe('Foundry sentinel visible strike contact', () => {
       getForwardVector: () => [-Math.sin(yaw), 0, -Math.cos(yaw)],
       getModelPoint: () => fist(),
       getColliderPointDistance: (key: string, p: Vec3) => physics.getColliderPointDistance(key, p),
-      getDamage: () => 0, setDamage: record, applyImpulse: record,
+      getDamage: () => 0, setDamage: record, applyImpact: impact,
       setTransformerParam: (_id: string, _type: string, _name: string, value: Pose) => { pose = value },
     }
     try {
@@ -71,6 +72,7 @@ describe('Foundry sentinel visible strike contact', () => {
         motion.advance(root.position, 1 / 60)
       }
       expect(hits).toBe(1)
+      expect(impact).toHaveBeenCalledOnce()
       expect(distanceAtHit).toBeLessThanOrEqual(.20)
     } finally { physics.dispose() }
   })
@@ -101,7 +103,7 @@ describe('Foundry sentinel visible strike contact', () => {
     const api = createRegistryGameAPI({ getRegistry: () => registry, getPhysicsWorld: () => physics,
       entities: testWorld.entities, timeRef: { current: 0 } })
     api.getCurrentAvatar = () => targetId
-    const impulse = vi.spyOn(api, 'applyImpulse')
+    const impulse = vi.spyOn(api, 'applyImpact')
     const scripts = new ScriptRunner(testWorld, api, () => null, loaded)
     let minGap = Infinity
     try {
@@ -140,6 +142,12 @@ describe('Foundry sentinel visible strike contact', () => {
       expect(physics.getColliderPointDistance(target.id, [13, 0, 0])).toBeGreaterThan(5)
       expect(api.getColliderPointDistance(target.id, [13, 0, 0])).toBeCloseTo(0)
       expect(api.getColliderPointDistance(target.id, [15, 0, 0])).toBeCloseTo(1)
+      const impact = vi.spyOn(physics, 'applyImpact')
+      api.applyImpact(target.id, [0, 10, 0], [13, 0, 0])
+      const contact = impact.mock.calls[0]![2]
+      expect(contact[0]).toBeCloseTo(0)
+      expect(contact[1]).toBeCloseTo(0)
+      expect(contact[2]).toBeCloseTo(3)
     } finally { registry.clear(); physics.dispose() }
   })
 })

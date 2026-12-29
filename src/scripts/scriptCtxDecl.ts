@@ -62,6 +62,7 @@ function buildScriptCtxBaseInterface(): string {
   getEntity(id: string): Entity | undefined;
   getModelPoint(id: string, nodeName: string): [number, number, number] | null;
   getColliderPointDistance(id: string, point: [number, number, number]): number | null;
+  applyImpact(id: string, impulse: [number, number, number], point: [number, number, number]): void;
 ${methodLines}
   setTransformerEnabled(entityId: string, transformerType: string, enabled: boolean): void;
   setTransformerParam(entityId: string, transformerType: string, paramName: string, value: unknown): void;

@@ -1387,6 +1387,32 @@ export class PhysicsWorld {
     }
   }
 
+  /** Transfer momentum at a world-space contact point. Controllers receive a
+   * bounded ballistic velocity so their normal movement resumes on landing. */
+  applyImpact(entityId: string, impulse: Vec3, point: Vec3): void {
+    if (![...impulse, ...point].every(Number.isFinite)) return
+    const magnitude = Math.hypot(...impulse)
+    if (magnitude === 0) return
+    const body = this.bodyMap.get(entityId)
+    if (!body) return
+    if (body.isDynamic()) {
+      // Some worlds use very light bodies. Limit the change in speed while
+      // retaining the contact point's torque.
+      const scale = Math.min(1, body.mass() * 8 / magnitude)
+      body.applyImpulseAtPoint(tupleVector(impulse.map(v => v * scale) as Vec3), tupleVector(point), true)
+      this.customSleepTimers.delete(entityId)
+      return
+    }
+    const character = this.characters.get(entityId)
+    if (!character) return
+    const scale = magnitude > 640 ? 8 / magnitude : 1 / 80
+    character.velocity.x += impulse[0] * scale
+    character.velocity.y += impulse[1] * scale
+    character.velocity.z += impulse[2] * scale
+    character.grounded = false
+    character.mantle?.clearSearch()
+  }
+
   applyForce(entityId: string, x: number, y: number, z: number): void {
     // a zero vector changes nothing but would wake a sleeping body every frame
     if (x === 0 && y === 0 && z === 0) return
