@@ -4,7 +4,7 @@ import { theme } from '@/config/theme'
 import { gameTesterError, gameTesterMessage } from '@/gameTester/german'
 import type { GameTesterIdentity } from '@/gameTester/saves/store'
 import type { GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterRetestOutcome } from '@/gameTester/reports/types'
-import { GameTesterConfirmDialog, GameTesterProgress } from './GameTesterDialog'
+import { GameTesterProgress } from './GameTesterDialog'
 
 export interface GameTesterRetestHistoryItem {
   id: string
@@ -82,8 +82,7 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, loade
   const [selectedId, setSelectedId] = useState(originals[0]?.id ?? '')
   const selected = originals.find((capture) => capture.id === selectedId) ?? originals[0]
   const safety = selected ? compatibility[selected.id] : undefined
-  const [confirmVersion, setConfirmVersion] = useState(false)
-  const [loaded, setLoaded] = useState<{ id: string; identity: GameTesterIdentity } | null>(null)
+  const [loaded, setLoaded] = useState<{ id: string } | null>(null)
   const [fresh, setFresh] = useState<GameTesterReportCaptureInput | null>(null)
   const [viewHistoryId, setViewHistoryId] = useState<string | null>(null)
   const [outcome, setOutcome] = useState<GameTesterRetestOutcome | ''>('')
@@ -92,8 +91,6 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, loade
   const [operation, setOperation] = useState<Operation | null>(null)
   const operationRef = useRef<Operation | null>(null)
   const mounted = useRef(false)
-  const latestIdentity = useRef(currentIdentity)
-  latestIdentity.current = currentIdentity
   const [message, setMessage] = useState('')
   const [warnings, setWarnings] = useState<string[]>([])
   const [error, setError] = useState('')
@@ -112,9 +109,6 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, loade
     return () => { mounted.current = false }
   }, [])
 
-  // A changed identity invalidates the open confirmation.
-  useEffect(() => { setConfirmVersion(false) }, [selected?.id, currentIdentity.worldId, currentIdentity.worldHash, currentIdentity.buildId])
-
   const resetComparison = () => {
     setLoaded(null)
     setFresh(null)
@@ -122,7 +116,6 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, loade
     setOutcome('')
     setNote('')
     setSaved(false)
-    setConfirmVersion(false)
     setWarnings([])
     setMessage('')
     setError('')
@@ -152,9 +145,8 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, loade
     }
   }
 
-  const loadOriginal = (confirmed = false) => {
+  const loadOriginal = () => {
     if (!selected || !canLoad) return
-    setConfirmVersion(false)
     const captureId = selected.id
     // Prior results must never be attached to a newly loaded original or a failed load.
     setLoaded(null)
@@ -165,9 +157,9 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, loade
     setNote('')
     setWarnings([])
     void run('load', async () => {
-      const result = await onLoadOriginal(captureId, confirmed)
+      const result = await onLoadOriginal(captureId, false)
       if (!mounted.current) return
-      setLoaded({ id: captureId, identity: { ...latestIdentity.current } })
+      setLoaded({ id: captureId })
       setMessage(result.message ?? 'Die alte Situation ist geladen. Du kannst sie jetzt nachtesten.')
       setWarnings([...new Set(result.warnings ?? [])])
     })
@@ -244,11 +236,6 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, loade
           <button type="button" disabled={!outcome || !note.trim() || saved} onClick={saveResult}>Ergebnis speichern</button>
         </fieldset>
       </>}
-      {confirmVersion && safety?.allowed && safety.requiresConfirmation && <GameTesterConfirmDialog
-        title="Andere Spielversion verwenden" confirmLabel="Trotzdem laden" onCancel={() => setConfirmVersion(false)}
-        onConfirm={() => loadOriginal(true)}>
-        {safety.message ?? 'Die Spielversion ist anders. Das Spiel kann sich beim Nachtesten anders verhalten.'}
-      </GameTesterConfirmDialog>}
       {error && <div role="alert" style={{ color: theme.text.destructive }}>{error}</div>}
       {operation ? <GameTesterProgress>{operationText}</GameTesterProgress> : message && <div role="status">{message}</div>}
       {!!history.length && <details open>

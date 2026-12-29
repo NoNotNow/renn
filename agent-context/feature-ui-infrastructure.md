@@ -145,9 +145,10 @@ Track status here when consolidating. Update this table whenever a row is fixed 
 The dialog host stays inside the scene for fullscreen use. Destructive
 confirmations show progress while deletion runs.
 
-**Audit backlog — Game Tester confirmations (resolved)**: Save deletion,
-report deletion and version-change confirmation previously used separate
-inline prompts or a checkbox. They now share the modal confirmation component.
+**Audit backlog — Game Tester confirmations (resolved)**: Save deletion and
+report deletion use the shared modal confirmation component. Save and retest
+loads allow cross-world and cross-build attempts. Their unreachable
+version-confirmation dialogs have been removed.
 
 - Workspace shell and Watch: [`feature-workspace.md`](feature-workspace.md)
 - Custom transformer overlays: [`feature-coding-custom-transformers.md`](feature-coding-custom-transformers.md)

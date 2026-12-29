@@ -37,7 +37,7 @@ export interface GameTesterRetestCompatibility {
   status: GameTesterRetestCompatibilityStatus
   ok: boolean
   requiresConfirmation: boolean
-  /** False for the inexpensive list preview. Only full verification may authorize loading. */
+  /** False for the inexpensive list preview. Full verification also checks world and asset content. */
   verified: boolean
   warnings: string[]
   reasons: string[]
