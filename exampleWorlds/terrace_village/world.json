@@ -3,7 +3,7 @@
   "world": {
     "gravity": [
       0,
-      -9.81,
+      -100,
       0
     ],
     "ambientLight": [
@@ -1066,12 +1066,12 @@
         "type": "box",
         "width": 6.2,
         "height": 0.4,
-        "depth": 8
+        "depth": 9.1
       },
       "position": [
         0.4,
         0.2,
-        -3.5
+        -2.95
       ],
       "rotation": [
         0,
@@ -1096,12 +1096,12 @@
         "type": "box",
         "width": 5.85,
         "height": 2.9499999999999997,
-        "depth": 7.88
+        "depth": 8.98
       },
       "position": [
         0.4,
         1.4749999999999999,
-        -3.5
+        -2.95
       ],
       "rotation": [
         0,
@@ -1126,12 +1126,12 @@
         "type": "box",
         "width": 6,
         "height": 0.24,
-        "depth": 8
+        "depth": 9.1
       },
       "position": [
         0.4,
         3.03,
-        -3.5
+        -2.95
       ],
       "rotation": [
         0,
@@ -1156,12 +1156,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 7.9
+        "depth": 9
       },
       "position": [
         -2.44,
         3.154,
-        -3.5
+        -2.95
       ],
       "rotation": [
         0,
@@ -1466,12 +1466,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 7.9
+        "depth": 9
       },
       "position": [
         3.2399999999999998,
         3.154,
-        -3.5
+        -2.95
       ],
       "rotation": [
         0,
@@ -2024,12 +2024,12 @@
         "type": "box",
         "width": 5.7,
         "height": 0.4,
-        "depth": 8
+        "depth": 9.1
       },
       "position": [
         -0.5,
         0.2,
-        -14
+        -13.45
       ],
       "rotation": [
         0,
@@ -2054,12 +2054,12 @@
         "type": "box",
         "width": 5.35,
         "height": 3.65,
-        "depth": 7.88
+        "depth": 8.98
       },
       "position": [
         -0.5,
         1.825,
-        -14
+        -13.45
       ],
       "rotation": [
         0,
@@ -2084,12 +2084,12 @@
         "type": "box",
         "width": 5.5,
         "height": 0.24,
-        "depth": 8
+        "depth": 9.1
       },
       "position": [
         -0.5,
         3.73,
-        -14
+        -13.45
       ],
       "rotation": [
         0,
@@ -2114,12 +2114,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 7.9
+        "depth": 9
       },
       "position": [
         -3.09,
         3.854,
-        -14
+        -13.45
       ],
       "rotation": [
         0,
@@ -2424,12 +2424,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 7.9
+        "depth": 9
       },
       "position": [
         2.09,
         3.854,
-        -14
+        -13.45
       ],
       "rotation": [
         0,
@@ -2982,12 +2982,12 @@
         "type": "box",
         "width": 5.2,
         "height": 0.4,
-        "depth": 9
+        "depth": 10
       },
       "position": [
         0.4,
         0.2,
-        -24.9
+        -24.4
       ],
       "rotation": [
         0,
@@ -3012,12 +3012,12 @@
         "type": "box",
         "width": 4.85,
         "height": 4.35,
-        "depth": 8.88
+        "depth": 9.88
       },
       "position": [
         0.4,
         2.175,
-        -24.9
+        -24.4
       ],
       "rotation": [
         0,
@@ -3042,12 +3042,12 @@
         "type": "box",
         "width": 5,
         "height": 0.24,
-        "depth": 9
+        "depth": 10
       },
       "position": [
         0.4,
         4.43,
-        -24.9
+        -24.4
       ],
       "rotation": [
         0,
@@ -3072,12 +3072,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 8.9
+        "depth": 9.9
       },
       "position": [
         -1.94,
         4.553999999999999,
-        -24.9
+        -24.4
       ],
       "rotation": [
         0,
@@ -3375,6 +3375,99 @@
       "colliderEnabled": false
     },
     {
+      "id": "roof-3-frame--1-3",
+      "name": "Window frame",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.13,
+        "height": 1.25,
+        "depth": 1.05
+      },
+      "position": [
+        -2.045,
+        1.65,
+        -20.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.27,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-3-pane--1-3",
+      "name": "Blue window",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.06,
+        "height": 0.91,
+        "depth": 0.75
+      },
+      "position": [
+        -2.12,
+        1.65,
+        -20.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.12,
+          0.25,
+          0.28
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-3-sill--1-3",
+      "name": "Stone sill",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.34,
+        "height": 0.13,
+        "depth": 1.2
+      },
+      "position": [
+        -2.2,
+        1.04,
+        -20.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
       "id": "roof-3-edge-1",
       "name": "Glazed roof edge",
       "bodyType": "static",
@@ -3382,12 +3475,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 8.9
+        "depth": 9.9
       },
       "position": [
         2.7399999999999998,
         4.553999999999999,
-        -24.9
+        -24.4
       ],
       "rotation": [
         0,
@@ -3685,6 +3778,99 @@
       "colliderEnabled": false
     },
     {
+      "id": "roof-3-frame-1-3",
+      "name": "Window frame",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.13,
+        "height": 1.25,
+        "depth": 1.05
+      },
+      "position": [
+        2.8449999999999998,
+        1.65,
+        -20.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.27,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-3-pane-1-3",
+      "name": "Blue window",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.06,
+        "height": 0.91,
+        "depth": 0.75
+      },
+      "position": [
+        2.92,
+        1.65,
+        -20.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.12,
+          0.25,
+          0.28
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-3-sill-1-3",
+      "name": "Stone sill",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.34,
+        "height": 0.13,
+        "depth": 1.2
+      },
+      "position": [
+        3,
+        1.04,
+        -20.9
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
       "id": "roof-3-tile--1-0",
       "name": "Roof border tile",
       "bodyType": "static",
@@ -3933,6 +4119,68 @@
       "colliderEnabled": false
     },
     {
+      "id": "roof-3-tile--1-4",
+      "name": "Roof border tile",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.3,
+        "height": 0.012,
+        "depth": 0.6
+      },
+      "position": [
+        -1.6,
+        4.556,
+        -20.599999999999998
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-3-tile-1-4",
+      "name": "Roof border tile",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.3,
+        "height": 0.012,
+        "depth": 0.6
+      },
+      "position": [
+        2.4,
+        4.556,
+        -20.599999999999998
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
       "id": "roof-4-base",
       "name": "Stone foundation",
       "bodyType": "static",
@@ -3940,12 +4188,12 @@
         "type": "box",
         "width": 6.2,
         "height": 0.4,
-        "depth": 8.999999999999996
+        "depth": 9.999999999999996
       },
       "position": [
         0,
         0.2,
-        -36.3
+        -35.8
       ],
       "rotation": [
         0,
@@ -3970,12 +4218,12 @@
         "type": "box",
         "width": 5.85,
         "height": 2.8,
-        "depth": 8.879999999999997
+        "depth": 9.879999999999997
       },
       "position": [
         0,
         1.4,
-        -36.3
+        -35.8
       ],
       "rotation": [
         0,
@@ -4000,12 +4248,12 @@
         "type": "box",
         "width": 6,
         "height": 0.24,
-        "depth": 8.999999999999996
+        "depth": 9.999999999999996
       },
       "position": [
         0,
         2.88,
-        -36.3
+        -35.8
       ],
       "rotation": [
         0,
@@ -4030,12 +4278,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 8.899999999999997
+        "depth": 9.899999999999997
       },
       "position": [
         -2.84,
         3.004,
-        -36.3
+        -35.8
       ],
       "rotation": [
         0,
@@ -4333,6 +4581,99 @@
       "colliderEnabled": false
     },
     {
+      "id": "roof-4-frame--1-3",
+      "name": "Window frame",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.13,
+        "height": 1.25,
+        "depth": 1.05
+      },
+      "position": [
+        -2.945,
+        1.65,
+        -32.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.27,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-4-pane--1-3",
+      "name": "Blue window",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.06,
+        "height": 0.91,
+        "depth": 0.75
+      },
+      "position": [
+        -3.02,
+        1.65,
+        -32.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.12,
+          0.25,
+          0.28
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-4-sill--1-3",
+      "name": "Stone sill",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.34,
+        "height": 0.13,
+        "depth": 1.2
+      },
+      "position": [
+        -3.1,
+        1.04,
+        -32.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
       "id": "roof-4-edge-1",
       "name": "Glazed roof edge",
       "bodyType": "static",
@@ -4340,12 +4681,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 8.899999999999997
+        "depth": 9.899999999999997
       },
       "position": [
         2.84,
         3.004,
-        -36.3
+        -35.8
       ],
       "rotation": [
         0,
@@ -4643,6 +4984,99 @@
       "colliderEnabled": false
     },
     {
+      "id": "roof-4-frame-1-3",
+      "name": "Window frame",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.13,
+        "height": 1.25,
+        "depth": 1.05
+      },
+      "position": [
+        2.945,
+        1.65,
+        -32.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.27,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-4-pane-1-3",
+      "name": "Blue window",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.06,
+        "height": 0.91,
+        "depth": 0.75
+      },
+      "position": [
+        3.02,
+        1.65,
+        -32.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.12,
+          0.25,
+          0.28
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-4-sill-1-3",
+      "name": "Stone sill",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.34,
+        "height": 0.13,
+        "depth": 1.2
+      },
+      "position": [
+        3.1,
+        1.04,
+        -32.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
       "id": "roof-4-tile--1-0",
       "name": "Roof border tile",
       "bodyType": "static",
@@ -4898,12 +5332,12 @@
         "type": "box",
         "width": 6.2,
         "height": 0.4,
-        "depth": 9
+        "depth": 10
       },
       "position": [
         0,
         0.2,
-        -47.7
+        -47.2
       ],
       "rotation": [
         0,
@@ -4928,12 +5362,12 @@
         "type": "box",
         "width": 5.85,
         "height": 3.5,
-        "depth": 8.88
+        "depth": 9.88
       },
       "position": [
         0,
         1.75,
-        -47.7
+        -47.2
       ],
       "rotation": [
         0,
@@ -4958,12 +5392,12 @@
         "type": "box",
         "width": 6,
         "height": 0.24,
-        "depth": 9
+        "depth": 10
       },
       "position": [
         0,
         3.58,
-        -47.7
+        -47.2
       ],
       "rotation": [
         0,
@@ -4988,12 +5422,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 8.9
+        "depth": 9.9
       },
       "position": [
         -2.84,
         3.704,
-        -47.7
+        -47.2
       ],
       "rotation": [
         0,
@@ -5291,6 +5725,99 @@
       "colliderEnabled": false
     },
     {
+      "id": "roof-5-frame--1-3",
+      "name": "Window frame",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.13,
+        "height": 1.25,
+        "depth": 1.05
+      },
+      "position": [
+        -2.945,
+        1.65,
+        -43.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.27,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-5-pane--1-3",
+      "name": "Blue window",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.06,
+        "height": 0.91,
+        "depth": 0.75
+      },
+      "position": [
+        -3.02,
+        1.65,
+        -43.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.12,
+          0.25,
+          0.28
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-5-sill--1-3",
+      "name": "Stone sill",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.34,
+        "height": 0.13,
+        "depth": 1.2
+      },
+      "position": [
+        -3.1,
+        1.04,
+        -43.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
       "id": "roof-5-edge-1",
       "name": "Glazed roof edge",
       "bodyType": "static",
@@ -5298,12 +5825,12 @@
         "type": "box",
         "width": 0.24,
         "height": 0.012,
-        "depth": 8.9
+        "depth": 9.9
       },
       "position": [
         2.84,
         3.704,
-        -47.7
+        -47.2
       ],
       "rotation": [
         0,
@@ -5601,6 +6128,99 @@
       "colliderEnabled": false
     },
     {
+      "id": "roof-5-frame-1-3",
+      "name": "Window frame",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.13,
+        "height": 1.25,
+        "depth": 1.05
+      },
+      "position": [
+        2.945,
+        1.65,
+        -43.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.27,
+          0.17,
+          0.11
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-5-pane-1-3",
+      "name": "Blue window",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.06,
+        "height": 0.91,
+        "depth": 0.75
+      },
+      "position": [
+        3.02,
+        1.65,
+        -43.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.12,
+          0.25,
+          0.28
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-5-sill-1-3",
+      "name": "Stone sill",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.34,
+        "height": 0.13,
+        "depth": 1.2
+      },
+      "position": [
+        3.1,
+        1.04,
+        -43.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
       "id": "roof-5-tile--1-0",
       "name": "Roof border tile",
       "bodyType": "static",
@@ -5831,6 +6451,68 @@
         2.5,
         3.706,
         -45.400000000000006
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-5-tile--1-4",
+      "name": "Roof border tile",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.3,
+        "height": 0.012,
+        "depth": 0.6
+      },
+      "position": [
+        -2.5,
+        3.706,
+        -43.400000000000006
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.88,
+          0.74,
+          0.51
+        ],
+        "roughness": 0.9
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "roof-5-tile-1-4",
+      "name": "Roof border tile",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 0.3,
+        "height": 0.012,
+        "depth": 0.6
+      },
+      "position": [
+        2.5,
+        3.706,
+        -43.400000000000006
       ],
       "rotation": [
         0,
@@ -7271,13 +7953,13 @@
       "shape": {
         "type": "box",
         "width": 3.4,
-        "height": 4.25,
-        "depth": 1.68
+        "height": 4.092857142857143,
+        "depth": 1.2
       },
       "position": [
         0,
-        2.125,
-        -53.04
+        2.0464285714285717,
+        -52.8
       ],
       "rotation": [
         0,
@@ -7301,13 +7983,13 @@
       "shape": {
         "type": "box",
         "width": 3.4,
-        "height": 4.800000000000001,
-        "depth": 1.68
+        "height": 4.485714285714286,
+        "depth": 1.2
       },
       "position": [
         0,
-        2.4000000000000004,
-        -54.72
+        2.242857142857143,
+        -54
       ],
       "rotation": [
         0,
@@ -7331,13 +8013,13 @@
       "shape": {
         "type": "box",
         "width": 3.4,
-        "height": 5.3500000000000005,
-        "depth": 1.68
+        "height": 4.878571428571429,
+        "depth": 1.2
       },
       "position": [
         0,
-        2.6750000000000003,
-        -56.4
+        2.4392857142857145,
+        -55.199999999999996
       ],
       "rotation": [
         0,
@@ -7361,13 +8043,13 @@
       "shape": {
         "type": "box",
         "width": 3.4,
-        "height": 5.9,
-        "depth": 1.68
+        "height": 5.271428571428571,
+        "depth": 1.2
       },
       "position": [
         0,
-        2.95,
-        -58.08
+        2.6357142857142857,
+        -56.4
       ],
       "rotation": [
         0,
@@ -7391,13 +8073,13 @@
       "shape": {
         "type": "box",
         "width": 3.4,
-        "height": 6.45,
-        "depth": 1.68
+        "height": 5.664285714285715,
+        "depth": 1.2
       },
       "position": [
         0,
-        3.225,
-        -59.76
+        2.8321428571428573,
+        -57.599999999999994
       ],
       "rotation": [
         0,
@@ -7421,13 +8103,13 @@
       "shape": {
         "type": "box",
         "width": 3.4,
-        "height": 7,
-        "depth": 1.68
+        "height": 6.057142857142857,
+        "depth": 1.2
       },
       "position": [
         0,
-        3.5,
-        -61.44
+        3.0285714285714285,
+        -58.8
       ],
       "rotation": [
         0,
@@ -7451,13 +8133,13 @@
       "shape": {
         "type": "box",
         "width": 3.4,
-        "height": 7.550000000000001,
-        "depth": 1.68
+        "height": 6.45,
+        "depth": 1.2
       },
       "position": [
         0,
-        3.7750000000000004,
-        -63.12
+        3.225,
+        -60
       ],
       "rotation": [
         0,
@@ -7481,13 +8163,13 @@
       "shape": {
         "type": "box",
         "width": 3.4,
-        "height": 8.100000000000001,
-        "depth": 1.68
+        "height": 6.842857142857143,
+        "depth": 1.2
       },
       "position": [
         0,
-        4.050000000000001,
-        -64.8
+        3.4214285714285717,
+        -61.199999999999996
       ],
       "rotation": [
         0,
@@ -7511,13 +8193,13 @@
       "shape": {
         "type": "box",
         "width": 3.4,
-        "height": 8.65,
-        "depth": 1.68
+        "height": 7.235714285714286,
+        "depth": 1.2
       },
       "position": [
         0,
-        4.325,
-        -66.48
+        3.617857142857143,
+        -62.4
       ],
       "rotation": [
         0,
@@ -7541,13 +8223,133 @@
       "shape": {
         "type": "box",
         "width": 3.4,
+        "height": 7.628571428571428,
+        "depth": 1.2
+      },
+      "position": [
+        0,
+        3.814285714285714,
+        -63.599999999999994
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.73,
+          0.36,
+          0.23
+        ],
+        "roughness": 0.9
+      }
+    },
+    {
+      "id": "lookout-step-10",
+      "name": "Lookout stair",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 3.4,
+        "height": 8.021428571428572,
+        "depth": 1.2
+      },
+      "position": [
+        0,
+        4.010714285714286,
+        -64.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.73,
+          0.36,
+          0.23
+        ],
+        "roughness": 0.9
+      }
+    },
+    {
+      "id": "lookout-step-11",
+      "name": "Lookout stair",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 3.4,
+        "height": 8.414285714285715,
+        "depth": 1.2
+      },
+      "position": [
+        0,
+        4.207142857142857,
+        -66
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.73,
+          0.36,
+          0.23
+        ],
+        "roughness": 0.9
+      }
+    },
+    {
+      "id": "lookout-step-12",
+      "name": "Lookout stair",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 3.4,
+        "height": 8.807142857142857,
+        "depth": 1.2
+      },
+      "position": [
+        0,
+        4.4035714285714285,
+        -67.19999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "friction": 0.9,
+      "material": {
+        "color": [
+          0.73,
+          0.36,
+          0.23
+        ],
+        "roughness": 0.9
+      }
+    },
+    {
+      "id": "lookout-step-13",
+      "name": "Lookout stair",
+      "bodyType": "static",
+      "shape": {
+        "type": "box",
+        "width": 3.4,
         "height": 9.2,
-        "depth": 1.68
+        "depth": 1.2
       },
       "position": [
         0,
         4.6,
-        -68.16
+        -68.39999999999999
       ],
       "rotation": [
         0,
@@ -15635,7 +16437,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-1--0.8--1",
+      "id": "arrow-1-0.30000000000000004--1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -15647,7 +16449,7 @@
       "position": [
         0.18000000000000002,
         3.1639999999999997,
-        -0.8
+        0.30000000000000004
       ],
       "rotation": [
         0,
@@ -15666,7 +16468,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-1--0.8-1",
+      "id": "arrow-1-0.30000000000000004-1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -15678,7 +16480,7 @@
       "position": [
         0.62,
         3.1639999999999997,
-        -0.8
+        0.30000000000000004
       ],
       "rotation": [
         0,
@@ -15759,7 +16561,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-2--11.3--1",
+      "id": "arrow-2--10.200000000000001--1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -15771,7 +16573,7 @@
       "position": [
         -0.72,
         3.864,
-        -11.3
+        -10.200000000000001
       ],
       "rotation": [
         0,
@@ -15790,7 +16592,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-2--11.3-1",
+      "id": "arrow-2--10.200000000000001-1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -15802,7 +16604,7 @@
       "position": [
         -0.28,
         3.864,
-        -11.3
+        -10.200000000000001
       ],
       "rotation": [
         0,
@@ -15883,7 +16685,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-3--21.7--1",
+      "id": "arrow-3--20.7--1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -15895,7 +16697,7 @@
       "position": [
         0.18000000000000002,
         4.564,
-        -21.7
+        -20.7
       ],
       "rotation": [
         0,
@@ -15914,7 +16716,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-3--21.7-1",
+      "id": "arrow-3--20.7-1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -15926,7 +16728,7 @@
       "position": [
         0.62,
         4.564,
-        -21.7
+        -20.7
       ],
       "rotation": [
         0,
@@ -16007,7 +16809,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-4--33.1--1",
+      "id": "arrow-4--32.1--1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -16019,7 +16821,7 @@
       "position": [
         -0.22,
         3.014,
-        -33.1
+        -32.1
       ],
       "rotation": [
         0,
@@ -16038,7 +16840,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-4--33.1-1",
+      "id": "arrow-4--32.1-1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -16050,7 +16852,7 @@
       "position": [
         0.22,
         3.014,
-        -33.1
+        -32.1
       ],
       "rotation": [
         0,
@@ -16131,7 +16933,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-5--44.5--1",
+      "id": "arrow-5--43.5--1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -16143,7 +16945,7 @@
       "position": [
         -0.22,
         3.714,
-        -44.5
+        -43.5
       ],
       "rotation": [
         0,
@@ -16162,7 +16964,7 @@
       "colliderEnabled": false
     },
     {
-      "id": "arrow-5--44.5-1",
+      "id": "arrow-5--43.5-1",
       "name": "Route arrow",
       "bodyType": "static",
       "shape": {
@@ -16174,7 +16976,7 @@
       "position": [
         0.22,
         3.714,
-        -44.5
+        -43.5
       ],
       "rotation": [
         0,
@@ -16257,6 +17059,7 @@
     {
       "id": "runner",
       "name": "Village runner",
+      "characterRef": "explorer",
       "position": [
         0,
         1.03,
@@ -16266,8 +17069,7 @@
         0,
         0,
         0
-      ],
-      "characterRef": "explorer"
+      ]
     }
   ]
 }
