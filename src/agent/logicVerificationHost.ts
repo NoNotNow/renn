@@ -8,6 +8,7 @@
 import * as THREE from 'three'
 import { initRapier, createPhysicsWorld, type PhysicsWorld } from '@/physics/rapierPhysics'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
+import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
 import { createTransformerChain } from '@/transformers/transformerRegistry'
 import type { RennWorld, Entity, Rotation, Vec3 } from '@/types/world'
 import { loadWorld, type LoadedEntity } from '@/loader/loadWorld'
@@ -249,77 +250,89 @@ export class LogicVerificationHost {
       entities = buildLoadedEntities(runtimeWorld)
     }
 
-    const physicsWorld = await createPhysicsWorld(world, entities)
+    let physicsWorld: PhysicsWorld | undefined
+    let registry: RenderItemRegistry | undefined
+    let observationSession: AgentObservationSession | undefined
+    try {
+      physicsWorld = await createPhysicsWorld(world, entities)
 
-    const inputState = { raw: buildScriptedRawInput({}) }
-    const rawInputGetter = (): RawInput => inputState.raw
+      const inputState = { raw: buildScriptedRawInput({}) }
+      const rawInputGetter = (): RawInput => inputState.raw
 
-    const controlledRef =
-      config.controlledEntityId !== undefined || config.gameTesterScripts
-        ? { current: config.controlledEntityId ?? null }
-        : undefined
+      const controlledRef =
+        config.controlledEntityId !== undefined || config.gameTesterScripts
+          ? { current: config.controlledEntityId ?? null }
+          : undefined
 
-    const registry = RenderItemRegistry.create(
-      entities,
-      physicsWorld,
-      rawInputGetter,
-      controlledRef,
-      world.transformers,
-      world.transformerPipes,
-    )
+      registry = RenderItemRegistry.create(
+        entities,
+        physicsWorld,
+        rawInputGetter,
+        controlledRef,
+        world.transformers,
+        world.transformerPipes,
+      )
 
-    if (config.gameTesterScripts) {
-      // Match Play's merged transformer stack and wait until all stages exist.
-      try {
+      if (config.gameTesterScripts) {
+        // Match Play's merged transformer stack and wait until all stages exist.
         await registry.waitForTransformerInitialization()
-      } catch (error) {
-        registry.clear()
-        assetResolver?.dispose()
-        physicsWorld.dispose()
-        throw error
+      } else {
+        // Preserve the established verification chain resolution, but make sure
+        // the registry's asynchronous initialization cannot overwrite it later.
+        await registry.waitForTransformerInitialization().catch(() => undefined)
+        await attachTransformerChains(world, entities, registry, rawInputGetter, controlledRef)
       }
-    } else {
-      // Preserve the established verification chain resolution, but make sure
-      // the registry's asynchronous initialization cannot overwrite it later.
-      await registry.waitForTransformerInitialization().catch(() => undefined)
-      await attachTransformerChains(world, entities, registry, rawInputGetter, controlledRef)
-    }
-    registry.setRawInputGetter(rawInputGetter)
+      registry.setRawInputGetter(rawInputGetter)
 
-    const wind = world.world.wind as Vec3 | undefined
-    const observationSession = new AgentObservationSession({
-      registry,
-      physicsWorld,
-    })
-    observationSession.setCompileErrors(collectCustomTransformerCompileErrors(world))
-    const host = new LogicVerificationHost(
-      physicsWorld,
-      registry,
-      entities,
-      world,
-      dt,
-      inputState,
-      observationSession,
-      controlledRef,
-      wind,
-      true,
-      assetResolver,
-    )
-    if (config.gameTesterScripts && controlledRef) {
-      host.gameTesterScripts = new GameTesterHeadlessScripts({
-        world, entities, registry, physicsWorld,
-        controlledEntityIdRef: controlledRef,
-        initialAvatarId: config.controlledEntityId,
-        getTime: () => host.getSimTime(),
-        mode: config.gameTesterScripts,
+      const wind = world.world.wind as Vec3 | undefined
+      observationSession = new AgentObservationSession({
+        registry,
+        physicsWorld,
       })
-    }
-    const warmup = config.warmupSteps ?? 0
-    if (warmup > 0) {
-      host.runSteps(warmup)
-    }
+      observationSession.setCompileErrors(collectCustomTransformerCompileErrors(world))
+      const host = new LogicVerificationHost(
+        physicsWorld,
+        registry,
+        entities,
+        world,
+        dt,
+        inputState,
+        observationSession,
+        controlledRef,
+        wind,
+        true,
+        assetResolver,
+      )
+      if (config.gameTesterScripts && controlledRef) {
+        host.gameTesterScripts = new GameTesterHeadlessScripts({
+          world, entities, registry, physicsWorld,
+          controlledEntityIdRef: controlledRef,
+          initialAvatarId: config.controlledEntityId,
+          getTime: () => host.getSimTime(),
+          mode: config.gameTesterScripts,
+        })
+      }
+      const warmup = config.warmupSteps ?? 0
+      if (warmup > 0) {
+        host.runSteps(warmup)
+      }
 
-    return host
+      return host
+    } catch (error) {
+      // Each acquired resource must be released even if another cleanup fails.
+      // Preserve the original initialization error for the caller.
+      try { observationSession?.dispose() } catch { /* best effort */ }
+      try { registry?.clear() } catch { /* best effort */ }
+      // Before registry creation succeeds, the loaded meshes still belong to this startup.
+      if (!registry) {
+        for (const { mesh } of entities) {
+          try { disposeMeshHierarchy(mesh) } catch { /* best effort */ }
+        }
+      }
+      try { assetResolver?.dispose() } catch { /* best effort */ }
+      try { physicsWorld?.dispose() } catch { /* best effort */ }
+      throw error
+    }
   }
 
   runSteps(count: number, inputScript?: LogicVerificationInputScript): LogicVerificationStepResult {
