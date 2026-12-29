@@ -328,10 +328,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     return this._leadPoseRef
   }
 
-  /**
-   * Build registry from loaded entities and physics world. Call after
-   * createPhysicsWorld so bodies exist. Bodies are resolved by entity id.
-   */
+  private readonly transformerChainRequests = new WeakMap<RenderItem, symbol>()
   private transformerInitialization: Promise<unknown>[] = []
   private transformerInitializationErrors: string[] = []
 
@@ -342,6 +339,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
   }
 
+  /**
+   * Build registry from loaded entities and physics world. Call after
+   * createPhysicsWorld so bodies exist. Bodies are resolved by entity id.
+   */
   static create(
     loadedEntities: LoadedEntity[],
     physicsWorld: PhysicsWorld | null,
@@ -361,31 +362,11 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       const item = new RenderItem(entity, mesh, body)
       registry.refreshCullingWorldSize(item)
 
-      // Create transformer chain if entity has transformers.
-      // Creation may be async (custom transformers); initialize asynchronously
-      // so callers receive a registry immediately (tests expect sync create()).
+      // Resolve asynchronously so create() can return the registry immediately.
       const configs = registry.resolveTransformerConfigs(entity)
-      if (configs && configs.length > 0) {
-        const initialization = createTransformerChain(
-          configs,
-          rawInputGetter ?? undefined,
-          entity,
-          (eid) => registry.getEntityWorldPoseForTransformers(eid),
-          registry.controlledEntityIdRef ?? undefined,
-        )
-          .then(chain => {
-            if (chain) {
-              item.transformerChain = chain
-              registry._tfEntityIdsDirty = true
-            }
-          })
-          .catch(error => {
-            registry.transformerInitializationErrors.push(`Transformer ${entity.id}: ${error instanceof Error ? error.message : String(error)}`)
-            console.error(`[RenderItemRegistry] Failed to create transformer chain for ${entity.id}:`, error)
-          })
-        registry.transformerInitialization.push(initialization)
+      if (configs?.length) {
+        registry.requestTransformerChain(item, configs, 'initialization')
       }
-
       registry.items.set(entity.id, item)
     }
     return registry
@@ -408,29 +389,57 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     this.refreshCullingWorldSize(item)
 
     const configs = this.resolveTransformerConfigs(entity)
-    if (configs && configs.length > 0) {
-      createTransformerChain(
-        configs,
-        this.rawInputGetter ?? undefined,
-        entity,
-        (eid) => this.getEntityWorldPoseForTransformers(eid),
-        this.controlledEntityIdRef ?? undefined,
-      )
-        .then((chain) => {
-          if (chain) {
-            item.transformerChain = chain
-            this._tfEntityIdsDirty = true
-          }
-        })
-        .catch((error) => {
-          console.error(`[RenderItemRegistry] Failed to create transformer chain for ${entity.id}:`, error)
-        })
+    if (configs?.length) {
+      this.requestTransformerChain(item, configs, 'add')
     }
 
     this.items.set(entity.id, item)
     if (typeof mesh.userData.modelId === 'string') this.modelsWithoutAttention.delete(mesh.userData.modelId)
     this.attentionActorsDirty = true
     this._tfEntityIdsDirty = true
+  }
+
+  /** Install a newly built chain only while its item and request are still current. */
+  private requestTransformerChain(
+    item: RenderItem,
+    configs: TransformerConfig[],
+    source: 'initialization' | 'add' | 'sync',
+  ): void {
+    const entity = item.entity
+    const request = Symbol()
+    this.transformerChainRequests.set(item, request)
+    const initialization = createTransformerChain(
+      configs,
+      this.rawInputGetter ?? undefined,
+      entity,
+      (eid) => this.getEntityWorldPoseForTransformers(eid),
+      this.controlledEntityIdRef ?? undefined,
+    )
+      .then(chain => {
+        if (!chain || this.items.get(entity.id) !== item || this.transformerChainRequests.get(item) !== request) return
+        item.transformerChain = chain
+        this._tfEntityIdsDirty = true
+        if (this.rawInputGetter) {
+          const effective = this.heldInputKeys.has(entity.id)
+            ? this.heldInputGetter(entity.id)
+            : this.rawInputGetter
+          for (const t of chain.getAll()) {
+            if (t.type === 'input' && typeof t.setRawInputGetter === 'function') {
+              t.setRawInputGetter(effective)
+            }
+          }
+        }
+      })
+      .catch(error => {
+        if (source === 'initialization') {
+          this.transformerInitializationErrors.push(`Transformer ${entity.id}: ${error instanceof Error ? error.message : String(error)}`)
+        }
+        const message = source === 'sync' ? 'syncEntityTransformers failed' : 'Failed to create transformer chain'
+        console.error(`[RenderItemRegistry] ${message} for ${entity.id}:`, error)
+      })
+    if (source === 'initialization') {
+      this.transformerInitialization.push(initialization)
+    }
   }
 
   /** Remove entity from registry and physics; optionally detach mesh from scene and dispose GPU resources. */
@@ -612,6 +621,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   syncEntityTransformers(id: string, configs: TransformerConfig[] | undefined): void {
     const item = this.items.get(id)
     if (!item) return
+    // Even an in-place update or removal supersedes earlier asynchronous builds.
+    this.transformerChainRequests.delete(item)
     this.physicsWorld?.clearVehicleControl(id)
 
     // Map configs into worldTransformers and build the ID array
@@ -664,28 +675,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       }
     }
 
-    createTransformerChain(
-      configs,
-      this.rawInputGetter ?? undefined,
-      nextEntity,
-      (eid) => this.getEntityWorldPoseForTransformers(eid),
-      this.controlledEntityIdRef ?? undefined,
-    )
-      .then((newChain) => {
-        if (!newChain) return
-        item.transformerChain = newChain
-        this._tfEntityIdsDirty = true
-        if (this.rawInputGetter) {
-          for (const t of newChain.getAll()) {
-            if (t.type === 'input' && typeof t.setRawInputGetter === 'function' && this.rawInputGetter) {
-              t.setRawInputGetter(this.rawInputGetter)
-            }
-          }
-        }
-      })
-      .catch((error) => {
-        console.error(`[RenderItemRegistry] syncEntityTransformers failed for ${id}:`, error)
-      })
+    this.requestTransformerChain(item, configs, 'sync')
   }
 
   get(id: string): RenderItem | undefined {
