@@ -8,7 +8,7 @@
     },
     "gravity": [
       0,
-      -75,
+      -60,
       0
     ],
     "ambientLight": [
@@ -1501,7 +1501,7 @@
     {"id":"self-hunt-shrine-key","name":"Vehicle key at the fox shrine","bodyType":"static","colliderEnabled":false,"shape":{"type":"box","width":0.1,"height":0.1,"depth":0.1},"position":[-15,1.25,-116],"rotation":[0,0,0],"model":"shrine-key","modelScale":[1.15,1.15,1.15]},
     {"id":"self-hunt-key-plinth","name":"Fox shrine key pedestal","bodyType":"static","colliderEnabled":false,"shape":{"type":"cylinder","radius":0.38,"height":0.5},"position":[-15,0.45,-116],"material":{"color":[0.42,0.16,0.08],"metalness":0.45,"roughness":0.5},"mapLabel":"Fox shrine"},
     {"id":"self-hunt-wreck","name":"Crashed explorer spacecraft","bodyType":"static","shape":{"type":"box","width":10,"height":4,"depth":16},"position":[30.838242232814252,2.170527193150457,65.96964707252579],"rotation":[-3.1224438843674283,-0.4022956777472013,3.0803600647352387],"scale":[1,1,1],"model":"hunt-wreck","modelScale":[18,18,18],"mapLabel":"Crash site"},
-    {"id": "explorer-player", "name": "Explorer astronaut", "position": [21, 1.055, 68], "rotation": [0, -1.15, 0], "scripts": ["explorer-guard-contact", "self-hunt-start-objective"], "characterRef": "explorer"},
+    {"id": "explorer-player", "name": "Explorer astronaut", "position": [21, 1.055, 68], "rotation": [0, -1.15, 0], "scripts": ["explorer-guard-contact", "self-hunt-start-objective"], "characterRef": "explorer-fast"},
     {
       "id": "ground",
       "name": "Ground",
