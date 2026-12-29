@@ -132,8 +132,8 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       handles.registryRef.current?.advanceCharacterPreviews(Math.min(rawElapsed, 0.1))
     }
     const paused = handles.gameTesterPausedRef?.current || handles.gameTesterRestoringRef?.current
-    // Game tester **Schritt**: one queued tick feeds the accumulator exactly `fixedDt`, which the
-    // accumulator turns into one step. The frame after it is paused again, so the simulation stays put.
+    // Game tester **Schritt** runs one queued tick while preserving the accumulator remainder.
+    // The frame after it is paused again, so the simulation stays put.
     // A running restore keeps the request queued instead of stepping a half-applied snapshot.
     const stepRequested =
       Boolean(paused) &&

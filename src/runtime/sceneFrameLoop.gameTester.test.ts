@@ -7,6 +7,7 @@ import {
   resolveGameTesterSpeedFactor,
   scaleGameTesterElapsed,
 } from '@/runtime/sceneFrameLoop'
+import { SIMULATION_FIXED_DT_MAX, SIMULATION_FIXED_DT_MIN } from '@/types/world'
 
 const FIXED_DT = 1 / 60
 
@@ -113,14 +114,59 @@ describe('tester Schritt', () => {
     expect(advanceGameTesterSingleStep({ accumulator: 0, fixedDt: FIXED_DT, maxStepsPerFrame: 0 }).stepsToRun).toBe(0)
   })
 
-  it('matches the plain accumulator fed with exactly one fixed step', () => {
+  it('preserves the remainder exactly without floating-point accumulation', () => {
     const accumulator = FIXED_DT * 0.15
-    const plain = advanceSemiFixedAccumulator({
-      accumulator,
-      elapsedSec: FIXED_DT,
-      fixedDt: FIXED_DT,
-      maxStepsPerFrame: 4,
-    })
-    expect(advanceGameTesterSingleStep({ accumulator, fixedDt: FIXED_DT, maxStepsPerFrame: 4 })).toEqual(plain)
+    expect(advanceGameTesterSingleStep({ accumulator, fixedDt: FIXED_DT, maxStepsPerFrame: 4 }))
+      .toEqual({ accumulator, stepsToRun: 1 })
+  })
+
+  it.each([SIMULATION_FIXED_DT_MAX, 1 / 24, 1 / 30, 1 / 60, 1 / 120, 1 / 125, 1 / 144, SIMULATION_FIXED_DT_MIN])(
+    'keeps one tick per click without remainder drift at fixedDt=%s', (fixedDt) => {
+      for (const fraction of [0, .15, .7, .99999]) {
+        const start = fixedDt * fraction
+        let accumulator = start
+        for (let click = 0; click < 1000; click++) {
+          const step = advanceGameTesterSingleStep({ accumulator, fixedDt, maxStepsPerFrame: 4 })
+          expect(step.stepsToRun).toBe(1)
+          accumulator = step.accumulator
+        }
+        expect(accumulator).toBe(start)
+      }
+    },
+  )
+
+  it('bounds stale or invalid remainders without creating extra ticks', () => {
+    const fixedDt = 1 / 125
+    for (const accumulator of [fixedDt, fixedDt * 3, 10, -1, NaN, Infinity]) {
+      const step = advanceGameTesterSingleStep({ accumulator, fixedDt, maxStepsPerFrame: 1 })
+      expect(step.stepsToRun).toBe(1)
+      expect(step.accumulator).toBeGreaterThanOrEqual(0)
+      expect(step.accumulator).toBeLessThan(fixedDt)
+      expect(advanceGameTesterSingleStep({ accumulator: step.accumulator, fixedDt, maxStepsPerFrame: 1 }))
+        .toEqual({ accumulator: step.accumulator, stepsToRun: 1 })
+    }
+  })
+
+  it('handles the full supported integer frequency range at the tick boundary', () => {
+    for (let hz = 15; hz <= 240; hz++) {
+      const fixedDt = 1 / hz
+      for (const accumulator of [0, fixedDt * .9999999999999998, fixedDt, fixedDt * 3]) {
+        const step = advanceGameTesterSingleStep({ accumulator, fixedDt, maxStepsPerFrame: 1 })
+        expect(step.stepsToRun).toBe(1)
+        expect(step.accumulator).toBeGreaterThanOrEqual(0)
+        expect(step.accumulator).toBeLessThan(fixedDt)
+        const paused = advanceSemiFixedAccumulator({ accumulator: step.accumulator, elapsedSec: 0, fixedDt, maxStepsPerFrame: 1 })
+        expect(paused.stepsToRun).toBe(0)
+      }
+    }
+  })
+
+  it.each([
+    [0, 4], [-1, 4], [NaN, 4], [Infinity, 4],
+    [FIXED_DT, 0], [FIXED_DT, -1], [FIXED_DT, NaN], [FIXED_DT, Infinity],
+  ])('does not step with invalid fixedDt=%s or maxSteps=%s', (fixedDt, maxStepsPerFrame) => {
+    const accumulator = .001
+    expect(advanceGameTesterSingleStep({ accumulator, fixedDt, maxStepsPerFrame }))
+      .toEqual({ accumulator, stepsToRun: 0 })
   })
 })

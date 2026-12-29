@@ -12,6 +12,7 @@ const FIXED_DT = 0.02
 function createLoop(options: {
   paused: boolean
   speed?: number
+  fixedDt?: number
 }): {
   handles: Record<string, unknown>
   stepRequestRef: { current: number }
@@ -25,7 +26,7 @@ function createLoop(options: {
   const tickRef = { current: 0 }
   const stepRequestRef = { current: 0 }
   const handles: Record<string, unknown> = {
-    worldRef: { current: { entities: [], world: { simulation: { fixedDt: FIXED_DT, maxStepsPerFrame: 4, timeScale: 1 } } } },
+    worldRef: { current: { entities: [], world: { simulation: { fixedDt: options.fixedDt ?? FIXED_DT, maxStepsPerFrame: 4, timeScale: 1 } } } },
     recordFrameStatsOverlayRef: { current: false },
     frameTimingRef: { current: null },
     frameRef: { current: 0 },
@@ -95,7 +96,7 @@ afterEach(() => {
   while (disposers.length) disposers.pop()?.()
 })
 
-function loop(options: { paused: boolean; speed?: number }) {
+function loop(options: { paused: boolean; speed?: number; fixedDt?: number }) {
   const created = createLoop(options)
   disposers.push(created.dispose)
   return created
@@ -129,6 +130,41 @@ describe('game tester Schritt and Zeitlupe in the frame loop', () => {
     expect(scene.tickRef.current).toBe(3)
     expect(scene.timeRef.current).toBeCloseTo(3 * FIXED_DT, 12)
     expect(3 * FIXED_DT).toBeCloseTo(0.06, 12)
+  })
+
+  it.each([1 / 15, 1 / 60, 1 / 125, 1 / 240])('consumes one queued click per frame at fixedDt=%s', (fixedDt) => {
+    const scene = loop({ paused: true, speed: .1, fixedDt })
+    scene.frame(0)
+    scene.stepRequestRef.current = 12
+    for (let frame = 1; frame <= 12; frame++) {
+      scene.frame(frame * 16)
+      expect(scene.tickRef.current).toBe(frame)
+      expect(scene.stepRequestRef.current).toBe(12 - frame)
+      expect(scene.timeRef.current).toBeCloseTo(frame * fixedDt, 12)
+    }
+    for (let frame = 13; frame <= 30; frame++) scene.frame(frame * 16)
+    expect(scene.tickRef.current).toBe(12)
+    expect(scene.timeRef.current).toBeCloseTo(12 * fixedDt, 12)
+  })
+
+  it('does not turn a stale accumulator into extra ticks after a timestep change', () => {
+    const scene = loop({ paused: false, fixedDt: 1 / 15 })
+    scene.frame(0)
+    scene.frame(50) // A partial old tick remains in the accumulator.
+    expect(scene.tickRef.current).toBe(0)
+    const worldRef = scene.handles.worldRef as { current: { world: { simulation: { fixedDt: number } } } }
+    worldRef.current.world.simulation.fixedDt = 1 / 125
+    ;(scene.handles.gameTesterPausedRef as { current: boolean }).current = true
+    scene.stepRequestRef.current = 3
+    for (let frame = 1; frame <= 3; frame++) {
+      scene.frame(50 + frame * 10)
+      expect(scene.tickRef.current).toBe(frame)
+      expect(scene.timeRef.current).toBeCloseTo(frame / 125, 12)
+    }
+    for (let frame = 4; frame <= 15; frame++) scene.frame(50 + frame * 10)
+    expect(scene.tickRef.current).toBe(3)
+    expect(scene.stepRequestRef.current).toBe(0)
+    expect(scene.timeRef.current).toBeCloseTo(3 / 125, 12)
   })
 
   it('keeps a queued step back while a snapshot restore owns the simulation', () => {

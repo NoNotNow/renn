@@ -140,12 +140,9 @@ export function scaleGameTesterElapsed(elapsedSec: number, speed: number | null 
 }
 
 /**
- * Game tester **Schritt**: ask the fixed-step accumulator for exactly **one** tick.
- *
- * While the tester pauses the simulation, the loop feeds `elapsedSec = 0`. Feeding exactly `fixedDt`
- * instead is one step: the accumulator only ever holds a remainder below one tick, so the accumulator
- * reports `stepsToRun === 1` and hands back the untouched remainder. Nothing is stepped outside the
- * accumulator, and repeated clicks cannot drift it.
+ * Game tester **Schritt** advances exactly one tick and preserves the clamped
+ * remainder without adding and subtracting the timestep. This avoids rounding
+ * drift across repeated clicks.
  */
 export function advanceGameTesterSingleStep(input: {
   accumulator: number
@@ -153,13 +150,13 @@ export function advanceGameTesterSingleStep(input: {
   maxStepsPerFrame: number
 }): { accumulator: number; stepsToRun: number } {
   const { fixedDt, maxStepsPerFrame } = input
-  if (!(fixedDt > 0) || !(maxStepsPerFrame >= 1)) {
+  if (!Number.isFinite(fixedDt) || !(fixedDt > 0) || !Number.isFinite(maxStepsPerFrame) || !(maxStepsPerFrame >= 1)) {
     return { accumulator: input.accumulator, stepsToRun: 0 }
   }
   const finite = Number.isFinite(input.accumulator) ? Math.max(0, input.accumulator) : 0
   // Clamp a stale value back below one tick so one click is always one tick, never zero or two.
   const remainder = Math.min(finite, fixedDt * (1 - Number.EPSILON))
-  return advanceSemiFixedAccumulator({ accumulator: remainder, elapsedSec: fixedDt, fixedDt, maxStepsPerFrame })
+  return { accumulator: remainder, stepsToRun: 1 }
 }
 
 /**
