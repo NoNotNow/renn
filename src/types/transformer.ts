@@ -218,8 +218,10 @@ export interface TransformInput {
    * reach is the maximum initial distance from the socket to the target body origin, in meters.
    * preserveContact keeps the actual contact offset instead of centering the body on the socket.
    * Without targetId, set nearest to grab the closest free dynamic body within reach of the socket.
+   * allowKinematic temporarily makes an explicitly named kinematic target dynamic.
+   * Its original body type and character motion are restored on release.
    */
-  modelGrab?: { targetId?: string; socketName: string; reach: number; preserveContact?: boolean; minForwardDistance?: number; nearest?: boolean }
+  modelGrab?: { targetId?: string; socketName: string; reach: number; preserveContact?: boolean; minForwardDistance?: number; nearest?: boolean; allowKinematic?: boolean }
   /** Release an owned grab and give the target a world-space velocity. */
   modelThrow?: { targetId: string; velocity: Vec3 }
   /** World-space point for articulated arms to reach toward. */
@@ -228,6 +230,8 @@ export interface TransformInput {
    * local axes (`yaw` = +Y, `pitch` = +X) and ease toward zero when the request is dropped.
    * Cleared each update. */
   modelJoint?: { nodeName: string; yaw?: number; pitch?: number }
+  /** Simultaneous local joint offsets. Entries override modelJoint for the same node. */
+  modelJoints?: { nodeName: string; yaw?: number; pitch?: number }[]
   /** Entity currently held by this guard's socket, if any. */
   grabbedEntityId?: string
 

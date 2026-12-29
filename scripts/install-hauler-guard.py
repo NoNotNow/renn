@@ -120,26 +120,44 @@ ARM_CODE = """function transform(input, dt, params, state, api) {
   return {};
 }"""
 GRAB_CODE = """function transform(input, dt, params, state, api) {
-  if (input.modelFrozen || input.isControlled) return {};
+  if (input.isControlled || input.modelFrozen) return {};
   state.cooldown = Math.max(0, (state.cooldown || 0) - dt);
-  if (input.grabbedEntityId === params.carId) {
+  const playerId = input.controlledEntityId;
+  const held = input.grabbedEntityId;
+  if (held) {
+    if (held !== playerId) {
+      state.held = 0;
+      state.cooldown = params.cooldownSeconds;
+      return {};
+    }
     state.held = (state.held || 0) + dt;
     if (state.held >= params.holdSeconds) {
       state.held = 0;
       state.cooldown = params.cooldownSeconds;
       return {};
     }
-    const car = api.getWorldPosition(params.carId);
-    if (car) input.modelLookAt = { nodeName: "Turret", position: car, yawOnly: true, yawOffset: -0.5 };
-    input.modelGrab = { targetId: params.carId, socketName: "GrabSocket", reach: params.reach };
+    const position = api.getWorldPosition(held);
+    if (position) input.modelLookAt = { nodeName: "Turret", position, yawOnly: true, yawOffset: -0.5 };
+    input.modelGrab = { targetId: held, socketName: "GrabSocket", reach: params.reach, preserveContact: true, allowKinematic: true };
+    const forward = api.vec.getForwardVector(input.rotation);
+    input.target = {
+      pose: {
+        position: [input.position[0] + forward[0] * params.carryDistance, input.position[1], input.position[2] + forward[2] * params.carryDistance],
+        rotation: input.rotation
+      },
+      speed: params.carrySpeed,
+      label: "carry"
+    };
     return {};
   }
   state.held = 0;
-  if (!state.cooldown && input.modelLookAt?.nodeName === "Turret") {
-    const car = api.getWorldPosition(params.carId);
-    if (car && Math.hypot(car[0] - input.position[0], car[2] - input.position[2]) < params.approachRange)
-      input.modelGrab = { targetId: params.carId, socketName: "GrabSocket", reach: params.reach };
-  }
+  if (state.cooldown || !playerId || playerId === input.entityId) return {};
+  const position = api.getWorldPosition(playerId);
+  if (!position) return {};
+  const distance = Math.hypot(position[0] - input.position[0], position[1] - input.position[1], position[2] - input.position[2]);
+  if (distance > params.approachRange) return {};
+  input.modelLookAt = { nodeName: "Turret", position, yawOnly: true, yawOffset: -0.5 };
+  input.modelGrab = { targetId: playerId, socketName: "GrabSocket", reach: params.reach, preserveContact: true, allowKinematic: true };
   return {};
 }"""
 
@@ -183,7 +201,7 @@ def install(text):
                      {"position": [458, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
                  ]}, "code": PATROL_CODE},
         DETECTION: {"type": "custom", "priority": 6, "enabled": True, "name": "Turret tracking",
-                    "params": {"carId": "plaza-coupe", "detectionRange": 100, "eyeHeight": 1.5,
+                    "params": {"carId": "plaza-coupe", "explorerId": "explorer-player", "explorerStopDistance": 5, "detectionRange": 100, "eyeHeight": 1.5,
                                "memorySeconds": 3, "stopDistance": 5.5, "speed": 4.8},
                     "code": shared["CHASE_CODE"].replace('nodeName: "Head"', 'nodeName: "Turret", yawOnly: true, yawOffset: -0.5')},
         INPUT: {"type": "input", "priority": 0, "enabled": True, "name": "Hauler controls",
@@ -202,9 +220,9 @@ def install(text):
               "params": {"nodeName": "Arm", "socketName": "GrabSocket", "yawRate": 1.2,
                          "pitchRate": 1, "yawLimit": 1.2, "pitchLimit": .9, "reach": 3.2},
               "code": ARM_CODE},
-        GRAB: {"type": "custom", "priority": 9, "enabled": True, "name": "Car grab",
-               "params": {"carId": "plaza-coupe", "approachRange": 10, "reach": 3.2,
-                          "holdSeconds": 5, "cooldownSeconds": 5}, "code": GRAB_CODE},
+        GRAB: {"type": "custom", "priority": 9, "enabled": True, "name": "Player grab and carry",
+               "params": {"approachRange": 10, "reach": 3.2,
+                          "holdSeconds": 5, "cooldownSeconds": 5, "carryDistance": 12, "carrySpeed": 3.2}, "code": GRAB_CODE},
     })
     result = shared["replace_section"](result, "transformers", world["transformers"])
     assert json.loads(result) == world

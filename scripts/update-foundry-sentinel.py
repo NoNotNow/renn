@@ -1,0 +1,96 @@
+"""Apply the Foundry sentinel behavior to a parsed Self Hunt world document."""
+
+SENTINEL = "baked-visual-nocturne-sentinel-west"
+ATTACK = "foundry-sentinel-fist-strike"
+
+ATTACK_CODE = """const id = ctx.entity.id;
+const playerId = ctx.getCurrentAvatar();
+const robot = ctx.getPosition(id);
+const player = playerId && playerId !== id ? ctx.getPosition(playerId) : null;
+const forward = ctx.getForwardVector(id);
+const x = player && robot ? player[0] - robot[0] : 0;
+const z = player && robot ? player[2] - robot[2] : 0;
+const distance = Math.hypot(x, z);
+const inRange = !!(player && robot && forward && distance > 0.001 && distance <= 5.2 &&
+  Math.abs(player[1] - (robot[1] - 6.9)) <= 3 &&
+  (forward[0] * x + forward[2] * z) / distance >= 0.35);
+const attack = ctx.foundryAttack ??= { targetId: null, elapsed: 0, checked: false };
+if (attack.targetId && attack.targetId !== playerId) {
+  attack.targetId = null;
+  attack.elapsed = 0;
+  attack.checked = false;
+}
+if (!attack.targetId && inRange) {
+  attack.targetId = playerId;
+  attack.elapsed = 0;
+  attack.checked = false;
+}
+let shoulder = 0, waist = 0;
+if (attack.targetId) {
+  attack.elapsed += Math.max(0, ctx.dt);
+  const t = attack.elapsed;
+  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };
+  if (t < 0.65) {
+    const u = ease(t / 0.65);
+    shoulder = -2.7 * u;
+    waist = -0.15 * u;
+  } else if (t < 0.9) {
+    const u = ease((t - 0.65) / 0.25);
+    shoulder = -2.7 + 1.55 * u;
+    waist = -0.15 + 1.3 * u;
+  } else if (t < 1.05) {
+    shoulder = -1.15;
+    waist = 1.15;
+  } else if (t < 1.65) {
+    const u = 1 - ease((t - 1.05) / 0.6);
+    shoulder = -1.15 * u;
+    waist = 1.15 * u;
+  }
+  if (t >= 0.9 && !attack.checked) {
+    attack.checked = true;
+    // The right fist lands ahead and to the right of the robot's centerline.
+    const fistX = forward ? forward[0] * 2.33 - forward[2] * 3.1 : 0;
+    const fistZ = forward ? forward[2] * 2.33 + forward[0] * 3.1 : 0;
+    if (inRange && playerId === attack.targetId && Math.hypot(x - fistX, z - fistZ) <= 1.65) {
+      ctx.setDamage(Math.min(100, ctx.getDamage() + 15));
+    }
+  }
+  if (t >= 1.95) {
+    attack.targetId = null;
+    attack.elapsed = 0;
+    attack.checked = false;
+  }
+}
+ctx.setTransformerParam(id, "custom", "attackPose", { shoulder, waist });"""
+
+
+def apply(world):
+    transforms = world["transformers"]
+    transforms["foundry-car-detection"]["params"].update(explorerStopDistance=4.2, stopDistance=4.2, speed=10.5)
+    chase = transforms["foundry-car-detection"]
+    yaw = "  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;"
+    aimed_yaw = "  const yaw = d > 0.001 ? Math.atan2(-x, -z) + (d <= stopDistance + 1 ? 0.93 : 0) : null;"
+    if aimed_yaw not in chase["code"]:
+        assert yaw in chase["code"]
+        chase["code"] = chase["code"].replace(yaw, aimed_yaw, 1)
+    transforms["foundry-patrol-path"]["params"]["speed"] = 7.5
+    transforms["foundry-patrol-movement"]["params"]["maxRotationRate"] = 2.4
+    walker = transforms["foundry-walker-movement"]
+    walker["params"].update(speed=6.5, turnRate=1.7)
+    code = walker["code"]
+    code = code.replace('  input.modelJoint = { nodeName: "R_Shoulder", pitch: params.attackPitch || 0 };\n', "")
+    marker = "  const drive ="
+    pose = """  const pose = params.attackPose || {};
+  input.modelJoints = [
+    { nodeName: "Waist", pitch: pose.waist || 0 },
+    { nodeName: "R_Shoulder", pitch: pose.shoulder || 0 }
+  ];
+"""
+    if 'input.modelJoints = [' not in code:
+        assert marker in code
+        code = code.replace(marker, pose + marker, 1)
+    walker["code"] = code
+    world.setdefault("scripts", {})[ATTACK] = {"event": "onUpdate", "source": ATTACK_CODE}
+    robot = next(e for e in world["entities"] if e["id"] == SENTINEL)
+    if ATTACK not in robot.setdefault("scripts", []):
+        robot["scripts"].append(ATTACK)

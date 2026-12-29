@@ -6,6 +6,18 @@ import { initRapier, PhysicsWorld } from './rapierPhysics'
 beforeAll(async () => { await initRapier() })
 
 describe('Nox car carry', () => {
+  it('abandons the car sequence when the player leaves it', () => {
+    const config = readConfig('nox-guard-car-lift')
+    const input = frameInput()
+    input.controlledEntityId = 'explorer-player'
+    const state = { sequence: { phase: 'carry' }, contactTime: 1 }
+    const result = compile(config.code)(input, 1 / 60, config.params, state, makeApi(() => [0, 0, -4]))
+    expect(result).toEqual({})
+    expect(state.sequence).toBeNull()
+    expect(input.modelGrab).toBeUndefined()
+    expect(input.modelThrow).toBeUndefined()
+  })
+
   it('throws the car at least 150 metres on level ground under world gravity', () => {
     const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
     const params = world.transformers['nox-guard-car-lift'].params
@@ -37,12 +49,12 @@ describe('Nox car carry', () => {
     input.modelLookAt = { nodeName: 'Head', position: car }
     transform(input, 0.1, config.params, state, api)
     expect(input.modelGrab).toBeUndefined()
-    expect(input.target.pose.position[2]).toBeCloseTo(-20 + config.params.stopDistance)
+    expect(frameView(input).target?.pose?.position[2]).toBeCloseTo(-20 + config.params.stopDistance)
     expect(input.modelReach).toBeUndefined()
     car = [0, 0, -10]
     transform(input, 0.1, config.params, state, api)
-    expect(input.modelReach.position).toEqual(car)
-    expect(input.modelReach.bend).toBeLessThan(1)
+    expect(frameView(input).modelReach?.position).toEqual(car)
+    expect(frameView(input).modelReach?.bend).toBeLessThan(1)
     expect(input.modelGrab).toBeUndefined()
     car = [0, 0, -config.params.stopDistance]
     input.velocity = [0, 0, -5]
@@ -52,11 +64,11 @@ describe('Nox car carry', () => {
     transform(input, config.params.contactSeconds / 2, config.params, state, api)
     expect(input.modelGrab).toBeUndefined()
     transform(input, config.params.contactSeconds / 2, config.params, state, api)
-    expect(input.modelReach.bend).toBeCloseTo(1)
+    expect(frameView(input).modelReach?.bend).toBeCloseTo(1)
     expect(input.modelGrab).toEqual({
       targetId: 'plaza-coupe', socketName: 'GrabSocket', reach: config.params.reach, preserveContact: true,
     })
-    expect(input.modelGrab.reach).toBeLessThan(2)
+    expect(frameView(input).modelGrab?.reach).toBeLessThan(2)
     delete input.modelGrab
     delete input.modelLookAt
     transform(input, 0.1, config.params, state, api)
@@ -68,7 +80,7 @@ describe('Nox car carry', () => {
     const transform = compile(config.code)
     const input = frameInput()
     input.grabbedEntityId = 'plaza-coupe'
-    const state: Record<string, any> = {}
+    const state: { sequence?: { phase: string }; cooldown?: number } = {}
     const api = makeApi(() => [0, 0, -config.params.stopDistance])
     const points: { phase: string; front: number; height: number; travel: number }[] = []
     for (let i = 0; i < 400; i++) {
@@ -77,14 +89,15 @@ describe('Nox car carry', () => {
       delete input.modelThrow
       delete input.modelReach
       const result = transform(input, 1 / 60, config.params, state, api)
+      const observed = frameView(input)
       expect(result.setPose?.rotation[0]).toBeCloseTo(0)
       expect(result.setPose?.rotation[1]).toBeCloseTo(0)
       expect(result.setPose?.rotation[2]).toBeCloseTo(0)
       if (result.setPose) input.position = result.setPose.position
-      if (input.modelReach) points.push({ phase, front: input.position[2] - input.modelReach.position[2],
-        height: input.modelReach.position[1], travel: -input.position[2] })
-      if (input.modelThrow) break
-      expect(input.modelGrab?.preserveContact).toBe(true)
+      if (observed.modelReach) points.push({ phase, front: input.position[2] - observed.modelReach.position[2],
+        height: observed.modelReach.position[1], travel: -input.position[2] })
+      if (observed.modelThrow) break
+      expect(observed.modelGrab?.preserveContact).toBe(true)
       // The physical body orientation may be nudged by the controller. Facing stays locked.
       input.rotation = [0, 1, 0]
     }
@@ -97,9 +110,9 @@ describe('Nox car carry', () => {
     expect(carry.at(-1)!.travel).toBeCloseTo(config.params.carryDistance)
     expect(points.filter(p => p.phase === 'windup').at(-1)!.front).toBeCloseTo(config.params.windupFront)
     expect(points.at(-1)!.front).toBeCloseTo(config.params.releaseFront)
-    expect(input.modelThrow.velocity[0]).toBeCloseTo(0)
-    expect(input.modelThrow.velocity[1]).toBeCloseTo(config.params.throwUpSpeed)
-    expect(input.modelThrow.velocity[2]).toBeCloseTo(-config.params.throwSpeed)
+    expect(frameView(input).modelThrow?.velocity[0]).toBeCloseTo(0)
+    expect(frameView(input).modelThrow?.velocity[1]).toBeCloseTo(config.params.throwUpSpeed)
+    expect(frameView(input).modelThrow?.velocity[2]).toBeCloseTo(-config.params.throwSpeed)
     expect(input.modelGrab).toBeUndefined()
     delete input.grabbedEntityId
     delete input.modelThrow
@@ -169,7 +182,7 @@ function readConfig(id: string) {
 
 function compile(code: string) {
   return new Function('return (' + code + ')')() as (
-    input: Record<string, any>, dt: number, params: any, state: any, api: any,
+    input: NoxFrame, dt: number, params: Record<string, number>, state: object, api: ReturnType<typeof makeApi>,
   ) => { setPose?: { position: number[]; rotation: number[] } }
 }
 
@@ -179,6 +192,25 @@ function makeApi(getWorldPosition: () => number[]) {
   } }
 }
 
-function frameInput(): Record<string, any> {
-  return { position: [0, 0, 0], rotation: [0, 0, 0], velocity: [0, 0, 0], actions: {} }
+type NoxFrame = {
+  position: number[]
+  rotation: number[]
+  velocity: number[]
+  actions: Record<string, number>
+  controlledEntityId: string
+  isControlled?: boolean
+  grabbedEntityId?: string
+  modelLookAt?: { nodeName: string; position: number[] }
+  modelReach?: { position: number[]; bend: number }
+  modelGrab?: { reach: number; preserveContact?: boolean }
+  modelThrow?: { velocity: number[] }
+  target?: { label?: string; pose?: { position: number[]; rotation: number[] }; speed?: number }
+}
+
+// Transformer calls mutate the frame, which TypeScript cannot infer from the call.
+function frameView(input: NoxFrame): NoxFrame { return input }
+
+function frameInput(): NoxFrame {
+  return { position: [0, 0, 0], rotation: [0, 0, 0], velocity: [0, 0, 0], actions: {},
+    controlledEntityId: 'plaza-coupe' }
 }

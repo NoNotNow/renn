@@ -719,6 +719,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       localPoint: this._grabPoint,
       reach: request.reach,
       preserveContact: request.preserveContact,
+      allowKinematic: request.allowKinematic,
     })
   }
 
@@ -1606,6 +1607,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       input.modelThrow = undefined
       input.modelReach = undefined
       input.modelJoint = undefined
+      input.modelJoints = undefined
       input.grabbedEntityId = this.physicsWorld.getGrabbedEntityId(item.entity.id)
       input.entityId = item.entity.id
       input.isControlled = isControlled
@@ -1701,7 +1703,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         output = item.transformerChain.execute(input, stepDt, traceSteps)
         item.modelMotion?.setLookAt(input.modelLookAt)
         item.modelMotion?.setReach(input.modelReach)
-        item.modelMotion?.setJoint(input.modelJoint)
+        item.modelMotion?.setJoints(input.modelJoint, input.modelJoints)
         item.modelMotion?.setFrozen(Boolean(input.modelFrozen))
         if (input.modelGrab || input.modelThrow || input.grabbedEntityId) {
           this._grabRequests.push({ item, grab: input.modelGrab, release: input.modelThrow })

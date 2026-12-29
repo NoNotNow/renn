@@ -15,6 +15,12 @@ ROUTE = [(-421, -275), (-510, -275), (-460, -275), (-460, -320),
 
 
 CARRY_CODE = """function transform(input, dt, params, state, api) {
+  // Stop the car interaction as soon as the player leaves the car.
+  if (input.controlledEntityId !== params.carId) {
+    state.sequence = null;
+    state.contactTime = 0;
+    return {};
+  }
   // Drive the reach pose and the physics request from a single interaction timeline.
   const car = api.getWorldPosition(params.carId);
   const forward = api.vec.getForwardVector(input.rotation);
@@ -247,14 +253,14 @@ def install(text):
         RUN: {"type": "custom", "priority": 10, "enabled": True, "name": "Nox locomotion",
               "params": {"speed": 16, "acceleration": 15, "deceleration": 18,
                          "turnRate": 1.3, "turnAcceleration": 3.0}, "code": RUN_CODE},
-        CHASE: {"type": "custom", "priority": 6, "enabled": True, "name": "Car detection",
-                "params": {"carId": "plaza-coupe", "detectionRange": 100, "eyeHeight": 6.5,
+        CHASE: {"type": "custom", "priority": 6, "enabled": True, "name": "Player detection",
+                "params": {"carId": "plaza-coupe", "explorerId": "explorer-player", "explorerStopDistance": 4.5, "detectionRange": 100, "eyeHeight": 6.5,
                            "memorySeconds": 3, "stopDistance": 5.5, "speed": 19},
                 "code": shared["CHASE_CODE"]},
     })
     result = shared["replace_section"](result, "transformers", world["transformers"])
     assert json.loads(result) == world
-    return result
+    return runpy.run_path("scripts/install-nox-vine-strike.py")["install"](result)
 
 
 if __name__ == "__main__":

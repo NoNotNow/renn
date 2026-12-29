@@ -15,6 +15,7 @@ import { CharacterController } from './characterController'
 import type { CharacterControllerSettings } from './characterController'
 import { stepCharacterMovement, type CharacterControllerMotionSnapshot, type CharacterMotionInput, type CharacterState } from './characterMovement'
 import { CharacterPosture } from './characterPosture'
+import { characterAngularVelocity } from './characterAngularMotion'
 import { CharacterMantle, type CharacterMantleMotion } from './characterMantle'
 import { resolveCollisionGroups } from './collisionGroups'
 
@@ -80,7 +81,16 @@ export class PhysicsWorld {
   /** Dynamic bodies are the only bodies that can retain user forces. */
   private readonly dynamicBodyIds = new Set<string>()
   private readonly movingBodyIds = new Set<string>()
-  private readonly grabs = new Map<string, { targetId: string; joint: RAPIER.ImpulseJoint }>()
+  private readonly grabs = new Map<string, {
+    targetId: string
+    joint: RAPIER.ImpulseJoint
+    motion?: {
+      position: { x: number; y: number; z: number }
+      rotation: { x: number; y: number; z: number; w: number }
+      velocity: { x: number; y: number; z: number }
+      angularVelocity: { x: number; y: number; z: number }
+    }
+  }>()
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
   /** Extra colliders that follow model nodes (see {@link Entity.modelColliders}). */
   private readonly modelColliderMap: Map<string, RAPIER.Collider[]> = new Map()
@@ -438,17 +448,17 @@ export class PhysicsWorld {
     return nearestId
   }
 
-  /** Attach a dynamic body to a moving socket in the owner's local coordinates. */
-  updateGrab(ownerId: string, request?: { targetId: string; localPoint: THREE.Vector3; reach: number; preserveContact?: boolean }): void {
+  /** Attach a body to a moving socket. Kinematic targets require explicit opt-in. */
+  updateGrab(ownerId: string, request?: { targetId: string; localPoint: THREE.Vector3; reach: number; preserveContact?: boolean; allowKinematic?: boolean }): void {
     const existing = this.grabs.get(ownerId)
     if (existing && (!request || request.targetId !== existing.targetId)) {
-      this.world.removeImpulseJoint(existing.joint, true)
-      this.grabs.delete(ownerId)
+      this.releaseGrab(ownerId)
     }
     if (!request) return
     const owner = this.bodyMap.get(ownerId)
     const target = this.bodyMap.get(request.targetId)
-    if (!owner || !target || owner === target || !target.isDynamic()) return
+    if (!owner || !target || owner === target ||
+      (!target.isDynamic() && !(request.allowKinematic && target.isKinematic()))) return
     if (![request.localPoint.x, request.localPoint.y, request.localPoint.z, request.reach].every(Number.isFinite) || request.reach < 0) return
     const anchor = { x: request.localPoint.x, y: request.localPoint.y, z: request.localPoint.z }
     const active = this.grabs.get(ownerId)
@@ -466,6 +476,18 @@ export class PhysicsWorld {
     const tp = target.translation()
     const targetPosition = new THREE.Vector3(tp.x, tp.y, tp.z)
     if (point.distanceTo(targetPosition) > request.reach) return
+    const restoreKinematic = target.isKinematic()
+    if (restoreKinematic) {
+      this.setBodyType(request.targetId, 'dynamic')
+      const character = this.characters.get(request.targetId)
+      if (character) {
+        character.grounded = false
+        character.target = character.targetRotation = character.targetYaw = undefined
+        character.motion = undefined
+        character.pendingJumpTime = undefined
+        character.mantle?.reset()
+      }
+    }
     const tq = target.rotation()
     const targetQ = new THREE.Quaternion(tq.x, tq.y, tq.z, tq.w)
     const frame = ownerQ.invert().multiply(targetQ)
@@ -477,23 +499,62 @@ export class PhysicsWorld {
       owner, target, true
     )
     joint.setContactsEnabled(false)
-    this.grabs.set(ownerId, { targetId: request.targetId, joint })
+    const motion = restoreKinematic ? {
+      position: { x: tp.x, y: tp.y, z: tp.z },
+      rotation: { x: tq.x, y: tq.y, z: tq.z, w: tq.w },
+      velocity: { x: 0, y: 0, z: 0 },
+      angularVelocity: { x: 0, y: 0, z: 0 },
+    } : undefined
+    this.grabs.set(ownerId, { targetId: request.targetId, joint, motion })
     this.clearVehicleControl(request.targetId)
     target.resetForces(true)
     target.resetTorques(true)
     target.wakeUp()
   }
 
+  /** Release the joint and restore any borrowed character controller with its world-space momentum. */
+  private releaseGrab(ownerId: string, velocity?: Vec3): void {
+    const grab = this.grabs.get(ownerId)
+    if (!grab) return
+    this.world.removeImpulseJoint(grab.joint, true)
+    this.grabs.delete(ownerId)
+    const target = this.bodyMap.get(grab.targetId)
+    if (!grab.motion || !target) return
+    const position = target.translation()
+    const rotation = target.rotation()
+    // Joint position corrections can move a body without changing its reported
+    // velocity. Use the measured socket motion when returning to the controller.
+    const linear = grab.motion.velocity
+    const angular = grab.motion.angularVelocity
+    this.setBodyType(grab.targetId, 'kinematic')
+    target.setNextKinematicTranslation(position)
+    target.setNextKinematicRotation(rotation)
+    const character = this.characters.get(grab.targetId)
+    if (character) {
+      character.velocity = velocity
+        ? { x: velocity[0], y: velocity[1], z: velocity[2] }
+        : { x: linear.x, y: linear.y, z: linear.z }
+      character.angularVelocity = { x: angular.x, y: angular.y, z: angular.z }
+      character.grounded = false
+      character.target = character.targetRotation = character.targetYaw = undefined
+      character.motion = undefined
+      character.jumpHeld = false
+      character.pendingJumpTime = undefined
+      character.mantle?.reset()
+    }
+    this.syncCachedTransformFromBody(grab.targetId, target, true)
+  }
+
   /** Release only the body's current owner and launch it with an authored world-space velocity. */
   throwGrab(ownerId: string, targetId: string, velocity: Vec3): void {
     if (this.getGrabbedEntityId(ownerId) !== targetId || !velocity.every(Number.isFinite)) return
     const target = this.bodyMap.get(targetId)
-    this.updateGrab(ownerId)
+    this.releaseGrab(ownerId, velocity)
     if (!target) return
     this.clearVehicleControl(targetId)
     target.resetForces(true)
     target.resetTorques(true)
-    target.setLinvel({ x: velocity[0], y: velocity[1], z: velocity[2] }, true)
+    if (target.isDynamic()) target.setLinvel({ x: velocity[0], y: velocity[1], z: velocity[2] }, true)
   }
 
   clearVehicleControl(entityId: string): void {
@@ -746,6 +807,24 @@ export class PhysicsWorld {
       }
       this.world.step(this.eventQueue)
       this.characterQueriesReady = true
+
+      // A fixed joint may correct position without reporting a matching velocity.
+      // Measure borrowed kinematic bodies here so release preserves their motion.
+      if (dt > 0) for (const grab of this.grabs.values()) {
+        const motion = grab.motion
+        const body = motion && this.bodyMap.get(grab.targetId)
+        if (!motion || !body) continue
+        const position = body.translation()
+        const rotation = body.rotation()
+        motion.velocity = {
+          x: (position.x - motion.position.x) / dt,
+          y: (position.y - motion.position.y) / dt,
+          z: (position.z - motion.position.z) / dt,
+        }
+        motion.angularVelocity = characterAngularVelocity(motion.rotation, rotation, dt)
+        motion.position = { x: position.x, y: position.y, z: position.z }
+        motion.rotation = { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w }
+      }
 
       // Cache transforms + velocities AFTER step to avoid WASM aliasing errors.
       // Reuse CachedTransform structs per entity to avoid per-frame allocation / GC.

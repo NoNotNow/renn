@@ -71,6 +71,28 @@ interface TransformInput {
   forceTransformerUpdate?: boolean;
   /** Owning entity id. */
   entityId: string;
+  /** True while this entity is the active play avatar. */
+  isControlled?: boolean;
+  /** Current play avatar, when one is selected. */
+  controlledEntityId?: string | null;
+  /** Aim a model pivot at a world position. Cleared each frame. */
+  modelLookAt?: { nodeName: string; position: Vec3; yawOnly?: boolean; yawOffset?: number };
+  /** Freeze procedural model motion for this update. */
+  modelFrozen?: boolean;
+  /** Local offsets for one or more named model joints. */
+  modelJoint?: { nodeName: string; yaw?: number; pitch?: number };
+  modelJoints?: { nodeName: string; yaw?: number; pitch?: number }[];
+  /** Reach articulated hands toward a world-space position. */
+  modelReach?: { position: Vec3; bend?: number };
+  /** Attach a body to a model socket. Kinematic targets require explicit opt-in. */
+  modelGrab?: {
+    targetId?: string; socketName: string; reach: number; preserveContact?: boolean;
+    minForwardDistance?: number; nearest?: boolean; allowKinematic?: boolean;
+  };
+  /** Release the body held by this entity with a world-space velocity. */
+  modelThrow?: { targetId: string; velocity: Vec3 };
+  /** The body currently held by this entity. */
+  grabbedEntityId?: string;
   /** Movement intent from targetPoseInput (or similar earlier in chain). Last writer wins. */
   target?: TransformTarget;
   /** Smoothed wall-clock cost (ms per frame, ~1 s average) of this entity's whole transformer chain (runtime-set, 0 until measured). */

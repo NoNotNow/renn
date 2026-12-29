@@ -37,41 +37,47 @@ def wake_config():
     return {"type": "custom", "priority": 7, "enabled": True, "name": "Guard proximity activation",
             "params": {"radius": 23, "fallbackId": "plaza-coupe"}, "code": WAKE_CODE}
 CHASE_CODE = """function transform(input, dt, params, state, api) {
-  const car = api.getWorldPosition(params.carId);
-  const dx = car ? car[0] - input.position[0] : 0;
-  const dz = car ? car[2] - input.position[2] : 0;
-  const distance = car ? Math.hypot(dx, car[1] - input.position[1], dz) : Infinity;
-  let visible = false;
-  if (car && distance <= params.detectionRange) {
-    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];
-    const dy = car[1] - eye[1];
-    const length = Math.hypot(dx, dy, dz);
-    if (length > 0.001) {
-      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);
-      visible = !hit.hit || hit.entityId === params.carId;
-    } else {
-      visible = true;
-    }
-  }
-  if (visible) input.modelLookAt = { nodeName: "Head", position: car };
-  if (input.isControlled) {
-    input.target = undefined;
+  // The active avatar is the only target. Discard old sightings when control changes.
+  const id = input.controlledEntityId;
+  if (state.targetId !== id) {
+    state.targetId = id;
     state.remaining = 0;
+    state.lastSeen = null;
+  }
+  if (input.isControlled || !id || id === input.entityId) {
+    if (input.isControlled) input.target = undefined;
+    state.remaining = 0;
+    state.lastSeen = null;
     return {};
   }
+  const position = api.getWorldPosition(id);
+  const dx = position ? position[0] - input.position[0] : 0;
+  const dz = position ? position[2] - input.position[2] : 0;
+  const distance = position ? Math.hypot(dx, position[1] - input.position[1], dz) : Infinity;
+  let visible = false;
+  if (position && distance <= params.detectionRange) {
+    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];
+    const dy = position[1] - eye[1], length = Math.hypot(dx, dy, dz);
+    if (length > 0.001) {
+      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);
+      visible = !hit.hit || hit.entityId === id;
+    } else visible = true;
+  }
   if (visible) {
-    state.lastSeen = [car[0], car[2]];
+    input.modelLookAt = { nodeName: "Head", position };
+    state.lastSeen = [position[0], position[2]];
     state.remaining = params.memorySeconds;
   } else {
     state.remaining = Math.max(0, (state.remaining || 0) - dt);
   }
-  if (!car || !state.lastSeen || !state.remaining) return {};
-  const x = state.lastSeen[0] - input.position[0];
-  const z = state.lastSeen[1] - input.position[2];
+  if (!state.lastSeen || !state.remaining) return {};
+  const x = state.lastSeen[0] - input.position[0], z = state.lastSeen[1] - input.position[2];
   const d = Math.hypot(x, z);
   const forward = api.vec.getForwardVector(input.rotation);
   const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;
-  const step = aligned && d > params.stopDistance ? (d - params.stopDistance) / d : 0;
+  const label = id === params.carId ? "car" : "explorer";
+  const stopDistance = label === "explorer" ? (params.explorerStopDistance ?? params.stopDistance) : params.stopDistance;
+  const step = aligned && d > stopDistance ? (d - stopDistance) / d : 0;
   const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;
   input.target = {
     pose: {
@@ -79,9 +85,38 @@ CHASE_CODE = """function transform(input, dt, params, state, api) {
       rotation: yaw === null ? input.rotation : [0, yaw, 0]
     },
     speed: params.speed,
-    label: "car"
+    label
   };
-  return { targetLabel: "car" };
+  return { targetLabel: label };
+}"""
+
+CONTACT_CODE = """const id = ctx.getCurrentAvatar();
+if (!id) return;
+const p = ctx.getPosition(id);
+if (!p) return;
+const guards = [
+  { id: "myth-landmark-vine-emissary", radius: 5.3, height: 12.48 },
+  { id: "nocturne_district_00147", radius: 5.8, height: 7.5 }
+];
+let damage = ctx.getDamage();
+if (damage < 100) {
+  const inContact = guards.some(guard => {
+    if (guard.id === id) return false;
+    const g = ctx.getPosition(guard.id);
+    return g && Math.hypot(p[0] - g[0], p[2] - g[2]) <= guard.radius &&
+      Math.abs(p[1] - g[1]) <= guard.height / 2 + 1.5;
+  });
+  if (!inContact) return;
+  damage = Math.min(100, damage + 10);
+  ctx.setDamage(damage);
+}
+if (damage >= 100) {
+  const landing = id === "explorer-player" ? [21, 1.055, 68] : ctx.getEntity(id)?.position;
+  if (landing) ctx.setPosition(id, ...landing);
+  ctx.setDamage(0);
+  ctx.snackbar("Zum Landeplatz zurückgekehrt", 2);
+} else {
+  ctx.snackbar("Von der Wache getroffen", 0.6);
 }"""
 
 
@@ -150,13 +185,16 @@ def install(text):
                       "control": "follow", "mode": "thirdPerson", "distance": 24, "height": 9
                   }})
     entity["scripts"] = [s for s in entity.get("scripts", []) if s != OLD_SCRIPT]
-    if not entity["scripts"]:
-        del entity["scripts"]
+    robot_behavior = runpy.run_path("scripts/update-foundry-sentinel.py")
+    if robot_behavior["ATTACK"] not in entity["scripts"]:
+        entity["scripts"].append(robot_behavior["ATTACK"])
     world["entities"] = [e for e in world["entities"] if e["id"] not in
                          {"foundry-foot-west-left", "foundry-foot-west-right"}]
     patch = runpy.run_path("scripts/convert-world-models.py")["patch_document"]
     result = patch(text, world)
     world.get("scripts", {}).pop(OLD_SCRIPT, None)
+    if "explorer-guard-contact" in world.get("scripts", {}):
+        world["scripts"]["explorer-guard-contact"]["source"] = CONTACT_CODE
     world.setdefault("transformers", {}).update({
         CONTROLS: {
             "type": "input", "priority": 0, "enabled": True, "name": "Sentinel controls",
@@ -178,8 +216,8 @@ def install(text):
             },
         },
         CHASE: {
-            "type": "custom", "priority": 6, "enabled": True, "name": "Car detection",
-            "params": {"carId": "plaza-coupe", "detectionRange": 100, "eyeHeight": 4,
+            "type": "custom", "priority": 6, "enabled": True, "name": "Player detection",
+            "params": {"carId": "plaza-coupe", "explorerStopDistance": 4, "detectionRange": 100, "eyeHeight": 4,
                        "memorySeconds": 3, "stopDistance": 8, "speed": 5.46},
             "code": CHASE_CODE,
         },
@@ -189,6 +227,7 @@ def install(text):
             "params": {"maxRotationRate": 1.3},
         },
     })
+    robot_behavior["apply"](world)
     result = replace_section(result, "scripts", world.get("scripts", {}))
     result = replace_section(result, "transformers", world["transformers"])
     assert json.loads(result) == world

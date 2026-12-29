@@ -21,6 +21,16 @@ interface MotionNode {
   track?: { x: number; y: number; z: number; halfLength: number; radius: number; phase: number }
 }
 
+interface JointPose {
+  node: THREE.Object3D
+  rest: THREE.Quaternion
+  isMotionNode: boolean
+  yaw: number
+  pitch: number
+  targetYaw: number
+  targetPitch: number
+}
+
 const finiteNumber = (value: unknown, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback
 
@@ -119,15 +129,8 @@ export class ModelMotion {
   private reachActive = false
   private reachBlend = 0
   private reachBend = 1
-  private jointNode: THREE.Object3D | undefined
-  private jointName = ''
-  private jointIsMotionNode = false
-  private readonly jointRest = new THREE.Quaternion()
+  private readonly joints = new Map<string, JointPose>()
   private readonly jointEuler = new THREE.Euler(0, 0, 0, 'YXZ')
-  private jointYaw = 0
-  private jointPitch = 0
-  private jointTargetYaw = 0
-  private jointTargetPitch = 0
   private crouch = 0
   private readonly releaseTarget = new THREE.Vector3()
   private readonly bodyPitchAxis = new THREE.Vector3(1, 0, 0)
@@ -178,37 +181,45 @@ export class ModelMotion {
 
   /** Drive one named joint away from its authored pose; dropping the request eases it back. */
   setJoint(target: TransformInput['modelJoint']): void {
-    if (!target) {
-      this.jointTargetYaw = 0
-      this.jointTargetPitch = 0
-      return
-    }
-    if (this.jointName !== target.nodeName) {
-      this.jointName = target.nodeName
-      this.jointNode = this.root.getObjectByName(target.nodeName)
-      this.jointIsMotionNode = !!this.jointNode && this.nodes.some(({ node }) => node === this.jointNode)
-      if (this.jointNode) this.jointRest.copy(this.jointNode.quaternion)
-    }
-    if (!this.jointNode) {
-      this.jointTargetYaw = 0
-      this.jointTargetPitch = 0
-      return
-    }
-    this.jointTargetYaw = finiteNumber(target.yaw)
-    this.jointTargetPitch = finiteNumber(target.pitch)
+    this.setJoints(target)
   }
 
-  /** Apply the eased joint offset on top of the authored (or gait) pose. */
+  /** Drive named joints together, allowing a single joint request for existing models. */
+  setJoints(target: TransformInput['modelJoint'], targets?: TransformInput['modelJoints']): void {
+    for (const joint of this.joints.values()) {
+      joint.targetYaw = 0
+      joint.targetPitch = 0
+    }
+    for (const request of [...(target ? [target] : []), ...(targets ?? [])]) {
+      let joint = this.joints.get(request.nodeName)
+      if (!joint) {
+        const node = this.root.getObjectByName(request.nodeName)
+        if (!node) continue
+        const motion = this.nodes.find(entry => entry.node === node)
+        joint = {
+          node, rest: (motion?.rest ?? node.quaternion).clone(), isMotionNode: !!motion,
+          yaw: 0, pitch: 0, targetYaw: 0, targetPitch: 0,
+        }
+        this.joints.set(request.nodeName, joint)
+      }
+      joint.targetYaw = finiteNumber(request.yaw)
+      joint.targetPitch = finiteNumber(request.pitch)
+    }
+  }
+
+  /** Apply eased offsets on top of the authored or gait poses. */
   private poseJoint(dt: number): void {
-    if (!this.jointNode) return
     const blend = 1 - Math.exp(-12 * dt)
-    this.jointYaw = THREE.MathUtils.lerp(this.jointYaw, this.jointTargetYaw, blend)
-    this.jointPitch = THREE.MathUtils.lerp(this.jointPitch, this.jointTargetPitch, blend)
-    if (!this.jointIsMotionNode) this.jointNode.quaternion.copy(this.jointRest)
-    if (Math.abs(this.jointYaw) + Math.abs(this.jointPitch) < 0.0002) return
-    this.jointEuler.set(this.jointPitch, this.jointYaw, 0, 'YXZ')
-    this.rotation.setFromEuler(this.jointEuler)
-    this.jointNode.quaternion.multiply(this.rotation)
+    for (const joint of this.joints.values()) {
+      joint.yaw = THREE.MathUtils.lerp(joint.yaw, joint.targetYaw, blend)
+      joint.pitch = THREE.MathUtils.lerp(joint.pitch, joint.targetPitch, blend)
+      if (!joint.isMotionNode) joint.node.quaternion.copy(joint.rest)
+      if (Math.abs(joint.yaw) + Math.abs(joint.pitch) >= 0.0002) {
+        this.jointEuler.set(joint.pitch, joint.yaw, 0, 'YXZ')
+        this.rotation.setFromEuler(this.jointEuler)
+        joint.node.quaternion.multiply(this.rotation)
+      }
+    }
   }
 
   private lowestFoot(): number {
@@ -257,8 +268,8 @@ export class ModelMotion {
       this.movement = 0
       this.reachBlend = 0
       this.crouch = 0
-      this.jointYaw = 0
-      this.jointPitch = 0
+      for (const joint of this.joints.values()) joint.node.quaternion.copy(joint.rest)
+      this.joints.clear()
     }
     this.frozen = frozen
   }

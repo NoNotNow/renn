@@ -178,9 +178,9 @@ for(const s of [-1,1]){
 cyl('steel',V(.41,6.27,-.28),V(.47,6.48,-.30),.11,.07)
 wire('dark',[V(.47,6.46,-.30),V(.56,6.74,-.33),V(.62,7.00,-.37)],.036)
 ball('orange',V(.62,7.00,-.37),[.095,.13,.095])
-// Heavy shoulder castings, ribbed flexures and articulated grippers.
+// Heavy shoulder castings, hydraulic arms and armored fists.
 for(const s of [-1,1]){
-  const sh=V(s*1.10,4.92,0),el=V(s*1.47,4.09,.02),wr=V(s*1.55,3.42,.18)
+  const sh=V(s*1.10,4.92,0),el=V(s*1.47,3.35,.02),wr=V(s*1.55,1.58,.18)
   const side=s===1?'L':'R'
   const shoulder=segment(side+'_Shoulder',sh,waist)
   joint(sh,V(1,0,0),.30,.36)
@@ -189,28 +189,31 @@ for(const s of [-1,1]){
   bolt(V(s*1.18,4.96,.445),Z,.073)
   cyl('dark',sh,el,.20)
   const upper=sh.clone().lerp(el,.52)
-  box('red',upper,[.44,.55,.53],.12,rot(0,0,s*.38))
+  box('red',upper,[.44,1.27,.53],.12,rot(0,0,s*.23))
   const elbow=segment(side+'_Elbow',el,shoulder)
   joint(el,V(1,0,0),.23,.51)
   cyl('dark',el,wr,.17)
   const fore=el.clone().lerp(wr,.54)
-  box('steel',fore,[.47,.57,.53],.10,rot(-.22,0,-s*.12))
-  box('orange',fore.clone().add(V(0,0,.26)),[.35,.42,.13],.055,rot(-.22,0,-s*.12))
-  for(const dy of [-.14,.14])bolt(fore.clone().add(V(0,dy,.34)),Z,.045)
+  box('steel',fore,[.47,1.50,.53],.10,rot(-.09,0,-s*.05))
+  box('orange',fore.clone().add(V(0,0,.26)),[.35,1.23,.13],.055,rot(-.09,0,-s*.05))
+  for(const dy of [-.47,.47])bolt(fore.clone().add(V(0,dy,.34)),Z,.045)
+  for(const dx of [-.18,.18]){
+    cyl('bolt',el.clone().add(V(dx,-.15,-.20)),wr.clone().add(V(dx,.15,-.20)),.048)
+  }
   segment(side+'_Wrist',wr,elbow)
   joint(wr,Y,.17,.22)
-  const palm=V(s*1.55,3.22,.22)
-  box('red',palm,[.46,.36,.36],.07)
-  box('ivory',palm.clone().add(V(0,0,.18)),[.36,.24,.08],.035)
+  const palm=V(s*1.55,1.38,.22)
+  box('red',palm,[.52,.40,.42],.09)
+  box('ivory',palm.clone().add(V(0,.01,.20)),[.42,.27,.09],.035)
   for(let j=0;j<3;j++){
     const x=s*1.55+(j-1)*.15
-    const a=V(x,3.06,.23),b=V(x,2.85,.28),c=V(x,2.72,.39)
+    const a=V(x,1.29,.37),b=V(x,1.17,.44),c=V(x,1.19,.22)
     ball('dark',a,[.078,.078,.078])
-    cyl('steel',a,b,.066,.059,10)
+    cyl('steel',a,b,.071,.064,10)
     ball('dark',b,[.062,.062,.062])
-    cyl('ivory',b,c,.058,.035,10)
+    cyl('ivory',b,c,.061,.045,10)
   }
-  const a=V(s*1.30,3.24,.24),b=V(s*1.23,3.08,.38),c=V(s*1.27,2.98,.44)
+  const a=V(s*1.30,1.40,.24),b=V(s*1.27,1.28,.42),c=V(s*1.42,1.24,.46)
   cyl('steel',a,b,.08,.067,10);ball('dark',b,[.07,.07,.07]);cyl('ivory',b,c,.06,.035,10)
 }
 // Procedural walking pose parameters travel with the model's pivot nodes.

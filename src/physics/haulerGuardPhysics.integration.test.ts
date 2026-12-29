@@ -81,7 +81,7 @@ async function simulate(options: SimulateOptions): Promise<Sample[]> {
     loaded,
     physics,
     () => options.inputs[Math.min(stepIndex, options.inputs.length - 1)],
-    { current: options.controlled === false ? null : guardId },
+    { current: options.controlled === false ? (options.car?.id ?? null) : guardId },
     world.transformers,
   )
   let stepIndex = 0

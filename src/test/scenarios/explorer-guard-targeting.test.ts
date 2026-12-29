@@ -13,6 +13,7 @@ const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWor
 type GuardInput = {
   entityId: string
   isControlled: boolean
+  controlledEntityId: string | null
   position: number[]
   rotation: number[]
   target?: { label: string; pose: { position: number[] } }
@@ -29,12 +30,12 @@ function transformer(key: string) {
 }
 
 function guard(): GuardInput {
-  return { entityId: 'guard', isControlled: false, position: [0, 0, 0], rotation: [0, 0, 0] }
+  return { entityId: 'guard', isControlled: false, controlledEntityId: 'explorer-player', position: [0, 0, 0], rotation: [0, 0, 0] }
 }
 
 function sensors() {
   const positions: Record<string, number[]> = {
-    'plaza-coupe': [0, 0, -40], 'explorer-player': [0, 0, -10],
+    'plaza-coupe': [0, 0, -40], 'explorer-player': [0, 0, -10], 'other-avatar': [0, 0, -15],
   }
   let blocked = false
   return {
@@ -46,29 +47,39 @@ function sensors() {
   }
 }
 
-describe.each(['nox-guard-detection', 'hauler-guard-detection'])('%s', (key) => {
-  it('selects the explorer or car and remembers the last visible position', () => {
+describe.each(['foundry-car-detection', 'nox-guard-detection', 'hauler-guard-detection'])('%s', (key) => {
+  it('pursues only the current player even when another candidate is closer', () => {
     const detect = transformer(key)
     const input = guard(), state = {}, api = sensors()
+    api.positions['plaza-coupe'] = [0, 0, -3]
     expect(detect(input, state, api).targetLabel).toBe('explorer')
     expect(input.target?.label).toBe('explorer')
     expect(input.target?.pose.position[2]).toBeLessThan(0)
-    if (key === 'nox-guard-detection') expect(input.modelLookAt?.nodeName).toBe('Head')
-    else expect(input.modelLookAt).toBeUndefined()
+    if (key !== 'hauler-guard-detection') expect(input.modelLookAt?.nodeName).toBe('Head')
+    else expect(input.modelLookAt?.nodeName).toBe('Turret')
 
-    api.positions['plaza-coupe'] = [0, 0, -3]
+    input.controlledEntityId = 'plaza-coupe'
     expect(detect(input, state, api).targetLabel).toBe('car')
+    input.controlledEntityId = 'other-avatar'
     api.setBlocked(true)
     input.target = undefined
-    input.modelLookAt = undefined
-    expect(detect(input, state, api, 1).targetLabel).toBe('car')
+    expect(detect(input, state, api, 1).targetLabel).toBeUndefined()
+    expect(input.target).toBeUndefined()
+    api.setBlocked(false)
+    expect(detect(input, state, api).targetLabel).toBe('explorer')
+    api.setBlocked(true)
+    input.target = undefined
+    expect(detect(input, state, api, 1).targetLabel).toBe('explorer')
     input.target = undefined
     expect(detect(input, state, api, 4).targetLabel).toBeUndefined()
     expect(input.target).toBeUndefined()
   })
 
-  it('does not pursue while the guard is manually controlled', () => {
+  it('does not pursue anyone without a player or while manually controlled', () => {
     const input = guard()
+    input.controlledEntityId = null
+    expect(transformer(key)(input, {}, sensors()).targetLabel).toBeUndefined()
+    input.controlledEntityId = 'explorer-player'
     input.isControlled = true
     expect(transformer(key)(input, {}, sensors()).targetLabel).toBeUndefined()
     expect(input.target).toBeUndefined()
@@ -141,13 +152,13 @@ it('moves the Nox guard toward the explorer through the physics pipeline', async
   }
 })
 
-it.each(['myth-landmark-vine-emissary', 'nocturne_district_00147'])(
+it.each(['myth-landmark-vine-emissary', 'nocturne_district_00147', 'baked-visual-nocturne-sentinel-west'])(
   'follows the explorer in the authored scene: %s', async (guardId) => {
     await initRapier()
     const original = world.entities.find(e => e.id === guardId)!
     const [gx, gy, gz] = original.position!
     const yaw = original.rotation![1]
-    const height = guardId === 'myth-landmark-vine-emissary' ? 12.48 : 7.5
+    const height = guardId === 'myth-landmark-vine-emissary' ? 12.48 : guardId === 'nocturne_district_00147' ? 7.5 : 13.8
     const start: [number, number, number] = [gx + 16 * Math.sin(yaw), gy - height / 2 + 0.925, gz + 16 * Math.cos(yaw)]
     const explorer = { ...world.entities.find(e => e.id === 'explorer-player')!, position: start }
     const scenery = world.entities.filter(e => {
@@ -199,7 +210,7 @@ it.each(['myth-landmark-vine-emissary', 'nocturne_district_00147'])(
       expect(followedExplorer, `last target: ${lastTarget}`).toBe(true)
       const p = physics.getBody(guardId)!.translation()
       const before = Math.hypot(gx - start[0], gz - start[2])
-      const contactRadius = guardId === 'myth-landmark-vine-emissary' ? 5.3 : 5.8
+      const contactRadius = guardId === 'myth-landmark-vine-emissary' ? 5.3 : guardId === 'nocturne_district_00147' ? 5.8 : 4.5
       expect(Math.hypot(p.x - start[0], p.z - start[2])).toBeLessThan(contactRadius + 1)
       expect(Math.hypot(p.x - start[0], p.z - start[2])).toBeLessThan(before - 1)
     } finally {
@@ -210,16 +221,17 @@ it.each(['myth-landmark-vine-emissary', 'nocturne_district_00147'])(
   },
 )
 
-it('applies timed contact damage only to the controlled explorer and returns to landing at 100', () => {
+it('damages the current player on contact and respawns after a defeat from any attack', () => {
   const script = world.scripts!['explorer-guard-contact']!
   expect(script.event).toBe('onTimer')
   if (script.event !== 'onTimer') throw new Error('Expected timer')
   expect(script.interval).toBe(0.75)
   const run = new Function('ctx', script.source) as (ctx: object) => void
   let damage = 0
-  let avatar = 'explorer-player'
+  let avatar: string | null = 'plaza-coupe'
   const positions: Record<string, number[]> = {
     'explorer-player': [0, 1, 0],
+    'plaza-coupe': [0, 1, 0],
     'myth-landmark-vine-emissary': [4.5, 6, 0],
     'nocturne_district_00147': [100, 4, 0],
   }
@@ -227,23 +239,30 @@ it('applies timed contact damage only to the controlled explorer and returns to 
     entity: { id: 'explorer-player' },
     getCurrentAvatar: () => avatar,
     getPosition: (id: string) => positions[id] ?? null,
+    getEntity: (id: string) => world.entities.find(entity => entity.id === id),
     getDamage: () => damage,
     setDamage: (value: number) => { damage = value },
     setPosition: vi.fn(),
     snackbar: vi.fn(),
   }
-  avatar = 'plaza-coupe'
-  run(ctx)
-  expect(damage).toBe(0)
-  avatar = 'explorer-player'
   run(ctx)
   expect(damage).toBe(10)
   damage = 90
   run(ctx)
-  const landingPosition = world.entities.find(entity => entity.id === 'explorer-player')!.position!
-  expect(ctx.setPosition).toHaveBeenCalledWith('explorer-player', ...landingPosition)
+  expect(ctx.setPosition).toHaveBeenCalledWith('plaza-coupe', ...world.entities.find(entity => entity.id === 'plaza-coupe')!.position!)
   expect(damage).toBe(0)
+
+  avatar = 'explorer-player'
+  run(ctx)
+  expect(damage).toBe(10)
+  damage = 100
   positions['myth-landmark-vine-emissary'] = [4.5, 100, 0]
+  run(ctx)
+  expect(ctx.setPosition).toHaveBeenCalledWith('explorer-player', 21, 1.055, 68)
+  expect(damage).toBe(0)
+  run(ctx)
+  expect(damage).toBe(0)
+  avatar = null
   run(ctx)
   expect(damage).toBe(0)
 })
