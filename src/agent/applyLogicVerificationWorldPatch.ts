@@ -2,10 +2,8 @@ import { enforceGlobalCharacters, findGlobalCharacterEditConflict } from '@/glob
 import type { TransformerConfig, TransformerPipe } from '@/types/transformer'
 import type { Entity, RennWorld } from '@/types/world'
 import { validateCustomTransformerSource } from '@/transformers/customCodeTransformer'
-import {
-  getEntityStructuralSceneKey,
-  worldChangesRequireSceneRebuild,
-} from '@/utils/sceneDependencyKey'
+import { worldChangesRequireSceneRebuild } from '@/utils/sceneDependencyKey'
+import { classifyLogicVerificationEntityChange } from '@/agent/logicVerificationEntityChange'
 import {
   entitiesReferencingTransformerIds,
   entitiesUsingPipeIds,
@@ -90,28 +88,6 @@ function mergeTransformerDef(
       : (patch.params as TransformerConfig['params'])
   }
   return next
-}
-
-function mergeEntityPatch(prev: Entity, patch: Partial<Entity>): Entity {
-  const next: Entity = { ...prev, ...patch }
-  if (patch.shape !== undefined) {
-    next.shape =
-      patch.shape == null ? undefined : ({ ...prev.shape, ...patch.shape } as Entity['shape'])
-  }
-  return next
-}
-
-function entityNeedsPhysicsRebuild(prev: Entity, next: Entity): boolean {
-  return (
-    prev.bodyType !== next.bodyType ||
-    prev.mass !== next.mass ||
-    JSON.stringify(prev.shape) !== JSON.stringify(next.shape) ||
-    prev.model !== next.model
-  )
-}
-
-function entityStructuralKeyChanged(prev: Entity, next: Entity): boolean {
-  return getEntityStructuralSceneKey(prev) !== getEntityStructuralSceneKey(next)
 }
 
 function findPipeStageIndex(
@@ -287,8 +263,8 @@ export function applyLogicVerificationWorldPatch(
           return { ok: false, message: `Unknown entity id: ${id}` }
         }
         const prevEntity = nextWorld.entities[idx]!
-        const merged = mergeEntityPatch(prevEntity, partial)
-        if (entityNeedsPhysicsRebuild(prevEntity, merged) || entityStructuralKeyChanged(prevEntity, merged)) {
+        const { entity: merged, requiresSceneRebuild } = classifyLogicVerificationEntityChange(prevEntity, partial)
+        if (requiresSceneRebuild) {
           entitySceneMutation = true
           physicsRebuiltEntityIds.push(id)
         } else {
