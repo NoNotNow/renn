@@ -91,7 +91,7 @@ test.use({
   launchOptions: { args: ['--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
 })
 
-test('loads a compatible report, saves an independent retest and blocks a changed world', async ({ page }) => {
+test('saves an independent retest and allows retesting a changed world', async ({ page }) => {
   test.setTimeout(180_000)
   const pageErrors: Error[] = []
   page.on('pageerror', (error) => pageErrors.push(error))
@@ -173,9 +173,12 @@ test('loads a compatible report, saves an independent retest and blocks a change
   await waitForGame(page)
   await openSavedReport(page)
   await panel.getByRole('button', { name: 'Nachtesten', exact: true }).click()
-  await expect(retest.getByRole('alert')).toContainText('Die aktuelle Welt unterscheidet sich inhaltlich', { timeout: 30_000 })
-  await expect(retest.getByRole('button', { name: 'Alte Situation laden' })).toBeDisabled()
+  await expect(retest.getByText('Die aktuelle Welt unterscheidet sich inhaltlich', { exact: false })).toBeVisible({ timeout: 30_000 })
+  await expect(retest.getByRole('button', { name: 'Alte Situation laden' })).toBeEnabled()
   await expect(retest.getByRole('button', { name: 'Neues Bild aufnehmen' })).toBeDisabled()
+  await retest.getByRole('button', { name: 'Alte Situation laden' }).click()
+  await expect(retest.getByText('Die alte Situation ist geladen. Das Spiel ist pausiert.', { exact: true })).toBeVisible({ timeout: 70_000 })
+  await expect(retest.getByRole('button', { name: 'Neues Bild aufnehmen' })).toBeEnabled()
   expect((await readReport(page))?.captures).toEqual(original?.captures)
   expect((await readReport(page))?.retests).toEqual(saved?.retests)
   expect(pageErrors).toEqual([])

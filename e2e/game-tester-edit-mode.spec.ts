@@ -65,6 +65,7 @@ test('game tester in edit mode: capture, confirmed load, cancel and Schritt', as
   await page.waitForTimeout(2000)
 
   // Loading replaces the editor document, so the tester asks first.
+  await page.getByRole('checkbox', { name: 'Pausiert laden' }).check()
   await page.getByRole('button', { name: 'Schnell laden', exact: true }).click()
   await expect(page.getByRole('dialog')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(CONFIRM_TEXT)).toBeVisible()

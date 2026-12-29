@@ -22,7 +22,7 @@ import { disposeSceneRuntimeSession } from './sceneRuntimeSessionTeardown'
 import { createSceneRenderer } from './sceneRenderer'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { restoreInitialPosesIntoRegistry } from '@/runtime/restoreInitialPoses'
-import type { RennWorld } from '@/types/world'
+import { DEFAULT_GRAVITY, type RennWorld } from '@/types/world'
 import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash } from '@/gameTester/snapshot'
 
 vi.mock('three', async (importOriginal) => {
@@ -384,6 +384,70 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
     expect(setGravity).toHaveBeenCalled()
     expect(host.setRegistryEpoch).toHaveBeenCalled()
     expect(pwDispose).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { name: 'edited gravity', gravity: [0, -30, 2] as [number, number, number], expected: [0, -30, 2] },
+    { name: 'default gravity', gravity: undefined, expected: DEFAULT_GRAVITY },
+  ])('applies $name from the current document when physics finishes', async ({ gravity, expected }) => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    const deps = createSessionTestDeps(vi.fn() as never)
+    let resolvePhysics!: (physics: { dispose: () => void; setGravity: ReturnType<typeof vi.fn> }) => void
+    const physicsReady = new Promise<{ dispose: () => void; setGravity: ReturnType<typeof vi.fn> }>(resolve => {
+      resolvePhysics = resolve
+    })
+    const createPhysicsWorld = vi.fn(() => physicsReady)
+    deps.importRapierPhysics = vi.fn(async () => ({ createPhysicsWorld }) as never)
+    const loadedWorld: RennWorld = { ...minimalWorld, world: { gravity: [0, -5, 0] } }
+    handles.worldRef.current = loadedWorld
+
+    runSceneRuntimePhysicsAndRegistry({
+      config: {
+        world: loadedWorld, restartKey: 'gravity', host, container: document.createElement('div'),
+        handles, runPhysics: true, runScripts: false, shadowsEnabled: false,
+      },
+      host, handles, deps, cancelled: () => false, currentEffectId: handles.effectIdRef.current,
+      loadedWorld, entities: [], installPickGizmoIfBuilder: vi.fn(),
+    })
+
+    await vi.waitFor(() => expect(createPhysicsWorld).toHaveBeenCalledOnce())
+    handles.worldRef.current = { ...loadedWorld, world: { gravity } }
+    const physics = { dispose: vi.fn(), setGravity: vi.fn() }
+    resolvePhysics(physics)
+    await vi.waitFor(() => expect(handles.physicsRef.current).toBe(physics))
+    expect(physics.setGravity).toHaveBeenCalledExactlyOnceWith(expected)
+    expect(physics.dispose).not.toHaveBeenCalled()
+  })
+
+  it('disposes cancelled physics without applying the current document gravity', async () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    const deps = createSessionTestDeps(vi.fn() as never)
+    let cancelled = false
+    let resolvePhysics!: (physics: { dispose: () => void; setGravity: ReturnType<typeof vi.fn> }) => void
+    const physicsReady = new Promise<{ dispose: () => void; setGravity: ReturnType<typeof vi.fn> }>(resolve => {
+      resolvePhysics = resolve
+    })
+    const createPhysicsWorld = vi.fn(() => physicsReady)
+    deps.importRapierPhysics = vi.fn(async () => ({ createPhysicsWorld }) as never)
+    runSceneRuntimePhysicsAndRegistry({
+      config: {
+        world: minimalWorld, restartKey: 'gravity', host, container: document.createElement('div'),
+        handles, runPhysics: true, runScripts: false, shadowsEnabled: false,
+      },
+      host, handles, deps, cancelled: () => cancelled, currentEffectId: handles.effectIdRef.current,
+      loadedWorld: minimalWorld, entities: [], installPickGizmoIfBuilder: vi.fn(),
+    })
+
+    await vi.waitFor(() => expect(createPhysicsWorld).toHaveBeenCalledOnce())
+    cancelled = true
+    const physics = { dispose: vi.fn(), setGravity: vi.fn() }
+    resolvePhysics(physics)
+    await vi.waitFor(() => expect(physics.dispose).toHaveBeenCalledOnce())
+    expect(physics.setGravity).not.toHaveBeenCalled()
+    expect(handles.physicsRef.current).toBeNull()
+    expect(handles.registryRef.current).toBeNull()
   })
 
   it('disposes pw when physics completes after effectId bump', async () => {

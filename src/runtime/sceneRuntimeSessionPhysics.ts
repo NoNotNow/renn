@@ -82,7 +82,6 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
   const rawInputGetter = () => getRawInputSnapshot(handles.rawKeyboardRef, handles.rawWheelRef)
 
   if (config.runPhysics) {
-    const gravity = loadedWorld.world.gravity ?? DEFAULT_GRAVITY
     const physicsSetup = deps.importRapierPhysics().then((mod) => {
       if (isStaleSceneRuntimeLoadGeneration(cancelled, handles.effectIdRef, currentEffectId)) return
       return mod.createPhysicsWorld(loadedWorld, entities).then((pw) => {
@@ -91,7 +90,9 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
           pw.dispose()
           return
         }
-        pw.setGravity(gravity)
+        // The document can change while Rapier initializes, before the live
+        // gravity effect has a physics world to update.
+        pw.setGravity(handles.worldRef.current.world.gravity ?? DEFAULT_GRAVITY)
         handles.physicsRef.current = pw
         ctx.onPhysicsAdopted?.(pw)
         const registry = RenderItemRegistry.create(
