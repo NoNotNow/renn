@@ -8,9 +8,8 @@ import type { PhysicsWorld, RaycastResult } from '@/physics/rapierPhysics'
 export type { RaycastResult }
 import type { AvatarSession } from '@/runtime/avatarSession'
 import type { EntityHandlePort } from '@/runtime/renderItemRegistryPorts'
-import * as THREE from 'three'
 import type { VehicleClip } from '@/runtime/characterAnimation'
-import { setVehicleDoor, vehicleDoorOpenness, vehicleMarker, vehicleRootPose } from '@/runtime/vehicleRig'
+import { createVehicleTransition, vehicleMarker } from '@/runtime/vehicleRig'
 
 export interface GameAPI {
   time: number
@@ -118,6 +117,10 @@ export function createGameAPI(
   onHudPatch?: (patch: HudPatch) => void,
   avatarSession?: AvatarSession | null,
 ): GameAPI {
+  const vehicleTransition = createVehicleTransition({
+    getPhysicsWorld, getRenderItemRegistry, getRotation, getUpVector, getForwardVector,
+    setPosition, setRotation, avatarSession,
+  })
   let hudScore = 0
   let hudDamage = 0
   const getEntities = (): Entity[] => (typeof entities === 'function' ? entities() : entities)
@@ -286,78 +289,7 @@ export function createGameAPI(
       }
       return Math.hypot(...velocity) <= .5
     },
-    setVehicleTransitionLock(explorerId, vehicleId, locked) {
-      const registry = getRenderItemRegistry()
-      const actor = registry?.get(explorerId)
-      const vehicle = registry?.get(vehicleId)
-      if (actor) actor.vehicleTransitionLocked = locked
-      if (vehicle) vehicle.vehicleTransitionLocked = locked
-      if (locked) getPhysicsWorld()?.setColliderSensor(explorerId, true)
-      // Handover to the vehicle: the keys still held from walking on foot must be
-      // released first, otherwise "W" becomes instant throttle and the car drives off.
-      else if (avatarSession?.getCurrentAvatarId() === vehicleId) registry?.holdInputUntilRelease?.(vehicleId)
-    },
-    setVehicleAnimation(explorerId, vehicleId, clip, progress) {
-      if (!Number.isFinite(progress)) return false
-      // The astronaut is placed in the vehicle here, so his body must never push it — even
-      // when the pose itself cannot be applied (a model without the clip leaves him standing).
-      getPhysicsWorld()?.setColliderSensor(explorerId, true)
-      const registry = getRenderItemRegistry()
-      const actor = registry?.get(explorerId)
-      const vehicle = registry?.get(vehicleId)
-      if (!actor?.characterAnimation || !vehicle) return false
-      const approach = vehicleMarker(vehicle.mesh, 'VehicleDoorApproach')
-      const seat = vehicleMarker(vehicle.mesh, 'VehicleSeatGround')
-      const forward = getForwardVector(vehicleId)
-      if (!approach || !seat || !forward) return false
-      if (!actor.characterAnimation.setVehiclePose(clip, progress)) return false
-      const yaw = Math.atan2(-forward[0], -forward[2])
-      const pose = vehicleRootPose(approach, seat, yaw, clip, progress)
-      actor.vehicleTransitionLocked = true
-      // A seated astronaut belongs to the car: follow its tilt and its own up axis, so a slope or a
-      // vehicle lying on its side carries him along instead of leaving him upright.
-      const carRotation = clip === 'SeatedDrive' ? getRotation(vehicleId) : null
-      const carUp = clip === 'SeatedDrive' ? getUpVector(vehicleId) : null
-      if (carRotation && carUp) {
-        const onSeat = seat.clone().addScaledVector(new THREE.Vector3(carUp[0], carUp[1], carUp[2]), .925)
-        setPosition(explorerId, onSeat.x, onSeat.y, onSeat.z)
-        setRotation(explorerId, carRotation[0], carRotation[1], carRotation[2])
-      } else {
-        setPosition(explorerId, pose.position.x, pose.position.y, pose.position.z)
-        setRotation(explorerId, 0, pose.yaw, 0)
-      }
-      setVehicleDoor(vehicle.mesh, vehicleDoorOpenness(clip, progress))
-      const handle = vehicle.mesh.getObjectByName('VehicleDoorHandle')
-      if (handle && clip !== 'SeatedDrive') {
-        const t = THREE.MathUtils.clamp(progress, 0, 1)
-        const smooth = (a: number, b: number) => THREE.MathUtils.smoothstep(t, a, b)
-        const opening = clip === 'EnterVehicle'
-          ? smooth(.08, .15) * (1 - smooth(.29, .43))
-          : smooth(0, .05) * (1 - smooth(.17, .30))
-        const closing = smooth(.75, .84) * (1 - smooth(.95, 1))
-        actor.mesh.updateWorldMatrix(true, true)
-        handle.updateWorldMatrix(true, false)
-        actor.characterAnimation.reachVehicleHandle(handle.getWorldPosition(new THREE.Vector3()), Math.max(opening, closing))
-      }
-      const side = new THREE.Vector3(-3.8, 1.8, 2.4).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
-      const center = approach.clone().lerp(seat, .45).add(new THREE.Vector3(0, .9, 0))
-      const camera = center.clone().add(side)
-      const dir = camera.clone().sub(center)
-      const distance = dir.length()
-      const hit = getPhysicsWorld()?.raycast(center.x, center.y, center.z, dir.x, dir.y, dir.z, distance, vehicleId, explorerId)
-      if (hit?.hit) camera.copy(center).addScaledVector(dir.normalize(), Math.max(.3, hit.distance - .25))
-      const t = THREE.MathUtils.clamp(progress, 0, 1)
-      const weight = clip === 'SeatedDrive' ? 0 : Math.sin(Math.PI * t) ** 2 * .88
-      avatarSession?.setVehicleShot(camera, center, weight)
-      return true
-    },
-    clearVehicleAnimation(explorerId) {
-      const actor = getRenderItemRegistry()?.get(explorerId)
-      actor?.characterAnimation?.clearVehiclePose()
-      if (actor) actor.vehicleTransitionLocked = false
-      getPhysicsWorld()?.setColliderSensor(explorerId, actor?.entity.colliderSensor ?? false)
-      avatarSession?.setVehicleShot(new THREE.Vector3(), new THREE.Vector3(), 0)
-    },
+    ...vehicleTransition,
     setCurrentAvatar(entityId: string): boolean {
       return avatarSession?.setCurrentAvatar(entityId) ?? false
     },

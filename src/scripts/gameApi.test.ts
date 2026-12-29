@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { createGameAPI } from './gameApi'
+import * as THREE from 'three'
 
 describe('createGameAPI snackbar', () => {
   const noopPosition = () => null as [number, number, number] | null
@@ -236,5 +237,49 @@ describe('createGameAPI raycast', () => {
     const result = api.raycast('shooter', 0, 0, -1, 50)
     expect(mockPhysics.raycast).toHaveBeenCalledWith(1, 2, 3, 0, 0, -1, 50, 'shooter')
     expect(result).toEqual(mockResult)
+  })
+})
+
+describe('createGameAPI vehicle transitions', () => {
+  it('only enables the explorer sensor for finite animation progress, even if the rig is unavailable', () => {
+    const physics = { setColliderSensor: vi.fn() }
+    const api = createGameAPI(
+      () => null, () => {}, () => null, () => {}, () => null, () => null,
+      () => physics as never,
+    )
+
+    expect(api.setVehicleAnimation('actor', 'car', 'EnterVehicle', NaN)).toBe(false)
+    expect(api.setVehicleAnimation('actor', 'car', 'EnterVehicle', Infinity)).toBe(false)
+    expect(physics.setColliderSensor).not.toHaveBeenCalled()
+
+    expect(api.setVehicleAnimation('actor', 'car', 'EnterVehicle', .5)).toBe(false)
+    expect(physics.setColliderSensor).toHaveBeenCalledTimes(1)
+    expect(physics.setColliderSensor).toHaveBeenCalledWith('actor', true)
+  })
+
+  it('restores the authored sensor and clears the pose, lock and camera shot', () => {
+    const actor = {
+      entity: { colliderSensor: true },
+      vehicleTransitionLocked: true,
+      characterAnimation: { clearVehiclePose: vi.fn() },
+    }
+    const physics = { setColliderSensor: vi.fn() }
+    const registry = { get: vi.fn().mockReturnValue(actor) }
+    const avatarSession = { setVehicleShot: vi.fn() }
+    const api = createGameAPI(
+      () => null, () => {}, () => null, () => {}, () => null, () => null,
+      () => physics as never, () => registry as never,
+      [], { current: 0 }, undefined, undefined, avatarSession as never,
+    )
+
+    api.clearVehicleAnimation('actor')
+    expect(actor.characterAnimation.clearVehiclePose).toHaveBeenCalledTimes(1)
+    expect(actor.vehicleTransitionLocked).toBe(false)
+    expect(physics.setColliderSensor).toHaveBeenCalledWith('actor', true)
+    expect(avatarSession.setVehicleShot).toHaveBeenCalledWith(new THREE.Vector3(), new THREE.Vector3(), 0)
+
+    actor.entity.colliderSensor = false
+    api.clearVehicleAnimation('actor')
+    expect(physics.setColliderSensor).toHaveBeenLastCalledWith('actor', false)
   })
 })
