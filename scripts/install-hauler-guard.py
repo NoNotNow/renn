@@ -256,7 +256,7 @@ def install(text):
         GRAB: {"type": "custom", "priority": 9, "enabled": True, "name": "Player grab and throw",
                "params": {"explorerId": "explorer-player", "approachRange": 15, "reach": 3.2,
                           "holdSeconds": 4, "cooldownSeconds": 5, "carryDistance": 12, "carrySpeed": 3.2,
-                          "armYaw": .8, "armPitch": 1.5, "swingSeconds": 1.2, "swingAngle": .5, "throwSpeed": 24, "throwUpSpeed": 10}, "code": shared["HUMAN_HELPER"] + "\n" + GRAB_CODE},
+                          "armYaw": 0, "armPitch": 0, "swingSeconds": 1.2, "swingAngle": .5, "throwSpeed": 24, "throwUpSpeed": 10}, "code": shared["HUMAN_HELPER"] + "\n" + GRAB_CODE},
     })
     result = shared["replace_section"](result, "transformers", world["transformers"])
     assert json.loads(result) == world
