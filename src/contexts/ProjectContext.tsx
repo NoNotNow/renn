@@ -187,6 +187,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [])
   const worldRevisionRef = useRef(0)
   const documentEpochRef = useRef(0)
+  // Opening a document can span several awaits. Only the latest open request
+  // may replace the document, including when a new/example document is opened.
+  const documentOpenRequestRef = useRef(0)
   const saveRequestIdRef = useRef(0)
   const saveTailRef = useRef<Promise<unknown>>(Promise.resolve())
   const repositorySavePendingRef = useRef(false)
@@ -233,6 +236,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [])
   
   const replaceDocument = useCallback((w: RennWorld, source: DocumentSource) => {
+    documentOpenRequestRef.current += 1
     documentEpochRef.current += 1
     worldRevisionRef.current += 1
     worldRef.current = w
@@ -290,16 +294,21 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     replaceDocument(sampleWorld, { kind: 'new' })
   }, [replaceDocument])
 
-  const loadProject = useCallback(async (id: string, options?: { silent?: boolean }): Promise<boolean> => {
+  const loadProjectForRequest = useCallback(async (
+    id: string, request: number, options?: { silent?: boolean },
+  ): Promise<boolean> => {
     try {
       uiLogger.select('Builder', 'Open project', { projectId: id })
       const { world: rawWorld, assets: loadedAssets, entityWorkHistory: loadedHistory } =
         await persistence.loadProject(id)
+      if (request !== documentOpenRequestRef.current) return false
       // Reader tolerance: worlds saved with stage code references resolve against the shipped library
       // (embedded stage code — all legacy saves — loads unchanged, without a library fetch).
       const w = await resolveShippedStageCodeReferences(rawWorld)
+      if (request !== documentOpenRequestRef.current) return false
       // Get project meta inline instead of depending on projects array
       const allProjects = await persistence.listProjects()
+      if (request !== documentOpenRequestRef.current) return false
       const projectMeta = allProjects.find((p) => p.id === id)
       
       replaceDocument(w, {
@@ -311,6 +320,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       })
       return true
     } catch (err) {
+      if (request !== documentOpenRequestRef.current) return false
       console.error('Failed to open project:', err)
       if (!options?.silent) {
         alert(`Failed to open project: ${err instanceof Error ? err.message : String(err)}`)
@@ -318,6 +328,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       return false
     }
   }, [replaceDocument])
+
+  const loadProject = useCallback((id: string, options?: { silent?: boolean }): Promise<boolean> => {
+    const request = ++documentOpenRequestRef.current
+    return loadProjectForRequest(id, request, options)
+  }, [loadProjectForRequest])
 
   const loadExampleWorld = useCallback((world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => {
     world = resolveGlobalCharacters(world)
@@ -331,11 +346,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       return false
     }
     if (currentProject.repositoryWorldId) {
+      const request = ++documentOpenRequestRef.current
       try {
         const { world, assets } = await loadExampleWorldFromPublicBase(BASE_URL, currentProject.repositoryWorldId)
+        if (request !== documentOpenRequestRef.current) return false
         loadExampleWorld(world, currentProject.repositoryWorldId, assets, { syncToRepository: true })
         return true
       } catch (err) {
+        if (request !== documentOpenRequestRef.current) return false
         console.error('Failed to reload repository world:', err)
         alert(`Failed to reload repository world: ${err instanceof Error ? err.message : String(err)}`)
         return false
@@ -377,8 +395,14 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
       const lastId = getLastProjectId()
       if (lastId) {
-        const restored = await loadProject(lastId, { silent: true })
+        const restoring = loadProject(lastId, { silent: true })
+        const request = documentOpenRequestRef.current
+        const restored = await restoring
         if (restored) {
+          if (!cancelled) setInitialLoadPending(false)
+          return
+        }
+        if (cancelled || request !== documentOpenRequestRef.current) {
           if (!cancelled) setInitialLoadPending(false)
           return
         }
@@ -627,6 +651,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const onFileChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const request = ++documentOpenRequestRef.current
     
     const isZip = file.name.toLowerCase().endsWith('.zip')
     uiLogger.upload('Builder', 'Import project file', { 
@@ -638,14 +663,16 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     if (isZip) {
       persistence.importProject(file).then(({ id }) => {
         refreshProjects()
-        void loadProject(id)
+        if (request === documentOpenRequestRef.current) void loadProjectForRequest(id, request)
       }).catch((err) => {
+        if (request !== documentOpenRequestRef.current) return
         console.error('Failed to import project:', err)
         alert('Failed to import project')
       })
     } else {
       const reader = new FileReader()
       reader.onload = () => {
+        if (request !== documentOpenRequestRef.current) return
         try {
           const w = resolveGlobalCharacters(JSON.parse(reader.result as string) as RennWorld)
           replaceDocument(w, { kind: 'json' })
@@ -656,7 +683,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       reader.readAsText(file)
     }
     e.target.value = ''
-  }, [refreshProjects, loadProject, replaceDocument])
+  }, [refreshProjects, loadProjectForRequest, replaceDocument])
   
   const handlePlay = useCallback(() => {
     uiLogger.click('Builder', 'Play - navigate to play mode')

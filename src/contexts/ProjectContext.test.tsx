@@ -5,6 +5,7 @@ import { type MutableRefObject, type ChangeEvent } from 'react'
 import { ProjectProvider } from './ProjectContext'
 import { useProjectContext } from '@/hooks/useProjectContext'
 import type { RennWorld, Vec3, Rotation } from '@/types/world'
+import * as exampleWorldLoader from '@/utils/loadExampleWorldFromPublicBase'
 
 // ------------------------------------------------------------------
 // Mock persistence
@@ -600,6 +601,113 @@ describe('ProjectContext – document replacement', () => {
   })
 
   afterEach(() => vi.unstubAllGlobals())
+
+  it('keeps the most recently requested project when an earlier load finishes later', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    const base = context().world
+    const olderWorld: RennWorld = { ...base, world: { ...base.world, gravity: [0, -3, 0] } }
+    const newerWorld: RennWorld = { ...base, world: { ...base.world, gravity: [0, -7, 0] } }
+    let finishOlder!: (value: { world: RennWorld; assets: Map<string, Blob> }) => void
+    mockLoadProject
+      .mockImplementationOnce(() => new Promise((resolve) => { finishOlder = resolve }))
+      .mockResolvedValueOnce({ world: newerWorld, assets: new Map() })
+    mockListProjects.mockResolvedValue([
+      { id: 'older', name: 'Older', updatedAt: 1 },
+      { id: 'newer', name: 'Newer', updatedAt: 2 },
+    ])
+
+    let olderLoad!: Promise<boolean>
+    act(() => { olderLoad = context().loadProject('older') })
+    await act(async () => { expect(await context().loadProject('newer')).toBe(true) })
+    await act(async () => {
+      finishOlder({ world: olderWorld, assets: new Map() })
+      expect(await olderLoad).toBe(false)
+    })
+
+    expect(context().currentProject).toEqual({ id: 'newer', name: 'Newer', isDirty: false })
+    expect(context().world.world.gravity).toEqual([0, -7, 0])
+    expect(localStorage.getItem('renn-last-project-id')).toBe('newer')
+  })
+
+  it('keeps a new project and its edits when a previously requested load finishes', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    const olderWorld = context().world
+    let finishOlder!: (value: { world: RennWorld; assets: Map<string, Blob> }) => void
+    mockLoadProject.mockImplementationOnce(() => new Promise((resolve) => { finishOlder = resolve }))
+    mockListProjects.mockResolvedValue([{ id: 'older', name: 'Older', updatedAt: 1 }])
+
+    let olderLoad!: Promise<boolean>
+    act(() => {
+      olderLoad = context().loadProject('older')
+      context().newProject()
+      context().updateWorld((world) => ({ ...world, world: { ...world.world, gravity: [0, -4, 0] } }))
+    })
+    await act(async () => {
+      finishOlder({ world: olderWorld, assets: new Map() })
+      expect(await olderLoad).toBe(false)
+    })
+
+    expect(context().currentProject).toEqual({ id: null, name: 'Untitled', isDirty: true })
+    expect(context().world.world.gravity).toEqual([0, -4, 0])
+    expect(localStorage.getItem('renn-last-project-id')).toBeNull()
+  })
+
+  it('ignores a JSON import that finishes after a new project is created', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    const importedWorld = context().world
+    let reader!: { result: string | null; onload: (() => void) | null }
+    class ControlledFileReader {
+      result: string | null = null
+      onload: (() => void) | null = null
+      readAsText() { reader = this }
+    }
+    vi.stubGlobal('FileReader', ControlledFileReader)
+    const input = document.createElement('input')
+    Object.defineProperty(input, 'files', { value: [new File(['{}'], 'world.json')] })
+
+    act(() => {
+      context().onFileChange({ target: input } as ChangeEvent<HTMLInputElement>)
+      context().newProject()
+      context().updateWorld((world) => ({ ...world, world: { ...world.world, gravity: [0, -4, 0] } }))
+    })
+    act(() => { reader.result = JSON.stringify(importedWorld); reader.onload?.() })
+
+    expect(context().currentProject).toEqual({ id: null, name: 'Untitled', isDirty: true })
+    expect(context().world.world.gravity).toEqual([0, -4, 0])
+  })
+
+  it('ignores a repository reload that finishes after another document opens', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    const repositoryWorld = context().world
+    const load = vi.spyOn(exampleWorldLoader, 'loadExampleWorldFromPublicBase')
+    let finishReload!: (value: exampleWorldLoader.LoadedExampleWorldFromPublic) => void
+    load.mockImplementationOnce(() => new Promise((resolve) => { finishReload = resolve }))
+    act(() => context().loadExampleWorld(repositoryWorld, 'repo_world', undefined, { syncToRepository: true }))
+    let reloading!: Promise<boolean>
+    act(() => {
+      reloading = context().reloadWorld()
+      context().loadExampleWorld(repositoryWorld, 'replacement')
+      context().updateWorld((world) => ({ ...world, world: { ...world.world, gravity: [0, -4, 0] } }))
+    })
+    let reloaded!: boolean
+    await act(async () => {
+      finishReload({ exampleWorldId: 'repo_world', world: repositoryWorld, assets: new Map() })
+      reloaded = await reloading
+    })
+    load.mockRestore()
+
+    expect(reloaded).toBe(false)
+    expect(context().currentProject).toEqual({ id: null, name: 'replacement', exampleWorldId: 'replacement', isDirty: true })
+    expect(context().world.world.gravity).toEqual([0, -4, 0])
+  })
 
   it('preserves the per-source asset, history, camera, identity and scene reset policies', async () => {
     const captured = renderContext()
