@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { describe, expect, it } from 'vitest'
+import { toePivot } from '@/runtime/explorerFootRoll.mjs'
 import { ExplorerFootPlant } from '@/runtime/explorerFootPlant'
 
 async function loadExplorer() {
@@ -12,7 +13,7 @@ async function loadExplorer() {
 function sole(root: THREE.Object3D, side: 'L' | 'R') {
   const foot = root.getObjectByName(`Explorer_${side}_Foot`)!
   foot.updateWorldMatrix(true, false)
-  return new THREE.Vector3(0, -0.13, 0.042).applyMatrix4(foot.matrixWorld)
+  return new THREE.Vector3().fromArray(toePivot).applyMatrix4(foot.matrixWorld)
 }
 
 describe('measured explorer gait', () => {
@@ -43,7 +44,7 @@ describe('measured explorer gait', () => {
     const anchor = sole(root, 'L')
     for (const phase of [0.01, 0.02, 0.01, 0]) {
       plant.reset()
-      root.position.z = phase * 1.35
+      root.position.z = phase * 1.55
       pose(phase)
       plant.advance(phase, 1, ground, 1 / 60)
       plant.apply(phase, 1, ground)

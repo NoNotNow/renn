@@ -390,7 +390,7 @@ export class CharacterAnimation {
     }
     if (this.footPlant && groundQuery && this.getUpState === 'done') {
       this.footPlant.advance(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, Math.min(dt, 0.25), posture ?? undefined,
-        THREE.MathUtils.lerp(0.6, THREE.MathUtils.lerp(explorerGaitProfile.runStanceFraction,
+        THREE.MathUtils.lerp(0.54, THREE.MathUtils.lerp(explorerGaitProfile.runStanceFraction,
           explorerGaitProfile.fastRunStanceFraction, this.gaitFastBlend), this.gaitRunBlend), this.gaitRunBlend)
       this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery)
     }

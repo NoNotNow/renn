@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { heelPivot, toePivot, sampleFootRoll } from './explorerFootRoll.mjs'
+import { heelPivot, toePivot } from './explorerFootRoll.mjs'
+import { sampleLocomotionFootRoll } from './explorerWalkMotion.mjs'
 import { solveTwoBoneKnee, wrapGaitPhase } from './explorerGaitMath'
 
 export type SupportPose = { position: THREE.Vector3; rotation: THREE.Quaternion }
@@ -406,11 +407,11 @@ export class ExplorerFootPlant {
       }
       if (!leg.anchor) {
         leg.foot.updateWorldMatrix(true, false)
-        const roll = sampleFootRoll(cycle, stanceFraction, this.rollStrength)
+        const roll = sampleLocomotionFootRoll(cycle, stanceFraction, this.rollStrength)
         const pivot = new THREE.Vector3().fromArray(roll.pitch >= 0 ? toePivot : heelPivot)
-        const sole = (this.rollStrength > 0 && leg.toe ? pivot : SOLE).clone().applyMatrix4(leg.foot.matrixWorld)
+        const sole = (leg.toe ? pivot : SOLE).clone().applyMatrix4(leg.foot.matrixWorld)
         leg.anchor = this.target(sole, forward, groundQuery)
-        if (leg.anchor && this.rollStrength > 0 && leg.toe) {
+        if (leg.anchor && leg.toe) {
           const offset = pivot.sub(SOLE).multiply(leg.foot.getWorldScale(new THREE.Vector3())).applyQuaternion(leg.anchor.rotation)
           leg.anchor.point.sub(offset)
           if (leg.anchor.local && leg.anchor.support) {
@@ -660,8 +661,9 @@ export class ExplorerFootPlant {
       }
       if (!target) { remember(); continue }
       // Roll around the active ground point while retaining its support-space anchor.
-      const roll = sampleFootRoll(wrapGaitPhase(phase - i * 0.5), this.stanceFraction,
-        !this.stepping && leg.anchor && leg.toe ? this.rollStrength : 0)
+      const roll = !this.stepping && leg.anchor && leg.toe
+        ? sampleLocomotionFootRoll(wrapGaitPhase(phase - i * 0.5), this.stanceFraction, this.rollStrength)
+        : { pitch: 0, toe: 0 }
       if (this.pivot?.foot === i) {
         roll.pitch = this.pivot.pitch
         roll.toe = -roll.pitch
@@ -707,7 +709,7 @@ export class ExplorerFootPlant {
       this.base.set(leg.foot, leg.foot.quaternion.clone())
       leg.foot.quaternion.slerp(localFoot, strength)
       leg.foot.updateWorldMatrix(false, true)
-      if (leg.toe && ((!this.stepping && this.rollStrength > 0) || this.pivot?.foot === i ||
+      if (leg.toe && ((!this.stepping) || this.pivot?.foot === i ||
         (leg.pivotPitch ?? 0) > 0.001) && leg.anchor) {
         this.base.set(leg.toe, leg.toe.quaternion.clone())
         const toeRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), roll.toe)
