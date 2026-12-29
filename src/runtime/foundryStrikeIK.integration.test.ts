@@ -35,9 +35,17 @@ describe('Foundry visual strike IK', () => {
     motion.advance(root.position, 1 / 60, ground)
     expect(pelvis.getWorldPosition(new THREE.Vector3()).y).toBeLessThan(neutralHeight - 0.5)
     expect(knee.quaternion.angleTo(neutralKnee)).toBeGreaterThan(0.2)
+    for (const side of ['L', 'R']) {
+      const sole = root.getObjectByName(side + '_Ankle')!.localToWorld(new THREE.Vector3(0, -.828, .25))
+      expect(Math.abs(sole.y)).toBeLessThan(0.01)
+    }
     expect(socket.getWorldPosition(new THREE.Vector3()).distanceTo(target)).toBeLessThan(0.2)
     motion.refreshFootPlant()
     expect(socket.getWorldPosition(new THREE.Vector3()).distanceTo(target)).toBeLessThan(0.2)
+    const crouchedHeight = pelvis.getWorldPosition(new THREE.Vector3()).y
+    motion.setStrike(undefined)
+    motion.advance(root.position, 1 / 60, ground)
+    expect(pelvis.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(crouchedHeight)
   })
 
   it('keeps elbow flex on the local X hinge and extends toward distant targets', async () => {

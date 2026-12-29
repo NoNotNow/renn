@@ -349,8 +349,8 @@ export class HumanoidFootPlant {
     const crouch = this.strikeCrouch
       ? unit * 0.85 * this.strikeCrouch.weight *
         (1 - THREE.MathUtils.smoothstep(this.strikeCrouch.target.y - groundY, 0, unit * 1.1)) : 0
-    const drop = Math.max(crouch, Math.min(this.config.maxDrop * unit,
-      Math.max(required, dt === undefined ? this.drop : this.drop * Math.exp(-8 * dt))))
+    const drop = Math.max(crouch, Math.min(this.config.maxDrop * unit, required),
+      dt === undefined ? this.drop : this.drop * Math.exp(-8 * dt))
     if (dt !== undefined) this.drop = drop
     if (drop > 0) {
       const parent = this.pelvis.parent
