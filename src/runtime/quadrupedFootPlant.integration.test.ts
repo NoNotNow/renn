@@ -8,7 +8,7 @@ import { ModelMotion } from './modelMotion'
 import { createPhysicsWorld } from '@/physics/rapierPhysics'
 import type { RennWorld } from '@/types/world'
 
-async function surveyor() {
+async function surveyor(unlimited = false) {
   const bytes = readFileSync('public/global/characters/surveyor.glb')
   const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   const resolver = { loadModel: vi.fn().mockResolvedValue(gltf) } as unknown as DisposableAssetResolver
@@ -18,6 +18,10 @@ async function surveyor() {
     [0, 0, 0], [Math.PI / 2, 0, 0], [8, 8, 8],
   )
   const body = root.getObjectByName('SurveyorBody')!
+  if (unlimited) {
+    delete body.userData.rennQuadrupedGait.maxNodeAngularSpeed
+    delete body.userData.rennQuadrupedGait.maxBodyLinearSpeed
+  }
   const feet = body.userData.rennQuadrupedGait.legs.map((leg: { foot: string }) => root.getObjectByName(leg.foot)!) as THREE.Object3D[]
   const sole = (i: number) => feet[i]!.localToWorld(new THREE.Vector3(0, -.15, 0))
   const floor = Math.min(...feet.map((_, i) => sole(i).y))
@@ -28,6 +32,30 @@ async function surveyor() {
 }
 
 describe('Foundry surveyor quadruped gait', () => {
+  it.each([30, 60, 120])('limits each local joint and chassis speed at %s Hz', async hz => {
+    const { root, body, motion, ground } = await surveyor()
+    const config = body.userData.rennQuadrupedGait
+    const nodes = [body, ...config.legs.flatMap((leg: { hip: string; knee: string; foot: string }) =>
+      [leg.hip, leg.knee, leg.foot].map(name => root.getObjectByName(name)!))] as THREE.Object3D[]
+    let previous = nodes.map(node => node.quaternion.clone())
+    let position = body.position.clone()
+    let maxRate = 0
+    for (let frame = 0; frame < hz * 3; frame++) {
+      if (frame < hz * 2) root.position.z += 4.55 / hz
+      if (frame >= hz && frame < hz * 2) root.rotation.y += .8 / hz
+      motion.advance(root.position, 1 / hz, ground)
+      nodes.forEach((node, i) => {
+        const rate = node.quaternion.angleTo(previous[i]!) * hz
+        maxRate = Math.max(maxRate, rate)
+        expect(rate).toBeLessThanOrEqual(config.maxNodeAngularSpeed + 1e-5)
+      })
+      expect(body.position.distanceTo(position) * hz).toBeLessThanOrEqual(config.maxBodyLinearSpeed + 1e-5)
+      previous = nodes.map(node => node.quaternion.clone())
+      position = body.position.clone()
+    }
+    expect(maxRate).toBeGreaterThan(config.maxNodeAngularSpeed * .9)
+  })
+
   it('uses the avenue collider for planting without a stationary spawn proxy', async () => {
     const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
     const guard = world.entities.find(e => e.id === 'nocturne_district_00145')!
@@ -53,8 +81,8 @@ describe('Foundry surveyor quadruped gait', () => {
     } finally { physics.dispose() }
   })
 
-  it('plants feet through a four-beat walk without sliding during stance', async () => {
-    const { root, motion, sole, ground, floor } = await surveyor()
+  it('solves a four-beat walk with planted contacts before rate limiting', async () => {
+    const { root, motion, sole, ground, floor } = await surveyor(true)
     let previous = [0, 1, 2, 3].map(sole)
     const lifts = [0, 0, 0, 0], order: number[] = []
     let maxSlide = 0, maxLift = 0
@@ -92,8 +120,25 @@ describe('Foundry surveyor quadruped gait', () => {
     for (let i = 0; i < 4; i++) expect(Math.abs(sole(i).y - floor)).toBeLessThan(.025)
   })
 
+  it('does not spend the joint speed allowance again on display reprojection', async () => {
+    const { root, body, motion, ground } = await surveyor()
+    const config = body.userData.rennQuadrupedGait
+    const nodes = config.legs.flatMap((leg: { hip: string; knee: string; foot: string }) =>
+      [leg.hip, leg.knee, leg.foot].map(name => root.getObjectByName(name)!)) as THREE.Object3D[]
+    const before = nodes.map(node => node.quaternion.clone())
+    root.position.z += 4.55 / 60
+    motion.advance(root.position, 1 / 60, ground)
+    root.position.z += .02
+    for (let render = 0; render < 5; render++) {
+      motion.refreshFootPlant()
+      nodes.forEach((node, i) => {
+        expect(node.quaternion.angleTo(before[i]!)).toBeLessThanOrEqual(config.maxNodeAngularSpeed / 60 + 1e-6)
+      })
+    }
+  })
+
   it('reprojects planted contacts after display interpolation', async () => {
-    const { root, motion, sole, ground } = await surveyor()
+    const { root, motion, sole, ground } = await surveyor(true)
     for (let frame = 0; frame < 40; frame++) {
       root.position.z += 4.55 / 60
       motion.advance(root.position, 1 / 60, ground)

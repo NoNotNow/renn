@@ -12,11 +12,14 @@ type Contact = {
 type Leg = {
   hip: THREE.Object3D; knee: THREE.Object3D; foot: THREE.Object3D
   sole: THREE.Vector3; nominal: THREE.Vector3; rotation: THREE.Quaternion
+  hipRest: THREE.Quaternion; kneeRest: THREE.Quaternion
   pole: THREE.Vector3; touchdown: number; contact: Contact | null
   swing: { from: Contact; to: Contact; elapsed: number; duration: number } | null
 }
 type Config = {
   stride: number; lift: number; maxDrop: number
+  maxNodeAngularSpeed?: number
+  maxBodyLinearSpeed?: number
   legs: { hip: string; knee: string; foot: string; sole: number[]; touchdown: number }[]
 }
 type Pose = { node: THREE.Object3D; position: THREE.Vector3; rotation: THREE.Quaternion }
@@ -32,6 +35,9 @@ export class QuadrupedFootPlant {
   private drop = 0
   private base: Pose[] = []
   private targets: Contact[] | null = null
+  private readonly lastPose = new Map<THREE.Object3D, Pose>()
+  private readonly stepStart = new Map<THREE.Object3D, Pose>()
+  private stepDt = 0
   private readonly restPosition: THREE.Vector3
   private readonly restRotation: THREE.Quaternion
 
@@ -52,9 +58,12 @@ export class QuadrupedFootPlant {
         !finite(spec.touchdown) || spec.touchdown < 0 || spec.touchdown >= 1) return null
       const sole = new THREE.Vector3(...spec.sole as [number, number, number])
       const hipPoint = hip.getWorldPosition(new THREE.Vector3())
-      const pole = knee.getWorldPosition(new THREE.Vector3()).sub(hipPoint).applyQuaternion(inverse)
+      const axis = foot.getWorldPosition(new THREE.Vector3()).sub(hipPoint).normalize()
+      const pole = knee.getWorldPosition(new THREE.Vector3()).sub(hipPoint)
+      pole.addScaledVector(axis, -pole.dot(axis)).normalize().applyQuaternion(inverse)
       legs.push({
         hip, knee, foot, sole, pole, touchdown: spec.touchdown, contact: null, swing: null,
+        hipRest: hip.quaternion.clone(), kneeRest: knee.quaternion.clone(),
         nominal: body.worldToLocal(foot.localToWorld(sole.clone())),
         rotation: inverse.clone().multiply(foot.getWorldQuaternion(new THREE.Quaternion())),
       })
@@ -113,6 +122,9 @@ export class QuadrupedFootPlant {
     this.body.quaternion.copy(this.restRotation)
     this.previous = null
     this.phase = this.strength = this.drop = 0
+    this.lastPose.clear()
+    this.stepStart.clear()
+    this.stepDt = 0
     for (const leg of this.legs) { leg.contact = null; leg.swing = null }
   }
 
@@ -193,9 +205,35 @@ export class QuadrupedFootPlant {
     }
     this.base = [this.body, ...this.legs.flatMap(leg => [leg.hip, leg.knee, leg.foot])]
       .map(node => ({ node, position: node.position.clone(), rotation: node.quaternion.clone() }))
+    this.stepDt = dt
+    this.stepStart.clear()
+    for (const pose of this.base) this.stepStart.set(pose.node, this.lastPose.get(pose.node) ?? pose)
     this.targets = targets
     this.apply(targets)
+    for (const { node } of this.base) {
+      this.lastPose.set(node, { node, position: node.position.clone(), rotation: node.quaternion.clone() })
+    }
     return true
+  }
+
+  /** Limit local joint rotation per physics step. Rendering may reproject the
+   * pose repeatedly, so it always uses the same step-start reference. */
+  private limitNode(node: THREE.Object3D, limitPosition = true): void {
+    const start = this.stepStart.get(node)
+    if (!start) return
+    const angularSpeed = this.config.maxNodeAngularSpeed
+    if (finite(angularSpeed) && angularSpeed > 0) {
+      const desired = node.quaternion.clone()
+      node.quaternion.copy(start.rotation).rotateTowards(desired, angularSpeed * this.stepDt)
+    }
+    const linearSpeed = this.config.maxBodyLinearSpeed
+    if (limitPosition && node === this.body && finite(linearSpeed) && linearSpeed > 0) {
+      const offset = node.position.clone().sub(start.position)
+      const distance = offset.length()
+      if (distance > linearSpeed * this.stepDt) {
+        node.position.copy(start.position).addScaledVector(offset, linearSpeed * this.stepDt / distance)
+      }
+    }
   }
 
   private apply(targets: Contact[]): void {
@@ -204,6 +242,7 @@ export class QuadrupedFootPlant {
     const sway = Math.sin(this.phase * Math.PI * 2) * this.strength
     this.body.quaternion.copy(this.restRotation).multiply(new THREE.Quaternion().setFromEuler(
       new THREE.Euler(.025 * Math.sin(this.phase * Math.PI * 4) * this.strength, 0, .035 * sway)))
+    this.limitNode(this.body, false)
     this.body.updateWorldMatrix(true, true)
     const ankles = this.legs.map((leg, i) => targets[i]!.point.clone().sub(
       leg.sole.clone().multiply(leg.foot.getWorldScale(new THREE.Vector3())).applyQuaternion(targets[i]!.rotation)))
@@ -211,7 +250,9 @@ export class QuadrupedFootPlant {
     for (let i = 0; i < this.legs.length; i++) {
       const leg = this.legs[i]!, hip = leg.hip.getWorldPosition(new THREE.Vector3())
       const knee = leg.knee.getWorldPosition(new THREE.Vector3()), foot = leg.foot.getWorldPosition(new THREE.Vector3())
-      const reach = hip.distanceTo(knee) + knee.distanceTo(foot) - scale * .001
+      // Keep a little bend in reserve to avoid the rapid knee rotation
+      // required when a two-link leg approaches full extension.
+      const reach = hip.distanceTo(knee) + knee.distanceTo(foot) - scale * .06
       const horizontal = Math.hypot(hip.x - ankles[i]!.x, hip.z - ankles[i]!.z)
       required = Math.max(required, hip.y - ankles[i]!.y - Math.sqrt(Math.max(0, reach * reach - horizontal * horizontal)))
     }
@@ -222,29 +263,52 @@ export class QuadrupedFootPlant {
       this.body.position.copy(this.body.parent.worldToLocal(point))
       this.body.updateWorldMatrix(true, true)
     }
+    // Limit the chassis correction after the requested drop is known.
+    this.limitNode(this.body)
+    this.body.updateWorldMatrix(true, true)
     const bodyRotation = this.body.getWorldQuaternion(new THREE.Quaternion())
-    const aim = (bone: THREE.Object3D, child: THREE.Object3D, point: THREE.Vector3) => {
+    // Orient both the link and its hinge plane. A shortest-arc rotation of
+    // the link alone can flip its twist near a folded or extended knee.
+    const frame = (direction: THREE.Vector3, normal: THREE.Vector3) => {
+      const x = direction.clone().normalize()
+      const z = normal.clone().addScaledVector(x, -normal.dot(x)).normalize()
+      const y = z.clone().cross(x).normalize()
+      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z))
+    }
+    const aim = (bone: THREE.Object3D, child: THREE.Object3D, direction: THREE.Vector3,
+      sourceNormal: THREE.Vector3, targetNormal: THREE.Vector3) => {
       const origin = bone.getWorldPosition(new THREE.Vector3())
-      const current = child.getWorldPosition(new THREE.Vector3()).sub(origin).normalize()
-      const desired = point.clone().sub(origin).normalize()
-      if (desired.lengthSq() < 1e-10) return
-      const rotation = new THREE.Quaternion().setFromUnitVectors(current, desired)
+      const current = child.getWorldPosition(new THREE.Vector3()).sub(origin)
+      if (current.lengthSq() < 1e-12 || direction.lengthSq() < 1e-12) return
+      const rotation = frame(direction, targetNormal).multiply(frame(current, sourceNormal).invert())
         .multiply(bone.getWorldQuaternion(new THREE.Quaternion()))
       if (bone.parent) rotation.premultiply(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert())
       bone.quaternion.copy(rotation)
       bone.updateWorldMatrix(false, false)
     }
     for (let i = 0; i < this.legs.length; i++) {
-      const leg = this.legs[i]!, hip = leg.hip.getWorldPosition(new THREE.Vector3())
+      const leg = this.legs[i]!
+      leg.hip.quaternion.copy(leg.hipRest)
+      leg.knee.quaternion.copy(leg.kneeRest)
+      const hip = leg.hip.getWorldPosition(new THREE.Vector3())
       const knee = leg.knee.getWorldPosition(new THREE.Vector3()), foot = leg.foot.getWorldPosition(new THREE.Vector3())
-      const solution = solveTwoBoneContact(hip, ankles[i]!, leg.pole.clone().applyQuaternion(bodyRotation),
+      const pole = leg.pole.clone().applyQuaternion(bodyRotation)
+      const solution = solveTwoBoneContact(hip, ankles[i]!, pole,
         hip.distanceTo(knee), knee.distanceTo(foot))
       if (!solution) continue
-      aim(leg.hip, leg.knee, solution.joint)
-      aim(leg.knee, leg.foot, solution.end)
+      const normal = knee.clone().sub(hip).cross(foot.clone().sub(knee)).normalize()
+      const targetNormal = pole.clone().cross(solution.end.clone().sub(hip)).normalize()
+      if (normal.lengthSq() < 1e-12 || targetNormal.lengthSq() < 1e-12) continue
+      aim(leg.hip, leg.knee, solution.joint.clone().sub(hip), normal, targetNormal)
+      aim(leg.knee, leg.foot, solution.end.clone().sub(solution.joint), targetNormal, targetNormal)
+      this.limitNode(leg.hip)
+      leg.hip.updateWorldMatrix(false, true)
+      this.limitNode(leg.knee)
+      leg.knee.updateWorldMatrix(false, false)
       const rotation = targets[i]!.rotation.clone()
       if (leg.foot.parent) rotation.premultiply(leg.foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert())
       leg.foot.quaternion.copy(rotation)
+      this.limitNode(leg.foot)
       leg.foot.updateWorldMatrix(false, false)
     }
   }
