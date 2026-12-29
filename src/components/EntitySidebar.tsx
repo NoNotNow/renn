@@ -29,6 +29,7 @@ export interface EntitySidebarProps {
   onToggleGroupCollapsed: (groupId: string, collapsed: boolean) => void
   onRenameGroup: (groupId: string, name: string) => void
   onAddEntity: (shapeType: AddableShapeType) => void
+  onAddCharacter?: (ref: string) => void
   onBulkAddEntities: (params: BulkEntityParams) => void
   onWorldChange: (world: RennWorld) => void
   onSoundPlaybackCommand?: (action: 'play' | 'stop') => void
@@ -52,6 +53,7 @@ export default function EntitySidebar({
   onToggleGroupCollapsed,
   onRenameGroup,
   onAddEntity,
+  onAddCharacter,
   onBulkAddEntities,
   onWorldChange,
   onSoundPlaybackCommand,
@@ -141,6 +143,7 @@ export default function EntitySidebar({
             onToggleGroupCollapsed={onToggleGroupCollapsed}
             onRenameGroup={onRenameGroup}
             onAddEntity={onAddEntity}
+            onAddCharacter={onAddCharacter}
           />
         )}
         {leftTab === 'camera' && (

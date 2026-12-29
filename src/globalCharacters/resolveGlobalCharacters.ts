@@ -1,11 +1,20 @@
 import { EXPLORER, EXPLORER_FAST } from '@/globalCharacters/explorer'
-import type { TransformerDef } from '@/types/transformer'
+import { GLOBAL_GUARD_ASSETS, GUARD_CHARACTERS, GUARD_CHARACTER_NAMES, type GlobalCharacterDefinition } from './guards'
 import type { Entity, RennWorld } from '@/types/world'
 
-type CharacterDefinition = { entity: typeof EXPLORER.entity; transformers: Record<string, TransformerDef> }
-const GLOBAL_CHARACTERS: Record<string, CharacterDefinition> = { explorer: EXPLORER, 'explorer-fast': EXPLORER_FAST }
+export type CharacterDefinition = GlobalCharacterDefinition
+const GLOBAL_CHARACTERS: Record<string, CharacterDefinition> = { explorer: EXPLORER, 'explorer-fast': EXPLORER_FAST, ...GUARD_CHARACTERS }
 
-function getGlobalCharacter(id: string): CharacterDefinition {
+export const GLOBAL_CHARACTER_NAMES: Record<string, string> = {
+  explorer: 'Explorer', 'explorer-fast': 'Explorer (fast)', ...GUARD_CHARACTER_NAMES,
+}
+
+export function createGlobalCharacterPlacement(ref: string, id: string): Entity {
+  getGlobalCharacter(ref)
+  return { id, name: GLOBAL_CHARACTER_NAMES[ref] ?? ref, characterRef: ref, position: [0, 0, 0], rotation: [0, 0, 0] }
+}
+
+export function getGlobalCharacter(id: string): CharacterDefinition {
   if (!Object.prototype.hasOwnProperty.call(GLOBAL_CHARACTERS, id)) {
     throw new Error('Unknown global character: ' + id)
   }
@@ -16,7 +25,8 @@ export const GLOBAL_EXPLORER_MODEL = 'global-explorer-model'
 
 /** Reserved global assets are served directly and cannot be overridden by a project asset. */
 export function globalCharacterAssetPath(id: string): string | undefined {
-  return id === GLOBAL_EXPLORER_MODEL ? 'global/characters/explorer.glb' : undefined
+  if (id === GLOBAL_EXPLORER_MODEL) return 'global/characters/explorer.glb'
+  return Object.prototype.hasOwnProperty.call(GLOBAL_GUARD_ASSETS, id) ? GLOBAL_GUARD_ASSETS[id] : undefined
 }
 
 function characterPlacement(entity: Entity): Entity {
@@ -85,7 +95,10 @@ export function compactGlobalCharacters(world: RennWorld): RennWorld {
   const transformers = { ...world.transformers }
   for (const id of ownedStages) if (!stillUsed.has(id)) delete transformers[id]
   const assets = { ...world.assets }
-  delete assets[GLOBAL_EXPLORER_MODEL]
+  const usedModels = new Set(entities.filter(e => !e.characterRef).map(e => e.model))
+  for (const id of [GLOBAL_EXPLORER_MODEL, ...Object.keys(GLOBAL_GUARD_ASSETS)]) {
+    if (!usedModels.has(id)) delete assets[id]
+  }
   return { ...world, entities, transformers, assets }
 }
 

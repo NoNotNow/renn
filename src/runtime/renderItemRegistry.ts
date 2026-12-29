@@ -1451,7 +1451,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       item.mesh.position.copy(state.currentPosition)
       item.mesh.quaternion.copy(state.currentRotation)
       applyVisualBase(item.mesh.quaternion, item.mesh)
-      if ((item.entity.bodyType ?? 'static') !== 'static') item.modelMotion?.advance(state.currentPosition, dt)
+      if ((item.entity.bodyType ?? 'static') !== 'static' && item.modelMotion) {
+        item.modelMotion.advance(state.currentPosition, dt, item.modelMotion.usesFootPlant
+          ? point => this.physicsWorld?.sampleGround(point, id) ?? null : undefined)
+      }
       if (item.characterAnimation?.usesFootPlant) {
         item.characterAnimation.advance(state.currentPosition, dt, point => this.physicsWorld?.sampleGround(point, id) ?? null,
           this.physicsWorld.getCharacterMotionState(id))
@@ -1529,6 +1532,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       applyVisualBase(item.mesh.quaternion, item.mesh)
       if (item.characterAnimation?.usesFootPlant) {
         item.characterAnimation.refreshFootPlant()
+      }
+      if (item.modelMotion?.usesFootPlant) {
+        item.modelMotion.refreshFootPlant()
       }
     }
   }

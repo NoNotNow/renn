@@ -540,6 +540,12 @@ async function saveVineGuard() {
     groups[name]=node
     root.add(node)
   }
+  // An identity parent lets the walking solver lower the entire body while
+  // leaving the authored running and reaching hierarchy unchanged.
+  const pelvis=new T.Group()
+  pelvis.name='Pelvis'
+  root.add(pelvis)
+  pelvis.add(groups.Body,groups.L_Hip,groups.R_Hip)
   groups.Body.add(groups.Head)
   groups.Head.position.sub(pivots.Body)
   const armLengthScale=1.7
@@ -610,6 +616,19 @@ async function saveVineGuard() {
     }
     if(!samples.size) throw Error('Missing sole samples for '+side)
     ankle.userData.rennFootSole=[...samples.values()].map(point=>point.toArray())
+  }
+  // Only walking uses planted soles. Faster movement keeps the vine's
+  // separate running pose and the car interaction retains its own body pose.
+  pelvis.userData.rennHumanoidGait={
+    stride:1.55,lift:.13,maxDrop:.25,walkSpeed:[.75,1.3],body:'Body',
+    legs:['L','R'].map(side=>{
+      const points=groups[side+'_Ankle'].userData.rennFootSole
+      const bounds=new T.Box3()
+      for(const point of points) bounds.expandByPoint(V(...point))
+      const sole=bounds.getCenter(V(0,0,0))
+      sole.y=bounds.min.y
+      return {hip:side+'_Hip',knee:side+'_Knee',ankle:side+'_Ankle',sole:sole.toArray()}
+    })
   }
   const glb=await new GLTFExporter().parseAsync(root,{binary:true})
   await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/alien-vine-guard.glb',Buffer.from(glb))

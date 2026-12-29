@@ -232,6 +232,16 @@ for(const side of ['L','R']){
 motion('Waist',[0,0,1],.045,0,0,.01,.35)
 motion('Head',[0,1,0],.04,Math.PI,0,.035,.25)
 
+// Opt in to world-space sole planting. Values use this model's authored units.
+// The ankle-local contact point lies on the centre of the broad tread.
+pelvis.userData.rennHumanoidGait={
+  stride:2.45,lift:.24,maxDrop:.34,
+  shoulders:['L_Shoulder','R_Shoulder'],elbows:['L_Elbow','R_Elbow'],waist:'Waist',
+  legs:['L','R'].map(side=>({
+    hip:side+'_Hip',knee:side+'_Knee',ankle:side+'_Ankle',sole:[0,-.828,.25]
+  }))
+}
+
 const scene=new T.Scene()
 scene.add(root)
 for(const {node,parts} of segments){
@@ -246,5 +256,5 @@ const bounds=new T.Box3().setFromObject(scene),center=bounds.getCenter(V(0,0,0))
 root.position.set(-center.x,-bounds.min.y,-center.z)
 const final=new T.Box3().setFromObject(scene)
 const glb=await new GLTFExporter().parseAsync(scene,{binary:true})
-await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/foundry-robot-articulated.glb',Buffer.from(glb))
+await writeFile(process.env.RENN_FOUNDRY_OUTPUT || 'public/exampleWorlds/self_hunt_rebuild/assets/foundry-robot-articulated.glb',Buffer.from(glb))
 console.log('Robot bounds',final.min.toArray(),final.max.toArray(),'size',final.getSize(V(0,0,0)).toArray(),'author center',center.toArray(),'base',bounds.min.y,'bytes',glb.byteLength)

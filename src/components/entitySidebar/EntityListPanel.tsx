@@ -6,6 +6,7 @@ import EntityExplorerTree, {
   type EntityExplorerSelectEntityOptions,
 } from '../EntityExplorerTree'
 import { fieldLabelStyle } from '../sharedStyles'
+import { GLOBAL_CHARACTER_NAMES } from '@/globalCharacters/resolveGlobalCharacters'
 import EntitySearchPicker from '@/components/entitySearch/EntitySearchPicker'
 import { useEntitySearchPicker } from '@/components/entitySearch/useEntitySearchPicker'
 
@@ -24,6 +25,7 @@ export interface EntityListPanelProps {
   onToggleGroupCollapsed: (groupId: string, collapsed: boolean) => void
   onRenameGroup: (groupId: string, name: string) => void
   onAddEntity: (shapeType: AddableShapeType) => void
+  onAddCharacter?: (ref: string) => void
 }
 
 /**
@@ -45,6 +47,7 @@ export default function EntityListPanel({
   onToggleGroupCollapsed,
   onRenameGroup,
   onAddEntity,
+  onAddCharacter,
 }: EntityListPanelProps) {
   const addEntitySelectRef = useRef<HTMLSelectElement>(null)
   const pickerState = useEntitySearchPicker(entities, entityWorkHistory)
@@ -110,6 +113,21 @@ export default function EntityListPanel({
             <option value="plane">Plane</option>
           </select>
         </label>
+        {onAddCharacter && (
+          <label style={{ ...fieldLabelStyle, display: 'block', marginTop: 8 }}>
+            Add character
+            <select
+              aria-label="Add character"
+              value=""
+              onChange={event => { if (event.target.value) onAddCharacter(event.target.value) }}
+              style={{ display: 'block', width: '100%', marginTop: 4 }}
+            >
+              <option value="">Select a character</option>
+              {Object.entries(GLOBAL_CHARACTER_NAMES).map(([id, name]) =>
+                <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+        )}
         <div style={{ marginTop: 8, marginBottom: 8 }}>
           <EntitySearchPicker
             entities={entities}

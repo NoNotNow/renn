@@ -243,7 +243,7 @@ export default function PropertySidebar({
           {hasGlobalCharacter && (activeTab === 'properties' || activeTab === 'code') && (
             <div style={{ padding: 12 }}>
               Global character: {selectedResolvedEntities.find(entity => entity.characterRef)?.characterRef}.
-              {' '}Move or rotate it with the scene gizmos. Edit its shared definition in src/globalCharacters/explorer.ts.
+              {' '}Move or rotate it with the scene gizmos. Edit its shared definition in src/globalCharacters/.
             </div>
           )}
           {activeTab === 'properties' && !hasGlobalCharacter && (

@@ -12,7 +12,7 @@ describe('Foundry sentinel articulated fist', () => {
       entities: { id: string; model?: string; modelScale?: number[]; modelRotation?: number[] }[]
     }
     const east = world.entities.find(entity => entity.id === 'baked-visual-nocturne-sentinel-east')!
-    expect(east.model).toBe('foundry-robot-articulated')
+    expect(east.model).toBe('global-foundry-sentinel')
     const bytes = readFileSync('public/exampleWorlds/self_hunt_rebuild/assets/foundry-robot-articulated.glb')
     const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
     const resolver = { loadModel: vi.fn().mockResolvedValue(gltf) } as unknown as DisposableAssetResolver

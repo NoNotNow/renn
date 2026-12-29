@@ -5,6 +5,11 @@ ATTACK = "foundry-sentinel-fist-strike"
 
 ATTACK_CODE = """const id = ctx.entity.id;
 const activeId = ctx.getCurrentAvatar();
+if (activeId === id) {
+  ctx.foundryAttack = undefined;
+  ctx.setTransformerParam(id, "custom", "attackPose", { shoulder: 0, waist: 0 });
+  return;
+}
 const isHuman = entity => !!entity && (entity.model === "global-explorer-model" ||
   entity.characterRef === "explorer" || entity.characterRef === "explorer-fast");
 const active = activeId ? ctx.getEntity(activeId) : null;

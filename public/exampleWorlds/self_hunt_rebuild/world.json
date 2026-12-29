@@ -72,6 +72,26 @@
     "showFrameStats": false
   },
   "assets": {
+    "global-maintenance-drone": {
+      "type": "model",
+      "path": "assets/robot-hover-drone.glb"
+    },
+    "global-tracked-hauler": {
+      "type": "model",
+      "path": "assets/robot-hauler-guard.glb"
+    },
+    "global-surveyor": {
+      "type": "model",
+      "path": "assets/robot-surveyor.glb"
+    },
+    "global-nox-vine": {
+      "type": "model",
+      "path": "assets/alien-vine-guard.glb"
+    },
+    "global-foundry-sentinel": {
+      "type": "model",
+      "path": "assets/foundry-robot-articulated.glb"
+    },
     "navigation-instrument": {"type":"model","path":"assets/navigation-instrument.glb"},
     "white-kitsune": {"type":"model","path":"assets/white-kitsune.glb"},
     "hunt-wreck": {"type":"model","path":"assets/hunt-wreck.glb"},
@@ -79,18 +99,6 @@
 
     "aurora-launch-installation": {"type":"model","path":"assets/aurora-launch-installation.glb"},
     "aurora-vehicle": {"type":"model","path":"assets/aurora-vehicle.glb"},
-    "robot-hauler-guard": {
-      "type": "model",
-      "path": "assets/robot-hauler-guard.glb"
-    },
-    "alien-vine-guard": {
-      "type": "model",
-      "path": "assets/alien-vine-guard.glb"
-    },
-    "foundry-robot-articulated": {
-      "type": "model",
-      "path": "assets/foundry-robot-articulated.glb"
-    },
     "maya-mountain-terrain": {
       "type": "model",
       "path": "assets/meso-terrain.glb"
@@ -258,14 +266,6 @@
     "robot-tracked-hauler": {
       "type": "model",
       "path": "assets/robot-tracked-hauler.glb"
-    },
-    "robot-hover-drone": {
-      "type": "model",
-      "path": "assets/robot-hover-drone.glb"
-    },
-    "robot-surveyor": {
-      "type": "model",
-      "path": "assets/robot-surveyor.glb"
     },
     "foundry-robot": {
       "type": "model",
@@ -138250,9 +138250,9 @@
       "bodyType": "kinematic",
       "shape": {
         "type": "box",
-        "width": 0.01,
-        "height": 0.01,
-        "depth": 0.01
+        "width": 6.8,
+        "height": 5.6,
+        "depth": 7.5
       },
       "position": [
         418,
@@ -138269,25 +138269,41 @@
         1,
         1
       ],
-      "model": "robot-surveyor",
+      "model": "global-surveyor",
       "modelScale": [
         8,
         8,
         8
       ],
-      "colliderEnabled": false,
+      "colliderEnabled": true,
       "modelRotation": [
         1.5707963267948966,
         0,
         0
       ],
       "transformers": [
+        "global-guard-input",
         "additional-robot-guard-chase",
-        "additional-robot-guard-movement"
+        "additional-robot-guard-movement",
+        "global-guard-walk"
       ],
       "scripts": [
         "additional-robot-guard-contact"
-      ]
+      ],
+      "avatar": {
+        "enabled": true,
+        "preferredCamera": {
+          "control": "follow",
+          "mode": "thirdPerson",
+          "distance": 14,
+          "height": 6
+        }
+      },
+      "characterController": {
+        "maxStepHeight": 0.5,
+        "maxSlopeAngle": 0.7853981633974483,
+        "snapToGroundDistance": 0.3
+      }
     },
     {
       "id": "nocturne_district_00146",
@@ -138367,7 +138383,7 @@
         1,
         1
       ],
-      "model": "robot-hauler-guard",
+      "model": "global-tracked-hauler",
       "modelScale": [
         11.207571585457849,
         11.207571585457849,
@@ -177066,7 +177082,7 @@
         7.3,
         -195
       ],
-      "model": "foundry-robot-articulated",
+      "model": "global-foundry-sentinel",
       "modelScale": [
         14.3,
         14.3,
@@ -177083,7 +177099,8 @@
         "foundry-car-detection",
         "guard-wake",
         "foundry-patrol-movement",
-        "foundry-walker-movement"
+        "foundry-walker-movement",
+        "global-guard-strike"
       ],
       "modelRotation": [
         0,
@@ -177112,19 +177129,19 @@
       "id": "baked-visual-nocturne-sentinel-east",
       "name": "Obsidian Foundry • industrial sentinel",
       "bodyType": "kinematic",
-      "colliderEnabled": false,
+      "colliderEnabled": true,
       "shape": {
         "type": "box",
-        "width": 0.01,
-        "height": 0.01,
-        "depth": 0.01
+        "width": 3.5,
+        "height": 13.8,
+        "depth": 3
       },
       "position": [
         458,
         7.75,
         -132
       ],
-      "model": "foundry-robot-articulated",
+      "model": "global-foundry-sentinel",
       "modelScale": [
         14.3,
         14.3,
@@ -177141,17 +177158,34 @@
         1
       ],
       "transformers": [
+        "foundry-walker-input",
         "additional-robot-guard-chase",
-        "additional-robot-guard-movement"
+        "additional-robot-guard-movement",
+        "foundry-walker-movement",
+        "global-guard-strike"
       ],
       "scripts": [
-        "additional-robot-guard-contact"
+        "foundry-sentinel-fist-strike"
       ],
       "modelRotation": [
         0,
         3.141592653589793,
         0
-      ]
+      ],
+      "avatar": {
+        "enabled": true,
+        "preferredCamera": {
+          "control": "follow",
+          "mode": "thirdPerson",
+          "distance": 24,
+          "height": 9
+        }
+      },
+      "characterController": {
+        "maxStepHeight": 0.5,
+        "maxSlopeAngle": 0.7853981633974483,
+        "snapToGroundDistance": 0.3
+      }
     },
     {
       "id": "aurora-installation-west",
@@ -181450,7 +181484,7 @@
       "id": "foundry-maintenance-drone-west",
       "name": "Foundry • maintenance drone",
       "bodyType": "kinematic",
-      "colliderEnabled": false,
+      "colliderEnabled": true,
       "position": [
         423,
         6.5,
@@ -181458,11 +181492,11 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.01,
-        "height": 0.01,
-        "depth": 0.01
+        "width": 7.6,
+        "height": 4.2,
+        "depth": 4.9
       },
-      "model": "robot-hover-drone",
+      "model": "global-maintenance-drone",
       "modelScale": [
         8,
         8,
@@ -181479,18 +181513,29 @@
         1
       ],
       "transformers": [
+        "global-guard-input",
         "additional-robot-guard-chase",
-        "additional-robot-guard-movement"
+        "additional-robot-guard-movement",
+        "global-guard-hover"
       ],
       "scripts": [
         "additional-robot-guard-contact"
-      ]
+      ],
+      "avatar": {
+        "enabled": true,
+        "preferredCamera": {
+          "control": "follow",
+          "mode": "thirdPerson",
+          "distance": 10,
+          "height": 4
+        }
+      }
     },
     {
       "id": "foundry-maintenance-drone-east",
       "name": "Foundry • maintenance drone",
       "bodyType": "kinematic",
-      "colliderEnabled": false,
+      "colliderEnabled": true,
       "position": [
         447,
         6.5,
@@ -181498,11 +181543,11 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.01,
-        "height": 0.01,
-        "depth": 0.01
+        "width": 7.6,
+        "height": 4.2,
+        "depth": 4.9
       },
-      "model": "robot-hover-drone",
+      "model": "global-maintenance-drone",
       "modelScale": [
         8,
         8,
@@ -181519,12 +181564,23 @@
         1
       ],
       "transformers": [
+        "global-guard-input",
         "additional-robot-guard-chase",
-        "additional-robot-guard-movement"
+        "additional-robot-guard-movement",
+        "global-guard-hover"
       ],
       "scripts": [
         "additional-robot-guard-contact"
-      ]
+      ],
+      "avatar": {
+        "enabled": true,
+        "preferredCamera": {
+          "control": "follow",
+          "mode": "thirdPerson",
+          "distance": 10,
+          "height": 4
+        }
+      }
     },
     {
       "id": "further-village-lantern-meadow-000",
@@ -190840,7 +190896,7 @@
         "height": 12.48,
         "depth": 3.9
       },
-      "model": "alien-vine-guard",
+      "model": "global-nox-vine",
       "modelPosition": [
         0,
         3.386839966174476,
@@ -190863,7 +190919,8 @@
         "nox-guard-detection",
         "guard-wake",
         "nox-vine-strike",
-        "nox-guard-running"
+        "nox-guard-running",
+        "global-nox-grip"
       ],
       "avatar": {
         "enabled": true,
@@ -199793,11 +199850,11 @@
     },
     "foundry-sentinel-fist-strike": {
       "event": "onUpdate",
-      "source": "const id = ctx.entity.id;\nconst activeId = ctx.getCurrentAvatar();\nconst isHuman = entity => !!entity && (entity.model === \"global-explorer-model\" ||\n  entity.characterRef === \"explorer\" || entity.characterRef === \"explorer-fast\");\nconst active = activeId ? ctx.getEntity(activeId) : null;\nconst explorer = ctx.getEntity(\"explorer-player\");\n// The boarding script keeps the seated explorer's position current. Cars are never targets.\nconst playerId = isHuman(active) ? activeId : isHuman(explorer) ? explorer.id : null;\nconst robot = ctx.getPosition(id);\nconst player = playerId && playerId !== id ? ctx.getPosition(playerId) : null;\nconst forward = ctx.getForwardVector(id);\nconst x = player && robot ? player[0] - robot[0] : 0;\nconst z = player && robot ? player[2] - robot[2] : 0;\nconst distance = Math.hypot(x, z);\nconst inTerritory = !!(player && robot &&\n  Math.hypot(player[0] - 435, player[2] + 195) <= 30 &&\n  Math.hypot(robot[0] - 435, robot[2] + 195) <= 38);\nconst inRange = !!(inTerritory && forward && distance > 0.001 && distance <= 5.2 &&\n  Math.abs(player[1] - (robot[1] - 6.9)) <= 3 &&\n  (forward[0] * x + forward[2] * z) / distance >= 0.35);\nconst attack = ctx.foundryAttack ??= { targetId: null, elapsed: 0, checked: false };\nif (attack.targetId && (attack.targetId !== playerId || !inTerritory)) {\n  attack.targetId = null;\n  attack.elapsed = 0;\n  attack.checked = false;\n}\nif (!attack.targetId && inRange) {\n  attack.targetId = playerId;\n  attack.elapsed = 0;\n  attack.checked = false;\n}\nlet shoulder = 0, waist = 0;\nif (attack.targetId) {\n  attack.elapsed += Math.max(0, ctx.dt);\n  const t = attack.elapsed;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  if (t < 0.65) {\n    const u = ease(t / 0.65);\n    shoulder = -2.7 * u;\n    waist = -0.15 * u;\n  } else if (t < 0.9) {\n    const u = ease((t - 0.65) / 0.25);\n    shoulder = -2.7 + 1.55 * u;\n    waist = -0.15 + 1.3 * u;\n  } else if (t < 1.05) {\n    shoulder = -1.15;\n    waist = 1.15;\n  } else if (t < 1.65) {\n    const u = 1 - ease((t - 1.05) / 0.6);\n    shoulder = -1.15 * u;\n    waist = 1.15 * u;\n  }\n  if (t >= 0.9 && !attack.checked) {\n    attack.checked = true;\n    // The right fist lands ahead and to the right of the robot's centerline.\n    const fistX = forward ? forward[0] * 2.33 - forward[2] * 3.1 : 0;\n    const fistZ = forward ? forward[2] * 2.33 + forward[0] * 3.1 : 0;\n    if (inRange && playerId === attack.targetId && Math.hypot(x - fistX, z - fistZ) <= 1.65) {\n      ctx.setDamage(Math.min(100, ctx.getDamage() + 15));\n    }\n  }\n  if (t >= 1.95) {\n    attack.targetId = null;\n    attack.elapsed = 0;\n    attack.checked = false;\n  }\n}\nctx.setTransformerParam(id, \"custom\", \"attackPose\", { shoulder, waist });"
+      "source": "const id = ctx.entity.id;\nconst home = id === \"baked-visual-nocturne-sentinel-east\" ? [458, 7.75, -132] : [435, 7.3, -195];\nconst activeId = ctx.getCurrentAvatar();\nif (activeId === id) {\n  ctx.foundryAttack = undefined;\n  ctx.setTransformerParam(id, \"custom\", \"attackPose\", { shoulder: 0, waist: 0 });\n  return;\n}\nconst isHuman = entity => !!entity && (entity.model === \"global-explorer-model\" ||\n  entity.characterRef === \"explorer\" || entity.characterRef === \"explorer-fast\");\nconst active = activeId ? ctx.getEntity(activeId) : null;\nconst explorer = ctx.getEntity(\"explorer-player\");\n// The boarding script keeps the seated explorer's position current. Cars are never targets.\nconst playerId = isHuman(active) ? activeId : isHuman(explorer) ? explorer.id : null;\nconst robot = ctx.getPosition(id);\nconst player = playerId && playerId !== id ? ctx.getPosition(playerId) : null;\nconst forward = ctx.getForwardVector(id);\nconst x = player && robot ? player[0] - robot[0] : 0;\nconst z = player && robot ? player[2] - robot[2] : 0;\nconst distance = Math.hypot(x, z);\nconst inTerritory = !!(player && robot &&\n  Math.hypot(player[0] - home[0], player[2] - home[2]) <= 30 &&\n  Math.hypot(robot[0] - home[0], robot[2] - home[2]) <= 38);\nconst inRange = !!(inTerritory && forward && distance > 0.001 && distance <= 5.2 &&\n  Math.abs(player[1] - (robot[1] - 6.9)) <= 3 &&\n  (forward[0] * x + forward[2] * z) / distance >= 0.35);\nconst attack = ctx.foundryAttack ??= { targetId: null, elapsed: 0, checked: false };\nif (attack.targetId && (attack.targetId !== playerId || !inTerritory)) {\n  attack.targetId = null;\n  attack.elapsed = 0;\n  attack.checked = false;\n}\nif (!attack.targetId && inRange) {\n  attack.targetId = playerId;\n  attack.elapsed = 0;\n  attack.checked = false;\n}\nlet shoulder = 0, waist = 0;\nif (attack.targetId) {\n  attack.elapsed += Math.max(0, ctx.dt);\n  const t = attack.elapsed;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  if (t < 0.65) {\n    const u = ease(t / 0.65);\n    shoulder = -2.7 * u;\n    waist = -0.15 * u;\n  } else if (t < 0.9) {\n    const u = ease((t - 0.65) / 0.25);\n    shoulder = -2.7 + 1.55 * u;\n    waist = -0.15 + 1.3 * u;\n  } else if (t < 1.05) {\n    shoulder = -1.15;\n    waist = 1.15;\n  } else if (t < 1.65) {\n    const u = 1 - ease((t - 1.05) / 0.6);\n    shoulder = -1.15 * u;\n    waist = 1.15 * u;\n  }\n  if (t >= 0.9 && !attack.checked) {\n    attack.checked = true;\n    // The right fist lands ahead and to the right of the robot's centerline.\n    const fistX = forward ? forward[0] * 2.33 - forward[2] * 3.1 : 0;\n    const fistZ = forward ? forward[2] * 2.33 + forward[0] * 3.1 : 0;\n    if (inRange && playerId === attack.targetId && Math.hypot(x - fistX, z - fistZ) <= 1.65) {\n      ctx.setDamage(Math.min(100, ctx.getDamage() + 15));\n    }\n  }\n  if (t >= 1.95) {\n    attack.targetId = null;\n    attack.elapsed = 0;\n    attack.checked = false;\n  }\n}\nctx.setTransformerParam(id, \"custom\", \"attackPose\", { shoulder, waist });"
     },
     "additional-robot-guard-contact": {
       "event": "onUpdate",
-      "source": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nconst profiles = {\"baked-visual-nocturne-sentinel-east\": {\"radius\": 5.2, \"height\": 13.8, \"speed\": 6.5, \"stop\": 4.2, \"drone\": false, \"home\": [458, 7.75, -132]}, \"nocturne_district_00145\": {\"radius\": 3.5, \"height\": 6.5, \"speed\": 4.5, \"stop\": 1.8, \"drone\": false, \"home\": [418, 3.0840511440107674, -131]}, \"foundry-maintenance-drone-west\": {\"radius\": 3.5, \"height\": 8, \"speed\": 5.5, \"stop\": 1.2, \"drone\": true, \"home\": [423, 6.5, -179]}, \"foundry-maintenance-drone-east\": {\"radius\": 3.5, \"height\": 8, \"speed\": 5.5, \"stop\": 1.2, \"drone\": true, \"home\": [447, 6.5, -132]}};\n\nconst id = ctx.entity.id;\nconst targetId = resolveHuman(\n  { entityId: id, controlledEntityId: ctx.getCurrentAvatar() },\n  { explorerId: \"explorer-player\" },\n  { getEntity: key => ctx.getEntity(key) }\n);\nconst target = targetId && ctx.getPosition(targetId);\nconst robot = ctx.getPosition(id);\nconst profile = profiles[id];\nconst attack = ctx.additionalRobotAttack ??= { targetId: null, elapsed: 0, checked: false };\nconst reset = () => { attack.targetId = null; attack.elapsed = 0; attack.checked = false; };\nif (!target || !robot || !profile || attack.targetId && attack.targetId !== targetId) reset();\nconst close = !!(target && robot && profile &&\n  Math.hypot(target[0] - profile.home[0], target[2] - profile.home[2]) <= 30 &&\n  Math.hypot(robot[0] - profile.home[0], robot[2] - profile.home[2]) <= 38 &&\n  Math.hypot(target[0] - robot[0], target[2] - robot[2]) <= profile.radius &&\n  Math.abs(target[1] - robot[1]) <= profile.height);\nif (!attack.targetId && close) attack.targetId = targetId;\nlet pitch = 0, dive = 0, shoulder = 0;\nif (attack.targetId) {\n  attack.elapsed += Math.max(0, ctx.dt || 0);\n  const t = attack.elapsed;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  if (t < 0.5) shoulder = -2.7 * ease(t / 0.5);\n  else if (t < 0.75) shoulder = -2.7 + 1.55 * ease((t - 0.5) / 0.25);\n  else if (t < 1.4) shoulder = -1.15 * (1 - ease((t - 0.75) / 0.65));\n  if (t < 0.5) {\n    pitch = 0.15 * ease(t / 0.5);\n    if (profile.drone) dive = 0.85 * ease(t / 0.5);\n  } else if (t < 0.75) {\n    const u = ease((t - 0.5) / 0.25);\n    pitch = 0.15 - (profile.drone ? 0.65 : 0.30) * u;\n    dive = profile.drone ? 0.85 + 0.15 * u : u;\n  } else if (t < 1.4) {\n    const u = 1 - ease((t - 0.75) / 0.65);\n    pitch = (profile.drone ? -0.5 : -0.15) * u;\n    dive = u;\n  }\n  if (t >= 0.75 && !attack.checked) {\n    attack.checked = true;\n    const hitHeight = profile.drone ? 3.5 : profile.height;\n    let impact = close && targetId === attack.targetId && Math.abs(target[1] - robot[1]) <= hitHeight;\n    if (impact && id === \"baked-visual-nocturne-sentinel-east\") {\n      const forward = ctx.getForwardVector(id);\n      const fistX = forward ? forward[0] * 2.33 - forward[2] * 3.1 : Infinity;\n      const fistZ = forward ? forward[2] * 2.33 + forward[0] * 3.1 : Infinity;\n      impact = Math.hypot(target[0] - robot[0] - fistX, target[2] - robot[2] - fistZ) <= 1.65;\n    }\n    if (impact) {\n      ctx.setDamage(Math.min(100, ctx.getDamage() + 10));\n    }\n  }\n  if (t >= 1.8) reset();\n}\nctx.setTransformerParam(id, \"custom\", \"attackMotion\", { pitch, dive, shoulder });\n"
+      "source": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nconst profiles = {\"baked-visual-nocturne-sentinel-east\": {\"radius\": 5.2, \"height\": 13.8, \"speed\": 6.5, \"stop\": 4.2, \"drone\": false, \"home\": [458, 7.75, -132]}, \"nocturne_district_00145\": {\"radius\": 3.5, \"height\": 6.5, \"speed\": 4.5, \"stop\": 1.8, \"drone\": false, \"home\": [418, 3.0840511440107674, -131]}, \"foundry-maintenance-drone-west\": {\"radius\": 3.5, \"height\": 8, \"speed\": 5.5, \"stop\": 1.2, \"drone\": true, \"home\": [423, 6.5, -179]}, \"foundry-maintenance-drone-east\": {\"radius\": 3.5, \"height\": 8, \"speed\": 5.5, \"stop\": 1.2, \"drone\": true, \"home\": [447, 6.5, -132]}};\n\nconst id = ctx.entity.id;\nif (ctx.getCurrentAvatar() === id) {\n  ctx.additionalRobotAttack = undefined;\n  ctx.setTransformerParam(id, \"custom\", \"attackMotion\", { pitch: 0, dive: 0, shoulder: 0 });\n  return;\n}\nconst targetId = resolveHuman(\n  { entityId: id, controlledEntityId: ctx.getCurrentAvatar() },\n  { explorerId: \"explorer-player\" },\n  { getEntity: key => ctx.getEntity(key) }\n);\nconst target = targetId && ctx.getPosition(targetId);\nconst robot = ctx.getPosition(id);\nconst profile = profiles[id];\nconst attack = ctx.additionalRobotAttack ??= { targetId: null, elapsed: 0, checked: false };\nconst reset = () => { attack.targetId = null; attack.elapsed = 0; attack.checked = false; };\nif (!target || !robot || !profile || attack.targetId && attack.targetId !== targetId) reset();\nconst close = !!(target && robot && profile &&\n  Math.hypot(target[0] - profile.home[0], target[2] - profile.home[2]) <= 30 &&\n  Math.hypot(robot[0] - profile.home[0], robot[2] - profile.home[2]) <= 38 &&\n  Math.hypot(target[0] - robot[0], target[2] - robot[2]) <= profile.radius &&\n  Math.abs(target[1] - robot[1]) <= profile.height);\nif (!attack.targetId && close) attack.targetId = targetId;\nlet pitch = 0, dive = 0, shoulder = 0;\nif (attack.targetId) {\n  attack.elapsed += Math.max(0, ctx.dt || 0);\n  const t = attack.elapsed;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  if (t < 0.5) shoulder = -2.7 * ease(t / 0.5);\n  else if (t < 0.75) shoulder = -2.7 + 1.55 * ease((t - 0.5) / 0.25);\n  else if (t < 1.4) shoulder = -1.15 * (1 - ease((t - 0.75) / 0.65));\n  if (t < 0.5) {\n    pitch = 0.15 * ease(t / 0.5);\n    if (profile.drone) dive = 0.85 * ease(t / 0.5);\n  } else if (t < 0.75) {\n    const u = ease((t - 0.5) / 0.25);\n    pitch = 0.15 - (profile.drone ? 0.65 : 0.30) * u;\n    dive = profile.drone ? 0.85 + 0.15 * u : u;\n  } else if (t < 1.4) {\n    const u = 1 - ease((t - 0.75) / 0.65);\n    pitch = (profile.drone ? -0.5 : -0.15) * u;\n    dive = u;\n  }\n  if (t >= 0.75 && !attack.checked) {\n    attack.checked = true;\n    const hitHeight = profile.drone ? 3.5 : profile.height;\n    let impact = close && targetId === attack.targetId && Math.abs(target[1] - robot[1]) <= hitHeight;\n    if (impact && id === \"baked-visual-nocturne-sentinel-east\") {\n      const forward = ctx.getForwardVector(id);\n      const fistX = forward ? forward[0] * 2.33 - forward[2] * 3.1 : Infinity;\n      const fistZ = forward ? forward[2] * 2.33 + forward[0] * 3.1 : Infinity;\n      impact = Math.hypot(target[0] - robot[0] - fistX, target[2] - robot[2] - fistZ) <= 1.65;\n    }\n    if (impact) {\n      ctx.setDamage(Math.min(100, ctx.getDamage() + 10));\n    }\n  }\n  if (t >= 1.8) reset();\n}\nctx.setTransformerParam(id, \"custom\", \"attackMotion\", { pitch, dive, shoulder });\n"
     }
   },
   "transformers": {
@@ -200035,7 +200092,8 @@
           "w": "forward",
           "s": "backward",
           "a": "turn_left",
-          "d": "turn_right"
+          "d": "turn_right",
+          "space": "primary"
         },
         "sensitivity": {
           "keyboard": 1,
@@ -200052,7 +200110,7 @@
         "speed": 6.5,
         "turnRate": 1.7
       },
-      "code": "function transform(input, dt, params, state, api) {\n  const pose = params.attackPose || {};\n  input.modelJoints = [\n    { nodeName: \"Waist\", pitch: pose.waist || 0 },\n    { nodeName: \"R_Shoulder\", pitch: pose.shoulder || 0 }\n  ];\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  if (!drive && !turn) return {};\n  const forward = api.vec.getForwardVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]) + turn * params.turnRate * dt;\n  const distance = drive * params.speed * dt;\n  return {\n    setPose: {\n      position: [\n        input.position[0] - Math.sin(yaw) * distance,\n        input.position[1],\n        input.position[2] - Math.cos(yaw) * distance\n      ],\n      rotation: [0, yaw, 0]\n    }\n  };\n}"
+      "code": "function transform(input, dt, params, state, api) {\n  const pose = params.attackPose || {};\n  input.modelJoints = [\n    { nodeName: \"Waist\", pitch: pose.waist || 0 },\n    { nodeName: \"R_Shoulder\", pitch: pose.shoulder || 0 }\n  ];\n  const drive = input.isControlled ? (input.actions.forward || 0) - (input.actions.backward || 0) : 0;\n  const turn = input.isControlled ? (input.actions.turn_left || 0) - (input.actions.turn_right || 0) : 0;\n  if (!drive && !turn) return {};\n  const forward = api.vec.getForwardVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]) + turn * params.turnRate * dt;\n  const distance = drive * params.speed * dt;\n  return {\n    setPose: {\n      position: [\n        input.position[0] - Math.sin(yaw) * distance,\n        input.position[1],\n        input.position[2] - Math.cos(yaw) * distance\n      ],\n      rotation: [0, yaw, 0]\n    }\n  };\n}"
     },
     "foundry-car-detection": {
       "type": "custom",
@@ -200506,7 +200564,7 @@
       "params": {
         "explorerId": "explorer-player"
       },
-      "code": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nfunction territoryGoal(input, params, state, api, position, stopDistance) {\n  const home = params.homes?.[input.entityId] || params.home;\n  if (!home) return null;\n  const distanceFromHome = p => Math.hypot(p[0] - home[0], p[2] - home[2]);\n  const ownDistance = distanceFromHome(input.position);\n  const territory = params.territoryRadius ?? 30;\n  const pursuit = params.pursuitRadius ?? 38;\n  const detection = params.detectionRadius ?? 22;\n  const targetDistance = position ? Math.hypot(position[0] - input.position[0],\n    position[2] - input.position[2]) : Infinity;\n  if (state.returning && ownDistance <= 1.5) state.returning = false;\n  if (!position || distanceFromHome(position) > territory || ownDistance > pursuit) {\n    if (ownDistance > 1.5) state.returning = true;\n    state.engaged = false;\n  } else if (!state.returning) {\n    if (targetDistance <= detection) state.engaged = true;\n  }\n  if (state.returning) {\n    state.engaged = false;\n  } else if (!state.engaged) {\n    return null;\n  }\n  const destination = state.returning ? home : position;\n  if (!destination) return null;\n  const x = destination[0] - input.position[0], z = destination[2] - input.position[2];\n  const distance = Math.hypot(x, z);\n  const stop = state.returning ? 0 : stopDistance;\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = distance > 0.001 &&\n    (forward[0] * x + forward[2] * z) / distance > (params.alignmentThreshold ?? 0.97);\n  const step = aligned && distance > stop ? (distance - stop) / distance : 0;\n  return {\n    position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n    rotation: [0, distance > 0.001 ? Math.atan2(-x, -z) : input.rotation[1], 0]\n  };\n}\nconst profiles = {\"baked-visual-nocturne-sentinel-east\": {\"radius\": 5.2, \"height\": 13.8, \"speed\": 6.5, \"stop\": 4.2, \"drone\": false, \"home\": [458, 7.75, -132]}, \"nocturne_district_00145\": {\"radius\": 3.5, \"height\": 6.5, \"speed\": 4.5, \"stop\": 1.8, \"drone\": false, \"home\": [418, 3.0840511440107674, -131]}, \"foundry-maintenance-drone-west\": {\"radius\": 3.5, \"height\": 8, \"speed\": 5.5, \"stop\": 1.2, \"drone\": true, \"home\": [423, 6.5, -179]}, \"foundry-maintenance-drone-east\": {\"radius\": 3.5, \"height\": 8, \"speed\": 5.5, \"stop\": 1.2, \"drone\": true, \"home\": [447, 6.5, -132]}};\n\nfunction transform(input, dt, params, state, api) {\n  const id = resolveHuman(input, params, api);\n  const position = id && api.getWorldPosition(id);\n  const profile = profiles[input.entityId];\n  if (input.isControlled || !profile) {\n    state.engaged = false;\n    state.returning = false;\n    input.target = undefined;\n    return {};\n  }\n  const goal = territoryGoal(input, { ...params, home: profile.home }, state, api, position, profile.stop);\n  if (!goal) {\n    input.target = undefined;\n    return {};\n  }\n  const motion = params.attackMotion || {};\n  const dive = motion.dive || 0;\n  if (profile.drone) {\n    goal.position[1] = state.returning ? profile.home[1] : position[1] + 5 - 3.5 * dive;\n  }\n  if (input.entityId === \"baked-visual-nocturne-sentinel-east\") {\n    input.modelJoints = [{ nodeName: \"R_Shoulder\", pitch: motion.shoulder || 0 }];\n    if (state.engaged && position &&\n        Math.hypot(position[0] - input.position[0], position[2] - input.position[2]) <= profile.stop + 0.05) {\n      goal.rotation[1] += 0.93;\n    }\n  } else {\n    goal.rotation[0] = motion.pitch || 0;\n  }\n  input.target = {\n    pose: goal,\n    speed: profile.speed,\n    label: state.returning ? \"home\" : \"explorer\"\n  };\n  return {};\n}\n"
+      "code": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nfunction territoryGoal(input, params, state, api, position, stopDistance) {\n  const home = params.homes?.[input.entityId] || params.home;\n  if (!home) return null;\n  const distanceFromHome = p => Math.hypot(p[0] - home[0], p[2] - home[2]);\n  const ownDistance = distanceFromHome(input.position);\n  const territory = params.territoryRadius ?? 30;\n  const pursuit = params.pursuitRadius ?? 38;\n  const detection = params.detectionRadius ?? 22;\n  const targetDistance = position ? Math.hypot(position[0] - input.position[0],\n    position[2] - input.position[2]) : Infinity;\n  if (state.returning && ownDistance <= 1.5) state.returning = false;\n  if (!position || distanceFromHome(position) > territory || ownDistance > pursuit) {\n    if (ownDistance > 1.5) state.returning = true;\n    state.engaged = false;\n  } else if (!state.returning) {\n    if (targetDistance <= detection) state.engaged = true;\n  }\n  if (state.returning) {\n    state.engaged = false;\n  } else if (!state.engaged) {\n    return null;\n  }\n  const destination = state.returning ? home : position;\n  if (!destination) return null;\n  const x = destination[0] - input.position[0], z = destination[2] - input.position[2];\n  const distance = Math.hypot(x, z);\n  const stop = state.returning ? 0 : stopDistance;\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = distance > 0.001 &&\n    (forward[0] * x + forward[2] * z) / distance > (params.alignmentThreshold ?? 0.97);\n  const step = aligned && distance > stop ? (distance - stop) / distance : 0;\n  return {\n    position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n    rotation: [0, distance > 0.001 ? Math.atan2(-x, -z) : input.rotation[1], 0]\n  };\n}\nconst profiles = {\"baked-visual-nocturne-sentinel-east\": {\"radius\": 5.2, \"height\": 13.8, \"speed\": 6.5, \"stop\": 4.2, \"drone\": false, \"home\": [458, 7.75, -132]}, \"nocturne_district_00145\": {\"radius\": 3.5, \"height\": 6.5, \"speed\": 4.5, \"stop\": 1.8, \"drone\": false, \"home\": [418, 3.0840511440107674, -131]}, \"foundry-maintenance-drone-west\": {\"radius\": 3.5, \"height\": 8, \"speed\": 5.5, \"stop\": 1.2, \"drone\": true, \"home\": [423, 6.5, -179]}, \"foundry-maintenance-drone-east\": {\"radius\": 3.5, \"height\": 8, \"speed\": 5.5, \"stop\": 1.2, \"drone\": true, \"home\": [447, 6.5, -132]}};\n\nfunction transform(input, dt, params, state, api) {\n  const id = resolveHuman(input, params, api);\n  const position = id && api.getWorldPosition(id);\n  if (input.entityId === \"baked-visual-nocturne-sentinel-east\") input.modelLookAt = undefined;\n  const profile = profiles[input.entityId];\n  if (input.isControlled || !profile) {\n    state.engaged = false;\n    state.returning = false;\n    input.target = undefined;\n    return {};\n  }\n  const goal = territoryGoal(input, { ...params, home: profile.home }, state, api, position, profile.stop);\n  if (!goal) {\n    input.target = undefined;\n    return {};\n  }\n  const motion = params.attackMotion || {};\n  const dive = motion.dive || 0;\n  if (profile.drone) {\n    goal.position[1] = state.returning ? profile.home[1] : position[1] + 5 - 3.5 * dive;\n  }\n  if (input.entityId === \"baked-visual-nocturne-sentinel-east\") {\n    input.modelLookAt = state.engaged && position ? { nodeName: \"Head\", position } : undefined;\n    if (state.engaged && position &&\n        Math.hypot(position[0] - input.position[0], position[2] - input.position[2]) <= profile.stop + 0.05) {\n      goal.rotation[1] += 0.93;\n    }\n  } else {\n    goal.rotation[0] = motion.pitch || 0;\n  }\n  input.target = {\n    pose: goal,\n    speed: profile.speed,\n    label: state.returning ? \"home\" : \"explorer\"\n  };\n  return {};\n}\n"
     },
     "additional-robot-guard-movement": {
       "type": "kinematicMovement",
@@ -200516,6 +200574,141 @@
       "params": {
         "maxRotationRate": 2.4
       }
+    },
+    "global-guard-input": {
+      "type": "input",
+      "priority": 0,
+      "enabled": true,
+      "name": "Guard controls",
+      "inputMapping": {
+        "keyboard": {
+          "w": "forward",
+          "s": "backward",
+          "a": "turn_left",
+          "d": "turn_right",
+          "arrowUp": "up",
+          "arrowDown": "down",
+          "space": "primary"
+        },
+        "sensitivity": {
+          "keyboard": 1,
+          "wheel": 1
+        }
+      }
+    },
+    "global-guard-walk": {
+      "type": "custom",
+      "priority": 10,
+      "enabled": true,
+      "name": "Guard walking",
+      "params": {
+        "speed": 6.5,
+        "acceleration": 13,
+        "turnRate": 1.7,
+        "turnAcceleration": 4
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled || !(dt > 0) || !Number.isFinite(dt)) {\n    state.speed = 0;\n    state.turn = 0;\n    return {};\n  }\n  const forward = api.vec.getForwardVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]);\n  const approach = (value, target, amount) => value + Math.max(-amount, Math.min(amount, target - value));\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  state.speed = approach(state.speed || 0, drive * params.speed, params.acceleration * dt);\n  state.turn = approach(state.turn || 0, turn * params.turnRate, params.turnAcceleration * dt);\n  if (!state.speed && !state.turn) return {};\n  const nextYaw = yaw + state.turn * dt;\n  const distance = state.speed * dt;\n  return { setPose: {\n    position: [input.position[0] - Math.sin(nextYaw) * distance, input.position[1],\n      input.position[2] - Math.cos(nextYaw) * distance],\n    rotation: [0, Math.atan2(Math.sin(nextYaw), Math.cos(nextYaw)), 0]\n  } };\n}"
+    },
+    "global-nox-walk": {
+      "type": "custom",
+      "priority": 10,
+      "enabled": true,
+      "name": "Guard walking",
+      "params": {
+        "speed": 16,
+        "acceleration": 32,
+        "turnRate": 1.7,
+        "turnAcceleration": 4
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled || !(dt > 0) || !Number.isFinite(dt)) {\n    state.speed = 0;\n    state.turn = 0;\n    return {};\n  }\n  const forward = api.vec.getForwardVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]);\n  const approach = (value, target, amount) => value + Math.max(-amount, Math.min(amount, target - value));\n  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  state.speed = approach(state.speed || 0, drive * params.speed, params.acceleration * dt);\n  state.turn = approach(state.turn || 0, turn * params.turnRate, params.turnAcceleration * dt);\n  if (!state.speed && !state.turn) return {};\n  const nextYaw = yaw + state.turn * dt;\n  const distance = state.speed * dt;\n  return { setPose: {\n    position: [input.position[0] - Math.sin(nextYaw) * distance, input.position[1],\n      input.position[2] - Math.cos(nextYaw) * distance],\n    rotation: [0, Math.atan2(Math.sin(nextYaw), Math.cos(nextYaw)), 0]\n  } };\n}"
+    },
+    "global-guard-hover": {
+      "type": "custom",
+      "priority": 10,
+      "enabled": true,
+      "name": "Guard hover",
+      "params": {
+        "speed": 5.5,
+        "verticalSpeed": 4,
+        "turnRate": 1.7
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled || !(dt > 0) || !Number.isFinite(dt)) return {};\n  const forward = api.vec.getForwardVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]);\n  const nextYaw = yaw + ((input.actions.turn_left || 0) - (input.actions.turn_right || 0)) * params.turnRate * dt;\n  const distance = ((input.actions.forward || 0) - (input.actions.backward || 0)) * params.speed * dt;\n  const rise = ((input.actions.up || 0) - (input.actions.down || 0)) * params.verticalSpeed * dt;\n  if (!distance && !rise && nextYaw === yaw) return {};\n  return { setPose: {\n    position: [input.position[0] - Math.sin(nextYaw) * distance, input.position[1] + rise,\n      input.position[2] - Math.cos(nextYaw) * distance],\n    rotation: [0, Math.atan2(Math.sin(nextYaw), Math.cos(nextYaw)), 0]\n  } };\n}"
+    },
+    "global-guard-drive": {
+      "type": "custom",
+      "priority": 10,
+      "enabled": true,
+      "name": "Tracked drive",
+      "params": {
+        "mass": 2500,
+        "accel": 60,
+        "speed": 3.2,
+        "boostMultiplier": 3,
+        "throttleRange": 0.25,
+        "steering": 0.8,
+        "turnRate": 0.6
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled || !(dt > 0)) return {};\n  const forward = api.vec.getForwardVector(input.rotation);\n  const up = api.vec.getUpVector(input.rotation);\n  const thrust = (input.actions.forward || 0) - (input.actions.backward || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  const speed = params.speed * (input.actions.boost ? params.boostMultiplier : 1);\n  const forwardSpeed = api.vec.getForwardSpeed(input.velocity, forward);\n  if (input.environment.vehicleSuspension) {\n    return { vehicleControl: {\n      throttle: api.clamp((thrust * speed - forwardSpeed) / Math.max(0.5, speed * params.throttleRange), -1, 1),\n      steering: turn * params.steering, power: params.mass * params.accel\n    } };\n  }\n  const accel = api.clamp((thrust * speed - forwardSpeed) / Math.max(dt, 1e-3), -params.accel, params.accel);\n  return { force: api.vec.scale(forward, accel * params.mass),\n    addRotation: turn ? api.eulerDeltaAroundAxis(input.rotation, up, turn * params.turnRate * dt) : undefined };\n}"
+    },
+    "global-guard-arm": {
+      "type": "custom",
+      "priority": 9,
+      "enabled": true,
+      "name": "Manual arm",
+      "params": {
+        "yawRate": 1.2,
+        "pitchRate": 1,
+        "yawLimit": 1.2,
+        "pitchLimit": 0.9,
+        "reach": 3.2
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled) {\n    if (state.manualGrab && input.grabbedEntityId === state.manualGrab)\n      input.modelThrow = { targetId: state.manualGrab, velocity: [0, 0, 0] };\n    state.manualGrab = null;\n    state.yaw = 0;\n    state.pitch = 0;\n    return {};\n  }\n  const turn = (input.actions.arm_left || 0) - (input.actions.arm_right || 0);\n  const lift = (input.actions.arm_down || 0) - (input.actions.arm_up || 0);\n  state.yaw = api.clamp((state.yaw || 0) + turn * params.yawRate * dt, -params.yawLimit, params.yawLimit);\n  state.pitch = api.clamp((state.pitch || 0) + lift * params.pitchRate * dt, -params.pitchLimit, params.pitchLimit);\n  if (state.yaw || state.pitch)\n    input.modelJoint = { nodeName: 'Arm', yaw: state.yaw, pitch: state.pitch };\n  if (input.actions.grip) {\n    if (input.grabbedEntityId) {\n      state.manualGrab = input.grabbedEntityId;\n      input.modelGrab = { targetId: input.grabbedEntityId, socketName: 'GrabSocket', reach: params.reach };\n    } else input.modelGrab = { socketName: 'GrabSocket', reach: params.reach, nearest: true };\n  } else if (state.manualGrab) {\n    if (input.grabbedEntityId === state.manualGrab)\n      input.modelThrow = { targetId: state.manualGrab, velocity: [0, 0, 0] };\n    state.manualGrab = null;\n  }\n  return {};\n}"
+    },
+    "global-hauler-input": {
+      "type": "input",
+      "priority": 0,
+      "enabled": true,
+      "name": "Guard controls",
+      "inputMapping": {
+        "keyboard": {
+          "w": "forward",
+          "s": "backward",
+          "a": "turn_left",
+          "d": "turn_right",
+          "arrowUp": "arm_up",
+          "arrowDown": "arm_down",
+          "space": "grip",
+          "shift": "boost",
+          "arrowLeft": "arm_left",
+          "arrowRight": "arm_right"
+        },
+        "sensitivity": {
+          "keyboard": 1,
+          "wheel": 1
+        }
+      }
+    },
+    "global-guard-strike": {
+      "type": "custom",
+      "priority": 11,
+      "enabled": true,
+      "name": "Sentinel strike",
+      "params": {},
+      "code": "function transform(input, dt, params, state) {\n  if (!input.isControlled) { state.time = 0; return {}; }\n  if (!(dt > 0) || !Number.isFinite(dt)) return {};\n  if (!state.time && input.actions.primary) state.time = dt;\n  else if (state.time) state.time += dt;\n  if (!state.time) return {};\n  const t = state.time;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  let shoulder = 0, waist = 0;\n  if (t < .65) { const u = ease(t / .65); shoulder = -2.7 * u; waist = -.15 * u; }\n  else if (t < .9) { const u = ease((t - .65) / .25); shoulder = -2.7 + 1.55 * u; waist = -.15 + 1.3 * u; }\n  else if (t < 1.05) { shoulder = -1.15; waist = 1.15; }\n  else if (t < 1.65) { const u = 1 - ease((t - 1.05) / .6); shoulder = -1.15 * u; waist = 1.15 * u; }\n  else { state.time = 0; return {}; }\n  input.modelJoints = [{ nodeName: 'Waist', pitch: waist }, { nodeName: 'R_Shoulder', pitch: shoulder }];\n  return {};\n}"
+    },
+    "global-nox-grip": {
+      "type": "custom",
+      "priority": 11,
+      "enabled": true,
+      "name": "Vine grip",
+      "params": {
+        "front": 5.8,
+        "down": 6,
+        "reach": 1.35,
+        "throwSpeed": 30,
+        "throwUp": 8
+      },
+      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled) {\n    if (state.held && input.grabbedEntityId === state.held)\n      input.modelThrow = { targetId: state.held, velocity: [0, 0, 0] };\n    state.held = null;\n    return {};\n  }\n  const forward = api.vec.getForwardVector(input.rotation);\n  if (input.actions.primary) {\n    input.modelReach = { position: [input.position[0] + forward[0] * params.front,\n      input.position[1] - params.down, input.position[2] + forward[2] * params.front], bend: 1 };\n    if (input.grabbedEntityId) state.held = input.grabbedEntityId;\n    input.modelGrab = { targetId: state.held || undefined, socketName: 'GrabSocket',\n      reach: params.reach, nearest: !state.held, preserveContact: true, allowKinematic: true };\n  } else if (state.held) {\n    if (input.grabbedEntityId === state.held) input.modelThrow = { targetId: state.held,\n      velocity: [forward[0] * params.throwSpeed, params.throwUp, forward[2] * params.throwSpeed] };\n    state.held = null;\n  }\n  return {};\n}"
     }
   }
 }

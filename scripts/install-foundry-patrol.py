@@ -173,8 +173,8 @@ def patrol_poses():
             poses.append(pose(point, outgoing))
     return poses
 WALKER_CODE = """function transform(input, dt, params, state, api) {
-  const drive = (input.actions.forward || 0) - (input.actions.backward || 0);
-  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);
+  const drive = input.isControlled ? (input.actions.forward || 0) - (input.actions.backward || 0) : 0;
+  const turn = input.isControlled ? (input.actions.turn_left || 0) - (input.actions.turn_right || 0) : 0;
   if (!drive && !turn) return {};
   const forward = api.vec.getForwardVector(input.rotation);
   const yaw = Math.atan2(-forward[0], -forward[2]) + turn * params.turnRate * dt;
@@ -231,7 +231,7 @@ def install(text):
         CONTROLS: {
             "type": "input", "priority": 0, "enabled": True, "name": "Sentinel controls",
             "inputMapping": {
-                "keyboard": {"w": "forward", "s": "backward", "a": "turn_left", "d": "turn_right"},
+                "keyboard": {"w": "forward", "s": "backward", "a": "turn_left", "d": "turn_right", "space": "primary"},
                 "sensitivity": {"keyboard": 1, "wheel": 1},
             },
         },

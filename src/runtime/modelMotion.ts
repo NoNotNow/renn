@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import type { TransformInput } from '@/types/transformer'
+import { HumanoidFootPlant } from './humanoidFootPlant'
+import type { FootGroundQuery } from './explorerFootPlant'
 
 interface MotionNode {
   node: THREE.Object3D
@@ -136,9 +138,11 @@ export class ModelMotion {
   private crouch = 0
   private readonly releaseTarget = new THREE.Vector3()
   private readonly bodyPitchAxis = new THREE.Vector3(1, 0, 0)
+  private readonly footPlant: HumanoidFootPlant | null
 
   constructor(root: THREE.Object3D) {
     this.root = root
+    this.footPlant = HumanoidFootPlant.create(root)
     this.previousPosition.copy(root.position)
     this.forward.set(0, 0, -1).applyQuaternion(root.quaternion)
     this.previousYaw = Math.atan2(-this.forward.x, -this.forward.z)
@@ -210,9 +214,10 @@ export class ModelMotion {
   }
 
   /** Apply eased offsets on top of the authored or gait poses. */
-  private poseJoint(dt: number): void {
+  private poseJoint(dt: number, reprojectedOnly = false): void {
     const blend = 1 - Math.exp(-12 * dt)
     for (const joint of this.joints.values()) {
+      if (reprojectedOnly && !this.footPlant?.controls(joint.node)) continue
       joint.yaw = THREE.MathUtils.lerp(joint.yaw, joint.targetYaw, blend)
       joint.pitch = THREE.MathUtils.lerp(joint.pitch, joint.targetPitch, blend)
       if (!joint.isMotionNode) joint.node.quaternion.copy(joint.rest)
@@ -242,6 +247,15 @@ export class ModelMotion {
     return this.nodes.length > 0
   }
 
+  get usesFootPlant(): boolean {
+    return this.footPlant !== null
+  }
+
+  /** Reproject contacts after the root is interpolated for display. */
+  refreshFootPlant(): void {
+    if (!this.frozen && this.footPlant?.reproject()) this.poseJoint(0, true)
+  }
+
   /** Aim a motion pivot at a world position, or smoothly return it to its gait pose. */
   setLookAt(target: TransformInput['modelLookAt']): void {
     this.looking = !!target
@@ -259,6 +273,7 @@ export class ModelMotion {
   /** Hold all joints at their authored pose while a model is dormant. */
   setFrozen(frozen: boolean): void {
     if (frozen && !this.frozen) {
+      this.footPlant?.reset()
       for (const motion of this.nodes) {
         motion.node.position.copy(motion.restPosition)
         motion.node.quaternion.copy(motion.rest)
@@ -277,8 +292,9 @@ export class ModelMotion {
   }
 
   /** Advance the visual pose using horizontal world displacement from one physics step. */
-  advance(position: THREE.Vector3, dt: number): void {
+  advance(position: THREE.Vector3, dt: number, groundQuery?: FootGroundQuery): void {
     if (!(dt > 0)) return
+    this.footPlant?.beginPhysicsStep()
     const dx = position.x - this.previousPosition.x
     const dz = position.z - this.previousPosition.z
     const step = Math.hypot(dx, dz)
@@ -366,6 +382,7 @@ export class ModelMotion {
       const body = this.nodes.find(({ node, mode }) => node.parent === this.groundFrame && mode === 'gaitBody')
       if (body) body.node.position.y += offset
     }
+    this.footPlant?.advance(position, dt, this.reachActive || this.reachBlend > 0.02 ? undefined : groundQuery)
     this.poseJoint(dt)
     this.poseReach()
     if (this.lookNode) {

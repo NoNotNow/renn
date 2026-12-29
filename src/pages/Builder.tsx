@@ -285,6 +285,7 @@ export default function Builder() {
   const {
     clipboardShortcutHandlersRef,
     handleAddEntity,
+    handleAddCharacter,
     handleBulkAddEntities,
     handleDeleteEntities,
     handleCloneEntity,
@@ -1181,6 +1182,7 @@ export default function Builder() {
               onToggleGroupCollapsed={handleToggleGroupCollapsed}
               onRenameGroup={handleRenameGroup}
               onAddEntity={handleAddEntity}
+              onAddCharacter={handleAddCharacter}
               onBulkAddEntities={handleBulkAddEntities}
               onWorldChange={handleWorldChange}
               onSoundPlaybackCommand={(action) =>

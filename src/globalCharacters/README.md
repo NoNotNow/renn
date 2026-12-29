@@ -19,3 +19,24 @@ prevents editing the shared definition through a world.
 
 Both the browser and the headless verification host resolve the same definition.
 A missing character ID fails the load explicitly.
+
+## Reusable guards
+
+Use **Entities → Add character** in Builder to insert an Explorer or a guard into
+any world. The placement stores a `characterRef` and resolves the shared model,
+collider, camera and manual controls in both the editor and headless runtime.
+
+Guard definitions and model paths live in `guards.ts`. Manual controls live in
+`guardControls.ts`. Foundry and Nox use W/S to move and A/D to turn. The
+surveyor uses the same movement controls. Space triggers the sentinel's strike.
+For the Nox vine, hold Space to reach and grip, then release to throw. The maintenance drone also uses the up/down
+arrows to change altitude. The tracked hauler uses Shift for boost, arrow keys
+for its arm and Space to grip or release. Select the avatar with +/− in Play
+when the Game HUD is visible. World-specific patrols and attacks remain owned
+by the world.
+
+After regenerating guard models in the example-world assets, run
+`node scripts/sync-guard-models.mjs` to update the shared copies. The Foundry
+and Nox generators and `scripts/generate-robot-variants.mjs` own the geometry.
+`scripts/install-playable-guards.py` updates the example's controls and model
+references while retaining its patrols and attacks.

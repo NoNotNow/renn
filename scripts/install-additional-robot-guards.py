@@ -62,6 +62,11 @@ function transform(input, dt, params, state, api) {
 
 ATTACK_CODE = HUMAN_HELPER + "\n" + PROFILE_CODE + """
 const id = ctx.entity.id;
+if (ctx.getCurrentAvatar() === id) {
+  ctx.additionalRobotAttack = undefined;
+  ctx.setTransformerParam(id, "custom", "attackMotion", { pitch: 0, dive: 0, shoulder: 0 });
+  return;
+}
 const targetId = resolveHuman(
   { entityId: id, controlledEntityId: ctx.getCurrentAvatar() },
   { explorerId: "explorer-player" },

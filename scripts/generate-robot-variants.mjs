@@ -53,7 +53,7 @@ function bearing(p,axis,r,len) {
   for(const t of [0,.5,1]) ring(t===.5?'dark':'trim',a.clone().lerp(b,t),axis,r*.9,r*.11)
   tube('steel',b,b.clone().addScaledVector(axis,.05),r*.52)
 }
-async function save(name, rotors=[]) {
+async function save(name, rotors=[], legs=[]) {
   if(process.env.RENN_HAULER_GUARD_ONLY==='1') return
   if(process.env.RENN_ROBOT_VARIANT && process.env.RENN_ROBOT_VARIANT!==name) return
   const scene=new T.Scene()
@@ -61,8 +61,29 @@ async function save(name, rotors=[]) {
     const mesh=new T.Mesh(mergeVertices(mergeGeometries(gs,false),1e-4),palette[k])
     mesh.name=k; scene.add(mesh)
   }
+  for(const leg of legs) {
+    const hip=new T.Group(), knee=new T.Group(), foot=new T.Group()
+    hip.name=leg.name+'_Hip'; knee.name=leg.name+'_Knee'; foot.name=leg.name+'_Foot'
+    hip.position.copy(leg.hip); knee.position.copy(leg.knee).sub(leg.hip)
+    foot.position.copy(leg.foot).sub(leg.knee)
+    hip.userData.rennMotion={axis:[1,0,0],amplitude:.38,phase:leg.phase,cyclesPerMeter:.4}
+    knee.userData.rennMotion={axis:[1,0,0],amplitude:.20,phase:leg.phase-Math.PI/2,offset:.10,cyclesPerMeter:.4}
+    foot.userData.rennMotion={axis:[1,0,0],amplitude:.12,phase:leg.phase+Math.PI,cyclesPerMeter:.4}
+    foot.userData.rennFootSole=[[0,-.15,0],[0,-.14,.12],[0,-.14,-.12]]
+    for(const [node,pivot,geometry] of [[hip,leg.hip,leg.upper],[knee,leg.knee,leg.lower],[foot,leg.foot,leg.toe]]) {
+      for(const [k,gs] of Object.entries(geometry)) if(gs.length) {
+        const merged=mergeVertices(mergeGeometries(gs,false),1e-4)
+        merged.translate(-pivot.x,-pivot.y,-pivot.z)
+        node.add(new T.Mesh(merged,palette[k]))
+      }
+    }
+    hip.add(knee); knee.add(foot); scene.add(hip)
+  }
   const b=new T.Box3().setFromObject(scene), c=b.getCenter(V(0,0,0))
-  for(const m of scene.children) m.geometry.translate(-c.x,-b.min.y,-c.z)
+  for(const m of scene.children) {
+    if(m.isMesh) m.geometry.translate(-c.x,-b.min.y,-c.z)
+    else m.position.sub(V(c.x,b.min.y,c.z))
+  }
   for(const {name,hub,direction} of rotors) {
     const node=new T.Group()
     node.name=name
@@ -95,17 +116,32 @@ ball('hull',V(0,1.74,-.08),[.73,.42,1.05])
 ball('plate',V(0,1.98,-.10),[.57,.23,.90])
 box('trim',V(0,2.14,-.27),[.35,.09,.92],.045)
 for(let i=0;i<5;i++) box('dark',V(0,2.195,-.60+i*.15),[.25,.025,.048],.012)
+const surveyorLegs=[]
+// Move the generated leg geometry onto articulated pivots without changing the shell.
+function captureLegParts(make) {
+  const counts=Object.fromEntries(Object.entries(parts).map(([k,gs])=>[k,gs.length]))
+  make()
+  return Object.fromEntries(Object.entries(parts).map(([k,gs])=>[k,gs.splice(counts[k])]))
+}
 for(const s of [-1,1]) {
   for(const z of [-.68,.65]) {
     const hip=V(s*.59,1.47,z), knee=V(s*1.04,.91,z+(z>0?.30:-.30)), foot=V(s*1.12,.18,z+(z>0?.48:-.48))
-    bearing(hip,V(s,0,0),.21,.26)
-    tube('dark',hip,knee,.14,.12)
-    box('plate',hip.clone().lerp(knee,.52),[.27,.53,.27],.08,Q().setFromUnitVectors(Y,knee.clone().sub(hip).normalize()))
-    bearing(knee,V(s,0,0),.19,.25)
-    tube('steel',knee,foot,.09,.08)
-    tube('hull',knee.clone().lerp(foot,.12),knee.clone().lerp(foot,.65),.15,.12)
-    ball('rubber',foot,[.23,.15,.29])
-    box('trim',foot.clone().add(V(0,.06,.02)),[.31,.10,.39],.04)
+    const upper=captureLegParts(()=>{
+      bearing(hip,V(s,0,0),.21,.26)
+      tube('dark',hip,knee,.14,.12)
+      box('plate',hip.clone().lerp(knee,.52),[.27,.53,.27],.08,Q().setFromUnitVectors(Y,knee.clone().sub(hip).normalize()))
+    })
+    const lower=captureLegParts(()=>{
+      bearing(knee,V(s,0,0),.19,.25)
+      tube('steel',knee,foot,.09,.08)
+      tube('hull',knee.clone().lerp(foot,.12),knee.clone().lerp(foot,.65),.15,.12)
+    })
+    const toe=captureLegParts(()=>{
+      ball('rubber',foot,[.23,.15,.29])
+      box('trim',foot.clone().add(V(0,.06,.02)),[.31,.10,.39],.04)
+    })
+    surveyorLegs.push({name:'Leg_'+s+'_'+(z>0?'Front':'Rear'),hip,knee,foot,upper,lower,toe,
+      phase:(s>0)===(z>0)?0:Math.PI})
   }
   for(const z of [-.7,-.35,0,.35]) {
     box('dark',V(s*.64,1.77,z),[.12,.13,.21],.045)
@@ -122,7 +158,7 @@ for(const s of [-1,1]) {
   tube('steel',V(s*.37,1.73,1.16),V(s*.37,1.73,1.34),.085)
   ball('light',V(s*.37,1.73,1.35),[.06,.06,.035])
 }
-await save('robot-surveyor')
+await save('robot-surveyor',[],surveyorLegs)
 
 // Hovering utility unit: ring rotor housings, underside camera and articulated feelers.
 start([0x403b71,0x8074ae,0xc3a3de,0x54ddff])

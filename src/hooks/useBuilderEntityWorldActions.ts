@@ -9,6 +9,7 @@ import {
 import type { SceneViewHandle } from '@/components/SceneView'
 import { cloneEntityFrom, createDefaultEntity, createBulkEntities, type AddableShapeType, type BulkEntityParams } from '@/data/entityDefaults'
 import { presetTouchesSceneRebuild } from '@/data/modelPresets'
+import { createGlobalCharacterPlacement, getGlobalCharacter, resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { applyWorldEdit, type ApplyWorldEditDeps, type ApplyWorldWrite } from '@/editor/applyWorldEdit'
 import {
   DEFAULT_POSITION,
@@ -105,6 +106,27 @@ export function useBuilderEntityWorldActions({
         entities: [...prevWorld.entities, entity],
       }))
       setSelectedEntityIds([entity.id])
+    },
+    [worldEditDeps, sceneViewRef, setSelectedEntityIds],
+  )
+
+  const handleAddCharacter = useCallback(
+    (ref: string) => {
+      const placement = createGlobalCharacterPlacement(ref, generateEntityId())
+      const preview = { ...getGlobalCharacter(ref).entity, ...placement }
+      const cam = sceneViewRef.current?.getCameraPose()
+      if (cam) {
+        const extent = getEntityApproximateSize(preview)
+        const positions = placeEntitiesInFrontOfCamera({
+          camera: cam, entities: [preview], extentByEntityId: new Map([[preview.id, extent]]),
+        })
+        const pos = positions.get(preview.id)
+        if (pos) placement.position = pos
+      }
+      uiLogger.click('Builder', 'Add character', { ref, entityId: placement.id })
+      applyWorldEdit(worldEditDeps, { undo: 'push', scene: 'sync' }, prev =>
+        resolveGlobalCharacters({ ...prev, entities: [...prev.entities, placement] }))
+      setSelectedEntityIds([placement.id])
     },
     [worldEditDeps, sceneViewRef, setSelectedEntityIds],
   )
@@ -442,6 +464,7 @@ export function useBuilderEntityWorldActions({
     clipboardShortcutHandlersRef,
     getCurrentPose,
     handleAddEntity,
+    handleAddCharacter,
     handleBulkAddEntities,
     handleDeleteEntities,
     handleCloneEntity,
