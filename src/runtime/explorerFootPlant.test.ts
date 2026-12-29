@@ -127,6 +127,66 @@ describe('explorer foot planting', () => {
     expect(Math.max(sole(root, 'L').distanceTo(initial[0]), sole(root, 'R').distanceTo(initial[1]))).toBeGreaterThan(0.1)
   })
 
+  it.each([-1, 1])('turns on a planted forefoot for a small in-place turn (%s)', direction => {
+    const root = rig()
+    const plant = ExplorerFootPlant.create(root)!
+    const foot = root.getObjectByName(`Explorer_${direction > 0 ? 'L' : 'R'}_Foot`)!
+    const toe = () => {
+      foot.updateWorldMatrix(true, false)
+      return new THREE.Vector3(0, -0.13, 0.088).applyMatrix4(foot.matrixWorld)
+    }
+    plant.advance(0, 0, ground, 1 / 60)
+    plant.apply(0, 0, ground)
+    const initial = toe()
+    for (let frame = 1; frame <= 8; frame++) {
+      plant.reset()
+      root.rotation.y = direction * frame * 0.025
+      plant.advance(0, 0, ground, 1 / 60)
+      plant.apply(0, 0, ground)
+    }
+    const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(foot.getWorldQuaternion(new THREE.Quaternion()))
+    const heel = new THREE.Vector3(0, -0.13, -0.078).applyMatrix4(foot.matrixWorld)
+    expect(toe().distanceTo(initial)).toBeLessThan(0.005)
+    expect(Math.atan2(forward.x, forward.z) * direction).toBeGreaterThan(0.12)
+    expect(heel.y).toBeGreaterThan(toe().y + 0.025)
+  })
+
+  it('drops the pivot contact after a teleport', () => {
+    const root = rig()
+    const plant = ExplorerFootPlant.create(root)!
+    plant.advance(0, 0, ground, 1 / 60)
+    plant.apply(0, 0, ground)
+    plant.reset()
+    root.rotation.y = 0.1
+    plant.advance(0, 0, ground, 1 / 60)
+    plant.apply(0, 0, ground)
+    plant.reset()
+    root.position.x = 5
+    plant.advance(0, 0, ground, 1 / 60)
+    plant.apply(0, 0, ground)
+    expect(sole(root, 'L').x).toBeGreaterThan(4)
+  })
+
+  it('reverses a short turn without releasing the forefoot', () => {
+    const root = rig()
+    const plant = ExplorerFootPlant.create(root)!
+    const foot = root.getObjectByName('Explorer_L_Foot')!
+    const toe = () => {
+      foot.updateWorldMatrix(true, false)
+      return new THREE.Vector3(0, -0.13, 0.088).applyMatrix4(foot.matrixWorld)
+    }
+    plant.advance(0, 0, ground, 1 / 60)
+    plant.apply(0, 0, ground)
+    const contact = toe()
+    for (let frame = 1; frame <= 16; frame++) {
+      plant.reset()
+      root.rotation.y = Math.min(frame, 16 - frame) * 0.025
+      plant.advance(0, 0, ground, 1 / 60)
+      plant.apply(0, 0, ground)
+      expect(toe().distanceTo(contact)).toBeLessThan(0.005)
+    }
+  })
+
   it('does not advance contacts when the pose is reprojected for rendering', () => {
     const root = rig()
     const plant = ExplorerFootPlant.create(root)!

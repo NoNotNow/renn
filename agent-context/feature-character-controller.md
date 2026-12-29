@@ -189,6 +189,12 @@ Walking turns retain the distance-driven walk phase and its stance schedule.
 World-space sole targets and two-bone IK keep reachable stance feet planted.
 In-place pivots and strafing use predicted steps, then hand control back to
 the walk phase when forward travel resumes.
+At rest, a small turn rolls onto the ball of the inside foot. Its forefoot
+contact stays fixed on the support while the heel and body turn. During a
+larger turn the free foot steps around and takes over support. Reversing
+turn direction changes the rotation immediately. The heel lowers and the feet
+settle when turning stops. See `explorerPivot.integration.test.ts` for
+full-turn tests using the shipped model.
 The torso and arms receive bounded directional offsets fitted from CMU
 navigation trials. Turn lean uses the signed forward speed and yaw rate to
 lean toward the centre of the turn. Reversing travel reverses the lean.

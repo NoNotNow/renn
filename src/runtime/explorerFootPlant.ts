@@ -21,6 +21,7 @@ type Leg = {
   lastPose?: FootTarget
   previousPose?: FootTarget
   velocity?: THREE.Vector3
+  pivotPitch?: number
 }
 
 type FootTarget = FootGround & {
@@ -49,6 +50,7 @@ export class ExplorerFootPlant {
   private frameTime = 1 / 60
   private supportFrame: SupportPose | null = null
   private handoff: { from: (FootTarget | null)[]; velocity: THREE.Vector3[]; elapsed: number } | null = null
+  private pivot: { foot: number; angle: number; pitch: number; toe: FootTarget } | null = null
 
   static create(root: THREE.Object3D): ExplorerFootPlant | null {
     let enabled = false
@@ -82,6 +84,7 @@ export class ExplorerFootPlant {
       leg.anchor = null; leg.swing = null
       leg.lastPose = leg.previousPose = undefined
       leg.velocity = undefined
+      leg.pivotPitch = 0
     }
     this.previous = null
     this.stepping = false
@@ -95,6 +98,18 @@ export class ExplorerFootPlant {
     this.previousForwardSpeed = 0
     this.supportFrame = null
     this.handoff = null
+    this.pivot = null
+  }
+
+  /** Translate a contact in its own frame, including on moving supports. */
+  private shiftContact(target: FootTarget, offset: THREE.Vector3): FootTarget {
+    const shifted = { ...target, point: target.point.clone().add(offset) }
+    if (target.local) {
+      const support = target.support?.()
+      if (support) shifted.local = { ...target.local,
+        point: shifted.point.clone().sub(support.position).applyQuaternion(support.rotation.clone().invert()) }
+    }
+    return shifted
   }
 
   private target(point: THREE.Vector3, forward: THREE.Vector3, groundQuery: FootGroundQuery): FootTarget | null {
@@ -143,6 +158,7 @@ export class ExplorerFootPlant {
     if (!Number.isFinite(phase) || !(dt > 0) || !Number.isFinite(dt)) return
     this.frameTime = Math.min(dt, 0.03)
     for (const leg of this.legs) {
+      leg.pivotPitch = (leg.pivotPitch ?? 0) * Math.exp(-18 * dt)
       if (leg.lastPose && leg.previousPose) {
         leg.velocity = leg.lastPose.point.clone().sub(leg.previousPose.point).divideScalar(dt).clampLength(0, 6)
       }
@@ -180,8 +196,10 @@ export class ExplorerFootPlant {
     }
     this.supportFrame = support ? { position: support.position.clone(), rotation: support.rotation.clone() } : null
     if (previous && (delta.length() > 2 || dt > 0.25)) {
-      for (const leg of this.legs) { leg.anchor = null; leg.swing = null }
+      for (const leg of this.legs) { leg.anchor = null; leg.swing = null; leg.pivotPitch = 0 }
       this.stepping = false
+      this.pivot = null
+      this.handoff = null
     }
     this.previous = { position, heading }
     const right = new THREE.Vector3(forward.z, 0, -forward.x)
@@ -199,6 +217,73 @@ export class ExplorerFootPlant {
     const walkingForward = weight >= 0.5 && forwardTravel > 0.05 * dt * unit && forwardTravel >= lateralTravel
     const signedLateral = delta.dot(midpointRight)
     const planarSpeed = Math.hypot(forwardTravel, lateralTravel) / (dt * unit)
+    const yawRate = yaw / dt
+    // A turn in place uses the ball of one foot as its centre of rotation.
+    // Larger turns reposition the free foot and transfer support to it.
+    if (planarSpeed < 0.12 && weight < 0.5 && !this.crouching && Math.abs(yawRate) > 0.04 && !this.pivot) {
+      const index = yawRate > 0 ? 0 : 1
+      for (const leg of this.legs) {
+        const pose = leg.lastPose
+        const direction = pose ? FORWARD.clone().applyQuaternion(pose.rotation) : forward
+        leg.anchor = pose ? this.target(pose.point, direction, groundQuery) : null
+        leg.swing = null
+      }
+      const anchor = this.legs[index]!.anchor
+      if (anchor) {
+        const offset = new THREE.Vector3().fromArray(toePivot).sub(SOLE).multiplyScalar(unit)
+          .applyQuaternion(anchor.rotation)
+        this.pivot = { foot: index, angle: 0, pitch: 0,
+          toe: this.shiftContact(anchor, offset) }
+        this.handoff = null
+        this.stepping = true
+      }
+    }
+    if (this.pivot && (planarSpeed >= 0.12 || this.crouching)) {
+      this.beginHandoff()
+      this.pivot = null
+      this.stepping = false
+      for (const leg of this.legs) { leg.anchor = null; leg.swing = null }
+    }
+    if (this.pivot) {
+      const pivot = this.pivot
+      const toe = this.resolve(pivot.toe)
+      if (!toe) { this.pivot = null; this.stepping = false }
+      else {
+        const turn = Math.abs(yawRate) > 0.04
+        pivot.pitch = THREE.MathUtils.lerp(pivot.pitch, turn ? 0.42 : 0, 1 - Math.exp(-18 * dt))
+        pivot.angle += yaw
+        // Once the free foot has landed, it can become the next support.
+        const other = 1 - pivot.foot
+        const next = this.legs[other]!.anchor
+        if (Math.abs(pivot.angle) > 0.8 && next && !this.legs[other]!.swing) {
+          this.legs[pivot.foot]!.pivotPitch = pivot.pitch
+          pivot.pitch = this.legs[other]!.pivotPitch ?? 0
+          const offset = new THREE.Vector3().fromArray(toePivot).sub(SOLE).multiplyScalar(unit)
+            .applyQuaternion(next.rotation)
+          pivot.foot = other
+          pivot.toe = this.shiftContact(next, offset)
+          pivot.angle = 0
+        }
+        const activeToe = this.resolve(pivot.toe)
+        if (activeToe) {
+          const facing = turn ? forward : FORWARD.clone().applyQuaternion(activeToe.rotation)
+          const oriented = this.target(activeToe.point, facing, groundQuery)
+          if (oriented) {
+            pivot.toe = oriented
+            const offset = new THREE.Vector3().fromArray(toePivot).sub(SOLE).multiplyScalar(unit)
+              .applyQuaternion(oriented.rotation).negate()
+            this.legs[pivot.foot]!.anchor = this.shiftContact(oriented, offset)
+          }
+        }
+        this.advanceSteps(forward, delta, yaw, dt, unit, groundQuery, !turn, false, pivot.foot)
+        if (!turn && pivot.pitch < 0.01 && !this.legs.some(leg => leg.swing)) {
+          this.pivot = null
+          this.straightTime = 0
+          this.settlingLateral = true
+        }
+        return
+      }
+    }
     // At a nudge, use short adjustments around the current support rather than
     // starting a full stride. The resolved displacement determines the target.
     if (!this.crouching && (!this.stepping || this.lateral) && planarSpeed > 0.005 && planarSpeed < 0.55) {
@@ -483,7 +568,7 @@ export class ExplorerFootPlant {
 
   /** Reposition one foot at a time when the resolved root turns or travels sideways. */
   private advanceSteps(forward: THREE.Vector3, delta: THREE.Vector3, yaw: number, dt: number,
-    unit: number, groundQuery: FootGroundQuery, finishOnly: boolean, small = false): void {
+    unit: number, groundQuery: FootGroundQuery, finishOnly: boolean, small = false, pivotFoot = -1): void {
     let swinging = false
     for (const leg of this.legs) {
       if (leg.anchor && !this.resolve(leg.anchor)) leg.anchor = null
@@ -517,6 +602,7 @@ export class ExplorerFootPlant {
     const origin = this.root.getWorldPosition(new THREE.Vector3())
     let best: { leg: Leg; score: number; point: THREE.Vector3 } | null = null
     for (const [index, leg] of this.legs.entries()) {
+      if (index === pivotFoot) continue
       const anchor = this.resolve(leg.anchor)
       if (!anchor) continue
       const reference = small ? this.microNeutral?.[index] ?? leg.neutral : leg.neutral
@@ -576,6 +662,13 @@ export class ExplorerFootPlant {
       // Roll around the active ground point while retaining its support-space anchor.
       const roll = sampleFootRoll(wrapGaitPhase(phase - i * 0.5), this.stanceFraction,
         !this.stepping && leg.anchor && leg.toe ? this.rollStrength : 0)
+      if (this.pivot?.foot === i) {
+        roll.pitch = this.pivot.pitch
+        roll.toe = -roll.pitch
+      } else if ((leg.pivotPitch ?? 0) > 0.001) {
+        roll.pitch = leg.pivotPitch!
+        roll.toe = -roll.pitch
+      }
       const footRotation = target.rotation.clone().multiply(new THREE.Quaternion()
         .setFromAxisAngle(new THREE.Vector3(1, 0, 0), roll.pitch))
       const scale = leg.foot.getWorldScale(new THREE.Vector3())
@@ -614,7 +707,8 @@ export class ExplorerFootPlant {
       this.base.set(leg.foot, leg.foot.quaternion.clone())
       leg.foot.quaternion.slerp(localFoot, strength)
       leg.foot.updateWorldMatrix(false, true)
-      if (leg.toe && !this.stepping && leg.anchor && this.rollStrength > 0) {
+      if (leg.toe && ((!this.stepping && this.rollStrength > 0) || this.pivot?.foot === i ||
+        (leg.pivotPitch ?? 0) > 0.001) && leg.anchor) {
         this.base.set(leg.toe, leg.toe.quaternion.clone())
         const toeRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), roll.toe)
         leg.toe.quaternion.slerp(toeRotation, strength)
