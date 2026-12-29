@@ -1903,7 +1903,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       item.mesh.quaternion.copy(state.visualRotation)
       applyVisualBase(item.mesh.quaternion, item.mesh)
       if (item.characterAnimation?.usesFootPlant) {
-        item.characterAnimation.refreshFootPlant(point => this.physicsWorld?.sampleGround(point, id) ?? null)
+        item.characterAnimation.refreshFootPlant()
       }
     }
   }

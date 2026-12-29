@@ -152,8 +152,15 @@ export class ExplorerFootPlant {
     }
   }
 
+  /** Advance contacts and record the applied pose once per authoritative physics step. */
+  advanceAndApply(phase: number, weight: number, groundQuery: FootGroundQuery, dt: number,
+    posture?: { crouch: number; airborne: boolean }, stanceFraction = 0.6, rollStrength = 0): void {
+    this.advance(phase, weight, groundQuery, dt, posture, stanceFraction, rollStrength)
+    this.apply(phase, weight, true)
+  }
+
   /** Advance contact state once per physics step, before applying the pose. */
-  advance(phase: number, weight: number, groundQuery: FootGroundQuery, dt: number,
+  private advance(phase: number, weight: number, groundQuery: FootGroundQuery, dt: number,
     posture?: { crouch: number; airborne: boolean }, stanceFraction = 0.6, rollStrength = 0): void {
     if (!Number.isFinite(phase) || !(dt > 0) || !Number.isFinite(dt)) return
     this.frameTime = Math.min(dt, 0.03)
@@ -626,8 +633,13 @@ export class ExplorerFootPlant {
     best.leg.anchor = null
   }
 
-  /** Reproject stored contacts onto the sampled pose. Safe to repeat during rendering. */
-  apply(phase: number, weight: number, _groundQuery: FootGroundQuery, recordPose = true): void {
+  /** Reproject stored contacts onto the display pose without recording physics history. */
+  reproject(phase: number, weight: number): void {
+    this.reset()
+    this.apply(phase, weight, false)
+  }
+
+  private apply(phase: number, weight: number, recordPose: boolean): void {
     if (!Number.isFinite(phase)) return
     const pole = FORWARD.clone().applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()))
     for (const [i, leg] of this.legs.entries()) {

@@ -263,11 +263,12 @@ export class CharacterAnimation {
   get usesFootPlant(): boolean { return this.footPlant !== null }
 
   /** Reproject contacts after the display root is interpolated between physics steps. */
-  refreshFootPlant(groundQuery: FootGroundQuery): void {
+  refreshFootPlant(): void {
     if (!this.footPlant || this.vehicleActive) return
-    this.footPlant.reset()
     if (this.getUpState === 'done') {
-      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, false)
+      this.footPlant.reproject(wrapGaitPhase(this.gaitPhase), this.gaitWeight())
+    } else {
+      this.footPlant.reset()
     }
   }
 
@@ -389,10 +390,9 @@ export class CharacterAnimation {
         verticalSpeed: posture?.verticalVelocity ?? 0, lateral, forwardSpeed, mantle: posture?.mantle }, Math.min(dt, 0.25))
     }
     if (this.footPlant && groundQuery && this.getUpState === 'done') {
-      this.footPlant.advance(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, Math.min(dt, 0.25), posture ?? undefined,
+      this.footPlant.advanceAndApply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, Math.min(dt, 0.25), posture ?? undefined,
         THREE.MathUtils.lerp(0.6, THREE.MathUtils.lerp(explorerGaitProfile.runStanceFraction,
           explorerGaitProfile.fastRunStanceFraction, this.gaitFastBlend), this.gaitRunBlend), this.gaitRunBlend)
-      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery)
     }
     this.attention?.captureBase()
     this.attention?.advance(dt, speed)

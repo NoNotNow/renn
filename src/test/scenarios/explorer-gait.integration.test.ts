@@ -38,15 +38,13 @@ describe('measured explorer gait', () => {
       point: new THREE.Vector3(p.x, 0, p.z),
       normal: new THREE.Vector3(0, 1, 0),
     })
-    plant.advance(0, 1, ground, 1 / 60)
-    plant.apply(0, 1, ground)
+    plant.advanceAndApply(0, 1, ground, 1 / 60)
     const anchor = sole(root, 'L')
     for (const phase of [0.01, 0.02, 0.01, 0]) {
       plant.reset()
       root.position.z = phase * 1.35
       pose(phase)
-      plant.advance(phase, 1, ground, 1 / 60)
-      plant.apply(phase, 1, ground)
+      plant.advanceAndApply(phase, 1, ground, 1 / 60)
       expect(sole(root, 'L').distanceTo(anchor)).toBeLessThan(0.0001)
     }
     plant.clear()

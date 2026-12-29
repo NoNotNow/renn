@@ -87,7 +87,7 @@ describe('exported explorer steering animation', () => {
           animation.advance(entity.position, dt, ground)
           highest = Math.max(highest, sole('L').y, sole('R').y)
           const before = sole('L')
-          animation.refreshFootPlant(ground)
+          animation.refreshFootPlant()
           expect(sole('L').distanceTo(before)).toBeLessThan(1e-6)
         }
         expect(highest).toBeGreaterThan(0.045)
