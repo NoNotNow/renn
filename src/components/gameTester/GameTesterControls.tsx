@@ -12,7 +12,7 @@ import type { GameTesterSession } from '@/components/gameTester/useGameTesterSes
 import { theme } from '@/config/theme'
 import { gameTesterWorldHash, type GameTesterSavePayload } from '@/gameTester/snapshot'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
-import type { GameTesterReportCaptureView, GameTesterReportRetestView } from '@/gameTester/reports/types'
+import type { GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterReportRetestView } from '@/gameTester/reports/types'
 import { gameTesterReportStore } from '@/gameTester/reports/store'
 import { checkGameTesterRetestIdentity } from '@/gameTester/reports/retestSafety'
 import { gameTesterError, gameTesterMessage } from '@/gameTester/german'
@@ -29,11 +29,13 @@ export interface GameTesterControlsProps {
   hostRef: RefObject<HTMLDivElement>
 }
 
+type LoadedRetest = { reportId: string; captureId: string; generation: number; worldKey: string; world: GameTesterSession['world'] }
+
 /** Optional tester tools. The game continues normally until the tester is opened. */
 export default function GameTesterControls({ session, hostRef }: GameTesterControlsProps) {
   const {
     world, assets, worldId, captureSnapshot, captureWithPreview, captureMoment, restoreCamera, restore,
-    paused, setPaused: onPausedChange, restoring, speed, setSpeed: onSpeedChange, step: onStep,
+    paused, setPaused: onPausedChange, restoring, generation, getRestoreGeneration, speed, setSpeed: onSpeedChange, step: onStep,
     open: visible, setOpen: setVisible, toggle,
   } = session
   const [target, setTarget] = useState<HTMLDivElement | null>(null)
@@ -43,7 +45,13 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
   const [retestData, setRetestData] = useState<{ originals: GameTesterReportCaptureView[]; history: GameTesterReportRetestView[] } | null>(null)
   const [retestError, setRetestError] = useState('')
   const [retestRefresh, setRetestRefresh] = useState(0)
-  const retestLoaded = useRef<{ reportId: string; captureId: string } | null>(null)
+  const retestLoaded = useRef<LoadedRetest | null>(null)
+  const [loadedRetest, setLoadedRetestState] = useState<LoadedRetest | null>(null)
+  const setLoadedRetest = useCallback((loaded: LoadedRetest | null) => {
+    retestLoaded.current = loaded
+    setLoadedRetestState(loaded)
+  }, [])
+  const captureOwners = useRef(new WeakMap<GameTesterReportCaptureInput, LoadedRetest>())
   const [captureVersion, setCaptureVersion] = useState(0)
   const [pauseAfterCapture, setPauseAfterCapture] = useState(true)
   const [capturing, setCapturing] = useState(false)
@@ -64,17 +72,25 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
     if (reportIdRef.current !== id) {
       setRetestOpen(false)
       setRetestData(null)
-      retestLoaded.current = null
+      setLoadedRetest(null)
     }
     reportIdRef.current = id
     setReportId(id)
-  }, [])
+  }, [setLoadedRetest])
   const identity = useMemo(() => {
     if (!visible) return undefined
     const worldHash = gameTesterWorldHash(world)
     return { worldId: worldId ?? `document:${worldHash}`, worldHash,
       buildId: typeof __BUILD_SHA__ === 'string' ? __BUILD_SHA__ : null }
   }, [visible, world, worldId])
+  const worldKey = identity ? JSON.stringify([identity.worldId, identity.worldHash]) : null
+  const worldKeyRef = useRef(worldKey)
+  worldKeyRef.current = worldKey
+  const worldRef = useRef(world)
+  worldRef.current = world
+  const ownsRetest = (loaded: LoadedRetest | null): loaded is LoadedRetest =>
+    !!loaded && retestLoaded.current === loaded && loaded.reportId === reportIdRef.current &&
+    loaded.generation === getRestoreGeneration() && loaded.worldKey === worldKeyRef.current && loaded.world === worldRef.current
   const capture = useCallback((): GameTesterSavePayload | null => {
     const snapshot = captureSnapshot()
     if (!snapshot) return null
@@ -137,25 +153,43 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
   const loadRetestOriginal = async (captureId: string, _confirmed: boolean) => {
     const id = reportIdRef.current
     if (!id || !identity || restoring) throw new Error('Das Spiel ist noch nicht bereit.')
-    retestLoaded.current = null
+    const startingGeneration = getRestoreGeneration()
+    const startingWorldKey = worldKey
+    setLoadedRetest(null)
     const original = await gameTesterReportStore.loadCapture(id, captureId)
     if (reportIdRef.current !== id) throw new Error('Der Bericht wurde gewechselt.')
+    if (getRestoreGeneration() !== startingGeneration || worldKeyRef.current !== startingWorldKey || worldRef.current !== world) {
+      throw new Error('Das Spiel hat sich geändert. Lade die alte Situation noch einmal.')
+    }
     const referenced = collectReferencedAssetIds(world)
     const currentAssets = new Map([...assets].filter(([assetId]) => referenced.has(assetId)))
     const result = await restore({ world, assets: currentAssets, snapshot: { ...original.payload.snapshot, worldId: identity.worldId } }, true)
     if (reportIdRef.current !== id) throw new Error('Der Bericht wurde gewechselt.')
-    retestLoaded.current = { reportId: id, captureId }
+    if (getRestoreGeneration() !== startingGeneration + 1 || worldKeyRef.current !== startingWorldKey) {
+      throw new Error('Das Spiel hat sich geändert. Lade die alte Situation noch einmal.')
+    }
+    setLoadedRetest({ reportId: id, captureId, generation: startingGeneration + 1, worldKey: startingWorldKey!, world: worldRef.current })
     onPausedChange(true)
     return { message: 'Die alte Situation ist geladen. Das Spiel ist pausiert.',
       warnings: result.warnings.map(gameTesterMessage) }
   }
 
+  const captureRetest = async () => {
+    const loaded = retestLoaded.current
+    if (!ownsRetest(loaded)) throw new Error('Das Spiel hat sich geändert. Lade die alte Situation noch einmal.')
+    const capture = await captureMoment()
+    if (!ownsRetest(loaded)) throw new Error('Das Spiel hat sich geändert. Lade die alte Situation noch einmal.')
+    captureOwners.current.set(capture, loaded)
+    return capture
+  }
+
   const saveRetest = async ({ originalCaptureId, outcome, note, capture }: GameTesterRetestResultInput) => {
     const loaded = retestLoaded.current
-    if (!loaded || loaded.reportId !== reportIdRef.current || loaded.captureId !== originalCaptureId) {
+    if (!ownsRetest(loaded) || loaded.captureId !== originalCaptureId || captureOwners.current.get(capture) !== loaded) {
       throw new Error('Das Spiel hat sich geändert. Lade die alte Situation noch einmal.')
     }
     await gameTesterReportStore.addRetest(loaded.reportId, originalCaptureId, capture, outcome, note)
+    if (!ownsRetest(loaded)) return
     setCaptureVersion(version => version + 1)
   }
 
@@ -308,7 +342,7 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
                 {reportMessage && <div role="status">{reportMessage}</div>}
                 {reportId && !retestOpen && <>
                   <button type="button" onClick={() => {
-                    retestLoaded.current = null
+                    setLoadedRetest(null)
                     setRetestData(null)
                     setReportMessage('')
                     setRetestOpen(true)
@@ -321,12 +355,13 @@ export default function GameTesterControls({ session, hostRef }: GameTesterContr
                 </>}
                 {reportId && retestOpen && identity && <>
                   {retestError ? <div role="alert">{retestError} <button type="button" onClick={() => setRetestRefresh(v => v + 1)}>Noch einmal versuchen</button>
-                    <button type="button" onClick={() => { setRetestOpen(false); retestLoaded.current = null }}>Zurück zum Bericht</button></div>
+                    <button type="button" onClick={() => { setRetestOpen(false); setLoadedRetest(null) }}>Zurück zum Bericht</button></div>
                     : !retestData ? <div role="status">Nachtest wird geöffnet …</div>
                     : <GameTesterRetestPanel reportId={reportId} originals={retestData.originals} history={retestData.history}
                       currentIdentity={identity} compatibility={retestCompatibility} disabled={restoring}
-                      onLoadOriginal={loadRetestOriginal} onCapture={captureMoment} onSaveResult={saveRetest}
-                      onClose={() => { setRetestOpen(false); retestLoaded.current = null }} />}
+                      loadedCaptureId={loadedRetest?.generation === generation && ownsRetest(loadedRetest) ? loadedRetest.captureId : null}
+                      onLoadOriginal={loadRetestOriginal} onCapture={captureRetest} onSaveResult={saveRetest}
+                      onClose={() => { setRetestOpen(false); setLoadedRetest(null) }} />}
                 </>}
               </section>,
               saves: <GameTesterSaves capture={capture} captureWithPreview={captureWithPreview} restore={restore} currentIdentity={identity} />,

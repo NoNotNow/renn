@@ -35,6 +35,8 @@ export interface GameTesterRetestPanelProps {
   originals: GameTesterReportCaptureView[]
   history: GameTesterRetestHistoryItem[]
   currentIdentity: GameTesterIdentity
+  /** Original owned by the current restored scene, or null after another restore. */
+  loadedCaptureId?: string | null
   compatibility: Record<string, GameTesterRetestCompatibility>
   onLoadOriginal: (captureId: string, confirmed: boolean) => Promise<{ message?: string; warnings?: string[] }>
   onCapture: () => Promise<GameTesterReportCaptureInput>
@@ -76,7 +78,7 @@ function ScreenshotComparison({ title, screenshot, tick, date, missing }: {
 
 type Operation = 'load' | 'capture' | 'save'
 
-function RetestPanel({ originals, history, compatibility, currentIdentity, onLoadOriginal, onCapture, onSaveResult, onClose, disabled = false }: GameTesterRetestPanelProps) {
+function RetestPanel({ originals, history, compatibility, currentIdentity, loadedCaptureId, onLoadOriginal, onCapture, onSaveResult, onClose, disabled = false }: GameTesterRetestPanelProps) {
   const [selectedId, setSelectedId] = useState(originals[0]?.id ?? '')
   const selected = originals.find((capture) => capture.id === selectedId) ?? originals[0]
   const safety = selected ? compatibility[selected.id] : undefined
@@ -97,7 +99,8 @@ function RetestPanel({ originals, history, compatibility, currentIdentity, onLoa
   const [error, setError] = useState('')
 
   const running = operation !== null || disabled
-  const loadedHere = loaded?.id === selected?.id && !!loaded
+  const loadedHere = loaded?.id === selected?.id && !!loaded &&
+    (loadedCaptureId === undefined || loadedCaptureId === selected?.id)
   const canLoad = !!selected
   const displayedHistory = history.find((result) => result.id === viewHistoryId)
   const displayedImage = displayedHistory ? displayedHistory.screenshot : fresh?.screenshot ?? null

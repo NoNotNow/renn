@@ -40,7 +40,7 @@ function Host({
   }, [])
   const session = useMemo<GameTesterSession>(() => ({
     open, setOpen, toggle, paused, setPaused: onPausedChange, speed, setSpeed: onSpeedChange, restoring: false,
-    world: sampleWorld, assets: new Map(), worldId: null, generation: 0, snapshot: null,
+    world: sampleWorld, assets: new Map(), worldId: null, generation: 0, getRestoreGeneration: () => 0, snapshot: null,
     onSceneRestored: () => {},
     captureSnapshot: () => null,
     captureWithPreview: async () => { throw new Error('not ready') },

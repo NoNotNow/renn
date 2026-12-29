@@ -65,6 +65,8 @@ export interface GameTesterSession {
   worldId: string | null
   /** Remount key for `<SceneView>` after a restore (only needed when the hook owns the document). */
   generation: number
+  /** Read the current generation even from an asynchronous callback. */
+  getRestoreGeneration: () => number
   /** Snapshot to apply in the next scene build (`<SceneView gameTesterRestore>`). */
   snapshot: GameTesterSnapshot | null
   onSceneRestored: (result: GameTesterRestoreResult) => void
@@ -232,6 +234,7 @@ export function useGameTesterSession({
   }, [onPausedChange, releaseRestore, restored?.generation])
 
   const step = useCallback(() => sceneRef.current?.stepGameTesterTick() ?? false, [sceneRef])
+  const getRestoreGeneration = useCallback(() => generationRef.current, [])
 
   useEffect(() => () => {
     const pending = pendingRestore.current
@@ -244,6 +247,7 @@ export function useGameTesterSession({
     open, setOpen, toggle, paused, setPaused: onPausedChange, speed, setSpeed, restoring,
     world, assets, worldId,
     generation: restored?.generation ?? 0,
+    getRestoreGeneration,
     snapshot: restored?.snapshot ?? null,
     onSceneRestored,
     captureSnapshot, captureWithPreview, captureMoment, restoreCamera, restore, step,
