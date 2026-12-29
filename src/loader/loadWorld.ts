@@ -1,16 +1,7 @@
 import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import * as THREE from 'three'
 import { validateWorldDocument } from '@/schema/validate'
-import {
-  migrateWorldScripts,
-  migrateWorldSimplificationFields,
-  migrateDistanceCullingFields,
-  migrateCustomTransformerNames,
-  migrateWorldRingShapesToCylinder,
-  migrateEntityTransformersToRegistry,
-  migrateTransformerPipeToStack,
-  migrateTransformerPipeDefaultParams,
-} from '@/scripts/migrateWorld'
+import { migrateWorldDocument } from '@/scripts/migrateWorld'
 import type { RennWorld, Entity, Vec3, Rotation } from '@/types/world'
 import {
   clampVideoTextureMaxAnisotropy,
@@ -96,15 +87,8 @@ export async function loadWorld(
   assets?: LoadWorldAssetsArg
 ): Promise<LoadWorldResult> {
   worldData = resolveGlobalCharacters(worldData as RennWorld)
-  migrateWorldScripts(worldData)
   const warnings: string[] = []
-  migrateDistanceCullingFields(worldData)
-  migrateCustomTransformerNames(worldData)
-  migrateEntityTransformersToRegistry(worldData)
-  migrateTransformerPipeToStack(worldData)
-  migrateTransformerPipeDefaultParams(worldData)
-  migrateWorldSimplificationFields(worldData, warnings)
-  migrateWorldRingShapesToCylinder(worldData, warnings)
+  migrateWorldDocument(worldData, warnings)
   validateWorldDocument(worldData, {
     tolerateAdditionalProperties: true,
     logAdditionalProperties: true,

@@ -291,26 +291,12 @@ export function createIndexedDbPersistence(): PersistenceAPI {
 
     async importProject(file: File): Promise<{ id: string }> {
       const JSZip = (await import('jszip')).default
-      const {
-        migrateWorldScripts,
-        migrateWorldSimplificationFields,
-        migrateCustomTransformerNames,
-        migrateWorldRingShapesToCylinder,
-        migrateEntityTransformersToRegistry,
-        migrateTransformerPipeToStack,
-        migrateTransformerPipeDefaultParams,
-      } = await import('@/scripts/migrateWorld')
+      const { migrateWorldDocument } = await import('@/scripts/migrateWorld')
       const zip = await JSZip.loadAsync(file)
       const worldFile = zip.file('world.json')
       if (!worldFile) throw new Error('Invalid project: missing world.json')
       const worldJson: unknown = JSON.parse(await worldFile.async('string'))
-      migrateWorldScripts(worldJson)
-      migrateCustomTransformerNames(worldJson)
-      migrateEntityTransformersToRegistry(worldJson)
-      migrateTransformerPipeToStack(worldJson)
-      migrateTransformerPipeDefaultParams(worldJson)
-      migrateWorldSimplificationFields(worldJson)
-      migrateWorldRingShapesToCylinder(worldJson)
+      migrateWorldDocument(worldJson)
       validateWorldDocument(worldJson, { tolerateAdditionalProperties: true, logAdditionalProperties: true })
       const world = worldJson as RennWorld
       const assets = new Map<string, Blob>()

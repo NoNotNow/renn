@@ -5,15 +5,7 @@
 import type { RennWorld } from '@/types/world'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import { validateWorldDocument } from '@/schema/validate'
-import {
-  migrateWorldScripts,
-  migrateWorldSimplificationFields,
-  migrateCustomTransformerNames,
-  migrateWorldRingShapesToCylinder,
-  migrateEntityTransformersToRegistry,
-  migrateTransformerPipeToStack,
-  migrateTransformerPipeDefaultParams,
-} from '@/scripts/migrateWorld'
+import { migrateWorldDocument } from '@/scripts/migrateWorld'
 
 const ASSET_EXTS = [
   '.bin',
@@ -100,14 +92,8 @@ export async function loadWorldFromStatic(
     const res = await fetch(worldUrl)
     if (!res.ok) return null
     const raw = await res.json()
-    migrateWorldScripts(raw)
-    migrateCustomTransformerNames(raw)
-    migrateEntityTransformersToRegistry(raw)
-    migrateTransformerPipeToStack(raw)
-    migrateTransformerPipeDefaultParams(raw)
     const simplificationWarnings: string[] = []
-    migrateWorldSimplificationFields(raw, simplificationWarnings)
-    migrateWorldRingShapesToCylinder(raw, simplificationWarnings)
+    migrateWorldDocument(raw, simplificationWarnings)
     for (const w of simplificationWarnings) {
       console.warn('[loadWorldFromStatic] ' + w)
     }

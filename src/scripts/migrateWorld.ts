@@ -372,3 +372,15 @@ export function migrateWorldRingShapesToCylinder(worldData: unknown, warningsOut
     warningsOut.push(RING_SHAPE_MIGRATION_WARNING)
   }
 }
+
+/** Apply legacy document migrations in dependency order before schema validation. */
+export function migrateWorldDocument(worldData: unknown, warningsOut?: string[]): void {
+  migrateWorldScripts(worldData)
+  migrateDistanceCullingFields(worldData)
+  migrateCustomTransformerNames(worldData)
+  migrateEntityTransformersToRegistry(worldData)
+  migrateTransformerPipeToStack(worldData)
+  migrateTransformerPipeDefaultParams(worldData)
+  migrateWorldSimplificationFields(worldData, warningsOut)
+  migrateWorldRingShapesToCylinder(worldData, warningsOut)
+}

@@ -5,15 +5,7 @@
 
 import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { validateWorldDocument } from '@/schema/validate'
-import {
-  migrateCustomTransformerNames,
-  migrateEntityTransformersToRegistry,
-  migrateTransformerPipeDefaultParams,
-  migrateTransformerPipeToStack,
-  migrateWorldRingShapesToCylinder,
-  migrateWorldScripts,
-  migrateWorldSimplificationFields,
-} from '@/scripts/migrateWorld'
+import { migrateWorldDocument } from '@/scripts/migrateWorld'
 import type { RennWorld } from '@/types/world'
 
 export type PrepareWorldForLogicVerificationOptions = {
@@ -33,13 +25,7 @@ export function prepareWorldForLogicVerification(
 ): RennWorld {
   const doc = options.inPlace ? worldJson : structuredClone(worldJson)
   const resolved = resolveGlobalCharacters(doc as RennWorld)
-  migrateWorldScripts(resolved)
-  migrateCustomTransformerNames(resolved)
-  migrateEntityTransformersToRegistry(resolved)
-  migrateTransformerPipeToStack(resolved)
-  migrateTransformerPipeDefaultParams(resolved)
-  migrateWorldSimplificationFields(resolved)
-  migrateWorldRingShapesToCylinder(resolved)
+  migrateWorldDocument(resolved)
   validateWorldDocument(resolved, {
     tolerateAdditionalProperties: true,
     logAdditionalProperties: true,
