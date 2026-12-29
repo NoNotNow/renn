@@ -7,6 +7,8 @@ import { createTransformerChain } from '@/transformers/transformerRegistry'
 import type { EntityWorldPoseGetter, RawInput } from '@/types/transformer'
 import type { RennWorld } from '@/types/world'
 import { getValidationErrors } from '@/schema/validate'
+import { createMockTransformInput } from '@/test/helpers/transformer'
+import { clearActionRecord } from '@/types/transformer'
 
 beforeAll(async () => { await initRapier() })
 
@@ -53,6 +55,48 @@ describe('explorer steering through physics rotations', () => {
     for (let i = 0; i < 300; i++) step()
     expect(step()!.position[0] / dt).toBeCloseTo(-2.52)
   })
+
+  it.each([['w', 's', 1], ['s', 'w', -1]] as const)(
+    'prioritizes %s then %s while both keys are held', async (firstKey, secondKey, sign) => {
+      const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+      const raw: RawInput = {
+        keys: { w: false, s: false, a: false, d: false, space: false, shift: false,
+          arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false },
+        wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 }, lookYaw: 0,
+      }
+      const configs = [world.transformers!['explorer-input']!, world.transformers!['explorer-walking']!]
+      const chain = (await createTransformerChain(configs, () => raw))!
+      const input = createMockTransformInput({ isControlled: true, quaternion: [0, 0, 0, 1] })
+      const dt = 1 / 60
+      const speed = () => {
+        clearActionRecord(input.actions)
+        const pose = chain.execute(input, dt).setPose
+        return pose ? -pose.position[2] / dt : 0
+      }
+      raw.keys[firstKey] = true
+      for (let frame = 0; frame < 180; frame++) speed()
+      const before = speed() * sign
+      raw.keys[secondKey] = true
+      const first = speed() * sign
+      expect(first).toBeLessThan(before - 0.1)
+      let crossed = false
+      for (let frame = 0; frame < 12; frame++) {
+        if (speed() * sign < -0.02) { crossed = true; break }
+      }
+      expect(crossed).toBe(true)
+      // Releasing the newer key restores the key that is still held.
+      raw.keys[secondKey] = false
+      const returning = speed() * sign
+      expect(returning).toBeGreaterThan(-5.04)
+      let resumed = false
+      for (let frame = 0; frame < 12; frame++) {
+        if (speed() * sign > 0.02) { resumed = true; break }
+      }
+      expect(resumed).toBe(true)
+      for (let frame = 0; frame < 180; frame++) speed()
+      expect(speed() * sign).toBeCloseTo(5.04)
+    },
+  )
 
   it('changes direction immediately without waiting at rest', () => {
     const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld

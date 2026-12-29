@@ -97,8 +97,10 @@ camera restoration. Editor free-flight keeps its existing unrestricted rotation.
 Releasing movement ramps the braking acceleration up and then tapers it near
 rest. At 60 Hz on flat ground, a full-speed run reaches 99% of top speed in about
 1.03 s. Braking from top speed takes about 1.23 s and 1.45 m until velocity is
-clamped to zero. Reversals brake through zero before accelerating in the
-opposite direction. Collision resolution still applies.
+clamped to zero. A new direction immediately redirects acceleration.
+When W and S overlap, the most recently pressed key takes priority. Releasing
+it restores the key still held. Reversals continue through zero without a stop
+interval. Collision resolution still applies.
 
 Rigs can opt into a small additive recovery lean with
 `characterRig.brakingLean` and tagged `spine`, `chest`, `leftUpperArm` and
