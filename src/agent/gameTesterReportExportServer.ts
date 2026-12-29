@@ -393,6 +393,37 @@ async function refreshReportRootDocuments(root: string): Promise<void> {
   await writeGameTesterReportIndex(root)
 }
 
+// Serialize replacements of the same report within this server process.
+const reportWrites = new Map<string, Promise<void>>()
+
+async function withReportWrite<T>(target: string, write: () => Promise<T>): Promise<T> {
+  const previous = reportWrites.get(target) ?? Promise.resolve()
+  const operation = previous.then(write)
+  const settled = operation.then(() => undefined, () => undefined)
+  reportWrites.set(target, settled)
+  try { return await operation } finally {
+    if (reportWrites.get(target) === settled) reportWrites.delete(target)
+  }
+}
+
+async function removeOwnedTemporaryDirectory(directory: string): Promise<void> {
+  // Cleanup must never hide the error that caused a replacement to fail.
+  await fs.rm(directory, { recursive: true, force: true }).catch(() => undefined)
+}
+
+async function readPreviousResult(folder: string): Promise<Buffer | null> {
+  const file = path.join(folder, GAME_TESTER_RESULT_FILE)
+  let stat: Awaited<ReturnType<typeof fs.lstat>>
+  try { stat = await fs.lstat(file) } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_RESULT_JSON_BYTES) {
+    throw new Error('Unsafe or oversized report result')
+  }
+  return fs.readFile(file)
+}
+
 /**
  * Write one validated report into its stable folder. Re-syncing the same report overwrites the same
  * folder, and an identical manifest short-circuits to `unchanged`.
@@ -403,34 +434,58 @@ export async function writeGameTesterReport(zip: Buffer): Promise<GameTesterRepo
   const root = await ensureReportRoot()
   const target = path.join(root, gameTesterReportFolderName(manifest.reportId))
   const signature = manifestSignature(manifest)
-  let existing: Awaited<ReturnType<typeof fs.lstat>> | null = null
-  try { existing = await fs.lstat(target) } catch { existing = null }
-  // A previously recorded agent answer belongs to the same report and survives a re-sync.
-  let previousResult: Buffer | null = null
-  if (existing) {
-    if (existing.isSymbolicLink() || !existing.isDirectory()) throw new Error('Unsafe report folder')
-    if (await readManifestSignature(target) === signature) {
-      await refreshReportRootDocuments(root)
-      return { path: target, reportId: manifest.reportId, unchanged: true }
+  return withReportWrite(target, async () => {
+    let existing: Awaited<ReturnType<typeof fs.lstat>> | null = null
+    try { existing = await fs.lstat(target) } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
-    previousResult = await readSmallFile(path.join(target, GAME_TESTER_RESULT_FILE), MAX_RESULT_JSON_BYTES)
-    await fs.rm(target, { recursive: true, force: true })
-  }
-  const staging = await fs.mkdtemp(path.join(root, '.staging-'))
-  try {
-    for (const [name, data] of files) {
-      const destination = path.join(staging, name)
-      await fs.mkdir(path.dirname(destination), { recursive: true, mode: 0o700 })
-      await fs.writeFile(destination, data, { mode: 0o600, flag: 'wx' })
+    if (existing) {
+      if (existing.isSymbolicLink() || !existing.isDirectory()) throw new Error('Unsafe report folder')
+      if (await readManifestSignature(target) === signature) {
+        await refreshReportRootDocuments(root)
+        return { path: target, reportId: manifest.reportId, unchanged: true }
+      }
     }
-    if (previousResult) await fs.writeFile(path.join(staging, GAME_TESTER_RESULT_FILE), previousResult, { mode: 0o600, flag: 'wx' })
-    await fs.rename(staging, target)
-  } catch (error) {
-    await fs.rm(staging, { recursive: true, force: true })
-    throw error
-  }
-  await refreshReportRootDocuments(root)
-  return { path: target, reportId: manifest.reportId, unchanged: false }
+    const staging = await fs.mkdtemp(path.join(root, '.staging-'))
+    let backupDirectory: string | null = null
+    let movedExisting = false
+    let installed = false
+    try {
+      for (const [name, data] of files) {
+        const destination = path.join(staging, name)
+        await fs.mkdir(path.dirname(destination), { recursive: true, mode: 0o700 })
+        await fs.writeFile(destination, data, { mode: 0o600, flag: 'wx' })
+      }
+      if (existing) {
+        backupDirectory = await fs.mkdtemp(path.join(root, '.backup-'))
+        await fs.rename(target, path.join(backupDirectory, 'report'))
+        movedExisting = true
+        // Read after moving so changes made while staging are preserved.
+        const previousResult = await readPreviousResult(path.join(backupDirectory, 'report'))
+        if (previousResult) await fs.writeFile(path.join(staging, GAME_TESTER_RESULT_FILE), previousResult, { mode: 0o600, flag: 'wx' })
+      }
+      await fs.rename(staging, target)
+      installed = true
+    } catch (error) {
+      if (movedExisting && backupDirectory) {
+        try {
+          await fs.rename(path.join(backupDirectory, 'report'), target)
+          movedExisting = false
+        } catch {
+          // Keep the original report in the backup directory for manual recovery.
+          console.error('Could not restore game tester report from', path.join(backupDirectory, 'report'))
+        }
+      }
+      throw error
+    } finally {
+      if (!installed) await removeOwnedTemporaryDirectory(staging)
+      if (backupDirectory && (installed || !movedExisting)) {
+        await removeOwnedTemporaryDirectory(backupDirectory)
+      }
+    }
+    await refreshReportRootDocuments(root)
+    return { path: target, reportId: manifest.reportId, unchanged: false }
+  })
 }
 
 /** Every file inside a report folder must be listed in the manifest; only `result.json` may be added. */

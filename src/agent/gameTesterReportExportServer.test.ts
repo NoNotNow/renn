@@ -19,6 +19,12 @@ import {
   loadGameTesterReportDirectory, readGameTesterReportResults, readGameTesterReportZip, validateGameTesterReportFiles, writeGameTesterReport,
 } from './gameTesterReportExportServer'
 
+// Wrap the real filesystem operations so failures can be injected at the install boundary.
+vi.mock('node:fs/promises', async importOriginal => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return { ...actual, writeFile: vi.fn(actual.writeFile), rename: vi.fn(actual.rename) }
+})
+
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
 async function makeZip(
@@ -76,6 +82,8 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.mocked(fs.writeFile).mockReset()
+  vi.mocked(fs.rename).mockReset()
   if (originalRoot === undefined) delete process.env.RENN_GAME_TESTER_REPORT_DIR
   else process.env.RENN_GAME_TESTER_REPORT_DIR = originalRoot
   await fs.rm(root, { recursive: true, force: true })
@@ -522,6 +530,97 @@ describe('local report handoff', () => {
       expect(await fs.readFile(path.join(second.path, GAME_TESTER_RESULT_FILE), 'utf8')).toContain('behoben')
       expect((await readGameTesterReportResults()).map(entry => entry.reportId)).toEqual(['report'])
     } finally {
+      host.dispose()
+    }
+  })
+
+  it.each(['staging write', 'installation rename'] as const)(
+    'preserves the original report and result after a failed %s, then permits retry', async failure => {
+      const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+      try {
+        const snapshot = captureGameTesterHeadless(host)
+        const original = await makeZip(host.getWorld(), snapshot)
+        const camera = {
+          position: [0, 0, 0] as [number, number, number], quaternion: [0, 0, 0, 1] as [number, number, number, number],
+          up: [0, 1, 0] as [number, number, number], fov: 70, aspect: 1, focus: null,
+        }
+        const changed = await makeZip(host.getWorld(), { ...snapshot, camera })
+        const first = await writeGameTesterReport(original)
+        const result = JSON.stringify({ reportId: 'report', status: 'resolved', note: 'keep me' })
+        await fs.writeFile(path.join(first.path, GAME_TESTER_RESULT_FILE), result)
+        const originalManifest = await fs.readFile(path.join(first.path, 'manifest.json'))
+        const originalReport = await fs.readFile(path.join(first.path, 'report.json'))
+        if (failure === 'staging write') {
+          vi.mocked(fs.writeFile).mockRejectedValueOnce(new Error('simulated staging failure'))
+        } else {
+          const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+          let failed = false
+          vi.mocked(fs.rename).mockImplementation(async (source, destination) => {
+            if (!failed && destination === first.path) {
+              failed = true
+              throw new Error('simulated installation failure')
+            }
+            return actual.rename(source, destination)
+          })
+        }
+        await expect(writeGameTesterReport(changed)).rejects.toThrow('simulated')
+        expect(await fs.readFile(path.join(first.path, 'manifest.json'))).toEqual(originalManifest)
+        expect(await fs.readFile(path.join(first.path, 'report.json'))).toEqual(originalReport)
+        expect(await fs.readFile(path.join(first.path, GAME_TESTER_RESULT_FILE), 'utf8')).toBe(result)
+        expect((await loadGameTesterReportDirectory(first.path)).snapshot.camera).toEqual(snapshot.camera)
+        expect((await fs.readdir(root)).sort()).toEqual(['WORKFLOW.md', 'index.md', path.basename(first.path)].sort())
+        vi.mocked(fs.writeFile).mockReset()
+        vi.mocked(fs.rename).mockReset()
+        expect(await writeGameTesterReport(changed)).toMatchObject({ path: first.path, unchanged: false })
+        expect(await fs.readFile(path.join(first.path, GAME_TESTER_RESULT_FILE), 'utf8')).toBe(result)
+        expect((await loadGameTesterReportDirectory(first.path)).snapshot.camera).toEqual(camera)
+        expect(await writeGameTesterReport(changed)).toMatchObject({ path: first.path, unchanged: true })
+      } finally { host.dispose() }
+    },
+  )
+
+  it('serializes concurrent writes to the same report', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const zip = await makeZip(host.getWorld(), snapshot)
+      const writes = await Promise.all(Array.from({ length: 4 }, () => writeGameTesterReport(zip)))
+      expect(writes.filter(write => !write.unchanged)).toHaveLength(1)
+      expect(new Set(writes.map(write => write.path)).size).toBe(1)
+      expect((await loadGameTesterReportDirectory(writes[0]!.path)).snapshot.worldHash).toBe(snapshot.worldHash)
+      expect((await fs.readdir(root)).sort()).toEqual(['WORKFLOW.md', 'index.md', path.basename(writes[0]!.path)].sort())
+    } finally { host.dispose() }
+  })
+
+  it('keeps the previous report in its backup when rollback also fails', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    const logError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const first = await writeGameTesterReport(await makeZip(host.getWorld(), snapshot))
+      const result = 'previous result'
+      await fs.writeFile(path.join(first.path, GAME_TESTER_RESULT_FILE), result)
+      const changed = await makeZip(host.getWorld(), { ...snapshot, camera: {
+        position: [0, 0, 0], quaternion: [0, 0, 0, 1], up: [0, 1, 0], fov: 70, aspect: 1, focus: null,
+      } })
+      const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+      vi.mocked(fs.rename).mockImplementation(async (source, destination) => {
+        if (destination === first.path) throw new Error('simulated destination failure')
+        return actual.rename(source, destination)
+      })
+
+      await expect(writeGameTesterReport(changed)).rejects.toThrow('simulated destination failure')
+      const entries = await fs.readdir(root)
+      const backups = entries.filter(name => name.startsWith('.backup-'))
+      expect(backups).toHaveLength(1)
+      expect(entries.some(name => name.startsWith('.staging-'))).toBe(false)
+      const backup = path.join(root, backups[0]!, 'report')
+      expect(await fs.readFile(path.join(backup, GAME_TESTER_RESULT_FILE), 'utf8')).toBe(result)
+      const savedSnapshot = JSON.parse(await fs.readFile(path.join(backup, 'captures/001/snapshot.json'), 'utf8'))
+      expect(savedSnapshot.camera).toEqual(snapshot.camera)
+      expect(logError).toHaveBeenCalledWith('Could not restore game tester report from', backup)
+    } finally {
+      logError.mockRestore()
       host.dispose()
     }
   })
