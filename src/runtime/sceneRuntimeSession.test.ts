@@ -344,6 +344,93 @@ describe('runSceneRuntimePhysicsAndRegistry', () => {
     expect(onRegistryError).not.toHaveBeenCalled()
   })
 
+  it('adopts and restores the registry before notifying readiness and installing Builder controls', () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    const order: string[] = []
+    const registry = { mockRegistry: true } as unknown as RenderItemRegistry
+    vi.mocked(RenderItemRegistry.create).mockReturnValueOnce(registry)
+    vi.mocked(restoreInitialPosesIntoRegistry).mockImplementationOnce(() => { order.push('restore') })
+    vi.mocked(host.setRegistryEpoch).mockImplementation(() => { order.push('epoch') })
+    runSceneRuntimePhysicsAndRegistry({
+      config: {
+        world: minimalWorld, restartKey: 'activation', host, container: document.createElement('div'),
+        handles, runPhysics: false, runScripts: false, shadowsEnabled: false,
+      },
+      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: () => false,
+      currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
+      onRegistryAdopted: adopted => {
+        expect(adopted).toBe(registry)
+        expect(handles.registryRef.current).toBe(registry)
+        order.push('adopt')
+      },
+      onRegistryReady: () => { order.push('ready') },
+      installPickGizmoIfBuilder: () => { order.push('install') },
+    })
+    expect(order).toEqual(['adopt', 'restore', 'ready', 'install', 'epoch'])
+  })
+
+  it('does not install Builder controls if readiness synchronously stops the session', () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    let cancelled = false
+    const installPickGizmoIfBuilder = vi.fn()
+    runSceneRuntimePhysicsAndRegistry({
+      config: {
+        world: minimalWorld, restartKey: 'activation', host, container: document.createElement('div'),
+        handles, runPhysics: false, runScripts: false, shadowsEnabled: false,
+      },
+      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: () => cancelled,
+      currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
+      onRegistryReady: () => { cancelled = true }, installPickGizmoIfBuilder,
+    })
+    expect(installPickGizmoIfBuilder).not.toHaveBeenCalled()
+    expect(host.setRegistryEpoch).not.toHaveBeenCalled()
+  })
+
+  it('reports synchronous registry creation errors to the active session', () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    const error = new Error('registry creation failed')
+    const onRegistryError = vi.fn()
+    vi.mocked(RenderItemRegistry.create).mockImplementationOnce(() => { throw error })
+    runSceneRuntimePhysicsAndRegistry({
+      config: {
+        world: minimalWorld, restartKey: 'activation', host, container: document.createElement('div'),
+        handles, runPhysics: false, runScripts: false, shadowsEnabled: false,
+      },
+      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: () => false,
+      currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
+      installPickGizmoIfBuilder: vi.fn(), onRegistryError,
+    })
+    expect(onRegistryError).toHaveBeenCalledExactlyOnceWith(error)
+    expect(handles.registryRef.current).toBeNull()
+    expect(host.setRegistryEpoch).not.toHaveBeenCalled()
+  })
+
+  it('does not report restore readiness after the generation changes', async () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    let initialized!: () => void
+    const ready = new Promise<void>(resolve => { initialized = resolve })
+    const onRegistryReady = vi.fn()
+    vi.mocked(RenderItemRegistry.create).mockReturnValueOnce({ waitForTransformerInitialization: () => ready } as never)
+    runSceneRuntimePhysicsAndRegistry({
+      config: {
+        world: minimalWorld, restartKey: 'restore', host, container: document.createElement('div'),
+        handles, runPhysics: false, runScripts: true, shadowsEnabled: false,
+        gameTesterRestore: createRestoreSnapshot(),
+      },
+      host, handles, deps: createSessionTestDeps(vi.fn() as never), cancelled: () => false,
+      currentEffectId: handles.effectIdRef.current, loadedWorld: minimalWorld, entities: [],
+      installPickGizmoIfBuilder: vi.fn(), onRegistryReady,
+    })
+    handles.effectIdRef.current++
+    initialized()
+    await ready
+    expect(onRegistryReady).not.toHaveBeenCalled()
+  })
+
   it('async physics path assigns registry when effect stays active', async () => {
     const host = createHostSpy()
     const handles = createMinimalHandleBag()

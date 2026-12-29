@@ -62,7 +62,17 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
     if (canApplySceneRuntimeRegistryGeneration(cancelled, handles.effectIdRef, currentEffectId)) ctx.onRegistryError?.(error)
   }
 
-  const applyRegistryIfActive = (registry: ReturnType<typeof RenderItemRegistry.create>): void => {
+  const rawInputGetter = () => getRawInputSnapshot(handles.rawKeyboardRef, handles.rawWheelRef)
+
+  const createAndApplyRegistry = (physics: Parameters<typeof RenderItemRegistry.create>[1]): void => {
+    const registry = RenderItemRegistry.create(
+      entities,
+      physics,
+      rawInputGetter,
+      controlledEntityIdRef,
+      loadedWorld.transformers,
+      loadedWorld.transformerPipes,
+    )
     if (canApplySceneRuntimeRegistryGeneration(cancelled, handles.effectIdRef, currentEffectId)) {
       handles.registryRef.current = registry
       ctx.onRegistryAdopted?.(registry)
@@ -79,8 +89,6 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
     }
   }
 
-  const rawInputGetter = () => getRawInputSnapshot(handles.rawKeyboardRef, handles.rawWheelRef)
-
   if (config.runPhysics) {
     const physicsSetup = deps.importRapierPhysics().then((mod) => {
       if (isStaleSceneRuntimeLoadGeneration(cancelled, handles.effectIdRef, currentEffectId)) return
@@ -95,29 +103,13 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
         pw.setGravity(handles.worldRef.current.world.gravity ?? DEFAULT_GRAVITY)
         handles.physicsRef.current = pw
         ctx.onPhysicsAdopted?.(pw)
-        const registry = RenderItemRegistry.create(
-          entities,
-          pw,
-          rawInputGetter,
-          controlledEntityIdRef,
-          loadedWorld.transformers,
-          loadedWorld.transformerPipes,
-        )
-        applyRegistryIfActive(registry)
+        createAndApplyRegistry(pw)
       })
     })
     void physicsSetup.catch(reportRestoreError)
   } else {
     try {
-      const registry = RenderItemRegistry.create(
-        entities,
-        null,
-        rawInputGetter,
-        controlledEntityIdRef,
-        loadedWorld.transformers,
-        loadedWorld.transformerPipes,
-      )
-      applyRegistryIfActive(registry)
+      createAndApplyRegistry(null)
     } catch (error) {
       reportRestoreError(error)
     }
