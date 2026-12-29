@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
+import type { CharacterVerticalMotionSettings } from './characterController'
 
-export type MantleState = {
+type MantleState = {
   start: RAPIER.Vector
   end: RAPIER.Vector
   height: number
@@ -11,7 +12,7 @@ export type MantleState = {
   approachFraction: number
 }
 
-export type LedgeGrabState = {
+type LedgeGrabState = {
   phase: 'catch' | 'hang' | 'climb'
   elapsed: number
   start: RAPIER.Vector
@@ -19,11 +20,11 @@ export type LedgeGrabState = {
   climb: MantleState
 }
 
-export type LedgeGrabRig = { shoulderHeightRatio: number; armLengthRatio: number }
-export const LEDGE_CATCH_SECONDS = 0.16
-export const LEDGE_HANG_SECONDS = 0.32
+type LedgeGrabRig = { shoulderHeightRatio: number; armLengthRatio: number }
+const LEDGE_CATCH_SECONDS = 0.16
+const LEDGE_HANG_SECONDS = 0.32
 
-export type LedgeTarget = {
+type LedgeTarget = {
   handTarget: RAPIER.Vector
   wall: RAPIER.Vector
   forward: { x: number; z: number }
@@ -35,7 +36,7 @@ export type LedgeTarget = {
 }
 
 /** Search the jump envelope once, at takeoff. Ledges are fixed in world space. */
-export function findCharacterLedgeTarget(
+function findCharacterLedgeTarget(
   world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, rig: LedgeGrabRig,
   stepHeight: number, jumpHeight: number, forwardTravel: number,
   probeOffset: RAPIER.Vector = { x: 0, y: 0, z: 0 }, reachableOnly = false,
@@ -98,7 +99,7 @@ export function findCharacterLedgeTarget(
 }
 
 /** Test the stored target against the current pose without querying the world. */
-export function ledgeTargetInReach(body: RAPIER.RigidBody, collider: RAPIER.Collider, target: LedgeTarget,
+function ledgeTargetInReach(body: RAPIER.RigidBody, collider: RAPIER.Collider, target: LedgeTarget,
   offset: RAPIER.Vector = { x: 0, y: 0, z: 0 }): boolean {
   const c = collider.translation(), q = body.rotation()
   const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
@@ -110,7 +111,7 @@ export function ledgeTargetInReach(body: RAPIER.RigidBody, collider: RAPIER.Coll
 }
 
 /** Closest point on this step's motion to the stored wrist target. */
-export function ledgeReachOffset(body: RAPIER.RigidBody, collider: RAPIER.Collider, target: LedgeTarget,
+function ledgeReachOffset(body: RAPIER.RigidBody, collider: RAPIER.Collider, target: LedgeTarget,
   delta: RAPIER.Vector): RAPIER.Vector | null {
   const c = collider.translation()
   const dx = target.handTarget.x - c.x, dy = target.handTarget.y - (c.y - target.half + target.shoulder)
@@ -122,7 +123,7 @@ export function ledgeReachOffset(body: RAPIER.RigidBody, collider: RAPIER.Collid
 }
 
 /** Validate clearance once the stored target enters wrist reach. */
-export function beginCharacterLedgeGrab(
+function beginCharacterLedgeGrab(
   world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, target: LedgeTarget, offset: RAPIER.Vector,
 ): LedgeGrabState | null {
   if (!world.colliders.contains(target.support)) return null
@@ -155,7 +156,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp = (t: number) => Math.max(0, Math.min(1, t))
 
 /** Find a reachable, supported top in front of an upright character. */
-export function findCharacterMantle(
+function findCharacterMantle(
   world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider,
   maxHeight: number, stepHeight: number,
 ): MantleState | null {
@@ -215,7 +216,7 @@ export function findCharacterMantle(
 }
 
 /** Lift first, then transfer weight over the lip with zero endpoint velocity. */
-export function mantlePosition(mantle: MantleState, progress: number): RAPIER.Vector {
+function mantlePosition(mantle: MantleState, progress: number): RAPIER.Vector {
   const lift = smooth(clamp(progress / 0.58))
   const transfer = smooth(clamp((progress - 0.58) / 0.42))
   const travel = mantle.approachFraction * lift + (1 - mantle.approachFraction) * transfer
@@ -227,10 +228,194 @@ export function mantlePosition(mantle: MantleState, progress: number): RAPIER.Ve
 }
 
 /** Sweep every frame so new obstructions cannot be crossed during a mantle. */
-export function mantleStepClear(world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, next: RAPIER.Vector): boolean {
+function mantleStepClear(world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, next: RAPIER.Vector): boolean {
   const p = body.translation(), c = collider.translation()
   const delta = { x: next.x - p.x, y: next.y - p.y, z: next.z - p.z }
   if (Math.hypot(delta.x, delta.y, delta.z) < 1e-7) return true
   return !world.castShape(c, collider.rotation(), delta, collider.shape, 0, 1, false,
     RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, collider.collisionGroups(), collider, body)
+}
+
+export type CharacterMantleMotion = {
+  progress: number
+  height: number
+  handTarget: RAPIER.Vector
+  phase?: LedgeGrabState['phase']
+}
+
+type MantleStepInput = {
+  dt: number
+  delta: RAPIER.Vector
+  jumpPressed: boolean
+  grounded: boolean
+  crouch: boolean
+  crouchAmount: number
+  gravityScale: number
+}
+
+type MantleStep = { position?: RAPIER.Vector; grounded: boolean }
+
+/** Owns both ledge catches and direct mantles, including the target search and phase timing. */
+export class CharacterMantle {
+  private direct?: MantleState
+  private grab?: LedgeGrabState
+  private target?: LedgeTarget
+  private searchActive = false
+
+  constructor(private readonly vertical: CharacterVerticalMotionSettings, private readonly stepHeight: number) {}
+
+  get motionState(): CharacterMantleMotion | undefined {
+    const grab = this.grab
+    if (grab) return { phase: grab.phase,
+      progress: Math.min(1, grab.elapsed / ledgePhaseDuration(grab)),
+      height: grab.climb.height, handTarget: grab.climb.handTarget }
+    const mantle = this.direct
+    if (mantle) return { progress: Math.min(1, mantle.elapsed / mantle.duration),
+      height: mantle.height, handTarget: mantle.handTarget }
+    return undefined
+  }
+
+  reset(): void {
+    this.direct = undefined
+    this.grab = undefined
+    this.clearSearch()
+  }
+
+  removeSupport(handle: number): void {
+    if (this.direct?.support === handle) this.direct = undefined
+    if (this.grab?.climb.support === handle) this.grab = undefined
+    if (this.target?.support === handle) this.target = undefined
+  }
+
+  startJump(): void {
+    if (this.vertical.ledgeGrab) this.searchActive = true
+  }
+
+  clearSearch(): void {
+    this.target = undefined
+    this.searchActive = false
+  }
+
+  /** A returned position consumes this movement step. A release only updates grounded/velocity state. */
+  step(world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, input: MantleStepInput): MantleStep | undefined {
+    const { dt, delta, jumpPressed, crouch, crouchAmount, gravityScale } = input
+    let grounded = input.grounded
+    let aborted = false
+    const vertical = this.vertical
+    const rig = vertical.ledgeGrab
+    if (rig && jumpPressed && grounded && !this.grab && !this.direct &&
+      !crouch && crouchAmount < 0.1) {
+      const q = body.rotation()
+      const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
+      const forwardSpeed = Math.max(0, (delta.x * fx + delta.z * fz) / dt)
+      const jumpSpeed = Number.isFinite(vertical.jumpSpeed) && vertical.jumpSpeed! > 0 ? vertical.jumpSpeed! : 5.2
+      const gravityY = -world.gravity.y * gravityScale
+      const jumpHeight = gravityY > 0 ? jumpSpeed * jumpSpeed / (2 * gravityY) : 0
+      const flightTime = gravityY > 0 ? 2 * jumpSpeed / gravityY : 0
+      this.target = findCharacterLedgeTarget(world, body, collider, rig,
+        this.stepHeight, jumpHeight, forwardSpeed * flightTime) ?? undefined
+    }
+    if (this.target && !this.grab) {
+      const target = this.target
+      const toward = delta.x * target.forward.x + delta.z * target.forward.z
+      if (crouch || toward < -0.005 || !world.colliders.contains(target.support)) {
+        this.target = undefined
+      } else {
+        const intercept = ledgeReachOffset(body, collider, target, delta)
+        if (intercept) {
+          this.grab = beginCharacterLedgeGrab(world, body, collider, target, intercept) ?? undefined
+          // Clearance is checked once when the stored target enters reach.
+          this.target = undefined
+        }
+      }
+    }
+    // Refresh only the nearby reach window in flight. This also discovers
+    // opposite ledges that were outside the takeoff search or appeared later.
+    if (rig && this.searchActive && !grounded && !this.grab &&
+      !crouch && crouchAmount < 0.1) {
+      const q = body.rotation()
+      const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
+      if (delta.x * fx + delta.z * fz >= -0.005) {
+        for (const t of [0, 0.5, 1]) {
+          const offset = { x: delta.x * t, y: delta.y * t, z: delta.z * t }
+          const nearby = findCharacterLedgeTarget(world, body, collider, rig, this.stepHeight, 0, 0, offset, true)
+          if (!nearby) continue
+          this.grab = beginCharacterLedgeGrab(world, body, collider, nearby, offset) ?? undefined
+          if (this.grab) { this.target = undefined; break }
+        }
+      }
+    }
+    if (this.grab) {
+      const grab = this.grab
+      const toward = delta.x * (grab.climb.end.x - grab.hang.x) + delta.z * (grab.climb.end.z - grab.hang.z)
+      if (crouch || toward < -0.005 || !world.colliders.contains(grab.climb.support)) {
+        this.grab = undefined
+        this.clearSearch()
+        grounded = false
+        aborted = true
+      } else {
+        const duration = ledgePhaseDuration(grab)
+        grab.elapsed = Math.min(duration, grab.elapsed + dt)
+        const t = grab.elapsed / duration
+        const eased = smooth(t)
+        const next = grab.phase === 'catch' ? {
+          x: grab.start.x + (grab.hang.x - grab.start.x) * eased,
+          y: grab.start.y + (grab.hang.y - grab.start.y) * eased,
+          z: grab.start.z + (grab.hang.z - grab.start.z) * eased,
+        } : grab.phase === 'hang' ? grab.hang : mantlePosition(grab.climb, t)
+        if (mantleStepClear(world, body, collider, next)) {
+          grounded = false
+          if (t >= 1) {
+            if (grab.phase === 'catch') { grab.phase = 'hang'; grab.elapsed = 0 }
+            else if (grab.phase === 'hang') { grab.phase = 'climb'; grab.elapsed = 0 }
+            else { this.grab = undefined; this.clearSearch(); grounded = true }
+          }
+          return { position: next, grounded }
+        }
+        this.grab = undefined
+        this.clearSearch()
+        grounded = false
+        aborted = true
+      }
+    }
+    // Direct mantles remain available to controllers that explicitly request them.
+    const mantleHeight = vertical.mantleHeight
+    if (!this.direct && jumpPressed && grounded &&
+      crouchAmount < 0.1 && mantleHeight !== undefined &&
+      Number.isFinite(mantleHeight) && mantleHeight > 0) {
+      this.direct = findCharacterMantle(world, body, collider,
+        Math.min(2.5, mantleHeight), this.stepHeight) ?? undefined
+    }
+    if (this.direct) {
+      const mantle = this.direct
+      const toward = delta.x * (mantle.end.x - mantle.start.x) + delta.z * (mantle.end.z - mantle.start.z)
+      if (toward < -0.005 || crouch) {
+        this.direct = undefined
+        grounded = false
+        aborted = true
+      }
+    }
+    if (this.direct) {
+      const mantle = this.direct
+      mantle.elapsed = Math.min(mantle.duration, mantle.elapsed + dt)
+      const next = mantlePosition(mantle, mantle.elapsed / mantle.duration)
+      if (world.colliders.contains(mantle.support) && mantleStepClear(world, body, collider, next)) {
+        grounded = false
+        if (mantle.elapsed >= mantle.duration) {
+          this.direct = undefined
+          grounded = true
+        }
+        return { position: next, grounded }
+      }
+      // A newly blocked path or removed support returns control to gravity.
+      this.direct = undefined
+      grounded = false
+      aborted = true
+    }
+    return aborted ? { grounded } : undefined
+  }
+}
+
+function ledgePhaseDuration(grab: LedgeGrabState): number {
+  return grab.phase === 'catch' ? LEDGE_CATCH_SECONDS : grab.phase === 'hang' ? LEDGE_HANG_SECONDS : grab.climb.duration
 }
