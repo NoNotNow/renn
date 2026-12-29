@@ -13,6 +13,17 @@ import { TEXTURE_LAYER_PREFIX } from '@/utils/paintAssetRouting'
 import { resolvePaintStrokeWriteTarget } from '@/utils/paintAssetRouting'
 import { createTextureMakerHistory, type TextureMakerSnapshot } from '@/utils/textureMakerHistory'
 import {
+  appendDraftLayer,
+  applyDraftMerge,
+  applyDraftResize,
+  normalizeDraftSelection,
+  patchDraftLayer,
+  removeDraftLayer,
+  reorderDraftLayer,
+  replaceDraftStrokeAsset,
+  restoreDraft,
+} from '@/utils/textureMakerDraftEdits'
+import {
   buildTextureDocument,
   compositeTextureLayers,
   createTransparentPngBlob,
@@ -21,8 +32,6 @@ import {
   mergeLayerDown,
   rasterizeBlobToDimensions,
   readImageBitmapSize,
-  removeLayerAt,
-  reorderLayer,
   resizeTextureDocument,
   serializeDocToBlob,
   texDocAssetId,
@@ -318,31 +327,38 @@ export function useTextureMakerSession({
   }, [textureMakerEntityId, textureStudioTick])
 
   // ─── Snapshot helpers ─────────────────────────────────────────────────────
+  const readTextureMakerDraft = useCallback((entityId?: string | null): TextureMakerSnapshot | null => {
+    const doc = textureMakerDraftDocRef.current
+    const assets = textureMakerDraftAssetsRef.current
+    if (!doc || !assets) return null
+    return {
+      doc,
+      assets,
+      selectedLayerId: entityId
+        ? selectedLayerByEntityRef.current.get(entityId) ?? null
+        : textureMakerLayerIdRef.current,
+    }
+  }, [])
+
+  const publishTextureMakerDraft = useCallback((snap: TextureMakerSnapshot, entityId?: string | null) => {
+    textureMakerDraftDocRef.current = snap.doc
+    textureMakerDraftAssetsRef.current = snap.assets
+    setTextureMakerDraftDoc(snap.doc)
+    setTextureMakerDraftAssets(snap.assets)
+    if (entityId && snap.selectedLayerId) {
+      selectedLayerByEntityRef.current.set(entityId, snap.selectedLayerId)
+      setTextureMakerLayerId(snap.selectedLayerId)
+    }
+  }, [])
+
   const applyTextureMakerSnapshot = useCallback(
     (snap: TextureMakerSnapshot) => {
       const eid = textureMakerEntityIdRef.current
-      textureMakerDraftDocRef.current = snap.doc
-      textureMakerDraftAssetsRef.current = snap.assets
-      setTextureMakerDraftDoc(snap.doc)
-      setTextureMakerDraftAssets(snap.assets)
-      if (eid) {
-        const sel = snap.selectedLayerId
-        const valid = Boolean(sel && snap.doc.layers.some((l) => l.id === sel))
-        if (valid && sel) {
-          selectedLayerByEntityRef.current.set(eid, sel)
-          setTextureMakerLayerId(sel)
-        } else {
-          const top = snap.doc.layers[snap.doc.layers.length - 1]
-          if (top) {
-            selectedLayerByEntityRef.current.set(eid, top.id)
-            setTextureMakerLayerId(top.id)
-          }
-        }
-      }
+      publishTextureMakerDraft(normalizeDraftSelection(snap), eid)
       bumpTextureStudio()
       bumpTextureMakerHistoryUi()
     },
-    [bumpTextureStudio, bumpTextureMakerHistoryUi],
+    [publishTextureMakerDraft, bumpTextureStudio, bumpTextureMakerHistoryUi],
   )
 
   const pushTextureMakerBeforeEdit = useCallback(() => {
@@ -689,156 +705,80 @@ export function useTextureMakerSession({
         Pick<TextureLayer, 'opacity' | 'blendMode' | 'visible' | 'name' | 'dest'>
       >,
     ) => {
-      const doc = textureMakerDraftDocRef.current
-      if (!doc) return
+      const draft = readTextureMakerDraft()
+      if (!draft) return
       pushTextureMakerBeforeEdit()
-      const nextDoc: TextureDocument = {
-        ...doc,
-        layers: doc.layers.map((l) => {
-          if (l.id !== layerId) return l
-          if ('dest' in patch && patch.dest === undefined) {
-            const { dest: _omit, ...rest } = { ...l, ...patch }
-            return rest as TextureLayer
-          }
-          return { ...l, ...patch }
-        }),
-      }
-      textureMakerDraftDocRef.current = nextDoc
-      setTextureMakerDraftDoc(nextDoc)
+      publishTextureMakerDraft(patchDraftLayer(draft, layerId, patch))
     },
-    [pushTextureMakerBeforeEdit],
+    [pushTextureMakerBeforeEdit, readTextureMakerDraft, publishTextureMakerDraft],
   )
 
   const handleTextureMakerResizeDocument = useCallback(
     async (newW: number, newH: number) => {
-      const doc = textureMakerDraftDocRef.current
-      const prevAssets = textureMakerDraftAssetsRef.current
-      if (!doc || !prevAssets) return
+      const draft = readTextureMakerDraft()
+      if (!draft) return
       pushTextureMakerBeforeEdit()
-      const { doc: nextDoc, layerBlobs } = await resizeTextureDocument(doc, newW, newH, prevAssets)
-      if (layerBlobs.size === 0) return
-      const nextAssets = new Map(prevAssets)
-      for (const [aid, blob] of layerBlobs) nextAssets.set(aid, blob)
-      textureMakerDraftDocRef.current = nextDoc
-      textureMakerDraftAssetsRef.current = nextAssets
-      setTextureMakerDraftDoc(nextDoc)
-      setTextureMakerDraftAssets(nextAssets)
+      const result = await resizeTextureDocument(draft.doc, newW, newH, draft.assets)
+      if (result.layerBlobs.size === 0) return
+      publishTextureMakerDraft(applyDraftResize(draft, result))
     },
-    [pushTextureMakerBeforeEdit],
+    [pushTextureMakerBeforeEdit, readTextureMakerDraft, publishTextureMakerDraft],
   )
 
   const handleTextureMakerReorderLayer = useCallback(
     async (fromIndex: number, toIndex: number) => {
-      const doc = textureMakerDraftDocRef.current
-      if (!doc) return
+      const draft = readTextureMakerDraft()
+      if (!draft) return
       pushTextureMakerBeforeEdit()
-      const nextDoc = reorderLayer(doc, fromIndex, toIndex)
-      textureMakerDraftDocRef.current = nextDoc
-      setTextureMakerDraftDoc(nextDoc)
+      publishTextureMakerDraft(reorderDraftLayer(draft, fromIndex, toIndex))
     },
-    [pushTextureMakerBeforeEdit],
+    [pushTextureMakerBeforeEdit, readTextureMakerDraft, publishTextureMakerDraft],
   )
 
   const handleTextureMakerRemoveLayer = useCallback(
     async (index: number) => {
       const eid = textureMakerEntityId
       if (!eid) return
-      const doc = textureMakerDraftDocRef.current
-      const draftAssets = textureMakerDraftAssetsRef.current
-      if (!doc || !draftAssets || doc.layers.length <= 1) return
+      const draft = readTextureMakerDraft(eid)
+      if (!draft || draft.doc.layers.length <= 1) return
       pushTextureMakerBeforeEdit()
-      const removed = doc.layers[index]
-      if (!removed) return
-      const nextDoc = removeLayerAt(doc, index)
-      const nextAssets = new Map(draftAssets)
-      nextAssets.delete(removed.assetId)
-      textureMakerDraftDocRef.current = nextDoc
-      textureMakerDraftAssetsRef.current = nextAssets
-      setTextureMakerDraftDoc(nextDoc)
-      setTextureMakerDraftAssets(nextAssets)
-      const cur = selectedLayerByEntityRef.current.get(eid)
-      if (cur === removed.id) {
-        const fallback = nextDoc.layers[Math.min(index, nextDoc.layers.length - 1)]
-        if (fallback) {
-          selectedLayerByEntityRef.current.set(eid, fallback.id)
-          setTextureMakerLayerId(fallback.id)
-        }
-      }
+      const next = removeDraftLayer(draft, index)
+      publishTextureMakerDraft(next, next === draft || next.selectedLayerId === draft.selectedLayerId ? null : eid)
     },
-    [pushTextureMakerBeforeEdit, textureMakerEntityId],
+    [pushTextureMakerBeforeEdit, textureMakerEntityId, readTextureMakerDraft, publishTextureMakerDraft],
   )
 
   const handleTextureMakerAddEmptyLayer = useCallback(async () => {
     const eid = textureMakerEntityId
     if (!eid) return
-    const doc = textureMakerDraftDocRef.current
-    const draftAssets = textureMakerDraftAssetsRef.current
-    if (!doc || !draftAssets) return
+    const draft = readTextureMakerDraft(eid)
+    if (!draft) return
     pushTextureMakerBeforeEdit()
     const layerId = generateTexLayerAssetId()
     const assetId = generateTexLayerAssetId()
-    const blob = await createTransparentPngBlob(doc.width, doc.height)
-    const nextDoc: TextureDocument = {
-      ...doc,
-      layers: [
-        ...doc.layers,
-        {
-          id: layerId,
-          name: `Layer ${doc.layers.length + 1}`,
-          assetId,
-          opacity: 1,
-          blendMode: 'normal',
-          visible: true,
-        },
-      ],
-    }
-    const nextAssets = new Map(draftAssets)
-    nextAssets.set(assetId, blob)
-    textureMakerDraftDocRef.current = nextDoc
-    textureMakerDraftAssetsRef.current = nextAssets
-    setTextureMakerDraftDoc(nextDoc)
-    setTextureMakerDraftAssets(nextAssets)
-    selectedLayerByEntityRef.current.set(eid, layerId)
-    setTextureMakerLayerId(layerId)
-  }, [pushTextureMakerBeforeEdit, textureMakerEntityId])
+    const blob = await createTransparentPngBlob(draft.doc.width, draft.doc.height)
+    publishTextureMakerDraft(appendDraftLayer(draft, {
+      id: layerId, assetId, name: `Layer ${draft.doc.layers.length + 1}`,
+    }, blob), eid)
+  }, [pushTextureMakerBeforeEdit, textureMakerEntityId, readTextureMakerDraft, publishTextureMakerDraft])
 
   const handleTextureMakerImportLayer = useCallback(
     async (file: File) => {
       const eid = textureMakerEntityId
       if (!eid) return
-      const doc = textureMakerDraftDocRef.current
-      const draftAssets = textureMakerDraftAssetsRef.current
-      if (!doc || !draftAssets) return
+      const draft = readTextureMakerDraft(eid)
+      if (!draft) return
       pushTextureMakerBeforeEdit()
       const buf = await file.arrayBuffer()
       const fileBlob = new Blob([buf], { type: file.type || 'application/octet-stream' })
-      const raster = await rasterizeBlobToDimensions(fileBlob, doc.width, doc.height)
+      const raster = await rasterizeBlobToDimensions(fileBlob, draft.doc.width, draft.doc.height)
       const layerId = generateTexLayerAssetId()
       const assetId = generateTexLayerAssetId()
-      const nextDoc: TextureDocument = {
-        ...doc,
-        layers: [
-          ...doc.layers,
-          {
-            id: layerId,
-            name: file.name.replace(/\.[^/.]+$/, '') || 'Import',
-            assetId,
-            opacity: 1,
-            blendMode: 'normal',
-            visible: true,
-          },
-        ],
-      }
-      const nextAssets = new Map(draftAssets)
-      nextAssets.set(assetId, raster)
-      textureMakerDraftDocRef.current = nextDoc
-      textureMakerDraftAssetsRef.current = nextAssets
-      setTextureMakerDraftDoc(nextDoc)
-      setTextureMakerDraftAssets(nextAssets)
-      selectedLayerByEntityRef.current.set(eid, layerId)
-      setTextureMakerLayerId(layerId)
+      publishTextureMakerDraft(appendDraftLayer(draft, {
+        id: layerId, assetId, name: file.name.replace(/\.[^/.]+$/, '') || 'Import',
+      }, raster), eid)
     },
-    [pushTextureMakerBeforeEdit, textureMakerEntityId],
+    [pushTextureMakerBeforeEdit, textureMakerEntityId, readTextureMakerDraft, publishTextureMakerDraft],
   )
 
   const handleTextureMakerRevertToOriginal = useCallback(async () => {
@@ -854,25 +794,9 @@ export function useTextureMakerSession({
       return
     }
     pushTextureMakerBeforeEdit()
-    const restoredDoc = JSON.parse(JSON.stringify(baseline.doc)) as TextureDocument
-    const nextAssets = new Map<string, Blob>()
-    for (const [id, blob] of baseline.blobs) nextAssets.set(id, blob)
-    textureMakerDraftDocRef.current = restoredDoc
-    textureMakerDraftAssetsRef.current = nextAssets
-    setTextureMakerDraftDoc(restoredDoc)
-    setTextureMakerDraftAssets(nextAssets)
     const sel = selectedLayerByEntityRef.current.get(eid)
-    const selValid = sel ? restoredDoc.layers.some((l) => l.id === sel) : false
-    if (!selValid) {
-      const top = restoredDoc.layers[restoredDoc.layers.length - 1]
-      if (top) {
-        selectedLayerByEntityRef.current.set(eid, top.id)
-        setTextureMakerLayerId(top.id)
-      }
-    } else if (sel) {
-      setTextureMakerLayerId(sel)
-    }
-  }, [pushTextureMakerBeforeEdit, textureMakerEntityId])
+    publishTextureMakerDraft(restoreDraft(baseline.doc, baseline.blobs, sel ?? null), eid)
+  }, [pushTextureMakerBeforeEdit, textureMakerEntityId, publishTextureMakerDraft])
 
   const handleTextureMakerApply = useCallback(async () => {
     const eid = textureMakerEntityId
@@ -948,43 +872,25 @@ export function useTextureMakerSession({
     async (index: number) => {
       const eid = textureMakerEntityId
       if (!eid) return
-      const doc = textureMakerDraftDocRef.current
-      const draftAssets = textureMakerDraftAssetsRef.current
-      if (!doc || !draftAssets || index < 1) return
+      const draft = readTextureMakerDraft(eid)
+      if (!draft || index < 1) return
       pushTextureMakerBeforeEdit()
-      const result = await mergeLayerDown(doc, index, draftAssets)
-      const nextAssets = new Map(draftAssets)
-      nextAssets.set(result.bottomAssetId, result.mergedBlob)
-      nextAssets.delete(result.removedTopAssetId)
-      textureMakerDraftDocRef.current = result.doc
-      textureMakerDraftAssetsRef.current = nextAssets
-      setTextureMakerDraftDoc(result.doc)
-      setTextureMakerDraftAssets(nextAssets)
-      const removedTop = doc.layers[index]
+      const result = await mergeLayerDown(draft.doc, index, draft.assets)
       const cur = selectedLayerByEntityRef.current.get(eid)
-      if (removedTop && cur === removedTop.id) {
-        const newBottom = result.doc.layers[index - 1]
-        if (newBottom) {
-          selectedLayerByEntityRef.current.set(eid, newBottom.id)
-          setTextureMakerLayerId(newBottom.id)
-        }
-      }
+      const next = applyDraftMerge({ ...draft, selectedLayerId: cur ?? null }, index, result)
+      publishTextureMakerDraft(next, next.selectedLayerId === cur ? null : eid)
     },
-    [pushTextureMakerBeforeEdit, textureMakerEntityId],
+    [pushTextureMakerBeforeEdit, textureMakerEntityId, readTextureMakerDraft, publishTextureMakerDraft],
   )
 
   const handleTextureMakerStudioPaintStrokeEnd = useCallback(
     async (payload: TexturePaintStrokePayload) => {
-      const doc = textureMakerDraftDocRef.current
-      const draftAssets = textureMakerDraftAssetsRef.current
-      if (!doc || !draftAssets) return
-      if (!doc.layers.some((l) => l.assetId === payload.mapAssetId)) return
-      const nextAssets = new Map(draftAssets)
-      nextAssets.set(payload.mapAssetId, payload.newBlob)
-      textureMakerDraftAssetsRef.current = nextAssets
-      setTextureMakerDraftAssets(nextAssets)
+      const draft = readTextureMakerDraft()
+      if (!draft) return
+      const next = replaceDraftStrokeAsset(draft, payload.mapAssetId, payload.newBlob)
+      if (next !== draft) publishTextureMakerDraft(next)
     },
-    [],
+    [readTextureMakerDraft, publishTextureMakerDraft],
   )
 
   // ─── Derived values ───────────────────────────────────────────────────────
