@@ -3,7 +3,7 @@ import type { CameraController } from '@/camera/cameraController'
 import { setTransformerHudFn, setTransformerSnackbarFn } from '@/transformers/customCodeTransformer'
 import type { LoadedEntity } from '@/loader/loadWorld'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
-import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
+import { disposeStaleLoadWorldEntities } from './sceneRuntimeLoadResources'
 import { disposeSceneRenderer, type SceneRenderer } from '@/runtime/sceneRenderer'
 import { setVariableOverlayFn } from '@/runtime/variableOverlayBridge'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
@@ -127,7 +127,7 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
   registry?.clear()
   handles.registryRef.current = null
   if (!registry && args.ownedLoad && !args.deferOwnedLoadRelease) {
-    for (const { mesh } of args.ownedLoad.entities) disposeMeshHierarchy(mesh)
+    disposeStaleLoadWorldEntities(args.ownedLoad.entities)
   }
   if (args.ownedLoad && handles.entitiesRef.current === args.ownedLoad.entities) handles.entitiesRef.current = []
   handles.activeDebugForcesRef.current = []

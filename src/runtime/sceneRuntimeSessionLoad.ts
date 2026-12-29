@@ -14,7 +14,6 @@ import {
   disposeSceneRenderer,
   type SceneRenderer,
 } from '@/runtime/sceneRenderer'
-import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
 import { setMobileTextureQuality } from '@/runtime/mobileTextureQuality'
 import { disposeMobileVisualGeometry, setMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import { CameraController } from '@/camera/cameraController'
@@ -49,25 +48,7 @@ export function isStaleSceneRuntimeLoadGeneration(
   return cancelled() || effectIdRef.current !== currentEffectId
 }
 
-/** Disposes resolver when async load completes after cancel or effect restart. */
-export function disposeAssetResolverIfStaleLoadWorld(
-  assetResolver: DisposableAssetResolver | null | undefined,
-): void {
-  if (assetResolver) {
-    assetResolver.dispose()
-  }
-}
-
-/**
- * Releases the meshes of a load that lost its generation. The loader already acquired one shared
- * geometry/material reference per entity. Other loads may hold references to the same cache, so
- * only release the references belonging to these entities.
- */
-export function disposeStaleLoadWorldEntities(entities: readonly LoadedEntity[]): void {
-  for (const { mesh } of entities) {
-    disposeMeshHierarchy(mesh)
-  }
-}
+export { disposeAssetResolverIfStaleLoadWorld, disposeStaleLoadWorldEntities } from './sceneRuntimeLoadResources'
 
 export interface SceneRuntimeLoadWorldResult {
   scene: THREE.Scene

@@ -942,6 +942,10 @@ describe('scene runtime asynchronous ownership', () => {
     await vi.waitFor(() => expect(createSceneRenderer).toHaveBeenCalled())
 
     session.dispose()
+    // The pending renderer may still be compiling these resources.
+    expect(owned.resolverDispose).not.toHaveBeenCalled()
+    expect(owned.geometryDispose).not.toHaveBeenCalled()
+    expect(owned.materialDispose).not.toHaveBeenCalled()
     vi.clearAllMocks()
     container.appendChild(canvas)
     rendererReady.resolve({
@@ -1002,6 +1006,7 @@ describe('scene runtime asynchronous ownership', () => {
     const freshCamera = handles.cameraCtrlRef.current
     const freshRegistry = handles.registryRef.current
     const freshResolver = handles.assetResolverRef.current
+    const freshEntities = handles.entitiesRef.current
     vi.mocked(host.setScene).mockClear()
     vi.mocked(host.setRenderer).mockClear()
 
@@ -1015,6 +1020,7 @@ describe('scene runtime asynchronous ownership', () => {
     expect(handles.cameraCtrlRef.current).toBe(freshCamera)
     expect(handles.registryRef.current).toBe(freshRegistry)
     expect(handles.assetResolverRef.current).toBe(freshResolver)
+    expect(handles.entitiesRef.current).toBe(freshEntities)
     expect(host.setScene).not.toHaveBeenCalled()
     expect(host.setRenderer).not.toHaveBeenCalled()
     session.dispose()
@@ -1040,6 +1046,10 @@ describe('scene runtime asynchronous ownership', () => {
     const freshCamera = handles.cameraCtrlRef.current
     const freshRegistry = handles.registryRef.current
     const freshResolver = handles.assetResolverRef.current
+    const freshEntities = handles.entitiesRef.current
+    expect(old.resolverDispose).not.toHaveBeenCalled()
+    expect(old.geometryDispose).not.toHaveBeenCalled()
+    expect(old.materialDispose).not.toHaveBeenCalled()
     vi.mocked(host.setScene).mockClear()
     vi.mocked(host.setRenderer).mockClear()
 
@@ -1060,6 +1070,7 @@ describe('scene runtime asynchronous ownership', () => {
     expect(handles.cameraCtrlRef.current).toBe(freshCamera)
     expect(handles.registryRef.current).toBe(freshRegistry)
     expect(handles.assetResolverRef.current).toBe(freshResolver)
+    expect(handles.entitiesRef.current).toBe(freshEntities)
     expect(host.setScene).not.toHaveBeenCalled()
     expect(host.setRenderer).not.toHaveBeenCalled()
     expect(canvas.parentNode).toBeNull()

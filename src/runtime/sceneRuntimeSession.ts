@@ -41,11 +41,10 @@ import {
 } from '@/loader/prefetchMaterialTextures'
 import {
   executeSceneRuntimeLoadPath,
-  disposeAssetResolverIfStaleLoadWorld,
-  disposeStaleLoadWorldEntities,
   isStaleSceneRuntimeLoadGeneration,
   runSceneRuntimeGpuWarmUp,
 } from '@/runtime/sceneRuntimeSessionLoad'
+import { disposeAssetResolverIfStaleLoadWorld, disposeUnregisteredSceneRuntimeLoad } from './sceneRuntimeLoadResources'
 import { disposeSceneRuntimeSession } from '@/runtime/sceneRuntimeSessionTeardown'
 import { disposeMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import type { GameTesterFrameCaptureQueue, GameTesterFrameMetrics } from '@/gameTester/runtime/captureFrame'
@@ -302,11 +301,7 @@ export function createSceneRuntimeSession(
 
       const releaseUnregisteredLoad = (): void => {
         if (!ownedLoad) return
-        if (sessionScene) disposeMobileVisualGeometry(sessionScene)
-        disposeAssetResolverIfStaleLoadWorld(ownedLoad.assetResolver)
-        disposeStaleLoadWorldEntities(ownedLoad.entities)
-        if (handles.assetResolverRef.current === ownedLoad.assetResolver) handles.assetResolverRef.current = null
-        if (handles.entitiesRef.current === ownedLoad.entities) handles.entitiesRef.current = []
+        disposeUnregisteredSceneRuntimeLoad(ownedLoad, sessionScene, handles)
         ownedLoad = null
       }
 
@@ -389,8 +384,7 @@ export function createSceneRuntimeSession(
 
       deps.loadWorld(config.world, () => handles.assetsRef.current).then(async (loadResult) => {
         if (!isActiveGeneration()) {
-          disposeAssetResolverIfStaleLoadWorld(loadResult.assetResolver)
-          disposeStaleLoadWorldEntities(loadResult.entities)
+          disposeUnregisteredSceneRuntimeLoad(loadResult)
           return
         }
         sessionScene = loadResult.scene
