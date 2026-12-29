@@ -28,6 +28,7 @@ import {
   mapTransformerRegistryIdsToEntity,
 } from '@/utils/commitTransformerConfigsToWorld'
 import type { ApplyWorldWrite } from '@/editor/applyWorldEdit'
+import { rebaseStageConfigs } from '@/editor/rebaseStageConfig'
 import {
   commitStageEdit,
   STAGE_EDIT_POLICY,
@@ -131,6 +132,7 @@ export interface WorkspaceTransformersTabProps {
   liveTraceSteps: TransformerTraceStep[] | null | undefined
   onWorldChange: (world: RennWorld) => void
   applyWorldWrite?: ApplyWorldWrite
+  getCurrentWorld?: () => RennWorld
   onEntityTransformersChange?: (
     entityIds: string[],
     transformers: TransformerConfig[],
@@ -195,6 +197,7 @@ function WorkspaceTransformersTabEntity({
   liveTraceSteps = null,
   onWorldChange,
   applyWorldWrite,
+  getCurrentWorld,
   onEntityTransformersChange,
   onMergedPipeParamSync,
   setMonacoPayload,
@@ -277,7 +280,8 @@ function WorkspaceTransformersTabEntity({
   const buildFlatStackNextWorld = useCallback(
     (nextConfigs: TransformerConfig[], orderedRegistryIds?: string[]) => {
       const baseIds = orderedRegistryIds ?? transformerIds
-      let nextWorld = world
+      let nextWorld = getCurrentWorld?.() ?? world
+      nextConfigs = rebaseStageConfigs(world, nextWorld, nextConfigs, baseIds)
       for (const entityId of entityIdsForEdit) {
         const idsForEntity =
           isSharedMode || entityIdsForEdit.length === 1 ?
@@ -287,7 +291,7 @@ function WorkspaceTransformersTabEntity({
       }
       return nextWorld
     },
-    [entityIdsForEdit, isSharedMode, transformerIds, world],
+    [entityIdsForEdit, isSharedMode, transformerIds, world, getCurrentWorld],
   )
 
   const commitStacksRaw = useCallback(
@@ -339,6 +343,7 @@ function WorkspaceTransformersTabEntity({
     onEntryChange,
     onMergedPipeParamSync,
     applyWorldWrite,
+    getCurrentWorld,
   )
 
   /** `StageStackWriter` for the entity's flat transformer stack. */
@@ -367,6 +372,7 @@ function WorkspaceTransformersTabEntity({
     (intent: StageEditIntent, scope: StageEditScope = 'flat') =>
       commitStageEdit(intent, {
         world,
+        getCurrentWorld,
         entityIds: entityIdsForEdit,
         flushPendingCode: () => flushPendingCodeRef.current(),
         undo,
@@ -377,6 +383,7 @@ function WorkspaceTransformersTabEntity({
       }),
     [
       world,
+      getCurrentWorld,
       entityIdsForEdit,
       undo,
       onWorldChange,

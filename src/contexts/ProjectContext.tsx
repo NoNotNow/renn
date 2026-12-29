@@ -112,6 +112,8 @@ interface ProjectContextActions {
   
   // World editing (marks dirty)
   updateWorld: (updater: (prev: RennWorld) => RennWorld) => void
+  /** Read the latest document, including writes made before the next React render. */
+  getCurrentWorld: () => RennWorld
   updateAssets: (updater: (prev: Map<string, Blob>) => Map<string, Blob>) => void
   /** Full scene reload (e.g. after undo/redo restores document). */
   bumpVersion: () => void
@@ -176,6 +178,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [world, setWorld] = useState<RennWorld>(sampleWorld)
   // worldRef mirrors world state synchronously so save functions never read a stale closure value
   const worldRef = useRef<RennWorld>(sampleWorld)
+  const getCurrentWorld = useCallback(() => worldRef.current, [])
   /** World document at last new/load/example/import — used by Project → Reload for unsaved sessions. */
   const worldReloadBaselineRef = useRef<RennWorld | null>(null)
   const captureWorldReloadBaseline = useCallback((w: RennWorld) => {
@@ -708,6 +711,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     deleteProject,
     refreshProjects,
     updateWorld,
+    getCurrentWorld,
     updateAssets,
     bumpVersion,
     applyEditorSnapshot,
@@ -764,6 +768,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     deleteProject,
     refreshProjects,
     updateWorld,
+    getCurrentWorld,
     updateAssets,
     bumpVersion,
     applyEditorSnapshot,

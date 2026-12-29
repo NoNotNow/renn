@@ -6,6 +6,7 @@ import type { ApplyWorldWrite } from '@/editor/applyWorldEdit'
 import { allocateTransformerRegistryId } from '@/utils/commitTransformerConfigsToWorld'
 import { patchStageConfigInWorld } from '@/utils/pipeNavMutations'
 import { withPipeStackBindings } from '@/utils/transformerPipeResolve'
+import { rebaseStageConfig } from './rebaseStageConfig'
 
 /**
  * Names the user action behind a transformer-stage edit.
@@ -77,6 +78,8 @@ export type StageStackWriter = (
 export interface StageEditContext {
   /** World the edit is computed against. */
   world: RennWorld
+  /** Read writes made by a pending code flush before React renders again. */
+  getCurrentWorld?: () => RennWorld
   /** Entities the edit applies to; drives merged pipe-param re-derivation. */
   entityIds: string[]
   /** Commits any debounced custom-code draft as its own write. */
@@ -123,7 +126,7 @@ export function commitStageEdit(intent: StageEditIntent, ctx: StageEditContext):
   const policy = STAGE_EDIT_POLICY[intent.kind]
   if (policy.flushPendingCode) ctx.flushPendingCode()
 
-  const write = resolveStageWrite(intent, ctx)
+  const write = resolveStageWrite(intent, ctx, ctx.getCurrentWorld?.() ?? ctx.world)
   if (!write) return NO_WRITE
 
   if (policy.pushUndo && !ctx.applyWorldWrite) ctx.undo?.pushBeforeEdit()
@@ -151,11 +154,12 @@ function publishStageWorld(
   }
 }
 
-function resolveStageWrite(intent: StageEditIntent, ctx: StageEditContext): ResolvedStageWrite | null {
+function resolveStageWrite(intent: StageEditIntent, ctx: StageEditContext, current: RennWorld): ResolvedStageWrite | null {
   if (intent.kind === 'patch') {
     return {
       apply: () => {
-        const next = patchStageConfigInWorld(ctx.world, intent.stageId, intent.config)
+        const config = rebaseStageConfig(ctx.world.transformers?.[intent.stageId], current.transformers?.[intent.stageId], intent.config)
+        const next = patchStageConfigInWorld(current, intent.stageId, config)
         publishStageWorld(ctx, intent.kind, next)
         return next
       },
@@ -163,7 +167,7 @@ function resolveStageWrite(intent: StageEditIntent, ctx: StageEditContext): Reso
   }
 
   if (intent.kind === 'makeUnique') {
-    const unique = makeStageUniqueWorld(ctx.world, intent.entityId, intent.stageId)
+    const unique = makeStageUniqueWorld(current, intent.entityId, intent.stageId)
     if (!unique) return null
     return {
       apply: () => {

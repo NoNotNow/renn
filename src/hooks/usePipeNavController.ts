@@ -9,6 +9,7 @@ import { usePipeNavigator } from '@/hooks/usePipeNavigator'
 import { useEditorUndo } from '@/contexts/useEditorUndo'
 import { applyPipeNavWorldWrite } from '@/editor/applyPipeNavWorldWrite'
 import { applyStageWorldWrite, stageWorldEditDescriptor } from '@/editor/applyStageWorldWrite'
+import { rebaseStageConfigs } from '@/editor/rebaseStageConfig'
 import { STAGE_EDIT_POLICY, type StageStackIntentKind } from '@/editor/commitStageEdit'
 import type { ApplyWorldWrite } from '@/editor/applyWorldEdit'
 import {
@@ -87,6 +88,7 @@ export function usePipeNavController(
   onMergedParamSync?: (nextWorld: RennWorld, entityIds: string[]) => void,
   /** When set (Builder), pipe-nav commits route through `applyWorldEdit` instead of the gateway. */
   applyWorldWrite?: ApplyWorldWrite,
+  getCurrentWorld?: () => RennWorld,
 ) {
   const undo = useEditorUndo()
   const { focus, view, setPath, focusedPipeId } = usePipeNavigator(
@@ -134,7 +136,7 @@ export function usePipeNavController(
   const commit = useCallback(
     (intent: PipeNavEditIntent) => {
       const result = resolvePipeNavEdit(intent, {
-        world,
+        world: getCurrentWorld?.() ?? world,
         entityId: entity.id,
         focus,
         prompts: windowPipeNavPrompts,
@@ -149,7 +151,7 @@ export function usePipeNavController(
       if (result.nav) setPath(result.nav.path, result.nav.selectedSiblingIndex)
       if (result.syncEntityIds?.length) onMergedParamSync?.(result.world, result.syncEntityIds)
     },
-    [world, entity.id, focus, undo, onWorldChange, setPath, onMergedParamSync, applyWorldWrite],
+    [world, getCurrentWorld, entity.id, focus, undo, onWorldChange, setPath, onMergedParamSync, applyWorldWrite],
   )
 
   /**
@@ -183,12 +185,14 @@ export function usePipeNavController(
       orderedRegistryIds: string[] | undefined,
       intentKind: StageStackIntentKind,
     ): RennWorld => {
+      const current = getCurrentWorld?.() ?? world
+      const ids = orderedRegistryIds ?? stageData.ids
       const nextWorld = commitFocusedStageConfigs(
-        world,
+        current,
         entity.id,
         focus.path,
-        configs,
-        orderedRegistryIds ?? stageData.ids,
+        rebaseStageConfigs(world, current, configs, ids),
+        ids,
         orderedRegistryIds,
       )
       if (applyWorldWrite) {
@@ -202,7 +206,7 @@ export function usePipeNavController(
       }
       return nextWorld
     },
-    [world, entity.id, focus.path, stageData.ids, onWorldChange, applyWorldWrite],
+    [world, getCurrentWorld, entity.id, focus.path, stageData.ids, onWorldChange, applyWorldWrite],
   )
 
   const pipeControls = useMemo<PipeControlHandlers>(

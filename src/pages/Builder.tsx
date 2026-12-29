@@ -120,6 +120,7 @@ export default function Builder() {
     saveProjectAs,
     saveToProject,
     updateWorld,
+    getCurrentWorld,
     updateAssets,
     applyEditorSnapshot,
     bumpVersion,
@@ -1314,6 +1315,7 @@ export default function Builder() {
         selectedEntityIds={selectedEntityIds}
         onWorldChange={handleWorldChange}
         applyWorldWrite={applyWorldWrite}
+        getCurrentWorld={getCurrentWorld}
         onEntityTransformersChange={handleEntityTransformersChange}
         onMergedPipeParamSync={handleMergedPipeParamSync}
         liveTransformerTraceSteps={liveTraceSteps}

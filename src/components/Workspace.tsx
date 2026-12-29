@@ -142,6 +142,7 @@ export interface WorkspaceProps {
   onWorldChange: (world: RennWorld) => void
   /** Builder-bound `applyWorldEdit` for pipe-nav commits (Candidate 6 slice). */
   applyWorldWrite?: ApplyWorldWrite
+  getCurrentWorld?: () => RennWorld
   /** When multi-entity merges use the parent-provided transformer commit path (builder wiring). */
   onEntityTransformersChange?: (
     entityIds: string[],
@@ -196,6 +197,7 @@ export default function Workspace({
   selectedEntityIds,
   onWorldChange,
   applyWorldWrite,
+  getCurrentWorld,
   onEntityTransformersChange,
   onMergedPipeParamSync,
   liveTransformerTraceSteps = null,
@@ -775,6 +777,7 @@ export default function Workspace({
                         liveTraceSteps={liveTransformerTraceSteps}
                         onWorldChange={onWorldChange}
                         applyWorldWrite={applyWorldWrite}
+                        getCurrentWorld={getCurrentWorld}
                         onEntityTransformersChange={onEntityTransformersChange}
                         onMergedPipeParamSync={onMergedPipeParamSync}
                         setMonacoPayload={setMonacoPayload}
