@@ -67,6 +67,12 @@ def install(text):
     # Both sentinels use the same manual walk and the same strike animation.
     # Their patrol origins and territory settings remain independent.
     east = entities[EAST]
+    for sentinel_id in (WEST, EAST):
+        entities[sentinel_id]["modelColliders"] = [
+            {"nodeName": "R_Elbow", "shape": {"type": "box", "width": .95, "height": 3, "depth": 1.05},
+             "offset": [0, -1.7, .15]},
+            {"nodeName": "R_StrikeSocket", "shape": {"type": "sphere", "radius": .55}},
+        ]
     east.update(colliderEnabled=True, shape={"type": "box", "width": 3.5, "height": 13.8, "depth": 3},
                 characterController=ground_controller, avatar=avatar(24, 9))
     east["transformers"] = [shared["CONTROLS"], *[key for key in east.get("transformers", [])

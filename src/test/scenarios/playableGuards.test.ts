@@ -63,7 +63,7 @@ describe('Self Hunt playable guards', () => {
     }
     update(ctx)
     expect(setParams).toHaveBeenLastCalledWith(east, 'custom', 'attackPose', {
-      shoulder: -2.7, elbow: -1.65, waist: -0.15, weight: 0, target: [461.1, 0.85, -134.33],
+      shoulder: -2.7, elbow: -1.65, waist: -0.15, weight: 0, target: [461.1, 0.85 - 1, -134.33],
     })
     expect(world.entities.find(e => e.id === east)?.scripts).toContain('foundry-sentinel-fist-strike')
   })

@@ -228,6 +228,8 @@ export interface TransformInput {
   modelReach?: { position: Vec3; bend?: number }
   /** World-space fist contact and pose weight for rigs with a strike socket. */
   modelStrike?: { position: Vec3; weight: number }
+  /** Sweep the visible fist during a manually driven punch. */
+  modelPunch?: { nodeName: string; radius: number; active: boolean }
   /** Drive one named model joint away from its authored pose. Offsets are radians about the node's
    * local axes (`yaw` = +Y, `pitch` = +X) and ease toward zero when the request is dropped.
    * Cleared each update. */

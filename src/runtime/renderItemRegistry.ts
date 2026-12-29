@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { ModelPunchContact } from './modelPunchContact'
 import type { LoadedEntity } from '@/loader/loadWorld'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import type {
@@ -171,6 +172,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     grab: TransformInput['modelGrab']
     release: TransformInput['modelThrow']
   }[] = []
+  private readonly punches = new Map<string, { contact: ModelPunchContact; request: NonNullable<TransformInput['modelPunch']> }>()
   private readonly _modelColliderPoint = new THREE.Vector3()
   private readonly _modelColliderOffset = new THREE.Vector3()
   private readonly _modelColliderRootPosition = new THREE.Vector3()
@@ -1257,6 +1259,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       input.modelThrow = undefined
       input.modelReach = undefined
       input.modelStrike = undefined
+      input.modelPunch = undefined
       input.modelJoint = undefined
       input.modelJoints = undefined
       input.grabbedEntityId = this.physicsWorld.getGrabbedEntityId(item.entity.id)
@@ -1356,6 +1359,11 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         item.modelMotion?.setReach(input.modelReach)
         item.modelMotion?.setJoints(input.modelJoint, input.modelJoints)
         item.modelMotion?.setStrike(input.modelStrike)
+        if (input.modelPunch) {
+          const punch = this.punches.get(item.entity.id) ?? { contact: new ModelPunchContact(), request: input.modelPunch }
+          punch.request = input.modelPunch
+          this.punches.set(item.entity.id, punch)
+        } else this.punches.delete(item.entity.id)
         item.modelMotion?.setFrozen(Boolean(input.modelFrozen))
         if (input.modelGrab || input.modelThrow || input.grabbedEntityId) {
           this._grabRequests.push({ item, grab: input.modelGrab, release: input.modelThrow })
@@ -1463,6 +1471,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       } else {
         item.characterAnimation?.advance(state.currentPosition, dt)
       }
+      const punch = this.punches.get(id)
+      if (punch) punch.contact.update(item.mesh, this.physicsWorld, id, punch.request)
       this.syncModelColliders(item)
     }
     for (const item of this.attentionActors) {

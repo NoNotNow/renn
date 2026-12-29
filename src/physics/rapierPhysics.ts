@@ -41,6 +41,8 @@ export interface RaycastResult {
   entityId: string
 }
 
+export type PunchSweepHit = { entityId: string; point: Vec3 }
+
 function pairKey(handle1: number, handle2: number): string {
   const lo = Math.min(handle1, handle2)
   const hi = Math.max(handle1, handle2)
@@ -121,6 +123,8 @@ export class PhysicsWorld {
   private readonly characterControllers = new Map<string, { controller: CharacterController; users: number }>()
   /** Rapier updates its query broad phase during step, after collider edits. */
   private characterQueriesReady = false
+  /** Collider poses edited since Rapier last rebuilt its query index. */
+  private readonly punchQueryDirty = new Set<string>()
   private readonly vehicles = new Map<string, RaycastVehicleState>()
   private readonly colliderHandleToEntityId: Map<number, string> = new Map()
   private lastCollisions: CollisionPair[] = []
@@ -163,6 +167,7 @@ export class PhysicsWorld {
 
   addEntity(entity: Entity, mesh: THREE.Mesh, scriptDefs?: Record<string, ScriptDef>): void {
     this.characterQueriesReady = false
+    this.punchQueryDirty.add(entity.id)
     const bodyType = entity.bodyType ?? 'static'
     const position = entity.position ?? [0, 0, 0]
     const rotation = entity.rotation ?? DEFAULT_ROTATION
@@ -292,6 +297,7 @@ export class PhysicsWorld {
     if (!collider) return
     collider.setTranslationWrtParent(translation)
     collider.setRotationWrtParent(rotation)
+    this.punchQueryDirty.add(entityId)
   }
 
   /** Reconfigure an opt-in controller after body or collider edits. */
@@ -665,6 +671,7 @@ export class PhysicsWorld {
   /** Remove rigid body, collider, and cached state for an entity. */
   removeEntity(entityId: string): void {
     this.characterQueriesReady = false
+    this.punchQueryDirty.delete(entityId)
     const character = this.characters.get(entityId)
     if (character) {
       const shared = this.characterControllers.get(character.key)
@@ -777,6 +784,7 @@ export class PhysicsWorld {
       }
       this.world.step(this.eventQueue)
       this.characterQueriesReady = true
+      this.punchQueryDirty.clear()
 
       // A fixed joint may correct position without reporting a matching velocity.
       // Measure borrowed kinematic bodies here so release preserves their motion.
@@ -1042,6 +1050,7 @@ export class PhysicsWorld {
     if (!body || this.culledForDistance.has(entityId)) return
     body.setEnabled(false)
     this.culledForDistance.add(entityId)
+    this.punchQueryDirty.add(entityId)
   }
 
   /** Re-enable body after distance culling; wakes dynamic bodies. Idempotent. */
@@ -1057,6 +1066,7 @@ export class PhysicsWorld {
       this.syncCachedTransformFromBody(entityId, body, true)
     }
     this.culledForDistance.delete(entityId)
+    this.punchQueryDirty.add(entityId)
   }
 
   /**
@@ -1139,6 +1149,7 @@ export class PhysicsWorld {
     const body = this.bodyMap.get(entityId)
     if (body) {
       body.setTranslation({ x, y, z }, true)
+      this.punchQueryDirty.add(entityId)
     }
   }
 
@@ -1201,6 +1212,7 @@ export class PhysicsWorld {
     if (body) {
       const quat = eulerToRapierQuaternion(rotation)
       body.setRotation(quat, true)
+      this.punchQueryDirty.add(entityId)
     }
   }
 
@@ -1306,6 +1318,7 @@ export class PhysicsWorld {
     const body = this.bodyMap.get(entityId)
     if (!body) return
     this.characterQueriesReady = false
+    this.punchQueryDirty.add(entityId)
     const oldCollider = this.colliderMap.get(entityId)
     const hadActiveEvents = oldCollider ? (oldCollider.activeEvents() !== 0) : false
     if (oldCollider) {
@@ -1407,7 +1420,10 @@ export class PhysicsWorld {
     if (!character) return
     const scale = magnitude > 640 ? 8 / magnitude : 1 / 80
     character.velocity.x += impulse[0] * scale
-    character.velocity.y += impulse[1] * scale
+    // A downward punch against a grounded controller needs a small lift
+    // for the horizontal knockback to survive the next ground solve.
+    const lift = character.grounded ? Math.max(impulse[1] * scale, Math.hypot(impulse[0], impulse[2]) * scale * .25) : impulse[1] * scale
+    character.velocity.y += lift
     character.velocity.z += impulse[2] * scale
     character.grounded = false
     character.mantle?.clearSearch()
@@ -1464,6 +1480,87 @@ export class PhysicsWorld {
    */
   applyTorqueFromTransformer(entityId: string, torque: [number, number, number]): void {
     this.applyTorque(entityId, torque[0], torque[1], torque[2])
+  }
+
+  /**
+   * Sweep a fist-sized ball between two world-space positions. The contact is
+   * on the first solid collider, including fixed scenery and model colliders.
+   * Triggers and every collider belonging to the owner are ignored.
+   */
+  sweepPunch(ownerId: string, from: Vec3, to: Vec3, radius: number): PunchSweepHit | null {
+    if (!Number.isFinite(radius) || radius <= 0 ||
+      !from.every(Number.isFinite) || !to.every(Number.isFinite)) return null
+    const shape = new RAPIER.Ball(radius)
+    const start = tupleVector(from)
+    const velocity = { x: to[0] - from[0], y: to[1] - from[1], z: to[2] - from[2] }
+    const moving = Math.hypot(velocity.x, velocity.y, velocity.z) > 1e-10
+    const identity = { x: 0, y: 0, z: 0, w: 1 }
+    let bestTime = Infinity
+    let best: PunchSweepHit | null = null
+    const includeIndexed = (collider: RAPIER.Collider) => {
+      const id = this.colliderHandleToEntityId.get(collider.handle)
+      return !!id && id !== ownerId && !this.punchQueryDirty.has(id)
+    }
+
+    // Rapier's broad phase is refreshed on step(), so exclude edited bodies
+    // from the index and query their current colliders directly below.
+    const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
+    if (moving) {
+      const hit = this.world.castShape(start, identity, velocity, shape, 0, 1, true,
+        flags, undefined, this.colliderMap.get(ownerId), this.bodyMap.get(ownerId), includeIndexed)
+      if (hit) {
+        const id = this.colliderHandleToEntityId.get(hit.collider.handle)
+        if (id) {
+          bestTime = hit.time_of_impact
+          best = { entityId: id, point: vectorTuple(hit.witness1) }
+        }
+      }
+    } else {
+      const collider = this.world.intersectionWithShape(start, identity, shape, flags, undefined,
+        this.colliderMap.get(ownerId), this.bodyMap.get(ownerId), includeIndexed)
+      const id = collider && this.colliderHandleToEntityId.get(collider.handle)
+      const projection = collider?.projectPoint(start, false)
+      if (id && projection) {
+        bestTime = 0
+        best = { entityId: id, point: vectorTuple(projection.point) }
+      }
+    }
+
+    const inspect = (id: string, collider: RAPIER.Collider) => {
+      if (id === ownerId || collider.isSensor() || !collider.isEnabled() || !collider.parent()?.isEnabled()) return
+      // A model collider's world transform can remain stale after a local
+      // pose edit until step(). Compose it from the current parent pose.
+      const body = collider.parent()!
+      const bodyP = body.translation(), bodyQ = body.rotation()
+      const localP = collider.translationWrtParent()!, localQ = collider.rotationWrtParent()!
+      const rotation = new THREE.Quaternion(bodyQ.x, bodyQ.y, bodyQ.z, bodyQ.w)
+      const position = new THREE.Vector3(localP.x, localP.y, localP.z).applyQuaternion(rotation)
+        .add(new THREE.Vector3(bodyP.x, bodyP.y, bodyP.z))
+      rotation.multiply(new THREE.Quaternion(localQ.x, localQ.y, localQ.z, localQ.w))
+      const p = { x: position.x, y: position.y, z: position.z }
+      const q = { x: rotation.x, y: rotation.y, z: rotation.z, w: rotation.w }
+      const colliderShape = collider.shape
+      if (!moving) {
+        if (bestTime === 0 || !colliderShape.intersectsShape(p, q, shape, start, identity)) return
+        const projection = colliderShape.projectPoint(p, q, start, false)
+        bestTime = 0
+        best = { entityId: id, point: vectorTuple(projection.point) }
+        return
+      }
+      const hit = colliderShape.castShape(p, q, { x: 0, y: 0, z: 0 }, shape, start, identity, velocity, 0, 1, true)
+      if (!hit || hit.time_of_impact >= bestTime) return
+      // Shape.castShape returns the first witness in collider-local space.
+      const point = new THREE.Vector3(hit.witness1.x, hit.witness1.y, hit.witness1.z)
+        .applyQuaternion(rotation).add(position)
+      bestTime = hit.time_of_impact
+      best = { entityId: id, point: [point.x, point.y, point.z] }
+    }
+    for (const id of this.punchQueryDirty) {
+      const collider = this.colliderMap.get(id)
+      if (collider) inspect(id, collider)
+      for (const extra of this.modelColliderMap.get(id) ?? []) inspect(id, extra)
+    }
+    return best
   }
 
   /**

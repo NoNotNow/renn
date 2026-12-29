@@ -63,6 +63,7 @@ const strike = `function transform(input, dt, params, state) {
   else { state.time = 0; return {}; }
   input.modelJoints = [{ nodeName: 'Waist', pitch: waist }, { nodeName: 'R_Shoulder', pitch: shoulder },
     { nodeName: 'R_Elbow', pitch: elbow }];
+  input.modelPunch = { nodeName: 'R_StrikeSocket', radius: .55, active: t >= .65 && t < 1.05 };
   return {};
 }`
 

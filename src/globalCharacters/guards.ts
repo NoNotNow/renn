@@ -24,6 +24,10 @@ export const GUARD_CHARACTERS: Record<string, GlobalCharacterDefinition> = {
       bodyType: 'kinematic', characterController: groundController,
       shape: { type: 'box', width: 3.5, height: 13.8, depth: 3 },
       model: 'global-foundry-sentinel', modelScale: [14.3, 14.3, 14.3], modelRotation: [...modelRotation],
+      modelColliders: [
+        { nodeName: 'R_Elbow', shape: { type: 'box', width: .95, height: 3, depth: 1.05 }, offset: [0, -1.7, .15] },
+        { nodeName: 'R_StrikeSocket', shape: { type: 'sphere', radius: .55 } },
+      ],
       transformers: [GUARD_INPUT, GUARD_WALK, GUARD_STRIKE], avatar: camera(24, 9),
     },
     transformers: stages(GUARD_INPUT, GUARD_WALK, GUARD_STRIKE),
