@@ -36,6 +36,28 @@ describe('loadExampleWorldFromPublicBase', () => {
     expect(loaded.assets.get('mesh-1')?.size).toBe(3)
   })
 
+  it.each(['text/html; charset=utf-8', 'application/xhtml+xml'])('skips a 200 %s fallback asset', async (contentType) => {
+    const world = { version: '1.0', world: {}, entities: [], assets: { mesh: { type: 'model', path: 'assets/mesh.glb' } } }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url.includes('world.json')
+      ? new Response(JSON.stringify(world))
+      : new Response('<html>missing</html>', { headers: { 'content-type': contentType } })))
+    const loaded = await loadExampleWorldFromPublicBase('/', 'demo')
+    expect(loaded.assets.has('mesh')).toBe(false)
+  })
+
+  it('propagates cancellation during asset loading', async () => {
+    const controller = new AbortController()
+    const reason = new Error('Example load cancelled')
+    const world = { version: '1.0', world: {}, entities: [], assets: { mesh: { type: 'model', path: 'assets/mesh.glb' } } }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, options?: RequestInit) => {
+      if (url.includes('world.json')) return new Response(JSON.stringify(world))
+      expect(options?.signal).toBe(controller.signal)
+      controller.abort(reason)
+      throw reason
+    }))
+    await expect(loadExampleWorldFromPublicBase('/', 'demo', undefined, controller.signal)).rejects.toBe(reason)
+  })
+
   it('throws when world.json is missing', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })))
     await expect(loadExampleWorldFromPublicBase('/', 'missing')).rejects.toThrow(/not found/)

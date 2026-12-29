@@ -6,6 +6,7 @@ import type { RennWorld } from '@/types/world'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import { validateWorldDocument } from '@/schema/validate'
 import { migrateWorldDocument } from '@/scripts/migrateWorld'
+import { fetchWorldAsset, isHtmlContentType } from '@/utils/fetchWorldAsset'
 
 const ASSET_EXTS = [
   '.bin',
@@ -24,36 +25,6 @@ const ASSET_EXTS = [
   '.webm',
   '.mov',
 ]
-
-function isHtmlContentType(contentType: string | null): boolean {
-  if (!contentType) return false
-  const lower = contentType.toLowerCase().split(';')[0].trim()
-  return lower === 'text/html' || lower === 'application/xhtml+xml'
-}
-
-/**
- * Fetches a URL as Blob only if the response is not an HTML fallback (SPA shell).
- * Vite dev returns 200 + text/html for missing files; those must not be stored as assets.
- */
-async function fetchBlob(url: string): Promise<Blob | null> {
-  try {
-    const res = await fetch(url)
-    if (!res.ok) return null
-    const headerType = res.headers.get('content-type')
-    if (isHtmlContentType(headerType)) {
-      console.warn('[loadWorldFromStatic] Rejected HTML response (likely SPA fallback):', url, headerType)
-      return null
-    }
-    const blob = await res.blob()
-    if (isHtmlContentType(blob.type)) {
-      console.warn('[loadWorldFromStatic] Rejected blob with HTML type:', url, blob.type)
-      return null
-    }
-    return blob
-  } catch {
-    return null
-  }
-}
 
 /**
  * Candidate URLs for a static asset.
@@ -85,13 +56,17 @@ function resolveAssetPaths(
  * Tries assets/assetId.<ext> first (export format), then ref.path variants.
  */
 export async function loadWorldFromStatic(
-  baseUrl: string
+  baseUrl: string,
+  signal?: AbortSignal,
 ): Promise<{ world: RennWorld; assets: Map<string, Blob> } | null> {
   const worldUrl = baseUrl.replace(/\/$/, '') + '/world/world.json'
   try {
-    const res = await fetch(worldUrl)
-    if (!res.ok) return null
+    signal?.throwIfAborted()
+    const res = await fetch(worldUrl, { signal })
+    signal?.throwIfAborted()
+    if (!res.ok || isHtmlContentType(res.headers.get('content-type'))) return null
     const raw = await res.json()
+    signal?.throwIfAborted()
     const simplificationWarnings: string[] = []
     migrateWorldDocument(raw, simplificationWarnings)
     for (const w of simplificationWarnings) {
@@ -109,7 +84,7 @@ export async function loadWorldFromStatic(
       const ref = assetRefs[assetId]
       const paths = resolveAssetPaths(baseUrl, assetId, ref?.path)
       for (const path of paths) {
-        const blob = await fetchBlob(path)
+        const blob = await fetchWorldAsset(path, ref, path, signal)
         if (blob) {
           assets.set(assetId, blob)
           break
@@ -117,8 +92,11 @@ export async function loadWorldFromStatic(
       }
     }
 
+    signal?.throwIfAborted()
     return { world, assets }
   } catch (err) {
+    if (signal?.aborted) throw signal.reason
+    if (err instanceof Error && err.name === 'AbortError') throw err
     console.warn('[loadWorldFromStatic] Failed to load static world:', err)
     return null
   }

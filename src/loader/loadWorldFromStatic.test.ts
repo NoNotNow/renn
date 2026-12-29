@@ -95,6 +95,25 @@ describe('loadWorldFromStatic', () => {
     expect(blob.size).toBeGreaterThan(0)
   })
 
+  it.each([
+    ['model', 'glb', 'model/gltf-binary'],
+    ['video', 'webm', 'video/webm'],
+  ])('hydrates octet-stream %s using its declared media path', async (type, extension, mime) => {
+    const world = minimalWorldWithAsset('media')
+    world.assets.media = { type, path: `assets/media.${extension}` }
+    vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = input.toString()
+      if (url.endsWith('/world/world.json')) return new Response(JSON.stringify(world))
+      if (url.endsWith('/world/assets/media.bin')) {
+        return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'application/octet-stream' } })
+      }
+      return new Response(null, { status: 404 })
+    })
+    const result = await loadWorldFromStatic(BASE)
+    expect(result?.assets.get('media')?.type).toBe(mime)
+    expect(result?.assets.get('media')?.size).toBe(3)
+  })
+
   it('tries assetId-based path before ref.path (bin first wins)', async () => {
     const assetId = 'mytex'
     const world = minimalWorldWithAsset(assetId)

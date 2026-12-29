@@ -3,7 +3,7 @@
  */
 
 import type { RennWorld } from '@/types/world'
-import { rehydrateImportedAssetBlob } from '@/utils/rehydrateImportedAssetBlob'
+import { fetchWorldAsset, isHtmlContentType } from '@/utils/fetchWorldAsset'
 import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
 
 export type LoadedExampleWorldFromPublic = {
@@ -66,16 +66,7 @@ async function fetchAssetBlob(
   signal?: AbortSignal,
 ): Promise<Blob | null> {
   const url = `${assetRoot}${relPath.split('/').map(encodeURIComponent).join('/')}`
-  try {
-    const res = await fetch(url, { signal })
-    if (!res.ok) return null
-    let blob = await res.blob()
-    blob = await rehydrateImportedAssetBlob(blob, ref, relPath)
-    return blob
-  } catch {
-    if (signal?.aborted) throw signal.reason
-    return null
-  }
+  return fetchWorldAsset(url, ref, relPath, signal)
 }
 
 async function loadExampleWorldAssetsFromPublicRoot(
@@ -114,15 +105,20 @@ export async function loadExampleWorldFromPublicBase(
   // revalidate: GitHub Pages serves max-age=600, so a plain fetch could hand out the previous deploy's world.json
   const buildTag = typeof __BUILD_SHA__ === 'string' ? `?v=${encodeURIComponent(__BUILD_SHA__)}` : ''
   onProgress?.({ phase: 'download', loaded: 0 })
+  signal?.throwIfAborted()
   const worldRes = await fetch(`${assetRoot}world.json${buildTag}`, { cache: 'no-cache', signal })
-  if (!worldRes.ok) {
+  signal?.throwIfAborted()
+  if (!worldRes.ok || isHtmlContentType(worldRes.headers.get('content-type'))) {
     throw new Error(`Example world not found: ${trimmed}`)
   }
   const rawWorld = await readWorldJson(worldRes, onProgress)
+  signal?.throwIfAborted()
   onProgress?.({ phase: 'prepare', loaded: 0 })
   // Reader tolerance: example worlds saved with stage code references resolve against the shipped library
   // (legacy worlds with embedded stage code load unchanged, without a library fetch).
   const world = await resolveShippedStageCodeReferences(rawWorld)
+  signal?.throwIfAborted()
   const assets = await loadExampleWorldAssetsFromPublicRoot(assetRoot, world, onProgress, signal)
+  signal?.throwIfAborted()
   return { exampleWorldId: trimmed, world, assets }
 }

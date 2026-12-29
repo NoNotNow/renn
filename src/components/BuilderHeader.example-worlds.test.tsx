@@ -133,7 +133,9 @@ describe('BuilderHeader example worlds menu', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
       const url = String(input)
       if (url.includes('/__renn-agent/dev/example-worlds')) return { ok: true, json: async () => ({ ids: ['repo_world'] }) }
-      if (url.includes('/repo_world/world.json')) return { ok: true, json: async () => world }
+      if (url.includes('/repo_world/world.json')) return new Response(JSON.stringify(world), {
+        headers: { 'content-type': 'application/json' },
+      })
       throw new Error(`unexpected fetch: ${url}`)
     }))
     render(<BuilderHeader {...baseProps} gizmoMode="translate" onGizmoModeChange={noop} onOpenExampleWorld={onOpenExampleWorld} />)
