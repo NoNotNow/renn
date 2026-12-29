@@ -1,7 +1,7 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto'
 import { openDB } from 'idb'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { RennWorld } from '@/types/world'
 import { gameTesterWorldHash } from '../snapshot'
 import { createGameTesterSaveStore } from '../saves/store'
@@ -121,17 +121,38 @@ describe('game tester report drafts', () => {
     expect(await storedCounts(name)).toEqual({ worlds: 0, assets: 0, captures: 0 })
   })
 
-  it('owns its capture data independently from the game save that contains the same world and assets', async () => {
+  it('reuses an in-flight asset hash across saves and reports while owning their data independently', async () => {
     const captures = createGameTesterReportStore(databaseName())
     const saves = createGameTesterSaveStore(databaseName())
     const input = fixture()
-    const saved = await saves.save(input.payload, { name: 'Checkpoint' })
-    const report = await captures.createDraft(input)
+    const bytes = vi.spyOn(input.payload.assets.get('asset')!, 'arrayBuffer')
+    input.payload.assets.set('alias', new Blob(['image bytes'], { type: 'application/octet-stream' }))
+    const [saved, report] = await Promise.all([
+      saves.save(input.payload, { name: 'Checkpoint' }),
+      captures.createDraft(input),
+    ])
+    expect(bytes).toHaveBeenCalledTimes(1)
+
+    const savedPayload = (await saves.load(saved.id)).payload
+    const loadedSaveBytes = vi.spyOn(savedPayload.assets.get('alias')!, 'arrayBuffer')
+    const restoredReport = await captures.createDraft({ ...input, payload: savedPayload })
+    expect(loadedSaveBytes).not.toHaveBeenCalled()
+    const surviving = (await captures.load(restoredReport.id)).captures[0]
+    const loadedReportBytes = vi.spyOn(surviving.payload.assets.get('alias')!, 'arrayBuffer')
+    const restoredSave = await saves.save(surviving.payload, { name: 'Restored checkpoint' })
+    expect(loadedReportBytes).not.toHaveBeenCalled()
+
     await saves.remove(saved.id)
-    const surviving = (await captures.load(report.id)).captures[0]
-    expect(surviving.payload.world).toEqual(input.payload.world)
-    expect(await surviving.payload.assets.get('asset')?.text()).toBe('image bytes')
-    expect(await surviving.screenshot?.text()).toBe('capture 32')
+    await saves.remove(restoredSave.id)
+    const independentlyStored = (await captures.load(report.id)).captures[0]
+    expect(independentlyStored.payload.world).toEqual(input.payload.world)
+    expect(await independentlyStored.payload.assets.get('asset')?.text()).toBe('image bytes')
+    expect(independentlyStored.payload.assets.get('asset')?.type).toBe('image/png')
+    expect(await independentlyStored.payload.assets.get('alias')?.text()).toBe('image bytes')
+    expect(independentlyStored.payload.assets.get('alias')?.type).toBe('application/octet-stream')
+    expect(await independentlyStored.screenshot?.text()).toBe('capture 32')
+    expect(savedPayload.assets.get('asset')?.type).toBe('image/png')
+    expect(savedPayload.assets.get('alias')?.type).toBe('application/octet-stream')
   })
 
   it('loads the editor projection without loading referenced worlds or assets', async () => {

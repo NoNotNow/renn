@@ -1,9 +1,8 @@
 import { openDB, type DBSchema } from 'idb'
+import { materializeAsset, prepareAssetPayload, type AssetReference } from '../assetPayload'
 import type { RennWorld } from '@/types/world'
 import type { GameTesterSnapshot } from '../snapshot'
 import type { GameTesterReport, GameTesterReportCapture, GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterReportFields, GameTesterReportPatch, GameTesterReportRetest, GameTesterReportRetestView, GameTesterRetestOutcome, GameTesterSnapshotIdentity } from './types'
-
-type AssetReference = { id: string; hash: string; type: string }
 
 type StoredCapture = Omit<GameTesterReportCapture, 'payload'> & {
   snapshot: GameTesterSnapshot
@@ -25,28 +24,6 @@ async function sha256(bytes: BufferSource): Promise<string> {
   if (!crypto.subtle) throw new Error('Report storage requires a secure browser context (HTTPS or localhost).')
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
-function blobBytes(blob: Blob): Promise<ArrayBuffer> {
-  if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer()
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as ArrayBuffer)
-    reader.onerror = () => reject(reader.error)
-    reader.readAsArrayBuffer(blob)
-  })
-}
-
-// A Blob is immutable. Repeated captures of the same play session reuse the digest without
-// retaining removed assets or eagerly loading every large binary into memory simultaneously.
-const hashesByBlob = new WeakMap<Blob, Promise<string>>()
-
-function assetHash(blob: Blob): Promise<string> {
-  const cached = hashesByBlob.get(blob)
-  if (cached) return cached
-  const hash = blobBytes(blob).then(sha256).catch((error) => { hashesByBlob.delete(blob); throw error })
-  hashesByBlob.set(blob, hash)
-  return hash
 }
 
 function cleanFields(fields: Partial<GameTesterReportFields>): Partial<GameTesterReportFields> {
@@ -78,16 +55,11 @@ async function prepareCapture(reportId: string, input: GameTesterReportCaptureIn
   const metadata = structuredClone({ diagnostics, hud })
   const assetEntries = [...payload.assets]
   const worldKey = await sha256(new TextEncoder().encode(JSON.stringify(world)))
-  const assetRefs: AssetReference[] = []
-  const uniqueAssets = new Map<string, Blob>()
-  for (const [id, blob] of assetEntries) {
-    const hash = await assetHash(blob)
-    assetRefs.push({ id, hash, type: blob.type })
-    uniqueAssets.set(hash, blob)
-  }
+  const { assetRefs, assetHashes, uniqueAssets } = await prepareAssetPayload(assetEntries,
+    'Report storage requires a secure browser context (HTTPS or localhost).')
   const capture: StoredCapture = {
     id: crypto.randomUUID(), reportId, capturedAt: snapshot.capturedAt, tick: snapshot.simulation.tick,
-    snapshot, screenshot, ...metadata, worldKey, assetRefs, assetHashes: [...uniqueAssets.keys()],
+    snapshot, screenshot, ...metadata, worldKey, assetRefs, assetHashes,
   }
   return { capture, world, uniqueAssets }
 }
@@ -106,12 +78,10 @@ async function hydratePayload(
   const world = await readWorld(entry.worldKey)
   if (!world) throw new Error('Report world data is missing.')
   const assets = new Map<string, Blob>()
-  for (const { id, hash, type } of entry.assetRefs) {
-    const blob = await readAsset(hash)
+  for (const ref of entry.assetRefs) {
+    const blob = await readAsset(ref.hash)
     if (!blob) throw new Error('Report asset data is missing.')
-    const typed = blob.type === type ? blob : blob.slice(0, blob.size, type)
-    hashesByBlob.set(typed, Promise.resolve(hash))
-    assets.set(id, typed)
+    assets.set(ref.id, materializeAsset(ref, blob))
   }
   return { world: structuredClone(world), assets, snapshot: entry.snapshot }
 }
@@ -209,10 +179,7 @@ export function createGameTesterReportStore(databaseName = 'renn-game-tester-rep
       await tx.objectStore('reports').put({ ...report, updatedAt })
       await tx.done
       const { snapshot, worldKey: _worldKey, assetRefs, assetHashes: _assetHashes, ...metadata } = retest
-      const assetsById = new Map(assetRefs.map(({ id, hash, type }) => {
-        const blob = uniqueAssets.get(hash)!
-        return [id, blob.type === type ? blob : blob.slice(0, blob.size, type)] as const
-      }))
+      const assetsById = new Map(assetRefs.map(ref => [ref.id, materializeAsset(ref, uniqueAssets.get(ref.hash)!)] as const))
       return { ...metadata, payload: { world, assets: assetsById, snapshot } }
     } catch (error) {
       try { tx.abort() } catch { /* IndexedDB may already have aborted. */ }
@@ -341,12 +308,10 @@ export function createGameTesterReportStore(databaseName = 'renn-game-tester-rep
           knownAssets.set(hash, blob)
         }
         const assets = new Map<string, Blob>()
-        for (const { id, hash, type } of assetRefs) {
-          const bytes = knownAssets.get(hash)
-          if (!bytes) throw new Error(`Report asset data is missing (${id}).`)
-          const blob = bytes.type === type ? bytes : bytes.slice(0, bytes.size, type)
-          hashesByBlob.set(blob, Promise.resolve(hash))
-          assets.set(id, blob)
+        for (const ref of assetRefs) {
+          const bytes = knownAssets.get(ref.hash)
+          if (!bytes) throw new Error(`Report asset data is missing (${ref.id}).`)
+          assets.set(ref.id, materializeAsset(ref, bytes))
         }
         captures.push({ ...metadata, payload: { world: structuredClone(world), assets, snapshot } })
       }

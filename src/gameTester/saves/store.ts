@@ -1,4 +1,5 @@
 import { openDB, type DBSchema } from 'idb'
+import { materializeAsset, prepareAssetPayload, type AssetReference } from '../assetPayload'
 import type { GameTesterSnapshot, GameTesterSavePayload } from '../snapshot'
 
 export type GameTesterIdentity = Pick<GameTesterSnapshot, 'worldId' | 'worldHash' | 'buildId'>
@@ -20,12 +21,6 @@ type SaveData = Omit<GameTesterSavePayload, 'assets'>
 interface LegacyStoredPayload {
   payload: SaveData
   assets: { id: string; bytes: ArrayBuffer; type: string }[]
-}
-
-interface AssetReference {
-  id: string
-  hash: string
-  type: string
 }
 
 interface ReferencedStoredPayload {
@@ -54,35 +49,6 @@ export function gameTesterVersionConflict(saved: GameTesterIdentity, current: Ga
   if (saved.worldHash !== current.worldHash) differences.push('World content differs')
   if (saved.buildId !== current.buildId) differences.push('Build differs')
   return differences.length ? `${differences.join('. ')}. Exact reproduction cannot be assured.` : null
-}
-
-function blobBytes(blob: Blob): Promise<ArrayBuffer> {
-  if (typeof blob.arrayBuffer === 'function') return blob.arrayBuffer()
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as ArrayBuffer)
-    reader.onerror = () => reject(reader.error)
-    reader.readAsArrayBuffer(blob)
-  })
-}
-
-// Blob contents are immutable. Repeated saves of the same play session can reuse these hashes
-// without reading its models/textures again, and the cache does not retain the assets themselves.
-const hashesByBlob = new WeakMap<Blob, Promise<string>>()
-
-function assetHash(blob: Blob): Promise<string> {
-  const cached = hashesByBlob.get(blob)
-  if (cached) return cached
-  const hash = (async () => {
-    if (!crypto.subtle) throw new Error('Asset hashing requires a secure browser context (HTTPS or localhost).')
-    const digest = await crypto.subtle.digest('SHA-256', await blobBytes(blob))
-    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
-  })().catch((error) => {
-    hashesByBlob.delete(blob)
-    throw error
-  })
-  hashesByBlob.set(blob, hash)
-  return hash
 }
 
 function storedHashes(payload: StoredPayload | undefined): string[] {
@@ -119,16 +85,9 @@ export function createGameTesterSaveStore(databaseName = 'renn-game-tester-saves
     const { assets, ...data } = payload
     const captured = structuredClone(data)
     const snapshot = captured.snapshot
-    const assetRefs: AssetReference[] = []
-    const uniqueAssets = new Map<string, Blob>()
-    // Hash sequentially to bound additional memory by the largest individual asset, rather than
-    // holding hundreds of entire model/texture buffers at once. Hashes finish before the IDB tx.
-    for (const [id, blob] of [...assets]) {
-      const hash = await assetHash(blob)
-      assetRefs.push({ id, hash, type: blob.type })
-      uniqueAssets.set(hash, blob)
-    }
-    const stored: ReferencedStoredPayload = { payload: captured, assetRefs, assetHashes: [...uniqueAssets.keys()] }
+    const { assetRefs, assetHashes, uniqueAssets } = await prepareAssetPayload(assets,
+      'Asset hashing requires a secure browser context (HTTPS or localhost).')
+    const stored: ReferencedStoredPayload = { payload: captured, assetRefs, assetHashes }
     const id = options.quick ? quickSaveId(snapshot) : `save:${crypto.randomUUID()}`
     const db = await getDb()
     const tx = db.transaction(['saves', 'payloads', 'previews', 'assets'], 'readwrite')
@@ -176,12 +135,10 @@ export function createGameTesterSaveStore(databaseName = 'renn-game-tester-saves
           if (!(blob instanceof Blob)) throw new Error(`Saved asset data is unavailable (${hash}).`)
           uniqueAssets.set(hash, blob)
         }
-        for (const { id, hash, type } of stored.assetRefs) {
-          const content = uniqueAssets.get(hash)
-          if (!content) throw new Error(`Saved asset is missing (${id}).`)
-          const blob = content.type === type ? content : content.slice(0, content.size, type)
-          hashesByBlob.set(blob, Promise.resolve(hash))
-          assets.set(id, blob)
+        for (const ref of stored.assetRefs) {
+          const content = uniqueAssets.get(ref.hash)
+          if (!content) throw new Error(`Saved asset is missing (${ref.id}).`)
+          assets.set(ref.id, materializeAsset(ref, content))
         }
       } else {
         for (const { id, bytes, type } of stored.assets) assets.set(id, new Blob([bytes], { type }))
