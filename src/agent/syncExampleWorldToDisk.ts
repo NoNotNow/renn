@@ -2,7 +2,7 @@
 import type { AssetRef, RennWorld } from '@/types/world'
 import { agentDevExampleWorldImportApiPath } from './agentDevBootstrapParams'
 import { resolveBrowserDevToken } from './logicVerificationBrowserAttachClient'
-import { addAssetsToZipFolder, resolveAssetFilename } from '@/utils/assetExport'
+import { addWorldAssetsToZip, resolveAssetFilename } from '@/utils/assetExport'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import { synthesizeAssetRefForExport } from '@/utils/rehydrateImportedAssetBlob'
 
@@ -37,11 +37,8 @@ export async function syncExampleWorldToDisk(
     exportAssets.set(id, blob)
   }
 
-  const filenames = await addAssetsToZipFolder(zip.folder('assets')!, exportAssets, exportRefs)
-  for (const [id, filename] of filenames) {
-    exportRefs[id].path = `assets/${filename}`
-  }
-  zip.file('world.json', JSON.stringify({ ...world, assets: exportRefs }, null, 2))
+  const refs = await addWorldAssetsToZip(zip, exportAssets, exportRefs)
+  zip.file('world.json', JSON.stringify({ ...world, assets: refs }, null, 2))
 
   const body = await zip.generateAsync({ type: 'blob' })
   const response = await fetch(agentDevExampleWorldImportApiPath(exampleWorldId), {

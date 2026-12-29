@@ -70,6 +70,20 @@ export async function addAssetsToZipFolder(
   return filenames
 }
 
+/** Add world assets under assets/ and return registry entries matching the actual ZIP filenames. */
+export async function addWorldAssetsToZip(
+  zip: import('jszip'),
+  assets: Map<string, Blob>,
+  refs: Record<string, AssetRef>,
+): Promise<Record<string, AssetRef>> {
+  const filenames = await addAssetsToZipFolder(zip.folder('assets')!, assets, refs)
+  const exportRefs = { ...refs }
+  for (const [id, filename] of filenames) {
+    exportRefs[id] = { ...refs[id], path: `assets/${filename}` }
+  }
+  return exportRefs
+}
+
 /**
  * Build a ZIP blob containing all assets under `assets/`, using original filenames where available.
  * Deduplicates colliding filenames by appending `_2`, `_3`, etc. before the extension.

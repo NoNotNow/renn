@@ -3,7 +3,7 @@ import type { AssetRef, RennWorld, ModelPreset } from '@/types/world'
 import type { ProjectMeta, LoadedProject, LoadedPlaySession, PlayWorldIdentity, PersistenceAPI } from './types'
 import { generateProjectId } from '@/utils/idGenerator'
 import { DB_CONFIG } from '@/config/constants'
-import { addAssetsToZipFolder } from '@/utils/assetExport'
+import { addWorldAssetsToZip } from '@/utils/assetExport'
 import { collectReferencedAssetIds } from '@/utils/collectReferencedAssetIds'
 import { rehydrateImportedAssetBlob, synthesizeAssetRefForExport } from '@/utils/rehydrateImportedAssetBlob'
 import { validateWorldDocument } from '@/schema/validate'
@@ -279,14 +279,13 @@ export function createIndexedDbPersistence(): PersistenceAPI {
           prunedWorldAssets[assetId] = await synthesizeAssetRefForExport(assetId, b)
         }
       }
+      const zip = new JSZip()
+      const exportRefs = await addWorldAssetsToZip(zip, exportedAssets, prunedWorldAssets)
       const exportWorld: RennWorld = applyStageCodeReferences(
-        { ...world, assets: prunedWorldAssets },
+        { ...world, assets: exportRefs },
         await exportedStageCodeIndex(),
       )
-      const zip = new JSZip()
       zip.file('world.json', JSON.stringify(exportWorld, null, 2))
-      const assetsFolder = zip.folder('assets')!
-      await addAssetsToZipFolder(assetsFolder, exportedAssets, prunedWorldAssets)
       return zip.generateAsync({ type: 'blob' })
     },
 

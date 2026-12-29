@@ -285,6 +285,48 @@ describe('IndexedDB Persistence', () => {
     expect(assetPaths.some((p) => p.includes('usedTex'))).toBe(true)
   })
 
+  it('exports distinct referenced asset paths and bytes that survive project import', async () => {
+    const world = createTestWorld()
+    world.entities[0]!.material = { map: 'portable-a' }
+    world.entities[1]!.material = { map: 'portable-b' }
+    world.assets = {
+      'portable-a': { type: 'texture', path: 'assets/shared.png' },
+      'portable-b': { type: 'texture', path: 'legacy/shared.png' },
+      'portable-missing': { type: 'texture', path: 'legacy/missing.png' },
+    }
+    const originalRefs = structuredClone(world.assets)
+    const assets = new Map<string, Blob>([
+      ['portable-a', new Blob(['first'], { type: 'image/png' })],
+      ['portable-b', new Blob(['second'], { type: 'image/png' })],
+    ])
+    await persistence.saveProject('portable-export', 'Portable export', { world, assets })
+    const blob = await persistence.exportProject('portable-export')
+    const zip = await JSZip.loadAsync(blob)
+    const document = JSON.parse(await zip.file('world.json')!.async('string')) as RennWorld
+    const first = document.assets!['portable-a']!.path!
+    const second = document.assets!['portable-b']!.path!
+    expect(first).toMatch(/^assets\//)
+    expect(second).toMatch(/^assets\//)
+    expect(first).not.toBe(second)
+    expect(await zip.file(first)?.async('string')).toBe('first')
+    expect(await zip.file(second)?.async('string')).toBe('second')
+    expect(document.assets!['portable-missing']).toEqual(originalRefs['portable-missing'])
+    expect((await persistence.loadProject('portable-export')).world.assets).toEqual(originalRefs)
+
+    const imported = await persistence.importProject(new File([blob], 'portable.zip', { type: 'application/zip' }))
+    const loaded = await persistence.loadProject(imported.id)
+    for (const [id, original] of assets) {
+      expect(loaded.assets.get(id)?.type).toBe(original.type)
+      const reader = new FileReader()
+      const text = new Promise((resolve, reject) => {
+        reader.onload = () => resolve(reader.result)
+        reader.onerror = reject
+      })
+      reader.readAsText(loaded.assets.get(id)!)
+      expect(await text).toBe(id === 'portable-a' ? 'first' : 'second')
+    }
+  })
+
   it('savePlaySessionWorld and loadPlaySessionWorld round-trip', async () => {
     const world = createTestWorld()
     await persistence.savePlaySessionWorld(world)
