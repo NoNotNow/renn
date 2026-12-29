@@ -220,8 +220,11 @@ distance to the lip against that arm length, including horizontal and lateral
 reach. The explorer ratios come from the normalized shoulder, elbow and wrist
 positions in `public/global/characters/explorer.glb`. The character's jump and
 the available clearance determine the world-space height it can reach.
-During a jump the controller also samples the swept reach window between physics
-steps, so a fast ascent or descent can catch a lip crossed between samples.
+At takeoff the controller searches the forward jump envelope once. Its height
+includes the ballistic jump height and arm reach. It then tracks the selected
+lip using the distance to the shoulders, including motion between physics steps.
+The arms reach when the lip enters range. Clearance is checked at the catch.
+Ledges introduced after takeoff are considered on the next jump.
 The older `mantleHeight` setting remains available for direct mantles on other
 controllers. Moving ledges are currently unsupported. Hand IK is reach-limited,
 and facing stays fixed during the catch and climb.

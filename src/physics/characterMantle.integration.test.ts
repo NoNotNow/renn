@@ -9,11 +9,11 @@ const mesh = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMa
 const box = (id: string, position: [number, number, number], size: [number, number, number]): Entity => ({
   id, bodyType: 'static', position, shape: { type: 'box', width: size[0], height: size[1], depth: size[2] },
 })
-function setup(height = 1.2, mantleHeight = 1.65, depth = 2, armLengthRatio?: number, jumpSpeed = 5) {
+function setup(height = 1.2, mantleHeight = 1.65, depth = 2, armLengthRatio?: number, jumpSpeed = 5, startZ = -0.45) {
   const world = new PhysicsWorld([0, -9.81, 0])
   world.addEntity(box('floor', [0, -0.5, 0], [20, 1, 20]), mesh())
   world.addEntity(box('ledge', [0, height / 2, -1 - depth / 2], [4, height, depth]), mesh())
-  world.addEntity({ id: 'actor', bodyType: 'kinematic', position: [0, 0.94, -0.45],
+  world.addEntity({ id: 'actor', bodyType: 'kinematic', position: [0, 0.94, startZ],
     shape: { type: 'capsule', radius: 0.28, height: 1.85 }, characterController: {
       maxStepHeight: 0.45, verticalMotion: { jumpSpeed, climbHeight: 0.85, automaticClimb: true,
         ...(armLengthRatio === undefined ? { mantleHeight } : { ledgeGrab: { shoulderHeightRatio: 0.7784, armLengthRatio } }) },
@@ -112,6 +112,27 @@ describe('hand-assisted character mantle', () => {
 })
 
 describe('airborne ledge grabs', () => {
+  it('plans a ledge at takeoff and catches it after travelling toward it', () => {
+    const world = setup(2.4, 0, 3, 0.2791, 5, 0.1)
+    try {
+      expect(tick(world, true, 5.04).mantle).toBeUndefined()
+      let caught = false
+      for (let i = 0; i < 80; i++) {
+        if (tick(world, false, 5.04).mantle) { caught = true; break }
+      }
+      expect(caught).toBe(true)
+    } finally { world.dispose() }
+  })
+
+  it('does not search again for a ledge added after takeoff', () => {
+    const world = setup(4.5, 0, 3, 0.2791)
+    try {
+      tick(world, true, 1.8)
+      world.addEntity(box('new-ledge', [0, 1.2, -2.5], [4, 2.4, 3]), mesh())
+      for (let i = 0; i < 100; i++) expect(tick(world, false, 1.8).mantle).toBeUndefined()
+    } finally { world.dispose() }
+  })
+
   it('catches a lip crossed between physics samples during a fast jump', () => {
     const world = setup(8.5, 0, 3, 0.2791, 25)
     try {

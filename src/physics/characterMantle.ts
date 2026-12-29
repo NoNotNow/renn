@@ -23,11 +23,22 @@ export type LedgeGrabRig = { shoulderHeightRatio: number; armLengthRatio: number
 export const LEDGE_CATCH_SECONDS = 0.16
 export const LEDGE_HANG_SECONDS = 0.32
 
-/** Find a lip inside the standing rig's shoulder-to-wrist reach. */
-export function findCharacterLedgeGrab(
-  world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, rig: LedgeGrabRig, stepHeight: number,
-  probeOffset: RAPIER.Vector = { x: 0, y: 0, z: 0 },
-): LedgeGrabState | null {
+export type LedgeTarget = {
+  handTarget: RAPIER.Vector
+  wall: RAPIER.Vector
+  forward: { x: number; z: number }
+  support: number
+  radius: number
+  half: number
+  shoulder: number
+  arm: number
+}
+
+/** Search the jump envelope once, at takeoff. Ledges are fixed in world space. */
+export function findCharacterLedgeTarget(
+  world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, rig: LedgeGrabRig,
+  stepHeight: number, jumpHeight: number, forwardTravel: number,
+): LedgeTarget | null {
   const shape = collider.shape
   if (!(shape instanceof RAPIER.Capsule) && !(shape instanceof RAPIER.Cuboid)) return null
   const q = collider.rotation(), r = body.rotation()
@@ -37,33 +48,30 @@ export function findCharacterLedgeGrab(
   if (!(half > 0 && rig.shoulderHeightRatio > 0 && rig.shoulderHeightRatio <= 1 &&
     rig.armLengthRatio > 0 && rig.armLengthRatio <= 1)) return null
   const shoulder = 2 * half * rig.shoulderHeightRatio, arm = 2 * half * rig.armLengthRatio
-  const p = body.translation(), current = collider.translation()
-  // Probe at a point along the jump while keeping the actual catch path rooted
-  // at the current pose. This catches lips crossed between physics steps.
-  const c = { x: current.x + probeOffset.x, y: current.y + probeOffset.y, z: current.z + probeOffset.z }
-  const bottom = c.y - half
+  const c = collider.translation(), bottom = c.y - half
   const fx = -2 * (r.x * r.z + r.w * r.y), fz = -(1 - 2 * (r.x * r.x + r.y * r.y))
   const length = Math.hypot(fx, fz)
   if (length < 0.9) return null
   const x = fx / length, z = fz / length
   const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC
   const groups = collider.collisionGroups()
-  for (const distance of [radius + 0.08, radius + 0.28, radius + 0.48]) {
-    const ray = new RAPIER.Ray({ x: c.x + x * distance, y: bottom + shoulder + arm + 0.04, z: c.z + z * distance },
-      { x: 0, y: -1, z: 0 })
-    const top = world.castRayAndGetNormal(ray, 2 * arm + 0.08, true, flags, groups, collider, body)
+  const reach = radius + arm + Math.max(0, forwardTravel)
+  const ceiling = bottom + shoulder + arm + Math.max(0, jumpHeight) + 0.04
+  const floor = bottom + Math.max(stepHeight + 0.04, shoulder - arm)
+  const stride = Math.max(0.10, radius * 0.65)
+  const samples = Math.min(128, Math.max(1, Math.ceil(reach / stride)))
+  let best: LedgeTarget | null = null, nearest = Infinity
+  for (let i = 1; i <= samples; i++) {
+    const distance = reach * i / samples
+    const ray = new RAPIER.Ray({ x: c.x + x * distance, y: ceiling, z: c.z + z * distance }, { x: 0, y: -1, z: 0 })
+    const top = world.castRayAndGetNormal(ray, ceiling - floor, true, flags, groups, collider, body)
     if (!top || top.normal.y < 0.75) continue
     const topY = ray.origin.y - top.timeOfImpact
-    const height = topY - bottom
-    if (height <= stepHeight + 0.04) continue
     const faceRay = new RAPIER.Ray({ x: c.x, y: topY - 0.06, z: c.z }, { x, y: 0, z })
-    const face = world.castRayAndGetNormal(faceRay, radius + arm, true, flags, groups, collider, body)
-    if (!face || face.collider.handle !== top.collider.handle || face.normal.x * x + face.normal.z * z > -0.65) continue
+    const face = world.castRayAndGetNormal(faceRay, reach, true, flags, groups, collider, body)
+    if (!face || face.collider.handle !== top.collider.handle || face.normal.x * x + face.normal.z * z > -0.65 ||
+      face.timeOfImpact >= nearest) continue
     const wall = faceRay.pointAt(face.timeOfImpact)
-    const handTarget = { x: wall.x + x * 0.06, y: topY, z: wall.z + z * 0.06 }
-    // Both wrists must be reachable, allowing for their lateral offset from the shoulders.
-    const lateral = 2 * half * 0.04
-    if (Math.hypot(face.timeOfImpact + 0.06, topY - (bottom + shoulder), lateral) > arm) continue
     const landingX = wall.x + x * (radius + 0.10), landingZ = wall.z + z * (radius + 0.10)
     let supported = true
     for (const [along, side] of [[0, 0], [radius * 0.5, 0], [-radius * 0.5, 0], [0, radius * 0.5], [0, -radius * 0.5]]) {
@@ -75,28 +83,65 @@ export function findCharacterLedgeGrab(
       }
     }
     if (!supported) continue
-    // Hang close to the face with the shoulders below the lip and arms extended.
-    const hangDistance = radius + 0.025
-    const verticalReach = Math.sqrt(Math.max(0, arm * arm - (hangDistance + 0.06) ** 2 - lateral ** 2)) * 0.92
-    const hangCenter = { x: wall.x - x * hangDistance, y: topY - shoulder - verticalReach + half, z: wall.z - z * hangDistance }
-    const hang = { x: p.x + hangCenter.x - current.x, y: p.y + hangCenter.y - current.y, z: p.z + hangCenter.z - current.z }
-    const end = { x: p.x + landingX - current.x, y: p.y + topY + half + 0.025 - current.y, z: p.z + landingZ - current.z }
-    const climb: MantleState = {
-      start: hang, end, height, elapsed: 0, duration: Math.max(0.65, Math.min(1.15, 0.55 + (end.y - hang.y) * 0.32)),
-      support: top.collider.handle, handTarget, approachFraction: 0,
-    }
-    // Validate the catch, lift and transfer with the standing collider.
-    const clear = (origin: RAPIER.Vector, delta: RAPIER.Vector) => !world.castShape(origin, q, delta, shape, 0, 1, false,
-      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, groups, collider, body)
-    const hangCenterWorld = { x: current.x + hang.x - p.x, y: current.y + hang.y - p.y, z: current.z + hang.z - p.z }
-    const lift = end.y - hang.y
-    const raised = { x: hangCenterWorld.x, y: hangCenterWorld.y + lift, z: hangCenterWorld.z }
-    if (!clear(current, { x: hang.x - p.x, y: hang.y - p.y, z: hang.z - p.z }) ||
-      !clear(hangCenterWorld, { x: 0, y: lift, z: 0 }) ||
-      !clear(raised, { x: end.x - hang.x, y: 0, z: end.z - hang.z })) continue
-    return { phase: 'catch', elapsed: 0, start: { x: p.x, y: p.y, z: p.z }, hang, climb }
+    nearest = face.timeOfImpact
+    best = { handTarget: { x: wall.x + x * 0.06, y: topY, z: wall.z + z * 0.06 },
+      wall, forward: { x, z }, support: top.collider.handle, radius, half, shoulder, arm }
   }
-  return null
+  return best
+}
+
+/** Test the stored target against the current pose without querying the world. */
+export function ledgeTargetInReach(body: RAPIER.RigidBody, collider: RAPIER.Collider, target: LedgeTarget,
+  offset: RAPIER.Vector = { x: 0, y: 0, z: 0 }): boolean {
+  const c = collider.translation(), q = body.rotation()
+  const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
+  const dx = target.handTarget.x - c.x - offset.x, dz = target.handTarget.z - c.z - offset.z
+  const ahead = dx * target.forward.x + dz * target.forward.z
+  const lateral = 2 * target.half * 0.04
+  return fx * target.forward.x + fz * target.forward.z >= 0.75 && ahead >= target.radius &&
+    Math.hypot(dx, dz, target.handTarget.y - (c.y + offset.y - target.half + target.shoulder), lateral) <= target.arm
+}
+
+/** Closest point on this step's motion to the stored wrist target. */
+export function ledgeReachOffset(body: RAPIER.RigidBody, collider: RAPIER.Collider, target: LedgeTarget,
+  delta: RAPIER.Vector): RAPIER.Vector | null {
+  const c = collider.translation()
+  const dx = target.handTarget.x - c.x, dy = target.handTarget.y - (c.y - target.half + target.shoulder)
+  const dz = target.handTarget.z - c.z
+  const lengthSquared = delta.x ** 2 + delta.y ** 2 + delta.z ** 2
+  const t = lengthSquared > 1e-10 ? Math.max(0, Math.min(1, (dx * delta.x + dy * delta.y + dz * delta.z) / lengthSquared)) : 0
+  const offset = { x: delta.x * t, y: delta.y * t, z: delta.z * t }
+  return ledgeTargetInReach(body, collider, target, offset) ? offset : null
+}
+
+/** Validate clearance once the stored target enters wrist reach. */
+export function beginCharacterLedgeGrab(
+  world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, target: LedgeTarget, offset: RAPIER.Vector,
+): LedgeGrabState | null {
+  if (!world.colliders.contains(target.support)) return null
+  const { wall, forward: { x, z }, radius, half, shoulder, arm, handTarget } = target
+  const p = body.translation(), current = collider.translation(), q = collider.rotation()
+  const bottom = current.y - half
+  const lateral = 2 * half * 0.04
+  if (!ledgeTargetInReach(body, collider, target, offset)) return null
+  const hangDistance = radius + 0.025
+  const verticalReach = Math.sqrt(Math.max(0, arm * arm - (hangDistance + 0.06) ** 2 - lateral ** 2)) * 0.92
+  const hangCenter = { x: wall.x - x * hangDistance, y: handTarget.y - shoulder - verticalReach + half, z: wall.z - z * hangDistance }
+  const landingX = wall.x + x * (radius + 0.10), landingZ = wall.z + z * (radius + 0.10)
+  const hang = { x: p.x + hangCenter.x - current.x, y: p.y + hangCenter.y - current.y, z: p.z + hangCenter.z - current.z }
+  const end = { x: p.x + landingX - current.x, y: p.y + handTarget.y + half + 0.025 - current.y, z: p.z + landingZ - current.z }
+  const climb: MantleState = {
+    start: hang, end, height: handTarget.y - bottom, elapsed: 0, duration: Math.max(0.65, Math.min(1.15, 0.55 + (end.y - hang.y) * 0.32)),
+    support: target.support, handTarget, approachFraction: 0,
+  }
+  const clear = (origin: RAPIER.Vector, delta: RAPIER.Vector) => !world.castShape(origin, q, delta, collider.shape, 0, 1, false,
+    RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, collider.collisionGroups(), collider, body)
+  const lift = end.y - hang.y
+  const raised = { x: hangCenter.x, y: hangCenter.y + lift, z: hangCenter.z }
+  if (!clear(current, { x: hang.x - p.x, y: hang.y - p.y, z: hang.z - p.z }) ||
+    !clear(hangCenter, { x: 0, y: lift, z: 0 }) ||
+    !clear(raised, { x: end.x - hang.x, y: 0, z: end.z - hang.z })) return null
+  return { phase: 'catch', elapsed: 0, start: { x: p.x, y: p.y, z: p.z }, hang, climb }
 }
 
 const smooth = (t: number) => t * t * (3 - 2 * t)
