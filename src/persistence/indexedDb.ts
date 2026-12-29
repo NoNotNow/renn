@@ -1,4 +1,5 @@
 import { openDB, type IDBPDatabase } from 'idb'
+import { reserveAssetWrite, isCurrentAssetWrite, finishAssetWrite, waitForReplacementAssetWrite, type AssetWrite } from './assetWriteRevision'
 import type { AssetRef, RennWorld, ModelPreset } from '@/types/world'
 import type { ProjectMeta, LoadedProject, LoadedPlaySession, PlayWorldIdentity, PersistenceAPI } from './types'
 import { generateProjectId } from '@/utils/idGenerator'
@@ -76,6 +77,36 @@ type StoredAsset = {
   blob?: Blob
   previewBlob?: Blob | ArrayBuffer | null
   previewType?: string | null
+}
+
+type StoredAssetPreview = Pick<StoredAsset, 'previewBlob' | 'previewType'>
+
+function storedPreview(asset: StoredAsset | undefined): StoredAssetPreview {
+  return {
+    previewBlob: asset?.previewBlob instanceof Blob || asset?.previewBlob instanceof ArrayBuffer ? asset.previewBlob : null,
+    previewType: typeof asset?.previewType === 'string' ? asset.previewType : null,
+  }
+}
+
+/** Preserve previews with the asset write, reading the previous row inside the same transaction. */
+async function writeAsset(
+  db: IDBPDatabase, asset: StoredAsset, request: AssetWrite, preview?: StoredAssetPreview,
+): Promise<void> {
+  const { assetId } = asset
+  if (!isCurrentAssetWrite(assetId, request)) return
+  const tx = db.transaction(STORE_ASSETS, 'readwrite')
+  void tx.done.catch(() => {})
+  try {
+    const resolvedPreview = preview ?? storedPreview(await tx.store.get(assetId))
+    if (isCurrentAssetWrite(assetId, request)) {
+      await tx.store.put({ ...asset, ...resolvedPreview })
+    }
+    await tx.done
+  } catch (error) {
+    try { tx.abort() } catch { /* IndexedDB may already have aborted. */ }
+    await tx.done.catch(() => {})
+    throw error
+  }
 }
 
 /**
@@ -169,7 +200,7 @@ export function createIndexedDbPersistence(): PersistenceAPI {
     async saveProject(
       id: string,
       name: string,
-      data: { world: RennWorld; assets: Map<string, Blob>; entityWorkHistory?: string[] },
+      data: Parameters<PersistenceAPI['saveProject']>[2],
     ): Promise<void> {
       let db: IDBPDatabase | null = null
       const worldSize = JSON.stringify(data.world).length
@@ -179,6 +210,9 @@ export function createIndexedDbPersistence(): PersistenceAPI {
       }
       if (import.meta.env.DEV) console.log('[Persistence] saveProject start', { id, name, assetsCount: data.assets.size, worldSize, totalBlobBytes })
 
+      const assetEntries = [...data.assets].map(([assetId, blob]) => ({
+        assetId, blob, request: reserveAssetWrite(assetId, data.assetWriteRevision),
+      }))
       try {
         db = await getDB()
         if (import.meta.env.DEV) console.log('[Persistence] DB opened')
@@ -194,38 +228,26 @@ export function createIndexedDbPersistence(): PersistenceAPI {
         })
         if (import.meta.env.DEV) console.log('[Persistence] Project row written')
 
-        // Save any new assets to global store (preserve existing previews)
-        const existingAssets = await db.getAll(STORE_ASSETS)
-        if (import.meta.env.DEV) console.log('[Persistence] Existing assets loaded', { count: existingAssets.length })
-
-        const existingPreviews = new Map<string, { blob: Blob | ArrayBuffer | null; type: string | null }>()
-        for (const asset of existingAssets) {
-          const a = asset as StoredAsset
-          if (a?.assetId) {
-            const previewType = typeof a.previewType === 'string' ? a.previewType : null
-            const previewBlob = a.previewBlob instanceof Blob || a.previewBlob instanceof ArrayBuffer
-              ? a.previewBlob
-              : null
-            existingPreviews.set(a.assetId, { blob: previewBlob, type: previewType })
-          }
-        }
-        const assetEntries = Array.from(data.assets.entries())
+        // Save sequentially to bound the number of large asset buffers held in memory.
         for (let i = 0; i < assetEntries.length; i++) {
-          const [assetId, blob] = assetEntries[i]
+          const { assetId, blob, request } = assetEntries[i]
+          if (request === null || !isCurrentAssetWrite(assetId, request)) {
+            if (request !== null) finishAssetWrite(assetId, request, { ok: true })
+            await waitForReplacementAssetWrite(assetId, request)
+            continue
+          }
           const blobSize = blob?.size ?? 0
           if (import.meta.env.DEV) console.log('[Persistence] Writing asset', { index: i + 1, total: assetEntries.length, assetId, blobSize })
           const assetType = blob.type?.startsWith('image') ? 'texture' : 'model'
           const mimeType = blob.type || 'application/octet-stream'
-          const existingPreview = existingPreviews.get(assetId) ?? { blob: null, type: null }
-          const arrayBuffer = await blobToArrayBuffer(blob)
-          await db.put(STORE_ASSETS, {
-            assetId,
-            arrayBuffer,
-            mimeType,
-            type: assetType,
-            previewBlob: existingPreview.blob,
-            previewType: existingPreview.type,
-          })
+          try {
+            const arrayBuffer = await blobToArrayBuffer(blob)
+            await writeAsset(db, { assetId, arrayBuffer, mimeType, type: assetType }, request)
+          } catch (error) {
+            if (isCurrentAssetWrite(assetId, request)) throw error
+          }
+          finishAssetWrite(assetId, request, { ok: true })
+          if (!isCurrentAssetWrite(assetId, request)) await waitForReplacementAssetWrite(assetId, request)
           if (import.meta.env.DEV) console.log('[Persistence] Asset written', { assetId, blobSize })
         }
         if (import.meta.env.DEV) console.log('[Persistence] All assets written')
@@ -246,6 +268,9 @@ export function createIndexedDbPersistence(): PersistenceAPI {
           db?.close()
         } catch {
           // ignore close error
+        }
+        for (const { assetId, request } of assetEntries) {
+          if (request !== null) finishAssetWrite(assetId, request, { ok: false, error: err })
         }
         throw err
       }
@@ -352,61 +377,58 @@ export function createIndexedDbPersistence(): PersistenceAPI {
 
     // Global asset management methods
     async saveAsset(assetId: string, blob: Blob, previewBlob?: Blob | null): Promise<void> {
-      const db = await getDB()
-      const assetType = blob.type?.startsWith('image') ? 'texture' : 'model'
-      const mimeType = blob.type || 'application/octet-stream'
-      let resolvedPreview: Blob | ArrayBuffer | null = previewBlob ?? null
-      let resolvedPreviewType: string | null = previewBlob?.type ?? null
-      if (previewBlob === undefined) {
-        const existing = await db.get(STORE_ASSETS, assetId) as StoredAsset | undefined
-        if (existing?.previewBlob instanceof Blob || existing?.previewBlob instanceof ArrayBuffer) {
-          resolvedPreview = existing.previewBlob
-        } else {
-          resolvedPreview = null
+      const request = reserveAssetWrite(assetId)!
+      let db: IDBPDatabase | null = null
+      try {
+        db = await getDB()
+        const assetType = blob.type?.startsWith('image') ? 'texture' : 'model'
+        const mimeType = blob.type || 'application/octet-stream'
+        let preview: StoredAssetPreview | undefined
+        if (previewBlob !== undefined) {
+          preview = { previewBlob, previewType: previewBlob?.type ?? null }
         }
-        resolvedPreviewType = typeof existing?.previewType === 'string' ? existing.previewType : null
-      }
-      if (previewBlob instanceof Blob) {
-        if (typeof previewBlob.arrayBuffer === 'function') {
+        if (previewBlob instanceof Blob && typeof previewBlob.arrayBuffer === 'function') {
           try {
-            resolvedPreview = await previewBlob.arrayBuffer()
-            resolvedPreviewType = previewBlob.type ?? 'image/png'
+            preview = { previewBlob: await previewBlob.arrayBuffer(), previewType: previewBlob.type ?? 'image/png' }
           } catch (error) {
             console.error('Failed to encode preview blob for storage:', error)
-            resolvedPreview = previewBlob
-            resolvedPreviewType = previewBlob.type ?? 'image/png'
           }
-        } else {
-          resolvedPreview = previewBlob
-          resolvedPreviewType = previewBlob.type ?? 'image/png'
         }
+        if (!isCurrentAssetWrite(assetId, request)) {
+          finishAssetWrite(assetId, request, { ok: true })
+          await waitForReplacementAssetWrite(assetId, request)
+          return
+        }
+        try {
+          const arrayBuffer = await blobToArrayBuffer(blob)
+          await writeAsset(db, { assetId, arrayBuffer, mimeType, type: assetType }, request, preview)
+        } catch {
+          await writeAsset(db, { assetId, blob, type: assetType }, request, preview)
+        }
+        finishAssetWrite(assetId, request, { ok: true })
+        if (!isCurrentAssetWrite(assetId, request)) await waitForReplacementAssetWrite(assetId, request)
+      } catch (error) {
+        finishAssetWrite(assetId, request, { ok: false, error })
+        throw error
+      } finally {
+        db?.close()
       }
-      try {
-        const arrayBuffer = await blobToArrayBuffer(blob)
-        await db.put(STORE_ASSETS, {
-          assetId,
-          arrayBuffer,
-          mimeType,
-          type: assetType,
-          previewBlob: resolvedPreview,
-          previewType: resolvedPreviewType,
-        })
-      } catch {
-        await db.put(STORE_ASSETS, {
-          assetId,
-          blob,
-          type: assetType,
-          previewBlob: resolvedPreview,
-          previewType: resolvedPreviewType,
-        })
-      }
-      db.close()
     },
 
     async deleteAsset(assetId: string): Promise<void> {
-      const db = await getDB()
-      await db.delete(STORE_ASSETS, assetId)
-      db.close()
+      const request = reserveAssetWrite(assetId)!
+      let db: IDBPDatabase | null = null
+      try {
+        db = await getDB()
+        if (isCurrentAssetWrite(assetId, request)) await db.delete(STORE_ASSETS, assetId)
+        finishAssetWrite(assetId, request, { ok: true })
+        if (!isCurrentAssetWrite(assetId, request)) await waitForReplacementAssetWrite(assetId, request)
+      } catch (error) {
+        finishAssetWrite(assetId, request, { ok: false, error })
+        throw error
+      } finally {
+        db?.close()
+      }
     },
 
     async listAllAssets(): Promise<Array<{ assetId: string; type: string; size: number }>> {

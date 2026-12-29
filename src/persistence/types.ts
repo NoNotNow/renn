@@ -30,7 +30,13 @@ export interface PersistenceAPI {
   saveProject(
     id: string,
     name: string,
-    data: { world: RennWorld; assets: Map<string, Blob>; entityWorkHistory?: string[] },
+    data: {
+      world: RennWorld
+      assets: Map<string, Blob>
+      entityWorkHistory?: string[]
+      /** Revision captured with the asset map before asynchronous save preparation. */
+      assetWriteRevision?: number
+    },
   ): Promise<void>
   deleteProject(id: string): Promise<void>
   exportProject(id: string): Promise<Blob>

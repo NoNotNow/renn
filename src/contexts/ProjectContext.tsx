@@ -12,6 +12,7 @@ import {
   type RefObject,
 } from 'react'
 import { createIndexedDbPersistence } from '@/persistence/indexedDb'
+import { captureAssetWriteRevision } from '@/persistence/assetWriteRevision'
 import type { RennWorld, Vec3, Rotation, CameraMode, EditorFreePose, ModelPreset } from '@/types/world'
 import type { ProjectMeta } from '@/persistence/types'
 import { sampleWorld } from '@/data/sampleWorld'
@@ -415,6 +416,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     try {
       const worldToSave = cloneWorldDocument(getWorldToSave())
       const assetsToSave = new Map(assetsRef.current)
+      const assetWriteRevision = captureAssetWriteRevision()
       const historyToSave = [...entityWorkHistoryRef.current]
       const isCurrentRequest = () => documentEpochRef.current === document && saveRequestIdRef.current === requestId
       const isSnapshotCurrent = () => worldRevisionRef.current === revision && cameraStateRef.current === cameraAtSave
@@ -449,6 +451,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         await persistence.saveProject(id, name, {
           world: compact,
           assets: assetsToSave,
+          assetWriteRevision,
           entityWorkHistory: historyToSave,
         })
         if (isCurrentRequest()) {
