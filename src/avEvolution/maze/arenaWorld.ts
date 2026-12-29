@@ -13,6 +13,8 @@ export const CAR_START_Y = 0.494
 
 export function buildArenaWorldFrom(source: RennWorld, spec: ArenaSpec, envParams?: Record<string, unknown>): RennWorld {
   const src = JSON.parse(JSON.stringify(source)) as RennWorld & Record<string, any>
+  // Generated AV arenas retain their original physics when the source game changes gravity.
+  src.world = { ...src.world, gravity: [0, -100, 0] }
   const car = (src.entities as any[]).find((e) => e.id === AV_CAR_SOURCE_ID)
   if (!car) throw new Error(`${AV_CAR_SOURCE_ID} missing in the source world`)
   const rad = (d: number) => (d * Math.PI) / 180

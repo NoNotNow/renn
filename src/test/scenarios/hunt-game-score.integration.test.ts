@@ -104,7 +104,8 @@ describe('self_hunt_flexible score and damage', () => {
       const near = new Set<string>()
       let episodes = 0
       let closeFrames = 0
-      const FRAMES = 600
+      // Lower gravity gives the pack more time to close the initial gap.
+      const FRAMES = 1800
       for (let f = 0; f < FRAMES; f++) {
         // the stage sees the poses at the start of the frame: sample the oracle before stepping
         const a = sim.getPosition(AV)

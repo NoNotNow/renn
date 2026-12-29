@@ -12,7 +12,8 @@ import { WorldSimulator } from '@/test/helpers/worldSimulator'
 
 const AV = 'entity_1779823253285_brtkx1p'
 const AV_PIPE = 'global_av_autopilot'
-const FRAMES = Number(process.env.HUNT_FRAMES ?? 600)
+// Allow the pack to close the initial gap under the world's lower gravity.
+const FRAMES = Number(process.env.HUNT_FRAMES ?? 1800)
 const CAR_CLEARANCE = 15
 const PROP_CLEARANCE = 4
 
