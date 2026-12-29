@@ -8,7 +8,7 @@
     },
     "gravity": [
       0,
-      -100,
+      -75,
       0
     ],
     "ambientLight": [
