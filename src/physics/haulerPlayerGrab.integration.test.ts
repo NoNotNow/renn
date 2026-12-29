@@ -38,7 +38,7 @@ describe('tracked hauler player grab', () => {
     guard.rotation = [0, 0, 0]
     const player: Entity = {
       ...EXPLORER.entity, id: 'active-avatar', position: [0, 1.05, -13],
-      model: undefined, transformers: undefined,
+      model: undefined, characterRef: 'explorer', transformers: undefined,
     }
     const inactiveExplorer: Entity = {
       ...player, id: 'explorer-player', position: [70, 1.05, 0],
@@ -55,6 +55,14 @@ describe('tracked hauler player grab', () => {
       await new Promise(resolve => setTimeout(resolve, 0))
       const socket = registry.get(guardId)!.mesh.getObjectByName('GrabSocket')!
       expect(socket).toBeTruthy()
+      const chain = registry.get(guardId)!.transformerChain!
+      const execute = chain.execute.bind(chain)
+      let threw = false
+      chain.execute = (input, dt, trace) => {
+        const out = execute(input, dt, trace)
+        if (input.modelThrow?.targetId === player.id && input.modelThrow.velocity[1] > 0) threw = true
+        return out
+      }
       let grabbed = false
       let released = false
       let start: THREE.Vector3 | undefined
@@ -76,6 +84,7 @@ describe('tracked hauler player grab', () => {
       expect(minDistance).toBeLessThan(3.2)
       expect(carry).toBeGreaterThan(4)
       expect(released).toBe(true)
+      expect(threw).toBe(true)
       expect(physics.getBody(player.id)!.isKinematic()).toBe(true)
     } finally { registry.clear(); physics.dispose() }
   })

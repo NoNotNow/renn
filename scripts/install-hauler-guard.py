@@ -29,18 +29,11 @@ DRIVE_CODE = """function transform(input, dt, params, state, api) {
     const dx = goal.pose.position[0] - input.position[0];
     const dz = goal.pose.position[2] - input.position[2];
     const distance = Math.hypot(dx, dz);
-    const heading = distance > 0.001 ? Math.atan2(-dx, -dz) : yaw;
     speed = goal.speed || params.speed;
-    if (distance <= params.stopDistance) {
-      // Standing on the goal: hold it and align with the authored facing. Chase stages park
-      // like this until the body is pointed at the target.
-      thrust = 0;
-      turn = api.clamp(wrap(goal.pose.rotation[1] - yaw) * params.headingGain, -1, 1);
-    } else {
-      const delta = wrap(heading - yaw);
-      thrust = api.clamp(Math.cos(delta), 0, 1);
-      turn = api.clamp(delta * params.headingGain, -1, 1);
-    }
+    const heading = distance > params.stopDistance ? Math.atan2(-dx, -dz) : goal.pose.rotation[1];
+    const delta = wrap(heading - yaw);
+    turn = api.clamp(delta * params.headingGain, -1, 1);
+    thrust = distance > params.stopDistance ? Math.max(0, Math.cos(delta)) : 0;
   } else {
     thrust = (input.actions.forward || 0) - (input.actions.backward || 0);
     turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);
@@ -52,13 +45,21 @@ DRIVE_CODE = """function transform(input, dt, params, state, api) {
     // Wheels, not force: aim the throttle at the wanted speed and let the tyres push.
     const error = thrust * speed - forwardSpeed;
     const throttle = api.clamp(error / Math.max(0.5, Math.abs(speed) * params.throttleRange), -1, 1);
-    if (!throttle && !turn) return {};
+    // Differential track torque permits an autonomous pivot even at rest.
+    // The suspension still supplies traction and collision response.
+    const yawRate = input.angularVelocity[0] * up[0] + input.angularVelocity[1] * up[1] + input.angularVelocity[2] * up[2];
+    const yawTorque = input.isControlled || !input.environment.isGrounded ? 0 : api.clamp(
+      (turn * params.pivotRate - yawRate) * params.mass * params.pivotGain,
+      -params.mass * params.pivotTorque, params.mass * params.pivotTorque
+    );
+    if (!throttle && !turn && Math.abs(yawTorque) < 1e-3) return {};
     return {
       vehicleControl: {
         throttle: throttle,
-        steering: turn * params.steering,
+        steering: input.isControlled ? turn * params.steering : 0,
         power: params.mass * params.accel
-      }
+      },
+      torque: api.vec.scale(up, yawTorque)
     };
   }
   // Force, not delta-v: the chain applies one step of force, so mass * acceleration is the unit.
@@ -122,7 +123,18 @@ ARM_CODE = """function transform(input, dt, params, state, api) {
 GRAB_CODE = """function transform(input, dt, params, state, api) {
   if (input.isControlled || input.modelFrozen) return {};
   state.cooldown = Math.max(0, (state.cooldown || 0) - dt);
-  const playerId = input.controlledEntityId;
+  const playerId = resolveHuman(input, params, api);
+  // A changed or missing human must release a previously held body without throwing it.
+  const playerPosition = playerId ? api.getWorldPosition(playerId) : null;
+  if (!playerId || playerId === input.entityId || !playerPosition) {
+    state.held = 0;
+    state.player = null;
+    return {};
+  }
+  if (state.player !== playerId) {
+    state.player = playerId;
+    state.held = 0;
+  }
   const held = input.grabbedEntityId;
   if (held) {
     if (held !== playerId) {
@@ -131,13 +143,21 @@ GRAB_CODE = """function transform(input, dt, params, state, api) {
       return {};
     }
     state.held = (state.held || 0) + dt;
+    const position = playerPosition;
+    const yaw = input.rotation[1];
+    // Sweep the articulated arm from side to side while carrying the player.
+    const swing = params.armYaw + Math.sin(state.held * Math.PI * 2 / params.swingSeconds) * params.swingAngle;
+    input.modelJoint = { nodeName: "Arm", yaw: swing, pitch: params.armPitch };
     if (state.held >= params.holdSeconds) {
+      input.modelThrow = {
+        targetId: held,
+        velocity: [-Math.sin(yaw + swing) * params.throwSpeed, params.throwUpSpeed,
+                   -Math.cos(yaw + swing) * params.throwSpeed]
+      };
       state.held = 0;
       state.cooldown = params.cooldownSeconds;
       return {};
     }
-    const position = api.getWorldPosition(held);
-    if (position) input.modelLookAt = { nodeName: "Turret", position, yawOnly: true, yawOffset: -0.5 };
     input.modelGrab = { targetId: held, socketName: "GrabSocket", reach: params.reach, preserveContact: true, allowKinematic: true };
     const forward = api.vec.getForwardVector(input.rotation);
     input.target = {
@@ -146,17 +166,16 @@ GRAB_CODE = """function transform(input, dt, params, state, api) {
         rotation: input.rotation
       },
       speed: params.carrySpeed,
-      label: "carry"
+      label: "explorer"
     };
     return {};
   }
   state.held = 0;
-  if (state.cooldown || !playerId || playerId === input.entityId) return {};
-  const position = api.getWorldPosition(playerId);
-  if (!position) return {};
+  if (state.cooldown) return {};
+  const position = playerPosition;
   const distance = Math.hypot(position[0] - input.position[0], position[1] - input.position[1], position[2] - input.position[2]);
   if (distance > params.approachRange) return {};
-  input.modelLookAt = { nodeName: "Turret", position, yawOnly: true, yawOffset: -0.5 };
+  input.modelJoint = { nodeName: "Arm", yaw: params.armYaw, pitch: params.armPitch };
   input.modelGrab = { targetId: playerId, socketName: "GrabSocket", reach: params.reach, preserveContact: true, allowKinematic: true };
   return {};
 }"""
@@ -201,9 +220,8 @@ def install(text):
                      {"position": [458, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
                  ]}, "code": PATROL_CODE},
         DETECTION: {"type": "custom", "priority": 6, "enabled": True, "name": "Turret tracking",
-                    "params": {"carId": "plaza-coupe", "explorerId": "explorer-player", "explorerStopDistance": 5, "detectionRange": 100, "eyeHeight": 1.5,
-                               "memorySeconds": 3, "stopDistance": 5.5, "speed": 4.8},
-                    "code": shared["CHASE_CODE"].replace('nodeName: "Head"', 'nodeName: "Turret", yawOnly: true, yawOffset: -0.5')},
+                    "params": {"explorerId": "explorer-player", "stopDistance": 5, "speed": 4.8},
+                    "code": shared["CHASE_CODE"].replace('input.modelLookAt = { nodeName: "Head", position };', 'input.modelLookAt = undefined;')},
         INPUT: {"type": "input", "priority": 0, "enabled": True, "name": "Hauler controls",
                 "inputMapping": {"keyboard": {
                     "w": "forward", "s": "backward", "a": "turn_left", "d": "turn_right",
@@ -214,15 +232,16 @@ def install(text):
         DRIVE: {"type": "custom", "priority": 10, "enabled": True, "name": "Tracked drive",
                 "params": {"mass": 2500, "accel": 60, "speed": 3.2, "turnRate": .6,
                            "boostMultiplier": 3, "headingGain": 2, "stopDistance": 1.2,
-                           "steering": .8, "throttleRange": .25},
+                           "steering": .8, "throttleRange": .25, "pivotRate": 1.2, "pivotGain": 500, "pivotTorque": 1000},
                 "code": DRIVE_CODE},
         ARM: {"type": "custom", "priority": 9, "enabled": True, "name": "Manual arm",
               "params": {"nodeName": "Arm", "socketName": "GrabSocket", "yawRate": 1.2,
                          "pitchRate": 1, "yawLimit": 1.2, "pitchLimit": .9, "reach": 3.2},
               "code": ARM_CODE},
-        GRAB: {"type": "custom", "priority": 9, "enabled": True, "name": "Player grab and carry",
-               "params": {"approachRange": 10, "reach": 3.2,
-                          "holdSeconds": 5, "cooldownSeconds": 5, "carryDistance": 12, "carrySpeed": 3.2}, "code": GRAB_CODE},
+        GRAB: {"type": "custom", "priority": 9, "enabled": True, "name": "Player grab and throw",
+               "params": {"explorerId": "explorer-player", "approachRange": 15, "reach": 3.2,
+                          "holdSeconds": 4, "cooldownSeconds": 5, "carryDistance": 12, "carrySpeed": 3.2,
+                          "armYaw": .8, "armPitch": 1.5, "swingSeconds": 1.2, "swingAngle": .5, "throwSpeed": 24, "throwUpSpeed": 10}, "code": shared["HUMAN_HELPER"] + "\n" + GRAB_CODE},
     })
     result = shared["replace_section"](result, "transformers", world["transformers"])
     assert json.loads(result) == world

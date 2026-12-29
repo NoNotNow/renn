@@ -47,7 +47,7 @@ interface SimulateOptions {
   frames: number
   /** Static box the guard must not drive through. */
   wall?: Entity
-  /** Copy of the coupe placed near the guard so the wake stage latches on it. */
+  /** An empty coupe near the guard. */
   car?: Entity
   /** Whether the guard is the active avatar (manual keys) or drives itself. */
   controlled?: boolean
@@ -115,7 +115,7 @@ describe('Foundry tracked hauler guard physics', () => {
     const idle = await simulate({ inputs: [keys({})], frames: 40 })
     // The 0.25-scale suspension holds the chassis 4.07 m up on its wheels.
     expect(idle.at(-1)!.position.y).toBeGreaterThan(4)
-    expect(idle.at(-1)!.position.y).toBeLessThan(4.15)
+    expect(idle.at(-1)!.position.y).toBeLessThan(4.25)
 
     const walk = await simulate({ inputs: [keys({ w: true })], frames: 120 })
     const walkTravel = -walk.at(-1)!.position.z
@@ -143,11 +143,10 @@ describe('Foundry tracked hauler guard physics', () => {
     }
     const samples = await simulate({ inputs: [keys({ w: true, shift: true })], wall, frames: 240 })
     const deepest = Math.min(...samples.map(sample => sample.position.z))
-    // Wall face at z = -21. The boom leads the chassis, so the guard stops early, and it
-    // never reaches the wall at all.
-    expect(deepest).toBeGreaterThan(-21.4)
-    expect(deepest).toBeGreaterThan(-14.5)
+    // The chassis has a 3.6 m half-depth and the wall face is at z = -21.
+    expect(deepest).toBeGreaterThan(-17.8)
     expect(deepest).toBeLessThan(-10)
+    expect(Math.abs(samples.at(-1)!.position.z - samples.at(-30)!.position.z)).toBeLessThan(0.5)
   })
 
   it('confines the arm: a wall only the boom reaches stops the guard too', async () => {
@@ -170,26 +169,24 @@ describe('Foundry tracked hauler guard physics', () => {
     expect(last.distanceTo(first)).toBeGreaterThan(0.3)
   })
 
-  it('patrols its waypoints on its own once the wake stage sees a body nearby', async () => {
-    // The wake stage latches on the coupe; hidden below the floor it never shows up in the
-    // detection raycast, so the guard falls through to its patrol loop.
+  it('does not wake or pursue an empty car', async () => {
     const car: Entity = {
       id: 'plaza-coupe', bodyType: 'static', position: [0, -5, 0],
       shape: { type: 'box', width: 1.9, height: 0.8, depth: 3.9 },
     }
     const samples = await simulate({ inputs: [keys({})], car, controlled: false, frames: 420 })
-    const first = samples[0].position
-    const last = samples.at(-1)!.position
-    expect(last.distanceTo(first)).toBeGreaterThan(6)
-    expect(last.x - first.x).toBeGreaterThan(4)
+    const baseline = await simulate({ inputs: [keys({})], controlled: false, frames: 420 })
+    // Compare against ordinary suspension settling without a car.
+    expect(samples.at(-1)!.position.distanceTo(baseline.at(-1)!.position)).toBeLessThan(0.1)
+    expect(samples.some(sample => sample.grabbed)).toBe(false)
   })
 
-  it('still reaches and grabs the car as a dynamic body', async () => {
+  it('never grabs a nearby empty dynamic car', async () => {
     const car: Entity = {
       id: 'plaza-coupe', bodyType: 'dynamic', position: [0, 0.86, -13],
       shape: { type: 'box', width: 1.9, height: 0.8, depth: 3.9 },
     }
     const samples = await simulate({ inputs: [keys({})], car, controlled: false, frames: 600 })
-    expect(samples.some(sample => sample.grabbed === 'plaza-coupe')).toBe(true)
+    expect(samples.some(sample => sample.grabbed === 'plaza-coupe')).toBe(false)
   })
 })

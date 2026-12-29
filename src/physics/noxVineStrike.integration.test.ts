@@ -29,7 +29,7 @@ it('snatches the active explorer with the vine rig, pulls them in and releases t
   guard.rotation = [0, 0, 0]
   const player: Entity = {
     ...EXPLORER.entity, id: 'active-avatar', position: [0, 1.05, -14],
-    model: undefined, transformers: undefined,
+    model: undefined, characterRef: 'explorer', transformers: undefined,
   }
   const floor: Entity = {
     id: 'floor', bodyType: 'static', position: [0, -0.5, 0],

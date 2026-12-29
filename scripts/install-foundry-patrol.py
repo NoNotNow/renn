@@ -14,16 +14,21 @@ CONTROLS = "foundry-walker-input"
 WALKER = "foundry-walker-movement"
 CHASE = "foundry-car-detection"
 WAKE = "guard-wake"
-WAKE_CODE = """function transform(input, dt, params, state, api) {
-  if (!state.awake) {
-    const playerId = input.controlledEntityId || params.fallbackId;
-    const player = playerId && playerId !== input.entityId ? api.getWorldPosition(playerId) : null;
-    if (input.isControlled || (player && Math.hypot(
-      player[0] - input.position[0],
-      player[1] - input.position[1],
-      player[2] - input.position[2]
-    ) < params.radius)) state.awake = true;
-  }
+HUMAN_HELPER = """function resolveHuman(input, params, api) {
+  const isHuman = id => {
+    if (!id || id === input.entityId) return false;
+    const entity = api.getEntity(id);
+    return !!entity && (entity.model === 'global-explorer-model' ||
+      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');
+  };
+  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;
+  return isHuman(params.explorerId) ? params.explorerId : null;
+}"""
+
+WAKE_CODE = HUMAN_HELPER + """
+function transform(input, dt, params, state, api) {
+  const id = resolveHuman(input, params, api);
+  state.awake = input.isControlled || !!id;
   if (!state.awake) {
     input.target = undefined;
     input.modelLookAt = undefined;
@@ -34,49 +39,33 @@ WAKE_CODE = """function transform(input, dt, params, state, api) {
 
 
 def wake_config():
-    return {"type": "custom", "priority": 7, "enabled": True, "name": "Guard proximity activation",
-            "params": {"radius": 23, "fallbackId": "plaza-coupe"}, "code": WAKE_CODE}
-CHASE_CODE = """function transform(input, dt, params, state, api) {
-  // The active avatar is the only target. Discard old sightings when control changes.
-  const id = input.controlledEntityId;
-  if (state.targetId !== id) {
-    state.targetId = id;
-    state.remaining = 0;
-    state.lastSeen = null;
-  }
-  if (input.isControlled || !id || id === input.entityId) {
-    if (input.isControlled) input.target = undefined;
-    state.remaining = 0;
-    state.lastSeen = null;
+    return {"type": "custom", "priority": 7, "enabled": True, "name": "Guard activation",
+            "params": {"explorerId": "explorer-player"}, "code": WAKE_CODE}
+
+
+CHASE_CODE = HUMAN_HELPER + """
+function transform(input, dt, params, state, api) {
+  const id = resolveHuman(input, params, api);
+  state.targetId = id;
+  if (input.isControlled || !id) {
+    if (input.isControlled || input.target?.label === 'explorer' || input.target?.label === 'car') {
+      input.target = undefined;
+    }
+    input.modelLookAt = undefined;
     return {};
   }
   const position = api.getWorldPosition(id);
-  const dx = position ? position[0] - input.position[0] : 0;
-  const dz = position ? position[2] - input.position[2] : 0;
-  const distance = position ? Math.hypot(dx, position[1] - input.position[1], dz) : Infinity;
-  let visible = false;
-  if (position && distance <= params.detectionRange) {
-    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];
-    const dy = position[1] - eye[1], length = Math.hypot(dx, dy, dz);
-    if (length > 0.001) {
-      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);
-      visible = !hit.hit || hit.entityId === id;
-    } else visible = true;
+  if (!position) {
+    input.target = undefined;
+    input.modelLookAt = undefined;
+    return {};
   }
-  if (visible) {
-    input.modelLookAt = { nodeName: "Head", position };
-    state.lastSeen = [position[0], position[2]];
-    state.remaining = params.memorySeconds;
-  } else {
-    state.remaining = Math.max(0, (state.remaining || 0) - dt);
-  }
-  if (!state.lastSeen || !state.remaining) return {};
-  const x = state.lastSeen[0] - input.position[0], z = state.lastSeen[1] - input.position[2];
+  input.modelLookAt = { nodeName: "Head", position };
+  const x = position[0] - input.position[0], z = position[2] - input.position[2];
   const d = Math.hypot(x, z);
   const forward = api.vec.getForwardVector(input.rotation);
   const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;
-  const label = id === params.carId ? "car" : "explorer";
-  const stopDistance = label === "explorer" ? (params.explorerStopDistance ?? params.stopDistance) : params.stopDistance;
+  const stopDistance = params.explorerStopDistance ?? params.stopDistance;
   const step = aligned && d > stopDistance ? (d - stopDistance) / d : 0;
   const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;
   input.target = {
@@ -85,28 +74,41 @@ CHASE_CODE = """function transform(input, dt, params, state, api) {
       rotation: yaw === null ? input.rotation : [0, yaw, 0]
     },
     speed: params.speed,
-    label
+    label: "explorer"
   };
-  return { targetLabel: label };
+  return { targetLabel: "explorer" };
 }"""
 
-CONTACT_CODE = """const id = ctx.getCurrentAvatar();
+CONTACT_CODE = """const active = ctx.getCurrentAvatar();
+const isHuman = id => {
+  if (!id) return false;
+  const entity = ctx.getEntity(id);
+  return !!entity && (entity.model === 'global-explorer-model' ||
+    entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');
+};
+const id = isHuman(active) ? active : (isHuman('explorer-player') ? 'explorer-player' : null);
 if (!id) return;
 const p = ctx.getPosition(id);
 if (!p) return;
 const guards = [
   { id: "myth-landmark-vine-emissary", radius: 5.3, height: 12.48 },
-  { id: "nocturne_district_00147", radius: 5.8, height: 7.5 }
+  { id: "nocturne_district_00147", radius: 5.8, height: 7.5 },
+  { id: "baked-visual-nocturne-sentinel-west", radius: 4.5, height: 13.8 }
 ];
+// Timer contexts advance by their interval; the runner does not assign ctx.dt to timers.
+ctx.guardContactCooldown = Math.max(0, (ctx.guardContactCooldown || 0) - (ctx.interval || 0.75));
 let damage = ctx.getDamage();
 if (damage < 100) {
   const inContact = guards.some(guard => {
-    if (guard.id === id) return false;
+    const entity = ctx.getEntity(guard.id);
+    // The sentinel has its own timed fist impact script.
+    if (entity?.scripts?.includes("foundry-sentinel-fist-strike")) return false;
     const g = ctx.getPosition(guard.id);
     return g && Math.hypot(p[0] - g[0], p[2] - g[2]) <= guard.radius &&
       Math.abs(p[1] - g[1]) <= guard.height / 2 + 1.5;
   });
-  if (!inContact) return;
+  if (!inContact || ctx.guardContactCooldown > 0) return;
+  ctx.guardContactCooldown = 1.5;
   damage = Math.min(100, damage + 10);
   ctx.setDamage(damage);
 }
@@ -217,7 +219,7 @@ def install(text):
         },
         CHASE: {
             "type": "custom", "priority": 6, "enabled": True, "name": "Player detection",
-            "params": {"carId": "plaza-coupe", "explorerStopDistance": 4, "detectionRange": 100, "eyeHeight": 4,
+            "params": {"explorerId": "explorer-player", "explorerStopDistance": 4, "detectionRange": 100, "eyeHeight": 4,
                        "memorySeconds": 3, "stopDistance": 8, "speed": 5.46},
             "code": CHASE_CODE,
         },

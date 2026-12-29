@@ -227,7 +227,7 @@ def install(text):
         rotation=[0, yaw(ROUTE[0], ROUTE[1]), 0], modelRotation=[0, math.pi, 0],
         bodyType="kinematic", colliderEnabled=True,
         shape={"type": "box", "width": 5.46, "height": 12.48, "depth": 3.9},
-        transformers=[shared["CONTROLS"], PATH, CHASE, shared["WAKE"], CARRY, RUN],
+        transformers=[shared["CONTROLS"], PATH, CHASE, shared["WAKE"], RUN],
         avatar={"enabled": True, "preferredCamera": {
             "control": "follow", "mode": "thirdPerson", "distance": 30, "height": 12
         }},

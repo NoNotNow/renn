@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { buildEntityMesh } from '@/loader/createPrimitive'
+import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
+import type { Entity, RennWorld } from '@/types/world'
+import { createPhysicsWorld } from './rapierPhysics'
+
+const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+
+describe('Additional robot guard physics', () => {
+  for (const id of ['baked-visual-nocturne-sentinel-east', 'foundry-maintenance-drone-west']) {
+    it(`${id} moves toward the human while the car is controlled`, async () => {
+      const original = world.entities.find(entity => entity.id === id)!
+      const guard: Entity = {
+        ...original, model: undefined, position: [0, 7, 0], rotation: [0, 0, 0],
+      }
+      const player: Entity = {
+        id: 'explorer-player', characterRef: 'explorer-fast', bodyType: 'static',
+        position: [0, 1, -20], shape: { type: 'box', width: 1, height: 2, depth: 1 },
+      }
+      const car: Entity = {
+        id: 'plaza-coupe', bodyType: 'static', position: [20, 1, 0],
+        shape: { type: 'box', width: 2, height: 1, depth: 4 },
+      }
+      const loaded = await Promise.all([guard, player, car].map(async entity => ({
+        entity,
+        mesh: await buildEntityMesh(
+          entity.shape, undefined, entity.position ?? [0, 0, 0], entity.rotation ?? [0, 0, 0],
+          entity.scale ?? [1, 1, 1],
+        ),
+      })))
+      const testWorld = { ...world, entities: [guard, player, car] }
+      const physics = await createPhysicsWorld(testWorld, loaded)
+      const registry = RenderItemRegistry.create(loaded, physics, undefined, { current: car.id }, world.transformers)
+      try {
+        expect(physics.getBody(id)?.isKinematic()).toBe(true)
+        await new Promise(resolve => setTimeout(resolve, 0))
+        for (let frame = 0; frame < 60; frame++) {
+          registry.executeTransformers(1 / 60, undefined, frame)
+          physics.step(1 / 60)
+          registry.syncFromPhysics(1 / 60)
+        }
+        const position = registry.get(id)!.mesh.position
+        expect(position.z).toBeLessThan(-3)
+        expect(Math.abs(position.x)).toBeLessThan(0.1)
+      } finally { registry.clear(); physics.dispose() }
+    })
+  }
+})

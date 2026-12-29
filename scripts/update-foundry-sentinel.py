@@ -4,7 +4,13 @@ SENTINEL = "baked-visual-nocturne-sentinel-west"
 ATTACK = "foundry-sentinel-fist-strike"
 
 ATTACK_CODE = """const id = ctx.entity.id;
-const playerId = ctx.getCurrentAvatar();
+const activeId = ctx.getCurrentAvatar();
+const isHuman = entity => !!entity && (entity.model === "global-explorer-model" ||
+  entity.characterRef === "explorer" || entity.characterRef === "explorer-fast");
+const active = activeId ? ctx.getEntity(activeId) : null;
+const explorer = ctx.getEntity("explorer-player");
+// The boarding script keeps the seated explorer's position current. Cars are never targets.
+const playerId = isHuman(active) ? activeId : isHuman(explorer) ? explorer.id : null;
 const robot = ctx.getPosition(id);
 const player = playerId && playerId !== id ? ctx.getPosition(playerId) : null;
 const forward = ctx.getForwardVector(id);

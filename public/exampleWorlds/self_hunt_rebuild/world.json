@@ -138247,7 +138247,7 @@
     {
       "id": "nocturne_district_00145",
       "name": "Foundry • surveyor",
-      "bodyType": "static",
+      "bodyType": "kinematic",
       "shape": {
         "type": "box",
         "width": 0.01,
@@ -138280,6 +138280,13 @@
         1.5707963267948966,
         0,
         0
+      ],
+      "transformers": [
+        "additional-robot-guard-chase",
+        "additional-robot-guard-movement"
+      ],
+      "scripts": [
+        "additional-robot-guard-contact"
       ]
     },
     {
@@ -138372,8 +138379,8 @@
         "scale": 0.25
       },
       "modelRotation": [
-        -1.6027215654270885,
-        3.167857217327777,
+        0,
+        3.141592653589793,
         0
       ],
       "transformers": [
@@ -177104,7 +177111,7 @@
     {
       "id": "baked-visual-nocturne-sentinel-east",
       "name": "Obsidian Foundry • industrial sentinel",
-      "bodyType": "static",
+      "bodyType": "kinematic",
       "colliderEnabled": false,
       "shape": {
         "type": "box",
@@ -177132,6 +177139,13 @@
         1,
         1,
         1
+      ],
+      "transformers": [
+        "additional-robot-guard-chase",
+        "additional-robot-guard-movement"
+      ],
+      "scripts": [
+        "additional-robot-guard-contact"
       ]
     },
     {
@@ -181430,7 +181444,7 @@
     {
       "id": "foundry-maintenance-drone-west",
       "name": "Foundry • maintenance drone",
-      "bodyType": "static",
+      "bodyType": "kinematic",
       "colliderEnabled": false,
       "position": [
         423,
@@ -181458,12 +181472,19 @@
         1,
         1,
         1
+      ],
+      "transformers": [
+        "additional-robot-guard-chase",
+        "additional-robot-guard-movement"
+      ],
+      "scripts": [
+        "additional-robot-guard-contact"
       ]
     },
     {
       "id": "foundry-maintenance-drone-east",
       "name": "Foundry • maintenance drone",
-      "bodyType": "static",
+      "bodyType": "kinematic",
       "colliderEnabled": false,
       "position": [
         447,
@@ -181491,6 +181512,13 @@
         1,
         1,
         1
+      ],
+      "transformers": [
+        "additional-robot-guard-chase",
+        "additional-robot-guard-movement"
+      ],
+      "scripts": [
+        "additional-robot-guard-contact"
       ]
     },
     {
@@ -190830,7 +190858,6 @@
         "nox-guard-detection",
         "guard-wake",
         "nox-vine-strike",
-        "nox-guard-car-lift",
         "nox-guard-running"
       ],
       "avatar": {
@@ -199757,11 +199784,15 @@
     "explorer-guard-contact": {
       "event": "onTimer",
       "interval": 0.75,
-      "source": "const id = ctx.getCurrentAvatar();\nif (!id) return;\nconst p = ctx.getPosition(id);\nif (!p) return;\nconst guards = [\n  { id: \"myth-landmark-vine-emissary\", radius: 5.3, height: 12.48 },\n  { id: \"nocturne_district_00147\", radius: 5.8, height: 7.5 }\n];\nlet damage = ctx.getDamage();\nif (damage < 100) {\n  const inContact = guards.some(guard => {\n    if (guard.id === id) return false;\n    const g = ctx.getPosition(guard.id);\n    return g && Math.hypot(p[0] - g[0], p[2] - g[2]) <= guard.radius &&\n      Math.abs(p[1] - g[1]) <= guard.height / 2 + 1.5;\n  });\n  if (!inContact) return;\n  damage = Math.min(100, damage + 10);\n  ctx.setDamage(damage);\n}\nif (damage >= 100) {\n  const landing = id === \"explorer-player\" ? [21, 1.055, 68] : ctx.getEntity(id)?.position;\n  if (landing) ctx.setPosition(id, ...landing);\n  ctx.setDamage(0);\n  ctx.snackbar(\"Zum Landeplatz zurückgekehrt\", 2);\n} else {\n  ctx.snackbar(\"Von der Wache getroffen\", 0.6);\n}"
+      "source": "const active = ctx.getCurrentAvatar();\nconst isHuman = id => {\n  if (!id) return false;\n  const entity = ctx.getEntity(id);\n  return !!entity && (entity.model === 'global-explorer-model' ||\n    entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n};\nconst id = isHuman(active) ? active : (isHuman('explorer-player') ? 'explorer-player' : null);\nif (!id) return;\nconst p = ctx.getPosition(id);\nif (!p) return;\nconst guards = [\n  { id: \"myth-landmark-vine-emissary\", radius: 5.3, height: 12.48 },\n  { id: \"nocturne_district_00147\", radius: 5.8, height: 7.5 },\n  { id: \"baked-visual-nocturne-sentinel-west\", radius: 4.5, height: 13.8 }\n];\n// Timer contexts advance by their interval; the runner does not assign ctx.dt to timers.\nctx.guardContactCooldown = Math.max(0, (ctx.guardContactCooldown || 0) - (ctx.interval || 0.75));\nlet damage = ctx.getDamage();\nif (damage < 100) {\n  const inContact = guards.some(guard => {\n    const entity = ctx.getEntity(guard.id);\n    // The sentinel has its own timed fist impact script.\n    if (entity?.scripts?.includes(\"foundry-sentinel-fist-strike\")) return false;\n    const g = ctx.getPosition(guard.id);\n    return g && Math.hypot(p[0] - g[0], p[2] - g[2]) <= guard.radius &&\n      Math.abs(p[1] - g[1]) <= guard.height / 2 + 1.5;\n  });\n  if (!inContact || ctx.guardContactCooldown > 0) return;\n  ctx.guardContactCooldown = 1.5;\n  damage = Math.min(100, damage + 10);\n  ctx.setDamage(damage);\n}\nif (damage >= 100) {\n  const landing = id === \"explorer-player\" ? [21, 1.055, 68] : ctx.getEntity(id)?.position;\n  if (landing) ctx.setPosition(id, ...landing);\n  ctx.setDamage(0);\n  ctx.snackbar(\"Zum Landeplatz zurückgekehrt\", 2);\n} else {\n  ctx.snackbar(\"Von der Wache getroffen\", 0.6);\n}"
     },
     "foundry-sentinel-fist-strike": {
       "event": "onUpdate",
-      "source": "const id = ctx.entity.id;\nconst playerId = ctx.getCurrentAvatar();\nconst robot = ctx.getPosition(id);\nconst player = playerId && playerId !== id ? ctx.getPosition(playerId) : null;\nconst forward = ctx.getForwardVector(id);\nconst x = player && robot ? player[0] - robot[0] : 0;\nconst z = player && robot ? player[2] - robot[2] : 0;\nconst distance = Math.hypot(x, z);\nconst inRange = !!(player && robot && forward && distance > 0.001 && distance <= 5.2 &&\n  Math.abs(player[1] - (robot[1] - 6.9)) <= 3 &&\n  (forward[0] * x + forward[2] * z) / distance >= 0.35);\nconst attack = ctx.foundryAttack ??= { targetId: null, elapsed: 0, checked: false };\nif (attack.targetId && attack.targetId !== playerId) {\n  attack.targetId = null;\n  attack.elapsed = 0;\n  attack.checked = false;\n}\nif (!attack.targetId && inRange) {\n  attack.targetId = playerId;\n  attack.elapsed = 0;\n  attack.checked = false;\n}\nlet shoulder = 0, waist = 0;\nif (attack.targetId) {\n  attack.elapsed += Math.max(0, ctx.dt);\n  const t = attack.elapsed;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  if (t < 0.65) {\n    const u = ease(t / 0.65);\n    shoulder = -2.7 * u;\n    waist = -0.15 * u;\n  } else if (t < 0.9) {\n    const u = ease((t - 0.65) / 0.25);\n    shoulder = -2.7 + 1.55 * u;\n    waist = -0.15 + 1.3 * u;\n  } else if (t < 1.05) {\n    shoulder = -1.15;\n    waist = 1.15;\n  } else if (t < 1.65) {\n    const u = 1 - ease((t - 1.05) / 0.6);\n    shoulder = -1.15 * u;\n    waist = 1.15 * u;\n  }\n  if (t >= 0.9 && !attack.checked) {\n    attack.checked = true;\n    // The right fist lands ahead and to the right of the robot's centerline.\n    const fistX = forward ? forward[0] * 2.33 - forward[2] * 3.1 : 0;\n    const fistZ = forward ? forward[2] * 2.33 + forward[0] * 3.1 : 0;\n    if (inRange && playerId === attack.targetId && Math.hypot(x - fistX, z - fistZ) <= 1.65) {\n      ctx.setDamage(Math.min(100, ctx.getDamage() + 15));\n    }\n  }\n  if (t >= 1.95) {\n    attack.targetId = null;\n    attack.elapsed = 0;\n    attack.checked = false;\n  }\n}\nctx.setTransformerParam(id, \"custom\", \"attackPose\", { shoulder, waist });"
+      "source": "const id = ctx.entity.id;\nconst activeId = ctx.getCurrentAvatar();\nconst isHuman = entity => !!entity && (entity.model === \"global-explorer-model\" ||\n  entity.characterRef === \"explorer\" || entity.characterRef === \"explorer-fast\");\nconst active = activeId ? ctx.getEntity(activeId) : null;\nconst explorer = ctx.getEntity(\"explorer-player\");\n// The boarding script keeps the seated explorer's position current. Cars are never targets.\nconst playerId = isHuman(active) ? activeId : isHuman(explorer) ? explorer.id : null;\nconst robot = ctx.getPosition(id);\nconst player = playerId && playerId !== id ? ctx.getPosition(playerId) : null;\nconst forward = ctx.getForwardVector(id);\nconst x = player && robot ? player[0] - robot[0] : 0;\nconst z = player && robot ? player[2] - robot[2] : 0;\nconst distance = Math.hypot(x, z);\nconst inRange = !!(player && robot && forward && distance > 0.001 && distance <= 5.2 &&\n  Math.abs(player[1] - (robot[1] - 6.9)) <= 3 &&\n  (forward[0] * x + forward[2] * z) / distance >= 0.35);\nconst attack = ctx.foundryAttack ??= { targetId: null, elapsed: 0, checked: false };\nif (attack.targetId && attack.targetId !== playerId) {\n  attack.targetId = null;\n  attack.elapsed = 0;\n  attack.checked = false;\n}\nif (!attack.targetId && inRange) {\n  attack.targetId = playerId;\n  attack.elapsed = 0;\n  attack.checked = false;\n}\nlet shoulder = 0, waist = 0;\nif (attack.targetId) {\n  attack.elapsed += Math.max(0, ctx.dt);\n  const t = attack.elapsed;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  if (t < 0.65) {\n    const u = ease(t / 0.65);\n    shoulder = -2.7 * u;\n    waist = -0.15 * u;\n  } else if (t < 0.9) {\n    const u = ease((t - 0.65) / 0.25);\n    shoulder = -2.7 + 1.55 * u;\n    waist = -0.15 + 1.3 * u;\n  } else if (t < 1.05) {\n    shoulder = -1.15;\n    waist = 1.15;\n  } else if (t < 1.65) {\n    const u = 1 - ease((t - 1.05) / 0.6);\n    shoulder = -1.15 * u;\n    waist = 1.15 * u;\n  }\n  if (t >= 0.9 && !attack.checked) {\n    attack.checked = true;\n    // The right fist lands ahead and to the right of the robot's centerline.\n    const fistX = forward ? forward[0] * 2.33 - forward[2] * 3.1 : 0;\n    const fistZ = forward ? forward[2] * 2.33 + forward[0] * 3.1 : 0;\n    if (inRange && playerId === attack.targetId && Math.hypot(x - fistX, z - fistZ) <= 1.65) {\n      ctx.setDamage(Math.min(100, ctx.getDamage() + 15));\n    }\n  }\n  if (t >= 1.95) {\n    attack.targetId = null;\n    attack.elapsed = 0;\n    attack.checked = false;\n  }\n}\nctx.setTransformerParam(id, \"custom\", \"attackPose\", { shoulder, waist });"
+    },
+    "additional-robot-guard-contact": {
+      "event": "onUpdate",
+      "source": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nconst profiles = {\"baked-visual-nocturne-sentinel-east\": {\"radius\": 4.5, \"height\": 9.5, \"speed\": 6.5, \"stop\": 2.4, \"drone\": false}, \"nocturne_district_00145\": {\"radius\": 3.5, \"height\": 6.5, \"speed\": 4.5, \"stop\": 1.8, \"drone\": false}, \"foundry-maintenance-drone-west\": {\"radius\": 3.5, \"height\": 8, \"speed\": 9, \"stop\": 1.2, \"drone\": true}, \"foundry-maintenance-drone-east\": {\"radius\": 3.5, \"height\": 8, \"speed\": 9, \"stop\": 1.2, \"drone\": true}};\n\nconst id = ctx.entity.id;\nconst targetId = resolveHuman(\n  { entityId: id, controlledEntityId: ctx.getCurrentAvatar() },\n  { explorerId: \"explorer-player\" },\n  { getEntity: key => ctx.getEntity(key) }\n);\nconst target = targetId && ctx.getPosition(targetId);\nconst robot = ctx.getPosition(id);\nconst profile = profiles[id];\nconst attack = ctx.additionalRobotAttack ??= { targetId: null, elapsed: 0, checked: false };\nconst reset = () => { attack.targetId = null; attack.elapsed = 0; attack.checked = false; };\nif (!target || !robot || !profile || attack.targetId && attack.targetId !== targetId) reset();\nconst close = !!(target && robot && profile &&\n  Math.hypot(target[0] - robot[0], target[2] - robot[2]) <= profile.radius &&\n  Math.abs(target[1] - robot[1]) <= profile.height);\nif (!attack.targetId && close) attack.targetId = targetId;\nlet pitch = 0, dive = 0;\nif (attack.targetId) {\n  attack.elapsed += Math.max(0, ctx.dt || 0);\n  const t = attack.elapsed;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  if (t < 0.5) {\n    pitch = 0.15 * ease(t / 0.5);\n  } else if (t < 0.75) {\n    const u = ease((t - 0.5) / 0.25);\n    pitch = 0.15 - (profile.drone ? 0.65 : 0.30) * u;\n    dive = u;\n  } else if (t < 1.4) {\n    const u = 1 - ease((t - 0.75) / 0.65);\n    pitch = (profile.drone ? -0.5 : -0.15) * u;\n    dive = u;\n  }\n  if (t >= 0.75 && !attack.checked) {\n    attack.checked = true;\n    const hitHeight = profile.drone ? 3.5 : profile.height;\n    if (close && targetId === attack.targetId && Math.abs(target[1] - robot[1]) <= hitHeight) {\n      ctx.setDamage(Math.min(100, ctx.getDamage() + 10));\n    }\n  }\n  if (t >= 1.8) reset();\n}\nctx.setTransformerParam(id, \"custom\", \"attackMotion\", { pitch, dive });\n"
     }
   },
   "transformers": {
@@ -199842,7 +199873,7 @@
             ],
             "rotation": [
               0,
-              0,
+              0.0,
               0
             ]
           },
@@ -199854,7 +199885,7 @@
             ],
             "rotation": [
               0,
-              0,
+              0.0,
               0
             ]
           },
@@ -199950,7 +199981,7 @@
             ],
             "rotation": [
               0,
-              0,
+              0.0,
               0
             ]
           },
@@ -199962,7 +199993,7 @@
             ],
             "rotation": [
               0,
-              0,
+              0.0,
               0
             ]
           },
@@ -200022,17 +200053,17 @@
       "type": "custom",
       "priority": 6,
       "enabled": true,
-      "name": "Player pursuit",
+      "name": "Player detection",
       "params": {
-        "carId": "plaza-coupe",
+        "explorerId": "explorer-player",
+        "explorerStopDistance": 4.2,
         "detectionRange": 100,
         "eyeHeight": 4,
         "memorySeconds": 3,
         "stopDistance": 4.2,
-        "speed": 10.5,
-        "explorerStopDistance": 4.2
+        "speed": 10.5
       },
-      "code": "function transform(input, dt, params, state, api) {\n  // The active avatar is the only target. Discard old sightings when control changes.\n  const id = input.controlledEntityId;\n  if (state.targetId !== id) {\n    state.targetId = id;\n    state.remaining = 0;\n    state.lastSeen = null;\n  }\n  if (input.isControlled || !id || id === input.entityId) {\n    if (input.isControlled) input.target = undefined;\n    state.remaining = 0;\n    state.lastSeen = null;\n    return {};\n  }\n  const position = api.getWorldPosition(id);\n  const dx = position ? position[0] - input.position[0] : 0;\n  const dz = position ? position[2] - input.position[2] : 0;\n  const distance = position ? Math.hypot(dx, position[1] - input.position[1], dz) : Infinity;\n  let visible = false;\n  if (position && distance <= params.detectionRange) {\n    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];\n    const dy = position[1] - eye[1], length = Math.hypot(dx, dy, dz);\n    if (length > 0.001) {\n      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);\n      visible = !hit.hit || hit.entityId === id;\n    } else visible = true;\n  }\n  if (visible) {\n    input.modelLookAt = { nodeName: \"Head\", position };\n    state.lastSeen = [position[0], position[2]];\n    state.remaining = params.memorySeconds;\n  } else {\n    state.remaining = Math.max(0, (state.remaining || 0) - dt);\n  }\n  if (!state.lastSeen || !state.remaining) return {};\n  const x = state.lastSeen[0] - input.position[0], z = state.lastSeen[1] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const label = id === params.carId ? \"car\" : \"explorer\";\n  const stopDistance = label === \"explorer\" ? (params.explorerStopDistance ?? params.stopDistance) : params.stopDistance;\n  const step = aligned && d > stopDistance ? (d - stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) + (d <= stopDistance + 1 ? 0.93 : 0) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label\n  };\n  return { targetLabel: label };\n}"
+      "code": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nfunction transform(input, dt, params, state, api) {\n  const id = resolveHuman(input, params, api);\n  state.targetId = id;\n  if (input.isControlled || !id) {\n    if (input.isControlled || input.target?.label === 'explorer' || input.target?.label === 'car') {\n      input.target = undefined;\n    }\n    input.modelLookAt = undefined;\n    return {};\n  }\n  const position = api.getWorldPosition(id);\n  if (!position) {\n    input.target = undefined;\n    input.modelLookAt = undefined;\n    return {};\n  }\n  input.modelLookAt = { nodeName: \"Head\", position };\n  const x = position[0] - input.position[0], z = position[2] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const stopDistance = params.explorerStopDistance ?? params.stopDistance;\n  const step = aligned && d > stopDistance ? (d - stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) + (d <= stopDistance + 1 ? 0.93 : 0) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label: \"explorer\"\n  };\n  return { targetLabel: \"explorer\" };\n}"
     },
     "nox-guard-car-lift": {
       "type": "custom",
@@ -200277,7 +200308,7 @@
         "stopDistance": 5.5,
         "speed": 19
       },
-      "code": "function transform(input, dt, params, state, api) {\n  // The active avatar is the only target. Discard old sightings when control changes.\n  const id = input.controlledEntityId;\n  if (state.targetId !== id) {\n    state.targetId = id;\n    state.remaining = 0;\n    state.lastSeen = null;\n  }\n  if (input.isControlled || !id || id === input.entityId) {\n    if (input.isControlled) input.target = undefined;\n    state.remaining = 0;\n    state.lastSeen = null;\n    return {};\n  }\n  const position = api.getWorldPosition(id);\n  const dx = position ? position[0] - input.position[0] : 0;\n  const dz = position ? position[2] - input.position[2] : 0;\n  const distance = position ? Math.hypot(dx, position[1] - input.position[1], dz) : Infinity;\n  let visible = false;\n  if (position && distance <= params.detectionRange) {\n    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];\n    const dy = position[1] - eye[1], length = Math.hypot(dx, dy, dz);\n    if (length > 0.001) {\n      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);\n      visible = !hit.hit || hit.entityId === id;\n    } else visible = true;\n  }\n  if (visible) {\n    input.modelLookAt = { nodeName: \"Head\", position };\n    state.lastSeen = [position[0], position[2]];\n    state.remaining = params.memorySeconds;\n  } else {\n    state.remaining = Math.max(0, (state.remaining || 0) - dt);\n  }\n  if (!state.lastSeen || !state.remaining) return {};\n  const x = state.lastSeen[0] - input.position[0], z = state.lastSeen[1] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const label = id === params.carId ? \"car\" : \"explorer\";\n  const stopDistance = label === \"explorer\" ? (params.explorerStopDistance ?? params.stopDistance) : params.stopDistance;\n  const step = aligned && d > stopDistance ? (d - stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label\n  };\n  return { targetLabel: label };\n}"
+      "code": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nfunction transform(input, dt, params, state, api) {\n  const id = resolveHuman(input, params, api);\n  state.targetId = id;\n  if (input.isControlled || !id) {\n    if (input.isControlled || input.target?.label === 'explorer' || input.target?.label === 'car') {\n      input.target = undefined;\n    }\n    input.modelLookAt = undefined;\n    return {};\n  }\n  const position = api.getWorldPosition(id);\n  if (!position) {\n    input.target = undefined;\n    input.modelLookAt = undefined;\n    return {};\n  }\n  input.modelLookAt = { nodeName: \"Head\", position };\n  const x = position[0] - input.position[0], z = position[2] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const stopDistance = params.explorerStopDistance ?? params.stopDistance;\n  const step = aligned && d > stopDistance ? (d - stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label: \"explorer\"\n  };\n  return { targetLabel: \"explorer\" };\n}"
     },
     "hauler-guard-patrol": {
       "type": "custom",
@@ -200370,16 +200401,11 @@
       "enabled": true,
       "name": "Turret tracking",
       "params": {
-        "carId": "plaza-coupe",
         "explorerId": "explorer-player",
-        "explorerStopDistance": 5,
-        "detectionRange": 100,
-        "eyeHeight": 1.5,
-        "memorySeconds": 3,
-        "stopDistance": 5.5,
+        "stopDistance": 5,
         "speed": 4.8
       },
-      "code": "function transform(input, dt, params, state, api) {\n  // The active avatar is the only target. Discard old sightings when control changes.\n  const id = input.controlledEntityId;\n  if (state.targetId !== id) {\n    state.targetId = id;\n    state.remaining = 0;\n    state.lastSeen = null;\n  }\n  if (input.isControlled || !id || id === input.entityId) {\n    if (input.isControlled) input.target = undefined;\n    state.remaining = 0;\n    state.lastSeen = null;\n    return {};\n  }\n  const position = api.getWorldPosition(id);\n  const dx = position ? position[0] - input.position[0] : 0;\n  const dz = position ? position[2] - input.position[2] : 0;\n  const distance = position ? Math.hypot(dx, position[1] - input.position[1], dz) : Infinity;\n  let visible = false;\n  if (position && distance <= params.detectionRange) {\n    const eye = [input.position[0], input.position[1] + params.eyeHeight, input.position[2]];\n    const dy = position[1] - eye[1], length = Math.hypot(dx, dy, dz);\n    if (length > 0.001) {\n      const hit = api.raycast(eye, [dx / length, dy / length, dz / length], length + 1);\n      visible = !hit.hit || hit.entityId === id;\n    } else visible = true;\n  }\n  if (visible) {\n    input.modelLookAt = { nodeName: \"Turret\", yawOnly: true, yawOffset: -0.5, position };\n    state.lastSeen = [position[0], position[2]];\n    state.remaining = params.memorySeconds;\n  } else {\n    state.remaining = Math.max(0, (state.remaining || 0) - dt);\n  }\n  if (!state.lastSeen || !state.remaining) return {};\n  const x = state.lastSeen[0] - input.position[0], z = state.lastSeen[1] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const label = id === params.carId ? \"car\" : \"explorer\";\n  const stopDistance = label === \"explorer\" ? (params.explorerStopDistance ?? params.stopDistance) : params.stopDistance;\n  const step = aligned && d > stopDistance ? (d - stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label\n  };\n  return { targetLabel: label };\n}"
+      "code": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nfunction transform(input, dt, params, state, api) {\n  const id = resolveHuman(input, params, api);\n  state.targetId = id;\n  if (input.isControlled || !id) {\n    if (input.isControlled || input.target?.label === 'explorer' || input.target?.label === 'car') {\n      input.target = undefined;\n    }\n    input.modelLookAt = undefined;\n    return {};\n  }\n  const position = api.getWorldPosition(id);\n  if (!position) {\n    input.target = undefined;\n    input.modelLookAt = undefined;\n    return {};\n  }\n  input.modelLookAt = undefined;\n  const x = position[0] - input.position[0], z = position[2] - input.position[2];\n  const d = Math.hypot(x, z);\n  const forward = api.vec.getForwardVector(input.rotation);\n  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;\n  const stopDistance = params.explorerStopDistance ?? params.stopDistance;\n  const step = aligned && d > stopDistance ? (d - stopDistance) / d : 0;\n  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;\n  input.target = {\n    pose: {\n      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],\n      rotation: yaw === null ? input.rotation : [0, yaw, 0]\n    },\n    speed: params.speed,\n    label: \"explorer\"\n  };\n  return { targetLabel: \"explorer\" };\n}"
     },
     "hauler-guard-drive": {
       "type": "custom",
@@ -200390,41 +200416,49 @@
         "mass": 2500,
         "accel": 60,
         "speed": 3.2,
-        "boostMultiplier": 3,
         "turnRate": 0.6,
+        "boostMultiplier": 3,
         "headingGain": 2,
         "stopDistance": 1.2,
         "steering": 0.8,
-        "throttleRange": 0.25
+        "throttleRange": 0.25,
+        "pivotRate": 1.2,
+        "pivotGain": 500,
+        "pivotTorque": 1000
       },
-      "code": "function transform(input, dt, params, state, api) {\n  // Dynamic tracked chassis: on wheels the suspension controller does the pushing, so walls,\n  // drops and other bodies stop it instead of being driven through.\n  const goal = input.isControlled ? null : input.target;\n  const forward = api.vec.getForwardVector(input.rotation);\n  const up = api.vec.getUpVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]);\n  const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));\n  let thrust;\n  let turn;\n  let speed;\n  if (goal) {\n    const dx = goal.pose.position[0] - input.position[0];\n    const dz = goal.pose.position[2] - input.position[2];\n    const distance = Math.hypot(dx, dz);\n    const heading = distance > 0.001 ? Math.atan2(-dx, -dz) : yaw;\n    speed = goal.speed || params.speed;\n    if (distance <= params.stopDistance) {\n      // Standing on the goal: hold it and align with the authored facing. Chase stages park\n      // like this until the body is pointed at the target.\n      thrust = 0;\n      turn = api.clamp(wrap(goal.pose.rotation[1] - yaw) * params.headingGain, -1, 1);\n    } else {\n      const delta = wrap(heading - yaw);\n      thrust = api.clamp(Math.cos(delta), 0, 1);\n      turn = api.clamp(delta * params.headingGain, -1, 1);\n    }\n  } else {\n    thrust = (input.actions.forward || 0) - (input.actions.backward || 0);\n    turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n    speed = params.speed * (input.actions.boost ? params.boostMultiplier : 1);\n  }\n  const step = Math.max(dt, 1e-3);\n  const forwardSpeed = api.vec.getForwardSpeed(input.velocity, forward);\n  if (input.environment.vehicleSuspension) {\n    // Wheels, not force: aim the throttle at the wanted speed and let the tyres push.\n    const error = thrust * speed - forwardSpeed;\n    const throttle = api.clamp(error / Math.max(0.5, Math.abs(speed) * params.throttleRange), -1, 1);\n    // A tracked chassis can pivot in place when its wheels have no forward speed.\n    const pivot = goal && Math.abs(forwardSpeed) < 0.6 && Math.abs(turn) > 0.02;\n    const addRotation = pivot\n      ? api.eulerDeltaAroundAxis(input.rotation, up, turn * params.turnRate * dt)\n      : undefined;\n    if (!throttle && !turn && !addRotation) return {};\n    return {\n      addRotation,\n      vehicleControl: {\n        throttle: throttle,\n        steering: turn * params.steering,\n        power: params.mass * params.accel\n      }\n    };\n  }\n  // Force, not delta-v: the chain applies one step of force, so mass * acceleration is the unit.\n  const accel = api.clamp((thrust * speed - forwardSpeed) / step, -params.accel, params.accel);\n  const force = api.vec.scale(forward, accel * params.mass);\n  const addRotation = turn\n    ? api.eulerDeltaAroundAxis(input.rotation, up, turn * params.turnRate * dt)\n    : undefined;\n  if (!accel && !addRotation) return {};\n  return { force, addRotation };\n}"
+      "code": "function transform(input, dt, params, state, api) {\n  // Dynamic tracked chassis: on wheels the suspension controller does the pushing, so walls,\n  // drops and other bodies stop it instead of being driven through.\n  const goal = input.isControlled ? null : input.target;\n  const forward = api.vec.getForwardVector(input.rotation);\n  const up = api.vec.getUpVector(input.rotation);\n  const yaw = Math.atan2(-forward[0], -forward[2]);\n  const wrap = angle => Math.atan2(Math.sin(angle), Math.cos(angle));\n  let thrust;\n  let turn;\n  let speed;\n  if (goal) {\n    const dx = goal.pose.position[0] - input.position[0];\n    const dz = goal.pose.position[2] - input.position[2];\n    const distance = Math.hypot(dx, dz);\n    speed = goal.speed || params.speed;\n    const heading = distance > params.stopDistance ? Math.atan2(-dx, -dz) : goal.pose.rotation[1];\n    const delta = wrap(heading - yaw);\n    turn = api.clamp(delta * params.headingGain, -1, 1);\n    thrust = distance > params.stopDistance ? Math.max(0, Math.cos(delta)) : 0;\n  } else {\n    thrust = (input.actions.forward || 0) - (input.actions.backward || 0);\n    turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n    speed = params.speed * (input.actions.boost ? params.boostMultiplier : 1);\n  }\n  const step = Math.max(dt, 1e-3);\n  const forwardSpeed = api.vec.getForwardSpeed(input.velocity, forward);\n  if (input.environment.vehicleSuspension) {\n    // Wheels, not force: aim the throttle at the wanted speed and let the tyres push.\n    const error = thrust * speed - forwardSpeed;\n    const throttle = api.clamp(error / Math.max(0.5, Math.abs(speed) * params.throttleRange), -1, 1);\n    // Differential track torque permits an autonomous pivot even at rest.\n    // The suspension still supplies traction and collision response.\n    const yawRate = input.angularVelocity[0] * up[0] + input.angularVelocity[1] * up[1] + input.angularVelocity[2] * up[2];\n    const yawTorque = input.isControlled || !input.environment.isGrounded ? 0 : api.clamp(\n      (turn * params.pivotRate - yawRate) * params.mass * params.pivotGain,\n      -params.mass * params.pivotTorque, params.mass * params.pivotTorque\n    );\n    if (!throttle && !turn && Math.abs(yawTorque) < 1e-3) return {};\n    return {\n      vehicleControl: {\n        throttle: throttle,\n        steering: input.isControlled ? turn * params.steering : 0,\n        power: params.mass * params.accel\n      },\n      torque: api.vec.scale(up, yawTorque)\n    };\n  }\n  // Force, not delta-v: the chain applies one step of force, so mass * acceleration is the unit.\n  const accel = api.clamp((thrust * speed - forwardSpeed) / step, -params.accel, params.accel);\n  const force = api.vec.scale(forward, accel * params.mass);\n  const addRotation = turn\n    ? api.eulerDeltaAroundAxis(input.rotation, up, turn * params.turnRate * dt)\n    : undefined;\n  if (!accel && !addRotation) return {};\n  return { force, addRotation };\n}"
     },
     "guard-wake": {
       "type": "custom",
       "priority": 7,
       "enabled": true,
-      "name": "Guard proximity activation",
+      "name": "Guard activation",
       "params": {
-        "radius": 23,
-        "fallbackId": "plaza-coupe",
         "explorerId": "explorer-player"
       },
-      "code": "function transform(input, dt, params, state, api) {\n  if (!state.awake) {\n    const playerId = input.controlledEntityId || params.fallbackId;\n    const player = playerId && playerId !== input.entityId ? api.getWorldPosition(playerId) : null;\n    const explorer = api.getWorldPosition(params.explorerId);\n    const explorerNearby = explorer && input.entityId !== params.explorerId && Math.hypot(\n      explorer[0] - input.position[0], explorer[1] - input.position[1], explorer[2] - input.position[2]\n    ) < params.radius;\n    if (input.isControlled || explorerNearby || (player && Math.hypot(\n      player[0] - input.position[0],\n      player[1] - input.position[1],\n      player[2] - input.position[2]\n    ) < params.radius)) state.awake = true;\n  }\n  if (!state.awake) {\n    input.target = undefined;\n    input.modelLookAt = undefined;\n    input.modelFrozen = true;\n  }\n  return {};\n}"
+      "code": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nfunction transform(input, dt, params, state, api) {\n  const id = resolveHuman(input, params, api);\n  state.awake = input.isControlled || !!id;\n  if (!state.awake) {\n    input.target = undefined;\n    input.modelLookAt = undefined;\n    input.modelFrozen = true;\n  }\n  return {};\n}"
     },
     "hauler-guard-grab": {
       "type": "custom",
       "priority": 9,
       "enabled": true,
-      "name": "Player grab and carry",
+      "name": "Player grab and throw",
       "params": {
-        "approachRange": 10,
+        "explorerId": "explorer-player",
+        "approachRange": 15,
         "reach": 3.2,
-        "holdSeconds": 5,
+        "holdSeconds": 4,
         "cooldownSeconds": 5,
         "carryDistance": 12,
-        "carrySpeed": 3.2
+        "carrySpeed": 3.2,
+        "armYaw": 0.8,
+        "armPitch": 1.5,
+        "swingSeconds": 1.2,
+        "swingAngle": 0.5,
+        "throwSpeed": 24,
+        "throwUpSpeed": 10
       },
-      "code": "function transform(input, dt, params, state, api) {\n  if (input.isControlled || input.modelFrozen) return {};\n  state.cooldown = Math.max(0, (state.cooldown || 0) - dt);\n  const playerId = input.controlledEntityId;\n  const held = input.grabbedEntityId;\n  if (held) {\n    if (held !== playerId) {\n      state.held = 0;\n      state.cooldown = params.cooldownSeconds;\n      return {};\n    }\n    state.held = (state.held || 0) + dt;\n    if (state.held >= params.holdSeconds) {\n      state.held = 0;\n      state.cooldown = params.cooldownSeconds;\n      return {};\n    }\n    const position = api.getWorldPosition(held);\n    if (position) input.modelLookAt = { nodeName: \"Turret\", position, yawOnly: true, yawOffset: -0.5 };\n    input.modelGrab = { targetId: held, socketName: \"GrabSocket\", reach: params.reach, preserveContact: true, allowKinematic: true };\n    const forward = api.vec.getForwardVector(input.rotation);\n    input.target = {\n      pose: {\n        position: [input.position[0] + forward[0] * params.carryDistance, input.position[1], input.position[2] + forward[2] * params.carryDistance],\n        rotation: input.rotation\n      },\n      speed: params.carrySpeed,\n      label: \"carry\"\n    };\n    return {};\n  }\n  state.held = 0;\n  if (state.cooldown || !playerId || playerId === input.entityId) return {};\n  const position = api.getWorldPosition(playerId);\n  if (!position) return {};\n  const distance = Math.hypot(position[0] - input.position[0], position[1] - input.position[1], position[2] - input.position[2]);\n  if (distance > params.approachRange) return {};\n  input.modelLookAt = { nodeName: \"Turret\", position, yawOnly: true, yawOffset: -0.5 };\n  input.modelGrab = { targetId: playerId, socketName: \"GrabSocket\", reach: params.reach, preserveContact: true, allowKinematic: true };\n  return {};\n}"
+      "code": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nfunction transform(input, dt, params, state, api) {\n  if (input.isControlled || input.modelFrozen) return {};\n  state.cooldown = Math.max(0, (state.cooldown || 0) - dt);\n  const playerId = resolveHuman(input, params, api);\n  // A changed or missing human must release a previously held body without throwing it.\n  const playerPosition = playerId ? api.getWorldPosition(playerId) : null;\n  if (!playerId || playerId === input.entityId || !playerPosition) {\n    state.held = 0;\n    state.player = null;\n    return {};\n  }\n  if (state.player !== playerId) {\n    state.player = playerId;\n    state.held = 0;\n  }\n  const held = input.grabbedEntityId;\n  if (held) {\n    if (held !== playerId) {\n      state.held = 0;\n      state.cooldown = params.cooldownSeconds;\n      return {};\n    }\n    state.held = (state.held || 0) + dt;\n    const position = playerPosition;\n    const yaw = input.rotation[1];\n    // Sweep the articulated arm from side to side while carrying the player.\n    const swing = params.armYaw + Math.sin(state.held * Math.PI * 2 / params.swingSeconds) * params.swingAngle;\n    input.modelJoint = { nodeName: \"Arm\", yaw: swing, pitch: params.armPitch };\n    if (state.held >= params.holdSeconds) {\n      input.modelThrow = {\n        targetId: held,\n        velocity: [-Math.sin(yaw + swing) * params.throwSpeed, params.throwUpSpeed,\n                   -Math.cos(yaw + swing) * params.throwSpeed]\n      };\n      state.held = 0;\n      state.cooldown = params.cooldownSeconds;\n      return {};\n    }\n    input.modelGrab = { targetId: held, socketName: \"GrabSocket\", reach: params.reach, preserveContact: true, allowKinematic: true };\n    const forward = api.vec.getForwardVector(input.rotation);\n    input.target = {\n      pose: {\n        position: [input.position[0] + forward[0] * params.carryDistance, input.position[1], input.position[2] + forward[2] * params.carryDistance],\n        rotation: input.rotation\n      },\n      speed: params.carrySpeed,\n      label: \"explorer\"\n    };\n    return {};\n  }\n  state.held = 0;\n  if (state.cooldown) return {};\n  const position = playerPosition;\n  const distance = Math.hypot(position[0] - input.position[0], position[1] - input.position[1], position[2] - input.position[2]);\n  if (distance > params.approachRange) return {};\n  input.modelJoint = { nodeName: \"Arm\", yaw: params.armYaw, pitch: params.armPitch };\n  input.modelGrab = { targetId: playerId, socketName: \"GrabSocket\", reach: params.reach, preserveContact: true, allowKinematic: true };\n  return {};\n}"
     },
     "hauler-guard-input": {
       "type": "input",
@@ -200438,11 +200472,11 @@
           "a": "turn_left",
           "d": "turn_right",
           "shift": "boost",
+          "space": "grip",
           "arrowUp": "arm_up",
           "arrowDown": "arm_down",
           "arrowLeft": "arm_left",
-          "arrowRight": "arm_right",
-          "space": "grip"
+          "arrowRight": "arm_right"
         },
         "sensitivity": {
           "keyboard": 1,
@@ -200472,7 +200506,7 @@
       "enabled": true,
       "name": "Nox vine snatch",
       "params": {
-        "carId": "plaza-coupe",
+        "explorerId": "explorer-player",
         "range": 8,
         "reach": 1.3,
         "windupSeconds": 0.65,
@@ -200483,7 +200517,26 @@
         "throwSpeed": 12,
         "throwUpSpeed": 5
       },
-      "code": "function transform(input, dt, params, state, api) {\n  const player = input.controlledEntityId;\n  const target = input.target;\n  const visible = input.modelLookAt?.nodeName === 'Head';\n  const position = input.modelLookAt?.position || (state.phase === 'pull' || state.phase === 'release'\n    ? api.getWorldPosition(player) : null);\n  const eligible = !input.isControlled && !input.modelFrozen && player &&\n    player !== input.entityId && player !== params.carId &&\n    ((target?.label === 'explorer' && visible) ||\n      (input.grabbedEntityId === player && state.player === player)) && position;\n  state.cooldown = Math.max(0, (state.cooldown || 0) - dt);\n  if (!eligible || (state.player && state.player !== player)) {\n    state.phase = null;\n    state.player = null;\n    state.time = 0;\n    return {};\n  }\n  const dx = position[0] - input.position[0], dz = position[2] - input.position[2];\n  const distance = Math.hypot(dx, dz);\n  const yaw = distance > 0.001 ? Math.atan2(-dx, -dz) : input.rotation[1];\n  const angle = Math.atan2(Math.sin(yaw - input.rotation[1]), Math.cos(yaw - input.rotation[1]));\n  const grabbed = input.grabbedEntityId === player;\n  if (!state.phase) {\n    if (state.cooldown || distance > params.range || Math.abs(angle) > 0.3) return {};\n    state.phase = 'windup';\n    state.player = player;\n    state.time = 0;\n  }\n  if (distance > params.range * 1.6 || (state.phase === 'pull' && !grabbed)) {\n    state.phase = null;\n    state.player = null;\n    state.cooldown = params.cooldown;\n    return {};\n  }\n  // Hold position and keep facing the target throughout the snatch.\n  input.target = {\n    pose: { position: input.position.slice(), rotation: [0, yaw, 0] },\n    speed: 0, label: 'explorer'\n  };\n  state.time += dt;\n  const front = (height, length) => [\n    input.position[0] - Math.sin(yaw) * length,\n    input.position[1] + height,\n    input.position[2] - Math.cos(yaw) * length\n  ];\n  const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };\n  const mix = (a, b, t) => a + (b - a) * t;\n  const grab = () => {\n    input.modelGrab = {\n      targetId: player, socketName: 'GrabSocket', reach: params.reach,\n      preserveContact: true, allowKinematic: true\n    };\n  };\n  if (state.phase === 'windup') {\n    input.modelReach = { position: front(-1, 3.8), bend: 1 };\n    if (state.time >= params.windupSeconds) { state.phase = 'strike'; state.time = 0; }\n  } else if (state.phase === 'strike') {\n    input.modelReach = { position, bend: 0.1 };\n    grab();\n    if (grabbed) { state.phase = 'pull'; state.time = 0; state.start = position.slice(); }\n    else if (state.time >= params.strikeSeconds) {\n      state.phase = 'recover'; state.time = 0;\n    }\n  } else if (state.phase === 'pull') {\n    const t = ease(state.time / params.pullSeconds);\n    const end = front(-2, 4.3);\n    input.modelReach = { position: state.start.map((v, i) => mix(v, end[i], t)), bend: 0.7 };\n    grab();\n    if (state.time >= params.pullSeconds) { state.phase = 'release'; state.time = 0; }\n  } else if (state.phase === 'release') {\n    input.modelReach = { position: front(-1, 6), bend: 0.1 };\n    if (grabbed) input.modelThrow = {\n      targetId: player,\n      velocity: [-Math.sin(yaw) * params.throwSpeed, params.throwUpSpeed, -Math.cos(yaw) * params.throwSpeed]\n    };\n    state.phase = 'recover'; state.time = 0;\n  } else if (state.phase === 'recover') {\n    input.modelReach = { position: front(-1, 3.8), bend: 1 };\n    if (state.time >= params.recoverySeconds) {\n      state.phase = null; state.player = null; state.cooldown = params.cooldown;\n    }\n  }\n  return {};\n}"
+      "code": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nfunction transform(input, dt, params, state, api) {\n  const player = resolveHuman(input, params, api);\n  const target = input.target;\n  const visible = input.modelLookAt?.nodeName === 'Head';\n  const position = input.modelLookAt?.position || (state.phase === 'pull' || state.phase === 'release'\n    ? (player ? api.getWorldPosition(player) : null) : null);\n  const eligible = !input.isControlled && !input.modelFrozen && player &&\n    player !== input.entityId &&\n    ((target?.label === 'explorer' && visible) ||\n      (input.grabbedEntityId === player && state.player === player)) && position;\n  state.cooldown = Math.max(0, (state.cooldown || 0) - dt);\n  if (!eligible || (state.player && state.player !== player)) {\n    state.phase = null;\n    state.player = null;\n    state.time = 0;\n    return {};\n  }\n  const dx = position[0] - input.position[0], dz = position[2] - input.position[2];\n  const distance = Math.hypot(dx, dz);\n  const yaw = distance > 0.001 ? Math.atan2(-dx, -dz) : input.rotation[1];\n  const angle = Math.atan2(Math.sin(yaw - input.rotation[1]), Math.cos(yaw - input.rotation[1]));\n  const grabbed = input.grabbedEntityId === player;\n  if (!state.phase) {\n    if (state.cooldown || distance > params.range || Math.abs(angle) > 0.3) return {};\n    state.phase = 'windup';\n    state.player = player;\n    state.time = 0;\n  }\n  if (distance > params.range * 1.6 || (state.phase === 'pull' && !grabbed)) {\n    state.phase = null;\n    state.player = null;\n    state.cooldown = params.cooldown;\n    return {};\n  }\n  // Hold position and keep facing the target throughout the snatch.\n  input.target = {\n    pose: { position: input.position.slice(), rotation: [0, yaw, 0] },\n    speed: 0, label: 'explorer'\n  };\n  state.time += dt;\n  const front = (height, length) => [\n    input.position[0] - Math.sin(yaw) * length,\n    input.position[1] + height,\n    input.position[2] - Math.cos(yaw) * length\n  ];\n  const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };\n  const mix = (a, b, t) => a + (b - a) * t;\n  const grab = () => {\n    input.modelGrab = {\n      targetId: player, socketName: 'GrabSocket', reach: params.reach,\n      preserveContact: true, allowKinematic: true\n    };\n  };\n  if (state.phase === 'windup') {\n    input.modelReach = { position: front(-1, 3.8), bend: 1 };\n    if (state.time >= params.windupSeconds) { state.phase = 'strike'; state.time = 0; }\n  } else if (state.phase === 'strike') {\n    input.modelReach = { position, bend: 0.1 };\n    grab();\n    if (grabbed) { state.phase = 'pull'; state.time = 0; state.start = position.slice(); }\n    else if (state.time >= params.strikeSeconds) {\n      state.phase = 'recover'; state.time = 0;\n    }\n  } else if (state.phase === 'pull') {\n    const t = ease(state.time / params.pullSeconds);\n    const end = front(-2, 4.3);\n    input.modelReach = { position: state.start.map((v, i) => mix(v, end[i], t)), bend: 0.7 };\n    grab();\n    if (state.time >= params.pullSeconds) { state.phase = 'release'; state.time = 0; }\n  } else if (state.phase === 'release') {\n    input.modelReach = { position: front(-1, 6), bend: 0.1 };\n    if (grabbed) input.modelThrow = {\n      targetId: player,\n      velocity: [-Math.sin(yaw) * params.throwSpeed, params.throwUpSpeed, -Math.cos(yaw) * params.throwSpeed]\n    };\n    state.phase = 'recover'; state.time = 0;\n  } else if (state.phase === 'recover') {\n    input.modelReach = { position: front(-1, 3.8), bend: 1 };\n    if (state.time >= params.recoverySeconds) {\n      state.phase = null; state.player = null; state.cooldown = params.cooldown;\n    }\n  }\n  return {};\n}"
+    },
+    "additional-robot-guard-chase": {
+      "type": "custom",
+      "priority": 6,
+      "enabled": true,
+      "name": "Robot guard pursuit",
+      "params": {
+        "explorerId": "explorer-player"
+      },
+      "code": "function resolveHuman(input, params, api) {\n  const isHuman = id => {\n    if (!id || id === input.entityId) return false;\n    const entity = api.getEntity(id);\n    return !!entity && (entity.model === 'global-explorer-model' ||\n      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast');\n  };\n  if (isHuman(input.controlledEntityId)) return input.controlledEntityId;\n  return isHuman(params.explorerId) ? params.explorerId : null;\n}\nconst profiles = {\"baked-visual-nocturne-sentinel-east\": {\"radius\": 4.5, \"height\": 9.5, \"speed\": 6.5, \"stop\": 2.4, \"drone\": false}, \"nocturne_district_00145\": {\"radius\": 3.5, \"height\": 6.5, \"speed\": 4.5, \"stop\": 1.8, \"drone\": false}, \"foundry-maintenance-drone-west\": {\"radius\": 3.5, \"height\": 8, \"speed\": 9, \"stop\": 1.2, \"drone\": true}, \"foundry-maintenance-drone-east\": {\"radius\": 3.5, \"height\": 8, \"speed\": 9, \"stop\": 1.2, \"drone\": true}};\n\nfunction transform(input, dt, params, state, api) {\n  const id = resolveHuman(input, params, api);\n  const position = id && api.getWorldPosition(id);\n  if (input.isControlled || !position) {\n    input.target = undefined;\n    return {};\n  }\n  const profile = profiles[input.entityId];\n  const dx = position[0] - input.position[0], dz = position[2] - input.position[2];\n  const distance = Math.hypot(dx, dz);\n  const step = distance > profile.stop ? (distance - profile.stop) / distance : 0;\n  const motion = params.attackMotion || {};\n  const dive = motion.dive || 0;\n  const y = profile.drone ? position[1] + 5 - 3.5 * dive : input.position[1];\n  const yaw = distance > 0.001 ? Math.atan2(-dx, -dz) : input.rotation[1];\n  input.target = {\n    pose: {\n      position: [input.position[0] + dx * step, y, input.position[2] + dz * step],\n      rotation: [motion.pitch || 0, yaw, 0]\n    },\n    speed: profile.speed,\n    label: \"explorer\"\n  };\n  return { targetLabel: \"explorer\" };\n}\n"
+    },
+    "additional-robot-guard-movement": {
+      "type": "kinematicMovement",
+      "priority": 8,
+      "enabled": true,
+      "name": "Robot guard movement",
+      "params": {
+        "maxRotationRate": 2.4
+      }
     }
   }
 }

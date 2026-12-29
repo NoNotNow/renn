@@ -30,6 +30,7 @@ interface StageInput {
   position: number[]
   rotation: number[]
   velocity: number[]
+  angularVelocity: number[]
   actions: Record<string, number>
   environment?: { vehicleSuspension?: boolean; isGrounded?: boolean }
   entityId?: string
@@ -102,7 +103,7 @@ function compile(code: string): CompiledTransform {
 
 function frameInput(overrides: Partial<StageInput> = {}): StageInput {
   return {
-    position: [0, 0, 0], rotation: [0, 0, 0], velocity: [0, 0, 0],
+    position: [0, 0, 0], rotation: [0, 0, 0], velocity: [0, 0, 0], angularVelocity: [0, 0, 0],
     actions: {}, entityId: ENTITY_ID, environment: { vehicleSuspension: false }, ...overrides,
   }
 }

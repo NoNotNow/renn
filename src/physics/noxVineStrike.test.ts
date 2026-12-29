@@ -22,7 +22,7 @@ const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/wo
 function strike() {
   const config = world.transformers['nox-vine-strike']
   const transform = new Function(config.code + '; return transform')() as (
-    input: StrikeInput, dt: number, params: StrikeParams, state: Record<string, unknown>,
+    input: StrikeInput, dt: number, params: StrikeParams, state: Record<string, unknown>, api: object,
   ) => object
   const state = {}
   const input: StrikeInput = {
@@ -31,13 +31,25 @@ function strike() {
     target: { label: 'explorer', pose: { position: [0, 6, -4], rotation: [0, 0, 0] } },
     modelLookAt: { nodeName: 'Head', position: [0, 1, -4] },
   }
+  const entities: Record<string, { model?: string; characterRef?: string }> = {
+    'explorer-player': { characterRef: 'explorer-fast', model: 'global-explorer-model' },
+    'plaza-coupe': { model: 'plaza-coupe' },
+    'another-player': { characterRef: 'explorer' },
+  }
+  const api = {
+    getEntity: (id: string) => entities[id],
+    getWorldPosition: (id: string) => {
+      if (!id) throw new Error('Expected a human id')
+      return input.modelLookAt?.position ?? null
+    },
+  }
   const tick = (dt = 1 / 60) => {
     delete input.modelGrab
     delete input.modelThrow
     delete input.modelReach
-    transform(input, dt, config.params, state)
+    transform(input, dt, config.params, state, api)
   }
-  return { input, state, config, tick }
+  return { input, state, config, tick, entities }
 }
 
 describe('Nox vine strike', () => {
@@ -57,22 +69,37 @@ describe('Nox vine strike', () => {
     expect(input.modelGrab).toBeUndefined()
   })
 
-  it('does not attack a different avatar after control changes or a distant player', () => {
-    const { input, tick } = strike()
+  it('attacks the human rather than the controlled vehicle, and stops if the human disappears', () => {
+    const { input, tick, entities } = strike()
     input.controlledEntityId = 'plaza-coupe'
-    input.target.label = 'car'
-    for (let i = 0; i < 90; i++) { tick(); expect(input.modelGrab).toBeUndefined() }
-    input.controlledEntityId = 'explorer-player'
-    input.target.label = 'explorer'
+    tick()
+    expect(input.modelReach).toBeDefined()
+    for (let i = 0; i < 80 && !input.modelGrab; i++) tick()
+    expect(input.modelGrab?.targetId).toBe('explorer-player')
+    input.grabbedEntityId = 'explorer-player'
+    tick()
+    delete entities['explorer-player']
+    delete input.modelLookAt
+    for (let i = 0; i < 90; i++) {
+      tick()
+      expect(input.modelGrab).toBeUndefined()
+      expect(input.modelThrow).toBeUndefined()
+      expect(input.modelReach).toBeUndefined()
+    }
+  })
+
+  it('does not attack a distant human', () => {
+    const { input, tick } = strike()
     input.modelLookAt!.position[2] = -100
     for (let i = 0; i < 90; i++) { tick(); expect(input.modelGrab).toBeUndefined() }
   })
 
-  it('abandons a strike when the player changes before contact', () => {
+  it('abandons a strike when the controlled human changes before contact', () => {
     const { input, tick } = strike()
     tick(0.2)
     input.controlledEntityId = 'another-player'
-    delete input.modelLookAt
-    for (let i = 0; i < 90; i++) { tick(); expect(input.modelGrab).toBeUndefined() }
+    tick()
+    expect(input.modelGrab).toBeUndefined()
+    expect(input.modelReach).toBeUndefined()
   })
 })

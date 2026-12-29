@@ -6,14 +6,16 @@ from pathlib import Path
 WORLD = Path("public/exampleWorlds/self_hunt_rebuild/world.json")
 ENTITY = "myth-landmark-vine-emissary"
 STRIKE = "nox-vine-strike"
-CODE = """function transform(input, dt, params, state, api) {
-  const player = input.controlledEntityId;
+HUMAN_HELPER = runpy.run_path("scripts/install-foundry-patrol.py")["HUMAN_HELPER"]
+CODE = HUMAN_HELPER + """
+function transform(input, dt, params, state, api) {
+  const player = resolveHuman(input, params, api);
   const target = input.target;
   const visible = input.modelLookAt?.nodeName === 'Head';
   const position = input.modelLookAt?.position || (state.phase === 'pull' || state.phase === 'release'
-    ? api.getWorldPosition(player) : null);
+    ? (player ? api.getWorldPosition(player) : null) : null);
   const eligible = !input.isControlled && !input.modelFrozen && player &&
-    player !== input.entityId && player !== params.carId &&
+    player !== input.entityId &&
     ((target?.label === 'explorer' && visible) ||
       (input.grabbedEntityId === player && state.player === player)) && position;
   state.cooldown = Math.max(0, (state.cooldown || 0) - dt);
@@ -95,7 +97,7 @@ CODE = """function transform(input, dt, params, state, api) {
 def config():
     return {
         "type": "custom", "priority": 8, "enabled": True, "name": "Nox vine snatch",
-        "params": {"carId": "plaza-coupe", "range": 8, "reach": 1.3,
+        "params": {"explorerId": "explorer-player", "range": 8, "reach": 1.3,
                    "windupSeconds": .65, "strikeSeconds": .55, "pullSeconds": .8,
                    "recoverySeconds": .6, "cooldown": 3, "throwSpeed": 12, "throwUpSpeed": 5},
         "code": CODE,
@@ -125,8 +127,8 @@ def replace_entity(text, entity_id, entity):
 def install(text):
     world = json.loads(text)
     entity = next(e for e in world["entities"] if e["id"] == ENTITY)
-    chain = [key for key in entity["transformers"] if key != STRIKE]
-    chain.insert(chain.index("nox-guard-car-lift"), STRIKE)
+    chain = [key for key in entity["transformers"] if key not in (STRIKE, "nox-guard-car-lift")]
+    chain.insert(chain.index("nox-guard-running"), STRIKE)
     entity["transformers"] = chain
     world["transformers"][STRIKE] = config()
     replace = runpy.run_path("scripts/install-foundry-patrol.py")["replace_section"]

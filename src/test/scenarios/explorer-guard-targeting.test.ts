@@ -37,68 +37,69 @@ function sensors() {
   const positions: Record<string, number[]> = {
     'plaza-coupe': [0, 0, -40], 'explorer-player': [0, 0, -10], 'other-avatar': [0, 0, -15],
   }
-  let blocked = false
+  const entities: Record<string, { model?: string; characterRef?: string }> = {
+    'plaza-coupe': { model: 'plaza-coupe' },
+    'explorer-player': { model: 'global-explorer-model', characterRef: 'explorer-fast' },
+    'other-avatar': { characterRef: 'explorer' },
+  }
   return {
-    positions,
-    setBlocked(value: boolean) { blocked = value },
+    positions, entities,
+    getEntity: (id: string) => entities[id],
     getWorldPosition: (id: string) => positions[id] ?? null,
-    raycast: () => ({ hit: blocked, entityId: blocked ? 'wall' : null }),
+    raycast: () => ({ hit: true, entityId: 'wall' }),
     vec: { getForwardVector: () => [0, 0, -1] },
   }
 }
 
 describe.each(['foundry-car-detection', 'nox-guard-detection', 'hauler-guard-detection'])('%s', (key) => {
-  it('pursues only the current player even when another candidate is closer', () => {
+  it('pursues the human even when a vehicle is controlled, far away or occluded', () => {
     const detect = transformer(key)
     const input = guard(), state = {}, api = sensors()
-    api.positions['plaza-coupe'] = [0, 0, -3]
-    expect(detect(input, state, api).targetLabel).toBe('explorer')
-    expect(input.target?.label).toBe('explorer')
-    expect(input.target?.pose.position[2]).toBeLessThan(0)
-    if (key !== 'hauler-guard-detection') expect(input.modelLookAt?.nodeName).toBe('Head')
-    else expect(input.modelLookAt?.nodeName).toBe('Turret')
-
     input.controlledEntityId = 'plaza-coupe'
-    expect(detect(input, state, api).targetLabel).toBe('car')
-    input.controlledEntityId = 'other-avatar'
-    api.setBlocked(true)
-    input.target = undefined
-    expect(detect(input, state, api, 1).targetLabel).toBeUndefined()
-    expect(input.target).toBeUndefined()
-    api.setBlocked(false)
+    api.positions['explorer-player'] = [0, 0, -500]
     expect(detect(input, state, api).targetLabel).toBe('explorer')
-    api.setBlocked(true)
-    input.target = undefined
-    expect(detect(input, state, api, 1).targetLabel).toBe('explorer')
-    input.target = undefined
-    expect(detect(input, state, api, 4).targetLabel).toBeUndefined()
-    expect(input.target).toBeUndefined()
+    expect(state).toMatchObject({ targetId: 'explorer-player' })
+    expect(input.target?.pose.position[2]).toBeLessThan(-1)
+    api.positions['explorer-player'] = [0, 0, -25]
+    expect(detect(input, state, api).targetLabel).toBe('explorer')
+    expect(state).toMatchObject({ targetId: 'explorer-player' })
+    expect(input.target?.pose.position[2]).toBeGreaterThan(-25)
   })
 
-  it('does not pursue anyone without a player or while manually controlled', () => {
+  it('switches to the controlled human and clears targets when no human remains', () => {
+    const detect = transformer(key)
+    const input = guard(), state = {}, api = sensors()
+    detect(input, state, api)
+    input.controlledEntityId = 'other-avatar'
+    expect(detect(input, state, api).targetLabel).toBe('explorer')
+    expect(state).toMatchObject({ targetId: 'other-avatar' })
+    input.controlledEntityId = 'plaza-coupe'
+    delete api.entities['explorer-player']
+    expect(detect(input, state, api).targetLabel).toBeUndefined()
+    expect(input.target).toBeUndefined()
+    expect(input.modelLookAt).toBeUndefined()
+  })
+
+  it('does not pursue anyone while manually controlled', () => {
     const input = guard()
-    input.controlledEntityId = null
-    expect(transformer(key)(input, {}, sensors()).targetLabel).toBeUndefined()
-    input.controlledEntityId = 'explorer-player'
     input.isControlled = true
     expect(transformer(key)(input, {}, sensors()).targetLabel).toBeUndefined()
     expect(input.target).toBeUndefined()
   })
 })
 
-it('keeps the car interaction inactive while following the explorer', () => {
-  const input = guard()
-  input.target = { label: 'explorer', pose: { position: [0, 0, -5] } }
-  input.modelLookAt = { nodeName: 'Head', position: [0, 0, -5] }
-  const state = {}
-  expect(transformer('nox-guard-car-lift')(input, state, sensors())).toEqual({})
-})
-
-it('wakes near the explorer even when another avatar is controlled', () => {
+it('wakes for a distant human even when a vehicle is controlled, and sleeps without one', () => {
   const input = { ...guard(), controlledEntityId: 'plaza-coupe' }
   const api = sensors()
-  api.positions['plaza-coupe'] = [200, 0, 0]
+  api.positions['explorer-player'] = [500, 0, 0]
   const state = {}
+  transformer('guard-wake')(input, state, api)
+  expect(state).toMatchObject({ awake: true })
+  delete api.entities['explorer-player']
+  transformer('guard-wake')(input, state, api)
+  expect(state).toMatchObject({ awake: false })
+  expect(input.target).toBeUndefined()
+  input.isControlled = true
   transformer('guard-wake')(input, state, api)
   expect(state).toMatchObject({ awake: true })
 })
@@ -221,7 +222,7 @@ it.each(['myth-landmark-vine-emissary', 'nocturne_district_00147', 'baked-visual
   },
 )
 
-it('damages the current player on contact and respawns after a defeat from any attack', () => {
+it('damages only the human on contact with every guard and never respawns a car', () => {
   const script = world.scripts!['explorer-guard-contact']!
   expect(script.event).toBe('onTimer')
   if (script.event !== 'onTimer') throw new Error('Expected timer')
@@ -229,38 +230,52 @@ it('damages the current player on contact and respawns after a defeat from any a
   const run = new Function('ctx', script.source) as (ctx: object) => void
   let damage = 0
   let avatar: string | null = 'plaza-coupe'
+  let sentinelHasFist = false
   const positions: Record<string, number[]> = {
-    'explorer-player': [0, 1, 0],
-    'plaza-coupe': [0, 1, 0],
-    'myth-landmark-vine-emissary': [4.5, 6, 0],
+    'explorer-player': [0, 1, 0], 'plaza-coupe': [100, 1, 0],
+    'myth-landmark-vine-emissary': [100, 6, 0],
     'nocturne_district_00147': [100, 4, 0],
+    'baked-visual-nocturne-sentinel-west': [100, 7, 0],
   }
   const ctx = {
     entity: { id: 'explorer-player' },
+    interval: 0.75,
     getCurrentAvatar: () => avatar,
     getPosition: (id: string) => positions[id] ?? null,
-    getEntity: (id: string) => world.entities.find(entity => entity.id === id),
+    getEntity: (id: string) => {
+      const entity = world.entities.find(entity => entity.id === id)
+      if (id === 'baked-visual-nocturne-sentinel-west' && entity) {
+        return { ...entity, scripts: sentinelHasFist ? ['foundry-sentinel-fist-strike'] : [] }
+      }
+      return entity
+    },
     getDamage: () => damage,
     setDamage: (value: number) => { damage = value },
     setPosition: vi.fn(),
     snackbar: vi.fn(),
   }
   run(ctx)
-  expect(damage).toBe(10)
+  expect(damage).toBe(0)
+  for (const id of ['myth-landmark-vine-emissary', 'nocturne_district_00147', 'baked-visual-nocturne-sentinel-west']) {
+    positions[id] = [3, 5, 0]
+    run(ctx)
+    expect(damage).toBe(10)
+    run(ctx)
+    expect(damage).toBe(10)
+    damage = 0
+    positions[id] = [100, 5, 0]
+    run(ctx)
+  }
+  sentinelHasFist = true
+  positions['baked-visual-nocturne-sentinel-west'] = [3, 5, 0]
+  run(ctx)
+  expect(damage).toBe(0)
+  positions['baked-visual-nocturne-sentinel-west'] = [100, 5, 0]
+  positions['myth-landmark-vine-emissary'] = [3, 5, 0]
   damage = 90
   run(ctx)
-  expect(ctx.setPosition).toHaveBeenCalledWith('plaza-coupe', ...world.entities.find(entity => entity.id === 'plaza-coupe')!.position!)
-  expect(damage).toBe(0)
-
-  avatar = 'explorer-player'
-  run(ctx)
-  expect(damage).toBe(10)
-  damage = 100
-  positions['myth-landmark-vine-emissary'] = [4.5, 100, 0]
-  run(ctx)
   expect(ctx.setPosition).toHaveBeenCalledWith('explorer-player', 21, 1.055, 68)
-  expect(damage).toBe(0)
-  run(ctx)
+  expect(ctx.setPosition).not.toHaveBeenCalledWith('plaza-coupe', expect.anything(), expect.anything(), expect.anything())
   expect(damage).toBe(0)
   avatar = null
   run(ctx)
