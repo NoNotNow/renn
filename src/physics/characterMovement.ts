@@ -1,0 +1,141 @@
+import type RAPIER from '@dimforge/rapier3d-compat'
+import { eulerToRapierQuaternion } from '@/utils/rotationUtils'
+import type { CharacterController, CharacterVerticalMotionSettings } from './characterController'
+import type { CharacterPosture } from './characterPosture'
+import type { CharacterMantle } from './characterMantle'
+
+export type CharacterMotionInput = { jump: boolean; crouch: boolean }
+
+export type CharacterState = {
+  controller: CharacterController
+  key: string
+  gravityScale: number
+  velocity: { x: number; y: number; z: number }
+  target?: { x: number; y: number; z: number }
+  targetYaw?: number
+  vehicleTurnRate?: number
+  grounded: boolean
+  verticalMotion?: CharacterVerticalMotionSettings
+  posture?: CharacterPosture
+  motion?: CharacterMotionInput
+  jumpHeld?: boolean
+  pendingJumpTime?: number
+  mantle?: CharacterMantle
+}
+
+/** Resolve one character's requested movement and vertical traversal before the physics step. */
+export function stepCharacterMovement(
+  world: RAPIER.World,
+  body: RAPIER.RigidBody,
+  collider: RAPIER.Collider,
+  character: CharacterState,
+  motion: CharacterMotionInput | undefined,
+  gravity: RAPIER.Vector,
+  dt: number,
+): void {
+  const position = body.translation()
+  const vertical = character.verticalMotion
+  if (vertical) {
+    const rate = Number.isFinite(vertical.crouchRate) && vertical.crouchRate! > 0 ? vertical.crouchRate! : 8
+    character.posture?.update(motion?.crouch === true, dt, rate, world, body)
+  }
+  const velocity = character.velocity
+  velocity.x += gravity.x * character.gravityScale * dt
+  velocity.y += gravity.y * character.gravityScale * dt
+  velocity.z += gravity.z * character.gravityScale * dt
+  const target = character.target
+  const delta = {
+    x: (target ? target.x - position.x : 0) + velocity.x * dt,
+    y: (target ? target.y - position.y : 0) + velocity.y * dt,
+    z: (target ? target.z - position.z : 0) + velocity.z * dt,
+  }
+  if (character.vehicleTurnRate !== undefined) {
+    const q = body.rotation()
+    const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x))
+    const difference = character.targetYaw === undefined ? 0
+      : Math.atan2(Math.sin(character.targetYaw - yaw), Math.cos(character.targetYaw - yaw))
+    const turn = Math.max(-character.vehicleTurnRate * dt, Math.min(character.vehicleTurnRate * dt, difference))
+    const nextYaw = yaw + turn
+    // A vehicle can reverse, but cannot translate sideways without turning.
+    const forwardX = -Math.sin(nextYaw)
+    const forwardZ = -Math.cos(nextYaw)
+    const travel = delta.x * forwardX + delta.z * forwardZ
+    delta.x = forwardX * travel
+    delta.z = forwardZ * travel
+    body.setNextKinematicRotation(eulerToRapierQuaternion([0, nextYaw, 0]))
+    character.targetYaw = undefined
+  }
+  const filter = { filterGroups: collider.collisionGroups() }
+  const jumpPressed = motion?.jump === true && !character.jumpHeld
+  const rig = vertical?.ledgeGrab
+  const mantleStep = character.mantle?.step(world, body, collider, {
+    dt, delta, jumpPressed, grounded: character.grounded, crouch: motion?.crouch === true,
+    crouchAmount: character.posture?.crouch ?? 0, gravityScale: character.gravityScale,
+  })
+  if (mantleStep) {
+    velocity.x = velocity.y = velocity.z = 0
+    character.grounded = mantleStep.grounded
+    if (mantleStep.position) {
+      // Keep body alignment fixed until the measured hand contacts release.
+      body.setNextKinematicRotation(body.rotation())
+      body.setNextKinematicTranslation(mantleStep.position)
+      character.jumpHeld = motion?.jump === true
+      character.target = undefined
+      return
+    }
+  }
+  let result = character.controller.computeMovement(collider, delta, filter)
+  let climbed = false
+  let nearLedge = false
+  const climbHeight = vertical?.climbHeight
+  const automaticClimb = vertical?.automaticClimb === true
+  if (vertical && ((automaticClimb || rig) ? !jumpPressed : motion?.jump) && character.grounded && climbHeight !== undefined &&
+    Number.isFinite(climbHeight) && climbHeight > 0 && Math.hypot(delta.x, delta.z) > 1e-5) {
+    const distance = Math.hypot(delta.x, delta.z)
+    const probeScale = Math.max(1, 0.5 / distance)
+    const climb = character.controller.computeClimbMovement(collider, {
+      x: delta.x * probeScale, y: delta.y, z: delta.z * probeScale,
+    }, Math.min(2, climbHeight), filter)
+    const progress = (m: RAPIER.Vector) => m.x * delta.x + m.z * delta.z
+    nearLedge = progress(climb.movement) < distance * distance * probeScale - distance * 0.02 ||
+      climb.movement.y > result.movement.y + 0.05
+    if (progress(result.movement) < distance * distance * 0.95 &&
+      climb.grounded && climb.movement.y > result.movement.y + 0.05 &&
+      progress(climb.movement) > progress(result.movement) + Math.hypot(delta.x, delta.z) * 0.005) {
+      // Rapier needs enough horizontal travel to detect a top. Limit the
+      // probe's horizontal result to this step's requested travel.
+      const fraction = Math.min(1, progress(climb.movement) / (distance * distance))
+      result = { grounded: true, movement: {
+        x: delta.x * fraction, y: climb.movement.y, z: delta.z * fraction,
+      } }
+      climbed = true
+    }
+  }
+  // Legacy controllers arbitrate Up between climbing and jumping.
+  // Automatic stepping leaves the jump press available immediately.
+  if (automaticClimb || rig || !motion?.jump || !character.grounded || climbed) character.pendingJumpTime = undefined
+  else if (!character.jumpHeld) character.pendingJumpTime = 0
+  else if (character.pendingJumpTime !== undefined) character.pendingJumpTime += dt
+  const jumpReady = (automaticClimb || rig) ? jumpPressed
+    : character.pendingJumpTime !== undefined && (!nearLedge || character.pendingJumpTime >= 0.15)
+  if (vertical && motion?.jump && jumpReady && character.grounded && !climbed &&
+    (character.posture?.crouch ?? 0) < 0.1) {
+    const jumpSpeed = Number.isFinite(vertical.jumpSpeed) && vertical.jumpSpeed! > 0 ? vertical.jumpSpeed! : 5.2
+    velocity.y = jumpSpeed
+    character.mantle?.startJump()
+    delta.y += jumpSpeed * dt
+    result = character.controller.computeMovement(collider, delta, filter)
+    character.pendingJumpTime = undefined
+  }
+  character.jumpHeld = motion?.jump === true
+  if (vertical && velocity.y > 0 && result.movement.y < delta.y - 0.005) velocity.y = 0
+  character.grounded = result.grounded && (!vertical || velocity.y <= 0)
+  if (character.grounded) character.mantle?.clearSearch()
+  if (result.grounded && velocity.y < 0) velocity.x = velocity.y = velocity.z = 0
+  body.setNextKinematicTranslation({
+    x: position.x + result.movement.x,
+    y: position.y + result.movement.y,
+    z: position.z + result.movement.z,
+  })
+  character.target = undefined
+}

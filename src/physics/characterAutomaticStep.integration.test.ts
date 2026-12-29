@@ -65,6 +65,50 @@ describe('automatic character steps and jumping', () => {
     } finally { world.dispose() }
   })
 
+  it('delays the legacy jump at an unclimbable ledge and resets the delay when Up is released', () => {
+    const world = setup(1.4, false)
+    try {
+      for (let i = 0; i < 120; i++) advance(world, 1.8)
+      const start = world.getBody('actor')!.translation()
+      expect(start.x).toBeGreaterThan(0.5)
+      expect(start.x).toBeLessThan(1)
+
+      const expectWaiting = () => {
+        expect(world.getCharacterMotionState('actor')!.grounded).toBe(true)
+        expect(world.getCharacterMotionState('actor')!.verticalVelocity).toBe(0)
+        expect(world.getBody('actor')!.translation().y).toBeCloseTo(start.y, 3)
+      }
+      for (let i = 0; i < 5; i++) {
+        advance(world, 1.8, true)
+        expectWaiting()
+      }
+      advance(world, 1.8)
+      expectWaiting()
+      for (let i = 0; i < 9; i++) {
+        advance(world, 1.8, true)
+        expectWaiting()
+      }
+      for (let i = 0; i < 2; i++) advance(world, 1.8, true)
+      expect(world.getCharacterMotionState('actor')!.grounded).toBe(false)
+      expect(world.getCharacterMotionState('actor')!.verticalVelocity).toBeGreaterThan(4)
+      expect(world.getBody('actor')!.translation().y).toBeGreaterThan(start.y + 0.04)
+    } finally { world.dispose() }
+  })
+
+  it('jumps immediately at the same unclimbable ledge with automatic climbing', () => {
+    const world = setup(1.4)
+    try {
+      for (let i = 0; i < 120; i++) advance(world, 1.8)
+      const start = world.getBody('actor')!.translation()
+      expect(start.x).toBeGreaterThan(0.5)
+      expect(start.x).toBeLessThan(1)
+      const next = advance(world, 1.8, true)
+      expect(world.getCharacterMotionState('actor')!.grounded).toBe(false)
+      expect(world.getCharacterMotionState('actor')!.verticalVelocity).toBeGreaterThan(4)
+      expect(next.y).toBeGreaterThan(start.y + 0.04)
+    } finally { world.dispose() }
+  })
+
   it('preserves the existing opt-in climb behavior when automatic climbing is disabled', () => {
     const world = setup(0.65, false)
     try {
