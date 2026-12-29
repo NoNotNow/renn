@@ -275,4 +275,119 @@ describe('useGameTesterSession', () => {
     })
     await expect(result.current.restore(savedPayload, true)).rejects.toThrow('Ein Spielstand wird bereits geladen.')
   })
+
+  it('reserves the restore while awaiting host confirmation', async () => {
+    let confirm!: (accepted: boolean) => void
+    const confirmRestore = vi.fn(() => new Promise<boolean>((resolve) => { confirm = resolve }))
+    const { result, applyDocument } = renderSession({ confirmRestore })
+    const restore = result.current.restore(savedPayload, true)
+    expect(applyDocument).not.toHaveBeenCalled()
+    const duplicate = result.current.restore(savedPayload, true)
+    const duplicateResult = duplicate.catch((error: Error) => error)
+    await act(async () => {
+      confirm(true)
+      await Promise.resolve()
+    })
+    expect(confirmRestore).toHaveBeenCalledOnce()
+    expect(await duplicateResult).toEqual(new Error('Ein Spielstand wird bereits geladen.'))
+    expect(applyDocument).toHaveBeenCalledOnce()
+    await act(async () => {
+      result.current.onSceneRestored({ ok: true, warnings: [] })
+      await restore
+    })
+  })
+
+  it('allows another restore after confirmation is declined or rejects', async () => {
+    const confirmRestore = vi.fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('Confirmation failed'))
+      .mockResolvedValueOnce(true)
+    const { result, applyDocument } = renderSession({ confirmRestore })
+    await expect(result.current.restore(savedPayload, true)).rejects.toThrow('Das Laden wurde abgebrochen.')
+    await expect(result.current.restore(savedPayload, true)).rejects.toThrow('Confirmation failed')
+    expect(applyDocument).not.toHaveBeenCalled()
+    let restore!: ReturnType<typeof result.current.restore>
+    await act(async () => {
+      restore = result.current.restore(savedPayload, true)
+      await Promise.resolve()
+    })
+    expect(applyDocument).toHaveBeenCalledOnce()
+    await act(async () => {
+      result.current.onSceneRestored({ ok: true, warnings: [] })
+      await expect(restore).resolves.toEqual({ ok: true, warnings: [] })
+    })
+  })
+
+  it('cancels a pending confirmation when the session unmounts', async () => {
+    let confirm!: (accepted: boolean) => void
+    const confirmRestore = () => new Promise<boolean>((resolve) => { confirm = resolve })
+    const { result, applyDocument, onPausedChange, unmount } = renderSession({ confirmRestore })
+    const restore = result.current.restore(savedPayload, true)
+    const rejected = vi.fn()
+    const failure = restore.catch((error: Error) => { rejected(error); return error })
+    unmount()
+    await act(async () => { await Promise.resolve() })
+    expect(rejected).toHaveBeenCalledWith(new Error('The game tester was closed.'))
+    confirm(true)
+    await Promise.resolve()
+    expect(applyDocument).not.toHaveBeenCalled()
+    expect(onPausedChange).not.toHaveBeenCalled()
+    expect(await failure).toEqual(new Error('The game tester was closed.'))
+  })
+
+  it('clears the restore when the host cannot apply the document and accepts a retry', async () => {
+    vi.useFakeTimers()
+    try {
+      const applyDocument = vi.fn().mockImplementationOnce(() => { throw new Error('Host failed') })
+      const { result } = renderSession({ applyDocument })
+      await act(async () => {
+        await expect(result.current.restore(savedPayload, true)).rejects.toThrow('Host failed')
+      })
+      expect(result.current.restoring).toBe(false)
+      expect(result.current.snapshot).toBeNull()
+      let restore!: ReturnType<typeof result.current.restore>
+      await act(async () => {
+        restore = result.current.restore(savedPayload, false)
+      })
+      expect(result.current.restoring).toBe(true)
+      await act(async () => {
+        result.current.onSceneRestored({ ok: true, warnings: [] })
+        await expect(restore).resolves.toEqual({ ok: true, warnings: [] })
+      })
+      const generation = result.current.generation
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+      expect(result.current.generation).toBe(generation)
+      expect(result.current.paused).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('clears a timed-out restore and ignores an earlier scene callback during a retry', async () => {
+    vi.useFakeTimers()
+    try {
+      const { result } = renderSession()
+      let first!: Promise<unknown>
+      await act(async () => {
+        first = result.current.restore(savedPayload, false).catch((error: Error) => error)
+      })
+      const staleCallback = result.current.onSceneRestored
+      await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+      expect(await first).toEqual(new Error('Laden dauerte zu lange. Die Ausgangswelt wurde pausiert neu geladen.'))
+      expect(result.current.restoring).toBe(false)
+      expect(result.current.snapshot).toBeNull()
+      expect(result.current.paused).toBe(true)
+      let retry!: ReturnType<typeof result.current.restore>
+      await act(async () => { retry = result.current.restore(savedPayload, false) })
+      act(() => staleCallback({ ok: true, warnings: ['Stale callback'] }))
+      expect(result.current.restoring).toBe(true)
+      await act(async () => {
+        result.current.onSceneRestored({ ok: true, warnings: [] })
+        await expect(retry).resolves.toEqual({ ok: true, warnings: [] })
+      })
+      expect(result.current.paused).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

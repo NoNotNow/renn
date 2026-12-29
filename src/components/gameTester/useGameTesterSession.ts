@@ -87,9 +87,9 @@ interface RestoredSession {
 
 interface PendingRestore {
   resolve: (result: GameTesterRestoreResult) => void
-  reject: (error: Error) => void
-  timer: number
-  generation: number
+  reject: (error: unknown) => void
+  timer: number | null
+  generation: number | null
   paused: boolean
 }
 
@@ -134,6 +134,13 @@ export function useGameTesterSession({
     setRestored((previous) => (previous ? { ...previous, snapshot: null, generation } : previous))
   }, [onPausedChange])
 
+  const releaseRestore = useCallback((pending: PendingRestore): boolean => {
+    if (pendingRestore.current !== pending) return false
+    pendingRestore.current = null
+    if (pending.timer !== null) window.clearTimeout(pending.timer)
+    return true
+  }, [])
+
   const captureSnapshot = useCallback((): GameTesterSavePayload['snapshot'] | null => {
     if (restoring) return null
     const snapshot = sceneRef.current?.captureGameTesterSnapshot(worldId ?? undefined) ?? null
@@ -177,52 +184,61 @@ export function useGameTesterSession({
 
   const restore = useCallback(async (payload: GameTesterSavePayload, loadPaused: boolean): Promise<GameTesterRestoreResult> => {
     if (pendingRestore.current) throw new Error('Ein Spielstand wird bereits geladen.')
-    // The Builder replaces its editor document, so ask first and keep everything untouched when declined.
-    if (confirmRestore && !await confirmRestore()) {
-      throw new Error('Das Laden wurde abgebrochen. Die Welt im Editor bleibt unverändert.')
-    }
     return await new Promise<GameTesterRestoreResult>((resolve, reject) => {
-      const generation = ++generationRef.current
-      const timer = window.setTimeout(() => {
-        pendingRestore.current = null
-        resetFailedRestore()
-        reject(new Error('Laden dauerte zu lange. Die Ausgangswelt wurde pausiert neu geladen.'))
-      }, RESTORE_TIMEOUT_MS)
-      pendingRestore.current = { resolve, reject, timer, generation, paused: loadPaused }
-      setRestoring(true)
-      onPausedChange(true)
-      const documentToApply: GameTesterDocument = { world: payload.world, assets: payload.assets }
-      setRestored({
-        document: applyDocument ? null : documentToApply,
-        snapshot: payload.snapshot,
-        generation,
-        worldId: payload.snapshot.worldId,
-      })
-      applyDocument?.(documentToApply)
+      const pending: PendingRestore = { resolve, reject, timer: null, generation: null, paused: loadPaused }
+      pendingRestore.current = pending
+      async function confirmAndStart() {
+        try {
+          // Reserve the restore while asking, but leave the editor and simulation untouched until acceptance.
+          if (confirmRestore && !await confirmRestore()) {
+            throw new Error('Das Laden wurde abgebrochen. Die Welt im Editor bleibt unverändert.')
+          }
+          if (pendingRestore.current !== pending) return
+
+          const generation = ++generationRef.current
+          pending.generation = generation
+          pending.timer = window.setTimeout(() => {
+            if (!releaseRestore(pending)) return
+            resetFailedRestore()
+            reject(new Error('Laden dauerte zu lange. Die Ausgangswelt wurde pausiert neu geladen.'))
+          }, RESTORE_TIMEOUT_MS)
+          setRestoring(true)
+          onPausedChange(true)
+          const documentToApply: GameTesterDocument = { world: payload.world, assets: payload.assets }
+          setRestored({
+            document: applyDocument ? null : documentToApply,
+            snapshot: payload.snapshot,
+            generation,
+            worldId: payload.snapshot.worldId,
+          })
+          applyDocument?.(documentToApply)
+        } catch (error) {
+          if (!releaseRestore(pending)) return
+          if (pending.generation !== null) resetFailedRestore()
+          reject(error)
+        }
+      }
+      void confirmAndStart()
     })
-  }, [applyDocument, assets, confirmRestore, onPausedChange, resetFailedRestore, world])
+  }, [applyDocument, confirmRestore, onPausedChange, releaseRestore, resetFailedRestore])
 
   const onSceneRestored = useCallback((result: GameTesterRestoreResult) => {
     const pending = pendingRestore.current
-    if (!pending || pending.generation !== restored?.generation) return
-    window.clearTimeout(pending.timer)
-    pendingRestore.current = null
+    if (!pending || pending.generation !== restored?.generation || !releaseRestore(pending)) return
     setRestoring(false)
     onPausedChange(pending.paused)
     setRestored((previous) => (previous ? { ...previous, snapshot: null } : previous))
     pending.resolve({ ...result, ok: true })
-  }, [onPausedChange, restored?.generation])
+  }, [onPausedChange, releaseRestore, restored?.generation])
 
   const step = useCallback(() => sceneRef.current?.stepGameTesterTick() ?? false, [sceneRef])
 
   useEffect(() => () => {
     const pending = pendingRestore.current
-    if (pending) {
-      window.clearTimeout(pending.timer)
+    if (pending && releaseRestore(pending)) {
       pending.reject(new Error('The game tester was closed.'))
-      pendingRestore.current = null
     }
-  }, [])
+  }, [releaseRestore])
 
   return {
     open, setOpen, toggle, paused, setPaused: onPausedChange, speed, setSpeed, restoring,
