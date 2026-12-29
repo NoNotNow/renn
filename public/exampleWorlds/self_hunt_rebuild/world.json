@@ -181500,33 +181500,6 @@
       ]
     },
     {
-      "id": "foundry-body-nocturne_district_00145",
-      "name": "Foundry • surveyor collision",
-      "bodyType": "static",
-      "visible": false,
-      "position": [
-        418,
-        2.086473755047107,
-        -131
-      ],
-      "shape": {
-        "type": "box",
-        "width": 6.8,
-        "height": 3.8729475100942135,
-        "depth": 7.2
-      },
-      "rotation": [
-        0,
-        0,
-        0
-      ],
-      "scale": [
-        1,
-        1,
-        1
-      ]
-    },
-    {
       "id": "foundry-maintenance-drone-west",
       "name": "Foundry • maintenance drone",
       "bodyType": "kinematic",

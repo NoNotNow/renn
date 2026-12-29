@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { TransformInput } from '@/types/transformer'
 import { HumanoidFootPlant } from './humanoidFootPlant'
+import { QuadrupedFootPlant } from './quadrupedFootPlant'
 import type { FootGroundQuery } from './explorerFootPlant'
 
 interface MotionNode {
@@ -138,7 +139,7 @@ export class ModelMotion {
   private crouch = 0
   private readonly releaseTarget = new THREE.Vector3()
   private readonly bodyPitchAxis = new THREE.Vector3(1, 0, 0)
-  private readonly footPlant: HumanoidFootPlant | null
+  private readonly footPlant: HumanoidFootPlant | QuadrupedFootPlant | null
   private readonly strikeRig: {
     waist: THREE.Object3D; shoulder: THREE.Object3D; elbow: THREE.Object3D; socket: THREE.Object3D
     elbowNeutral: THREE.Quaternion
@@ -150,7 +151,7 @@ export class ModelMotion {
 
   constructor(root: THREE.Object3D) {
     this.root = root
-    this.footPlant = HumanoidFootPlant.create(root)
+    this.footPlant = HumanoidFootPlant.create(root) ?? QuadrupedFootPlant.create(root)
     this.previousPosition.copy(root.position)
     this.forward.set(0, 0, -1).applyQuaternion(root.quaternion)
     this.previousYaw = Math.atan2(-this.forward.x, -this.forward.z)
@@ -204,7 +205,9 @@ export class ModelMotion {
     this.strikeWeight = target && Number.isFinite(target.weight) && target.position.every(Number.isFinite)
       ? THREE.MathUtils.clamp(target.weight, 0, 1) : 0
     if (target && this.strikeWeight) this.strikeTarget.set(...target.position)
-    this.footPlant?.setStrikeCrouch(this.strikeWeight ? this.strikeTarget : null, this.strikeWeight)
+    if (this.footPlant instanceof HumanoidFootPlant) {
+      this.footPlant.setStrikeCrouch(this.strikeWeight ? this.strikeTarget : null, this.strikeWeight)
+    }
   }
 
   private restoreStrike(): void {

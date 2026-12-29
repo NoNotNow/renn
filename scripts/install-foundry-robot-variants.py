@@ -36,6 +36,12 @@ def update(text):
             e["modelRotation"] = [math.pi / 2, 0, 0]
         entities[:] = [p for p in entities if not p["id"].startswith("foundry-fragment-foot-" + entity_id + "-")]
         proxy_id = "foundry-body-" + entity_id
+        if model == "robot-surveyor":
+            # The moving body supplies its own collider. A static proxy would
+            # remain at the spawn point and obstruct foot-ground queries.
+            entities[:] = [p for p in entities if p["id"] != proxy_id]
+            e.update(colliderEnabled=True, shape={"type": "box", "width": 6.8, "height": 5.6, "depth": 7.5})
+            continue
         proxy = {"id": proxy_id, "name": name + " collision", "bodyType": "static",
                  "visible": False, "position": [x, .15+height*.33, z],
                  "shape": {"type": "box", "width": width, "height": height*.66, "depth": depth}}

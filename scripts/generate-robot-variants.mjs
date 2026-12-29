@@ -84,6 +84,24 @@ async function save(name, rotors=[], legs=[]) {
     if(m.isMesh) m.geometry.translate(-c.x,-b.min.y,-c.z)
     else m.position.sub(V(c.x,b.min.y,c.z))
   }
+  if(legs.length===4) {
+    const body=new T.Group()
+    body.name='SurveyorBody'
+    body.position.y=1.6
+    for(const child of [...scene.children]) {
+      child.position.y-=1.6
+      body.add(child)
+    }
+    body.userData.rennQuadrupedGait={
+      stride:1.35,lift:.27,maxDrop:.65,
+      legs:[
+        {name:'Leg_-1_Rear',touchdown:0}, {name:'Leg_-1_Front',touchdown:.25},
+        {name:'Leg_1_Rear',touchdown:.5}, {name:'Leg_1_Front',touchdown:.75},
+      ].map(({name,touchdown})=>({hip:name+'_Hip',knee:name+'_Knee',foot:name+'_Foot',
+        sole:[0,-.15,0],touchdown}))
+    }
+    scene.add(body)
+  }
   for(const {name,hub,direction} of rotors) {
     const node=new T.Group()
     node.name=name
