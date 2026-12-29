@@ -4,6 +4,7 @@ import { AvatarSession } from '@/runtime/avatarSession'
 import type { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { createRegistryGameAPI } from '@/scripts/registryGameApi'
 import { ScriptRunner } from '@/scripts/scriptRunner'
+import { dispatchScriptCollisions } from '@/scripts/dispatchScriptCollisions'
 import type { RennWorld } from '@/types/world'
 import type { SnapshotScripts } from '../snapshot'
 
@@ -52,10 +53,7 @@ export class GameTesterHeadlessScripts {
 
   step(dt: number): void {
     const skip = this.registry.culledSleepingEntityIds
-    for (const { entityIdA, entityIdB, impact } of this.physicsWorld.getCollisions()) {
-      this.runner.runOnCollision(entityIdA, entityIdB, impact, skip)
-      this.runner.runOnCollision(entityIdB, entityIdA, impact, skip)
-    }
+    dispatchScriptCollisions(() => this.runner, this.physicsWorld.getCollisions(), skip)
     this.runner.runOnUpdate(dt, skip)
   }
 

@@ -1128,6 +1128,25 @@ describe('runSceneFrame — script collision and update gating', () => {
     expect(runOnUpdate).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { runPhysics: false },
+    { skipSimulation: true },
+    { editNavigationModeRef: { current: true } },
+    { runScripts: false },
+    { gameTesterPaused: true, skipSimulation: true },
+  ])('does not fetch collisions when the browser gate is closed: %o', (gate) => {
+    const getCollisions = vi.fn(() => [{ entityIdA: 'a', entityIdB: 'b' }])
+    const runOnCollision = vi.fn()
+    const physics = { step: () => {}, getCollisions } as unknown as PhysicsWorld
+    const runner = { runOnCollision, runOnUpdate: vi.fn() } as unknown as ScriptRunner
+    runSceneFrame(makeBaseInput({
+      physicsRef: { current: physics }, runPhysics: true,
+      scriptRunnerRef: { current: runner }, runScripts: true, ...gate,
+    }))
+    expect(getCollisions).not.toHaveBeenCalled()
+    expect(runOnCollision).not.toHaveBeenCalled()
+  })
+
   it('runs collisions both directions for each pair, with culledSleepingEntityIds passed through', () => {
     const runOnCollision = vi.fn()
     const runner = {

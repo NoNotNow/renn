@@ -19,6 +19,7 @@ import type { FreeFlyKeys } from '@/types/camera'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import type { SimulationFramePort } from '@/runtime/renderItemRegistryPorts'
 import type { ScriptRunner } from '@/scripts/scriptRunner'
+import { dispatchScriptCollisions } from '@/scripts/dispatchScriptCollisions'
 import type { CameraController } from '@/camera/cameraController'
 import { applyCameraFov } from '@/camera/fov'
 import { getRawInputSnapshot } from '@/input/rawInput'
@@ -734,11 +735,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   if (simAdvance && pw && runPhysics && !isCancelled() && !editNav) {
     try {
       if (scriptRunnerRef.current && runScripts) {
-        const collisions = pw.getCollisions()
-        for (const { entityIdA, entityIdB, impact } of collisions) {
-          scriptRunnerRef.current.runOnCollision(entityIdA, entityIdB, impact, scriptSkipIds)
-          scriptRunnerRef.current.runOnCollision(entityIdB, entityIdA, impact, scriptSkipIds)
-        }
+        dispatchScriptCollisions(() => scriptRunnerRef.current, pw.getCollisions(), scriptSkipIds)
       }
       if (timing) {
         const n = performance.now()
