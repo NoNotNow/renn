@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { describe, expect, it, vi } from 'vitest'
+import { KinematicMovementTransformer } from '@/transformers/presets/kinematicMovementTransformer'
 import { CustomCodeTransformer } from '@/transformers/customCodeTransformer'
 import { createMockTransformInput } from '@/test/helpers/transformer'
 import type { TransformerConfig } from '@/types/transformer'
@@ -8,13 +9,14 @@ import type { TransformerConfig } from '@/types/transformer'
 const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as {
   scripts: Record<string, { source: string }>
   transformers: Record<string, TransformerConfig>
-  entities: { id: string; scripts?: string[] }[]
+  entities: { id: string; position?: [number, number, number]; scripts?: string[] }[]
 }
 const sentinel = 'baked-visual-nocturne-sentinel-west'
 const attackId = 'foundry-sentinel-fist-strike'
 
 function makeAttack() {
   const walker = new CustomCodeTransformer(world.transformers['foundry-walker-movement']!)
+  const home = [435, 7.3, -195]
   const positions: Record<string, number[]> = {
     [sentinel]: [0, 7.3, 0],
     'explorer-player': [3.1, 1, -2.33],
@@ -32,7 +34,8 @@ function makeAttack() {
       ? humanExists ? { id, characterRef: 'explorer-fast' } : null
       : id === 'plaza-coupe' ? { id, model: 'plaza-coupe' }
       : id === 'other' ? { id, model: 'global-explorer-model' } : null,
-    getPosition: (id: string) => positions[id] ?? null,
+    getPosition: (id: string) => positions[id]
+      ? positions[id]!.map((v, i) => v + home[i] - (i === 1 ? 7.3 : 0)) : null,
     getForwardVector: () => [0, 0, -1],
     getDamage: () => damage,
     setDamage: vi.fn((value: number) => { damage = value }),
@@ -124,27 +127,31 @@ describe('Foundry sentinel fist strike', () => {
     expect(empty.ctx.setDamage).not.toHaveBeenCalled()
   })
 
-  it('turns the right fist toward a nearby player before striking', () => {
+  it('turns toward a nearby human gradually through the movement stage', () => {
     const config = world.transformers['foundry-car-detection']!
     const detect = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => unknown
-    const input = {
-      entityId: sentinel, controlledEntityId: 'explorer', isControlled: false,
-      position: [0, 7.3, 0], rotation: [0, 0, 0],
-      target: undefined as { pose: { rotation: number[] } } | undefined,
-    }
-    let player = [0, 1, -4]
+    const home = { position: world.entities.find(entity => entity.id === sentinel)!.position! }
+    const input = createMockTransformInput({
+      entityId: sentinel, controlledEntityId: 'explorer-player',
+      position: [...home.position], rotation: [0, 0, 0],
+    })
+    let player = [home.position[0] + 8, home.position[1] - 6, home.position[2]]
     const api = {
       getEntity: () => ({ characterRef: 'explorer-fast' }),
       getWorldPosition: () => player,
-      raycast: () => ({ hit: false }),
       vec: { getForwardVector: () => [0, 0, -1] },
     }
-    detect(input, 1 / 60, config.params!, {}, api)
-    expect(input.target?.pose.rotation[1]).toBeCloseTo(0.93)
-    player = [0, 1, -20]
-    detect(input, 1 / 60, config.params!, {}, api)
-    expect(input.target?.pose.rotation[1]).toBeCloseTo(0)
+    const state = {}
+    const movement = new KinematicMovementTransformer(8, { maxRotationRate: 1.3 })
+    detect(input, 1 / 60, config.params!, state, api)
+    expect(input.target?.label).toBe('explorer')
+    const pose = movement.transform(input, 1 / 60).setPose!
+    expect(Math.abs(pose.rotation[1])).toBeLessThanOrEqual(1.3 / 60 + 1e-6)
+    expect(Math.abs(pose.rotation[1])).toBeGreaterThan(0)
+    player = [home.position[0], home.position[1] - 6, home.position[2] - 500]
+    detect(input, 1 / 60, config.params!, state, api)
+    expect(input.target?.label).toBeUndefined()
   })
 })

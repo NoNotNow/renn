@@ -34,17 +34,17 @@ describe('tracked hauler player grab', () => {
   it('grabs the active explorer, carries them and releases their controller', async () => {
     const world: RennWorld = JSON.parse(readFileSync(`${folder}/world.json`, 'utf8'))
     const guard = world.entities.find(entity => entity.id === guardId)!
-    guard.position = [0, 4.07, 0]
+    guard.position = [458, 4.07, -155]
     guard.rotation = [0, 0, 0]
     const player: Entity = {
-      ...EXPLORER.entity, id: 'active-avatar', position: [0, 1.05, -13],
+      ...EXPLORER.entity, id: 'active-avatar', position: [458, 1.05, -168],
       model: undefined, characterRef: 'explorer', transformers: undefined,
     }
     const inactiveExplorer: Entity = {
-      ...player, id: 'explorer-player', position: [70, 1.05, 0],
+      ...player, id: 'explorer-player', position: [528, 1.05, -155],
     }
     const floor: Entity = {
-      id: 'floor', bodyType: 'static', position: [0, -0.5, 0],
+      id: 'floor', bodyType: 'static', position: [458, -0.5, -155],
       shape: { type: 'box', width: 600, height: 1, depth: 600 },
     }
     world.entities = [guard, player, inactiveExplorer, floor]

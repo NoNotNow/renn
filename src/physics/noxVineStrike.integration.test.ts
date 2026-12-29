@@ -25,14 +25,15 @@ const resolver: DisposableAssetResolver = {
 it('snatches the active explorer with the vine rig, pulls them in and releases them', async () => {
   const world: RennWorld = JSON.parse(readFileSync(`${folder}/world.json`, 'utf8'))
   const guard = world.entities.find(entity => entity.id === guardId)!
-  guard.position = [0, 6.24, 0]
+  const [x, , z] = guard.position!
+  guard.position = [x, 6.24, z]
   guard.rotation = [0, 0, 0]
   const player: Entity = {
-    ...EXPLORER.entity, id: 'active-avatar', position: [0, 1.05, -14],
+    ...EXPLORER.entity, id: 'active-avatar', position: [x, 1.05, z - 14],
     model: undefined, characterRef: 'explorer', transformers: undefined,
   }
   const floor: Entity = {
-    id: 'floor', bodyType: 'static', position: [0, -0.5, 0],
+    id: 'floor', bodyType: 'static', position: [x, -0.5, z],
     shape: { type: 'box', width: 200, height: 1, depth: 200 },
   }
   world.entities = [guard, player, floor]

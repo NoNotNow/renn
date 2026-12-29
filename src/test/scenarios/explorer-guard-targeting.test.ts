@@ -51,24 +51,39 @@ function sensors() {
   }
 }
 
-describe.each(['foundry-car-detection', 'nox-guard-detection', 'hauler-guard-detection'])('%s', (key) => {
-  it('pursues the human even when a vehicle is controlled, far away or occluded', () => {
+const guardKeys = [
+  ['foundry-car-detection', 'baked-visual-nocturne-sentinel-west'],
+  ['nox-guard-detection', 'myth-landmark-vine-emissary'],
+  ['hauler-guard-detection', 'nocturne_district_00147'],
+] as const
+
+describe.each(guardKeys)('%s', (key, id) => {
+  function localGuard() {
+    const home = world.entities.find(entity => entity.id === id)!.position!
+    const input = { ...guard(), entityId: id, position: [...home], controlledEntityId: 'plaza-coupe' }
+    const api = sensors()
+    api.positions['explorer-player'] = [home[0], home[1] - 4, home[2] - 10]
+    api.positions['plaza-coupe'] = [...api.positions['explorer-player']]
+    return { home, input, api, state: {} }
+  }
+
+  it('pursues a nearby human while a vehicle is controlled and abandons a distant human', () => {
     const detect = transformer(key)
-    const input = guard(), state = {}, api = sensors()
-    input.controlledEntityId = 'plaza-coupe'
-    api.positions['explorer-player'] = [0, 0, -500]
-    expect(detect(input, state, api).targetLabel).toBe('explorer')
+    const { home, input, api, state } = localGuard()
+    expect(detect(input, state, api).targetLabel).toBe(key === 'nox-guard-detection' ? 'car' : 'explorer')
     expect(state).toMatchObject({ targetId: 'explorer-player' })
-    expect(input.target?.pose.position[2]).toBeLessThan(-1)
-    api.positions['explorer-player'] = [0, 0, -25]
-    expect(detect(input, state, api).targetLabel).toBe('explorer')
-    expect(state).toMatchObject({ targetId: 'explorer-player' })
-    expect(input.target?.pose.position[2]).toBeGreaterThan(-25)
+    api.positions['explorer-player'] = [home[0], home[1], home[2] - 500]
+    api.positions['plaza-coupe'] = [...api.positions['explorer-player']]
+    detect(input, state, api)
+    // Returning guards may have a home target, but never a pursuit target.
+    expect(input.target?.label).not.toBe('explorer')
+    expect(input.modelLookAt).toBeUndefined()
   })
 
   it('switches to the controlled human and clears targets when no human remains', () => {
     const detect = transformer(key)
-    const input = guard(), state = {}, api = sensors()
+    const { home, input, api, state } = localGuard()
+    api.positions['other-avatar'] = [home[0], home[1] - 4, home[2] - 12]
     detect(input, state, api)
     input.controlledEntityId = 'other-avatar'
     expect(detect(input, state, api).targetLabel).toBe('explorer')
@@ -76,15 +91,14 @@ describe.each(['foundry-car-detection', 'nox-guard-detection', 'hauler-guard-det
     input.controlledEntityId = 'plaza-coupe'
     delete api.entities['explorer-player']
     expect(detect(input, state, api).targetLabel).toBeUndefined()
-    expect(input.target).toBeUndefined()
     expect(input.modelLookAt).toBeUndefined()
   })
 
   it('does not pursue anyone while manually controlled', () => {
-    const input = guard()
+    const { input, api, state } = localGuard()
     input.isControlled = true
-    expect(transformer(key)(input, {}, sensors()).targetLabel).toBeUndefined()
-    expect(input.target).toBeUndefined()
+    expect(transformer(key)(input, state, api).targetLabel).toBeUndefined()
+    expect(input.target?.label).not.toBe('explorer')
   })
 })
 
@@ -111,10 +125,10 @@ it('moves the Nox guard toward the explorer through the physics pipeline', async
     position, rotation: [0, 0, 0] as [number, number, number],
     characterController: { maxStepHeight: 0.3, maxSlopeAngle: Math.PI / 4, snapToGroundDistance: 0.2 },
   })
-  const nox = at('myth-landmark-vine-emissary', [0, 6.25, 0])
-  const explorer = at('explorer-player', [0, 0.93, -20])
+  const nox = at('myth-landmark-vine-emissary', [-421, 9.86, -275])
+  const explorer = at('explorer-player', [-421, 0.93, -295])
   const car = at('plaza-coupe', [300, 0, 0])
-  const floor = { id: 'floor', bodyType: 'static' as const, position: [0, -0.5, 0] as [number, number, number],
+  const floor = { id: 'floor', bodyType: 'static' as const, position: [-421, -0.5, -275] as [number, number, number],
     shape: { type: 'box' as const, width: 100, height: 1, depth: 100 } }
   const entities = [nox, explorer, car, floor]
   const testWorld: RennWorld = {
@@ -143,7 +157,7 @@ it('moves the Nox guard toward the explorer through the physics pipeline', async
       physics.step(dt)
       registry.syncFromPhysics(dt)
     }
-    expect(physics.getBody(nox.id)!.translation().z).toBeLessThan(-1)
+    expect(physics.getBody(nox.id)!.translation().z).toBeLessThan(-276)
   } finally {
     physics.dispose()
     for (const { mesh } of loaded) {

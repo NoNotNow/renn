@@ -25,6 +25,45 @@ HUMAN_HELPER = """function resolveHuman(input, params, api) {
   return isHuman(params.explorerId) ? params.explorerId : null;
 }"""
 
+# Shared by the Self Hunt guards. Distances are horizontal so airborne players
+# and guards with different model origins use the same territory boundaries.
+TERRITORY_HELPER = """function territoryGoal(input, params, state, api, position, stopDistance) {
+  const home = params.homes?.[input.entityId] || params.home;
+  if (!home) return null;
+  const distanceFromHome = p => Math.hypot(p[0] - home[0], p[2] - home[2]);
+  const ownDistance = distanceFromHome(input.position);
+  const territory = params.territoryRadius ?? 30;
+  const pursuit = params.pursuitRadius ?? 38;
+  const detection = params.detectionRadius ?? 22;
+  const targetDistance = position ? Math.hypot(position[0] - input.position[0],
+    position[2] - input.position[2]) : Infinity;
+  if (state.returning && ownDistance <= 1.5) state.returning = false;
+  if (!position || distanceFromHome(position) > territory || ownDistance > pursuit) {
+    if (ownDistance > 1.5) state.returning = true;
+    state.engaged = false;
+  } else if (!state.returning) {
+    if (targetDistance <= detection) state.engaged = true;
+  }
+  if (state.returning) {
+    state.engaged = false;
+  } else if (!state.engaged) {
+    return null;
+  }
+  const destination = state.returning ? home : position;
+  if (!destination) return null;
+  const x = destination[0] - input.position[0], z = destination[2] - input.position[2];
+  const distance = Math.hypot(x, z);
+  const stop = state.returning ? 0 : stopDistance;
+  const forward = api.vec.getForwardVector(input.rotation);
+  const aligned = distance > 0.001 &&
+    (forward[0] * x + forward[2] * z) / distance > (params.alignmentThreshold ?? 0.97);
+  const step = aligned && distance > stop ? (distance - stop) / distance : 0;
+  return {
+    position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],
+    rotation: [0, distance > 0.001 ? Math.atan2(-x, -z) : input.rotation[1], 0]
+  };
+}"""
+
 WAKE_CODE = HUMAN_HELPER + """
 function transform(input, dt, params, state, api) {
   const id = resolveHuman(input, params, api);
@@ -43,40 +82,31 @@ def wake_config():
             "params": {"explorerId": "explorer-player"}, "code": WAKE_CODE}
 
 
-CHASE_CODE = HUMAN_HELPER + """
+CHASE_CODE = HUMAN_HELPER + "\n" + TERRITORY_HELPER + """
 function transform(input, dt, params, state, api) {
   const id = resolveHuman(input, params, api);
   state.targetId = id;
-  if (input.isControlled || !id) {
-    if (input.isControlled || input.target?.label === 'explorer' || input.target?.label === 'car') {
-      input.target = undefined;
-    }
-    input.modelLookAt = undefined;
-    return {};
-  }
-  const position = api.getWorldPosition(id);
-  if (!position) {
+  if (input.isControlled) {
+    state.engaged = false;
+    state.returning = false;
     input.target = undefined;
     input.modelLookAt = undefined;
     return {};
   }
-  input.modelLookAt = { nodeName: "Head", position };
-  const x = position[0] - input.position[0], z = position[2] - input.position[2];
-  const d = Math.hypot(x, z);
-  const forward = api.vec.getForwardVector(input.rotation);
-  const aligned = d > 0.001 && (forward[0] * x + forward[2] * z) / d > 0.94;
-  const stopDistance = params.explorerStopDistance ?? params.stopDistance;
-  const step = aligned && d > stopDistance ? (d - stopDistance) / d : 0;
-  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;
+  const position = id && api.getWorldPosition(id);
+  const goal = territoryGoal(input, params, state, api, position, params.explorerStopDistance ?? params.stopDistance);
+  if (!goal) {
+    input.target = undefined;
+    input.modelLookAt = undefined;
+    return {};
+  }
+  input.modelLookAt = state.engaged && position ? { nodeName: "Head", position } : undefined;
   input.target = {
-    pose: {
-      position: [input.position[0] + x * step, input.position[1], input.position[2] + z * step],
-      rotation: yaw === null ? input.rotation : [0, yaw, 0]
-    },
+    pose: goal,
     speed: params.speed,
-    label: "explorer"
+    label: state.returning ? "home" : "explorer"
   };
-  return { targetLabel: "explorer" };
+  return { targetLabel: input.target.label };
 }"""
 
 CONTACT_CODE = """const active = ctx.getCurrentAvatar();
@@ -219,7 +249,9 @@ def install(text):
         },
         CHASE: {
             "type": "custom", "priority": 6, "enabled": True, "name": "Player detection",
-            "params": {"explorerId": "explorer-player", "explorerStopDistance": 4, "detectionRange": 100, "eyeHeight": 4,
+            "params": {"explorerId": "explorer-player", "home": [435, 7.30, -195],
+                       "territoryRadius": 30, "pursuitRadius": 38, "detectionRadius": 22,
+                       "explorerStopDistance": 4, "detectionRange": 100, "eyeHeight": 4,
                        "memorySeconds": 3, "stopDistance": 8, "speed": 5.46},
             "code": CHASE_CODE,
         },

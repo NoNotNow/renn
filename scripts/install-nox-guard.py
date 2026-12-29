@@ -10,19 +10,58 @@ PATH = "nox-guard-path"
 CHASE = "nox-guard-detection"
 CARRY = "nox-guard-car-lift"
 RUN = "nox-guard-running"
-ROUTE = [(-421, -275), (-510, -275), (-460, -275), (-460, -320),
-         (-460, -230), (-460, -275), (-410, -275)]
+ROUTE = [(-421, -275), (-432, -275), (-432, -285), (-421, -285)]
 
+OCCUPIED_CAR = """function occupiedCarPosition(input, params, api) {
+  if (input.controlledEntityId !== params.carId) return null;
+  const entity = api.getEntity(params.explorerId);
+  if (!entity || !(entity.model === 'global-explorer-model' ||
+      entity.characterRef === 'explorer' || entity.characterRef === 'explorer-fast')) return null;
+  const human = api.getWorldPosition(params.explorerId);
+  const car = api.getWorldPosition(params.carId);
+  // SeatedDrive keeps the explorer at the seat. The car's origin is near that seat.
+  if (!human || !car || Math.hypot(human[0] - car[0], human[1] - car[1], human[2] - car[2]) > 4.5)
+    return null;
+  return car;
+}"""
+
+TERRITORY_CHASE = """function transform(input, dt, params, state, api) {
+  const id = resolveHuman(input, params, api);
+  state.targetId = id;
+  const driving = input.controlledEntityId === params.carId;
+  const car = driving ? occupiedCarPosition(input, params, api) : null;
+  const position = car || (id ? api.getWorldPosition(id) : null);
+  input.modelLookAt = undefined;
+  if (input.isControlled) { input.target = undefined; return {}; }
+  const goal = territoryGoal(input, params, state, api, position, params.stopDistance);
+  if (!goal) { input.target = undefined; return {}; }
+  if (state.engaged && position) input.modelLookAt = { nodeName: "Head", position };
+  input.target = { pose: goal, speed: state.returning ? params.returnSpeed : params.speed,
+    label: state.returning ? "territory-return" : car ? "car" : "explorer" };
+  return { targetLabel: input.target.label };
+}"""
 
 CARRY_CODE = """function transform(input, dt, params, state, api) {
-  // Stop the car interaction as soon as the player leaves the car.
-  if (input.controlledEntityId !== params.carId) {
+  // Stop the interaction when the car is no longer occupied by a human.
+  const car = occupiedCarPosition(input, params, api);
+  if (!car) {
     state.sequence = null;
     state.contactTime = 0;
     return {};
   }
   // Drive the reach pose and the physics request from a single interaction timeline.
-  const car = api.getWorldPosition(params.carId);
+  if (input.isControlled || input.modelFrozen || !car) {
+    state.sequence = null;
+    state.contactTime = 0;
+    return {};
+  }
+  const home = params.home;
+  const fromHome = p => Math.hypot(p[0] - home[0], p[2] - home[2]);
+  if (!state.sequence && (fromHome(car) > params.territoryRadius ||
+      fromHome(input.position) > params.pursuitRadius)) {
+    state.contactTime = 0;
+    return {};
+  }
   const forward = api.vec.getForwardVector(input.rotation);
   const currentYaw = Math.atan2(-forward[0], -forward[2]);
   const pose = (position, yaw) => ({ setPose: { position, rotation: [0, yaw, 0] } });
@@ -32,11 +71,6 @@ CARRY_CODE = """function transform(input, dt, params, state, api) {
   };
   const mix = (a, b, t) => a + (b - a) * t;
   const grabbed = input.grabbedEntityId === params.carId;
-  if (input.isControlled || input.modelFrozen || !car) {
-    state.sequence = null;
-    state.contactTime = 0;
-    return {};
-  }
   state.cooldown = Math.max(0, (state.cooldown || 0) - dt);
   const grab = () => {
     input.modelGrab = { targetId: params.carId, socketName: 'GrabSocket', reach: params.reach, preserveContact: true };
@@ -146,6 +180,8 @@ CARRY_CODE = """function transform(input, dt, params, state, api) {
   return {};
 }"""
 
+CARRY_CODE = CARRY_CODE.replace("  // Stop the interaction", OCCUPIED_CAR + "\n  // Stop the interaction", 1)
+
 RUN_CODE = """function transform(input, dt, params, state, api) {
   if (input.modelFrozen) { state.speed = 0; state.turn = 0; return {}; }
   const forward = api.vec.getForwardVector(input.rotation);
@@ -154,7 +190,6 @@ RUN_CODE = """function transform(input, dt, params, state, api) {
   let desiredSpeed = 0;
   let desiredTurn = 0;
   let distance = Infinity;
-  let directionX = 0, directionZ = 0;
   let angle = Infinity;
   if (input.isControlled) {
     desiredSpeed = ((input.actions.forward || 0) - (input.actions.backward || 0)) * params.speed;
@@ -169,7 +204,6 @@ RUN_CODE = """function transform(input, dt, params, state, api) {
     desiredTurn = Math.sign(angle) * Math.min(params.turnRate, Math.sqrt(2 * params.turnAcceleration * Math.abs(angle)));
     // Brake before waypoints and catches, and never slide sideways around a corner.
     desiredSpeed = Math.min(target.speed, Math.sqrt(2 * params.deceleration * distance)) * Math.max(0, Math.cos(angle)) ** 4;
-    if (distance > 0.001) { directionX = dx / distance; directionZ = dz / distance; }
   } else {
     state.speed = 0;
     state.turn = 0;
@@ -188,8 +222,8 @@ RUN_CODE = """function transform(input, dt, params, state, api) {
     dz = -Math.cos(yaw) * state.speed * dt;
   } else {
     const move = Math.min(distance, Math.max(0, state.speed) * dt) * Math.max(0, Math.cos(angle)) ** 2;
-    dx = directionX * move;
-    dz = directionZ * move;
+    dx = -Math.sin(yaw) * move;
+    dz = -Math.cos(yaw) * move;
   }
   return { setPose: { position: [input.position[0] + dx, input.position[1], input.position[2] + dz], rotation: [0, yaw, 0] } };
 }"""
@@ -227,7 +261,7 @@ def install(text):
         rotation=[0, yaw(ROUTE[0], ROUTE[1]), 0], modelRotation=[0, math.pi, 0],
         bodyType="kinematic", colliderEnabled=True,
         shape={"type": "box", "width": 5.46, "height": 12.48, "depth": 3.9},
-        transformers=[shared["CONTROLS"], PATH, CHASE, shared["WAKE"], RUN],
+        transformers=[shared["CONTROLS"], PATH, CHASE, shared["WAKE"], CARRY, RUN],
         avatar={"enabled": True, "preferredCamera": {
             "control": "follow", "mode": "thirdPerson", "distance": 30, "height": 12
         }},
@@ -242,7 +276,8 @@ def install(text):
                           "rotationEpsilon": .04, "poses": poses()}},
         CARRY: {"type": "custom", "priority": 9, "enabled": True,
                 "name": "Nox car catch, carry and throw",
-                "params": {"carId": "plaza-coupe", "approachRange": 30, "approachSpeed": 19,
+                "params": {"carId": "plaza-coupe", "explorerId": "explorer-player",
+                           "home": [-421, 9.86, -275], "territoryRadius": 35, "pursuitRadius": 48, "approachRange": 30, "approachSpeed": 19,
                            "stopDistance": 5.5, "reachStartDistance": 11, "maxGrabHeightDifference": 9,
                            "contactSeconds": .35, "reach": 1.35, "carryFront": 5.8,
                            "liftHeight": 7.5, "liftSeconds": 1.45, "carryDistance": 5.5, "carrySeconds": 1.35,
@@ -255,8 +290,10 @@ def install(text):
                          "turnRate": 1.3, "turnAcceleration": 3.0}, "code": RUN_CODE},
         CHASE: {"type": "custom", "priority": 6, "enabled": True, "name": "Player detection",
                 "params": {"carId": "plaza-coupe", "explorerId": "explorer-player", "explorerStopDistance": 4.5, "detectionRange": 100, "eyeHeight": 6.5,
-                           "memorySeconds": 3, "stopDistance": 5.5, "speed": 19},
-                "code": shared["CHASE_CODE"]},
+                           "memorySeconds": 3, "stopDistance": 5.5, "speed": 12,
+                           "home": [-421, 9.86, -275], "territoryRadius": 35,
+                           "detectionRadius": 25, "pursuitRadius": 48, "returnSpeed": 9},
+                "code": shared["HUMAN_HELPER"] + "\n" + shared["TERRITORY_HELPER"] + "\n" + OCCUPIED_CAR + "\n" + TERRITORY_CHASE},
     })
     result = shared["replace_section"](result, "transformers", world["transformers"])
     assert json.loads(result) == world

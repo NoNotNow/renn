@@ -16,8 +16,8 @@ function transform(input, dt, params, state, api) {
     ? (player ? api.getWorldPosition(player) : null) : null);
   const eligible = !input.isControlled && !input.modelFrozen && player &&
     player !== input.entityId &&
-    ((target?.label === 'explorer' && visible) ||
-      (input.grabbedEntityId === player && state.player === player)) && position;
+    target?.label === 'explorer' &&
+    (visible || (input.grabbedEntityId === player && state.player === player)) && position;
   state.cooldown = Math.max(0, (state.cooldown || 0) - dt);
   if (!eligible || (state.player && state.player !== player)) {
     state.phase = null;

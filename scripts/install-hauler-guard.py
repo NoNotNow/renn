@@ -120,6 +120,19 @@ ARM_CODE = """function transform(input, dt, params, state, api) {
   }
   return {};
 }"""
+TERRITORY_CHASE = """function transform(input, dt, params, state, api) {
+  const id = resolveHuman(input, params, api);
+  state.targetId = id;
+  const position = id ? api.getWorldPosition(id) : null;
+  input.modelLookAt = undefined;
+  if (input.isControlled) { input.target = undefined; return {}; }
+  const goal = territoryGoal(input, params, state, api, position, params.stopDistance);
+  if (!goal) { input.target = undefined; return {}; }
+  input.target = { pose: goal, speed: state.returning ? params.returnSpeed : params.speed,
+    label: state.returning ? "territory-return" : "explorer" };
+  return { targetLabel: input.target.label };
+}"""
+
 GRAB_CODE = """function transform(input, dt, params, state, api) {
   if (input.isControlled || input.modelFrozen) return {};
   state.cooldown = Math.max(0, (state.cooldown || 0) - dt);
@@ -171,7 +184,7 @@ GRAB_CODE = """function transform(input, dt, params, state, api) {
     return {};
   }
   state.held = 0;
-  if (state.cooldown) return {};
+  if (state.cooldown || input.target?.label !== "explorer") return {};
   const position = playerPosition;
   const distance = Math.hypot(position[0] - input.position[0], position[1] - input.position[1], position[2] - input.position[2]);
   if (distance > params.approachRange) return {};
@@ -220,8 +233,10 @@ def install(text):
                      {"position": [458, CENTER_Y, -155], "rotation": [0, -math.pi / 2, 0]},
                  ]}, "code": PATROL_CODE},
         DETECTION: {"type": "custom", "priority": 6, "enabled": True, "name": "Turret tracking",
-                    "params": {"explorerId": "explorer-player", "stopDistance": 5, "speed": 4.8},
-                    "code": shared["CHASE_CODE"].replace('input.modelLookAt = { nodeName: "Head", position };', 'input.modelLookAt = undefined;')},
+                    "params": {"explorerId": "explorer-player", "stopDistance": 5, "speed": 4.8,
+                               "home": [458, CENTER_Y, -155], "territoryRadius": 30,
+                               "detectionRadius": 22, "pursuitRadius": 42, "returnSpeed": 3.2},
+                    "code": shared["HUMAN_HELPER"] + "\n" + shared["TERRITORY_HELPER"] + "\n" + TERRITORY_CHASE},
         INPUT: {"type": "input", "priority": 0, "enabled": True, "name": "Hauler controls",
                 "inputMapping": {"keyboard": {
                     "w": "forward", "s": "backward", "a": "turn_left", "d": "turn_right",

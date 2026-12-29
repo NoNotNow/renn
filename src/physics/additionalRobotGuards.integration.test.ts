@@ -11,15 +11,16 @@ describe('Additional robot guard physics', () => {
   for (const id of ['baked-visual-nocturne-sentinel-east', 'foundry-maintenance-drone-west']) {
     it(`${id} moves toward the human while the car is controlled`, async () => {
       const original = world.entities.find(entity => entity.id === id)!
+      const [x, y, z] = original.position!
       const guard: Entity = {
-        ...original, model: undefined, position: [0, 7, 0], rotation: [0, 0, 0],
+        ...original, model: undefined, position: [x, y, z], rotation: [0, 0, 0],
       }
       const player: Entity = {
         id: 'explorer-player', characterRef: 'explorer-fast', bodyType: 'static',
-        position: [0, 1, -20], shape: { type: 'box', width: 1, height: 2, depth: 1 },
+        position: [x, 1, z - 20], shape: { type: 'box', width: 1, height: 2, depth: 1 },
       }
       const car: Entity = {
-        id: 'plaza-coupe', bodyType: 'static', position: [20, 1, 0],
+        id: 'plaza-coupe', bodyType: 'static', position: [x + 20, 1, z],
         shape: { type: 'box', width: 2, height: 1, depth: 4 },
       }
       const loaded = await Promise.all([guard, player, car].map(async entity => ({
@@ -41,8 +42,8 @@ describe('Additional robot guard physics', () => {
           registry.syncFromPhysics(1 / 60)
         }
         const position = registry.get(id)!.mesh.position
-        expect(position.z).toBeLessThan(-3)
-        expect(Math.abs(position.x)).toBeLessThan(0.1)
+        expect(position.z).toBeLessThan(z - 3)
+        expect(Math.abs(position.x - x)).toBeLessThan(0.1)
       } finally { registry.clear(); physics.dispose() }
     })
   }

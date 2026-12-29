@@ -18,6 +18,34 @@ describe('Nox car carry', () => {
     expect(input.modelThrow).toBeUndefined()
   })
 
+  it('ignores an empty car and an occupied car outside its territory', () => {
+    const config = readConfig('nox-guard-car-lift')
+    const transform = compile(config.code)
+    const input = frameInput()
+    const empty = { ...makeApi(() => [0, 0, -4]), getEntity: () => null }
+    transform(input, 1, config.params, {}, empty)
+    expect(input.modelGrab).toBeUndefined()
+    expect(input.modelReach).toBeUndefined()
+    const distant = makeApi(() => [0, 0, -100])
+    const result = transform(input, 1, config.params, {}, distant)
+    expect(result.setPose).toBeUndefined()
+    expect(input.modelGrab).toBeUndefined()
+    expect(input.modelReach).toBeUndefined()
+  })
+
+  it.each([[100, 0, 0], [0, 20, 0]])(
+    'does not lift the controlled car when the explorer is elsewhere at %s, %s, %s',
+    (x, y, z) => {
+      const config = readConfig('nox-guard-car-lift')
+      const input = frameInput()
+      const api = makeApi(id => id === 'plaza-coupe' ? [0, 0, -4] : [x, y, z])
+      const result = compile(config.code)(input, 1, config.params, {}, api)
+      expect(result.setPose).toBeUndefined()
+      expect(input.modelGrab).toBeUndefined()
+      expect(input.modelReach).toBeUndefined()
+    },
+  )
+
   it('throws the car at least 150 metres on level ground under world gravity', () => {
     const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
     const params = world.transformers['nox-guard-car-lift'].params
@@ -177,17 +205,21 @@ describe('Nox car carry', () => {
 
 function readConfig(id: string) {
   const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
-  return world.transformers[id]
+  const config = world.transformers[id]
+  if (id === 'nox-guard-car-lift') config.params = { ...config.params, home: [0, 0, 0], territoryRadius: 35, pursuitRadius: 48, explorerId: 'explorer-player' }
+  return config
 }
 
 function compile(code: string) {
-  return new Function('return (' + code + ')')() as (
+  return new Function(code + '; return transform')() as (
     input: NoxFrame, dt: number, params: Record<string, number>, state: object, api: ReturnType<typeof makeApi>,
   ) => { setPose?: { position: number[]; rotation: number[] } }
 }
 
-function makeApi(getWorldPosition: () => number[]) {
-  return { getWorldPosition, vec: { getForwardVector: (rotation: number[]) =>
+function makeApi(getWorldPosition: (id: string) => number[]) {
+  return { getWorldPosition, getEntity: (id: string) => id === 'explorer-player'
+    ? { characterRef: 'explorer-fast' } : id === 'plaza-coupe' ? { model: 'car' } : null,
+    vec: { getForwardVector: (rotation: number[]) =>
     new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(...rotation as [number, number, number])).toArray(),
   } }
 }

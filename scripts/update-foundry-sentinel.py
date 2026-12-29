@@ -17,11 +17,14 @@ const forward = ctx.getForwardVector(id);
 const x = player && robot ? player[0] - robot[0] : 0;
 const z = player && robot ? player[2] - robot[2] : 0;
 const distance = Math.hypot(x, z);
-const inRange = !!(player && robot && forward && distance > 0.001 && distance <= 5.2 &&
+const inTerritory = !!(player && robot &&
+  Math.hypot(player[0] - 435, player[2] + 195) <= 30 &&
+  Math.hypot(robot[0] - 435, robot[2] + 195) <= 38);
+const inRange = !!(inTerritory && forward && distance > 0.001 && distance <= 5.2 &&
   Math.abs(player[1] - (robot[1] - 6.9)) <= 3 &&
   (forward[0] * x + forward[2] * z) / distance >= 0.35);
 const attack = ctx.foundryAttack ??= { targetId: null, elapsed: 0, checked: false };
-if (attack.targetId && attack.targetId !== playerId) {
+if (attack.targetId && (attack.targetId !== playerId || !inTerritory)) {
   attack.targetId = null;
   attack.elapsed = 0;
   attack.checked = false;
@@ -74,11 +77,16 @@ def apply(world):
     transforms = world["transformers"]
     transforms["foundry-car-detection"]["params"].update(explorerStopDistance=4.2, stopDistance=4.2, speed=10.5)
     chase = transforms["foundry-car-detection"]
-    yaw = "  const yaw = d > 0.001 ? Math.atan2(-x, -z) : null;"
-    aimed_yaw = "  const yaw = d > 0.001 ? Math.atan2(-x, -z) + (d <= stopDistance + 1 ? 0.93 : 0) : null;"
-    if aimed_yaw not in chase["code"]:
-        assert yaw in chase["code"]
-        chase["code"] = chase["code"].replace(yaw, aimed_yaw, 1)
+    aim_marker = '  input.modelLookAt = state.engaged && position ?'
+    aim = """  // Align the right fist with the target once the sentinel reaches striking range.
+  if (state.engaged && position &&
+      Math.hypot(position[0] - input.position[0], position[2] - input.position[2]) <= params.explorerStopDistance + 0.05) {
+    goal.rotation[1] += 0.93;
+  }
+"""
+    if aim not in chase["code"]:
+        assert aim_marker in chase["code"]
+        chase["code"] = chase["code"].replace(aim_marker, aim + aim_marker, 1)
     transforms["foundry-patrol-path"]["params"]["speed"] = 7.5
     transforms["foundry-patrol-movement"]["params"]["maxRotationRate"] = 2.4
     walker = transforms["foundry-walker-movement"]
@@ -87,14 +95,19 @@ def apply(world):
     code = code.replace('  input.modelJoint = { nodeName: "R_Shoulder", pitch: params.attackPitch || 0 };\n', "")
     marker = "  const drive ="
     pose = """  const pose = params.attackPose || {};
-  input.modelJoints = [
+"""
+    if 'const pose = params.attackPose || {};' not in code:
+        assert marker in code
+        code = code.replace(marker, pose + marker, 1)
+    if '{ nodeName: "Waist", pitch: pose.waist' not in code:
+        joint_marker = '  const drive ='
+        joints = """  input.modelJoints = [
     { nodeName: "Waist", pitch: pose.waist || 0 },
     { nodeName: "R_Shoulder", pitch: pose.shoulder || 0 }
   ];
 """
-    if 'input.modelJoints = [' not in code:
-        assert marker in code
-        code = code.replace(marker, pose + marker, 1)
+        assert joint_marker in code
+        code = code.replace(joint_marker, joints + joint_marker, 1)
     walker["code"] = code
     world.setdefault("scripts", {})[ATTACK] = {"event": "onUpdate", "source": ATTACK_CODE}
     robot = next(e for e in world["entities"] if e["id"] == SENTINEL)
