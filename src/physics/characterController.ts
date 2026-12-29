@@ -15,6 +15,8 @@ export interface CharacterControllerSettings {
 export interface CharacterVerticalMotionSettings {
   jumpSpeed?: number
   climbHeight?: number
+  /** Step onto reachable ledges during movement; Up remains a jump. */
+  automaticClimb?: boolean
   crouchHeightRatio?: number
   crouchRate?: number
 }

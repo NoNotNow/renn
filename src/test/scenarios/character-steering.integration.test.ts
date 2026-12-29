@@ -17,6 +17,7 @@ describe('explorer steering through physics rotations', () => {
     const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
     expect(getValidationErrors(world)).toEqual([])
     expect(world.entities.find(e => e.id === 'explorer-player')?.characterController?.verticalMotion?.climbHeight).toBe(0.85)
+    expect(world.entities.find(e => e.id === 'explorer-player')?.characterController?.verticalMotion?.automaticClimb).toBe(true)
   })
 
   it('strafes without turning, limits diagonal speed, and brakes on reversal', () => {

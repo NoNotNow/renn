@@ -619,6 +619,7 @@
               "properties": {
                 "jumpSpeed": { "type": "number", "exclusiveMinimum": 0 },
                 "climbHeight": { "type": "number", "minimum": 0, "maximum": 2 },
+                "automaticClimb": { "type": "boolean" },
                 "crouchHeightRatio": { "type": "number", "minimum": 0.1, "maximum": 1 },
                 "crouchRate": { "type": "number", "exclusiveMinimum": 0 }
               },

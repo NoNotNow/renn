@@ -1179,7 +1179,9 @@ export class PhysicsWorld {
       let climbed = false
       let nearLedge = false
       const climbHeight = vertical?.climbHeight
-      if (vertical && motion?.jump && character.grounded && climbHeight !== undefined &&
+      const jumpPressed = motion?.jump === true && !character.jumpHeld
+      const automaticClimb = vertical?.automaticClimb === true
+      if (vertical && (automaticClimb ? !jumpPressed : motion?.jump) && character.grounded && climbHeight !== undefined &&
         Number.isFinite(climbHeight) && climbHeight > 0 && Math.hypot(delta.x, delta.z) > 1e-5) {
         const distance = Math.hypot(delta.x, delta.z)
         const probeScale = Math.max(1, 0.5 / distance)
@@ -1201,10 +1203,13 @@ export class PhysicsWorld {
           climbed = true
         }
       }
-      if (!motion?.jump || !character.grounded || climbed) character.pendingJumpTime = undefined
+      // Legacy controllers arbitrate Up between climbing and jumping.
+      // Automatic stepping leaves the jump press available immediately.
+      if (automaticClimb || !motion?.jump || !character.grounded || climbed) character.pendingJumpTime = undefined
       else if (!character.jumpHeld) character.pendingJumpTime = 0
       else if (character.pendingJumpTime !== undefined) character.pendingJumpTime += dt
-      const jumpReady = character.pendingJumpTime !== undefined && (!nearLedge || character.pendingJumpTime >= 0.15)
+      const jumpReady = automaticClimb ? jumpPressed
+        : character.pendingJumpTime !== undefined && (!nearLedge || character.pendingJumpTime >= 0.15)
       if (vertical && motion?.jump && jumpReady && character.grounded && !climbed &&
         (character.posture?.crouch ?? 0) < 0.1) {
         const jumpSpeed = Number.isFinite(vertical.jumpSpeed) && vertical.jumpSpeed! > 0 ? vertical.jumpSpeed! : 5.2

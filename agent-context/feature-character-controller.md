@@ -199,9 +199,13 @@ The torso and arms receive bounded directional offsets fitted from CMU
 navigation trials. Turn lean uses the signed forward speed and yaw rate to
 lean toward the centre of the turn. Reversing travel reverses the lean.
 Crouch and airborne poses are layered before foot constraints.
-The character controller owns movement and collision resolution. Climbing uses
-collision-aware autostep on reachable ledges while Up is held and the character
-moves toward them. Hand-grip climbing is outside the current implementation.
+The character controller owns movement and collision resolution. The explorer
+opts into `verticalMotion.automaticClimb` to step onto reachable ledges while
+walking or running. Up jumps immediately from the ground, including near a
+ledge. Ordinary steps and descents use autostep, ground snapping and gravity.
+The configured `climbHeight` limits the higher automatic steps. Controllers
+without `automaticClimb` retain the existing Up-to-climb behavior.
+Hand-grip climbing is outside the current implementation.
 Moving support targets follow the support's physics transform. Reach limits can
 still prevent exact contact, especially at running speeds.
 
