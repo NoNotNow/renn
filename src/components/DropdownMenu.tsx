@@ -34,6 +34,7 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
   const buttonRef = useRef<HTMLButtonElement>(null)
   const submenuRefs = useRef<Map<number, HTMLDivElement>>(new Map())
   const submenuCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const hoverOpenedSubmenuRef = useRef<number | null>(null)
 
   const menuItems = useMemo(
     () => items.filter((item) => item.type === 'item' || item.type === 'submenu'),
@@ -45,6 +46,7 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
     setFocusedIndex((prev) => (prev === -1 ? prev : -1))
     setOpenSubmenuIndex((prev) => (prev === null ? prev : null))
     setFocusedSubIndex(null)
+    hoverOpenedSubmenuRef.current = null
     if (submenuCloseTimeoutRef.current) {
       clearTimeout(submenuCloseTimeoutRef.current)
       submenuCloseTimeoutRef.current = null
@@ -194,7 +196,16 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
   const handleItemClick = (item: MenuItemConfig, index: number) => {
     if (item.disabled) return
     if (item.type === 'submenu') {
-      setOpenSubmenuIndex(index)
+      if (submenuCloseTimeoutRef.current) {
+        clearTimeout(submenuCloseTimeoutRef.current)
+        submenuCloseTimeoutRef.current = null
+      }
+      // The first click on a mouse-hovered submenu keeps it open. Further
+      // activations, including touch taps, toggle the submenu.
+      const close = openSubmenuIndex === index && hoverOpenedSubmenuRef.current !== index
+      hoverOpenedSubmenuRef.current = null
+      setOpenSubmenuIndex(close ? null : index)
+      setFocusedSubIndex(null)
     } else {
       item.onClick?.()
       if (!item.keepOpen) {
@@ -272,7 +283,10 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
                 onPointerEnter={(e: ReactPointerEvent<HTMLDivElement>) => {
                   // Hover-open is mouse-only: touch browsers synthesize hover around a tap,
                   // which would open the submenu and make the tap's toggle close it again.
-                  if (e.pointerType !== 'mouse') return
+                  if (e.pointerType !== 'mouse') {
+                    if (e.pointerType === 'touch') hoverOpenedSubmenuRef.current = null
+                    return
+                  }
                   if (submenuCloseTimeoutRef.current) {
                     clearTimeout(submenuCloseTimeoutRef.current)
                     submenuCloseTimeoutRef.current = null
@@ -280,6 +294,7 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
                   setFocusedIndex(currentItemIndex)
                   setFocusedSubIndex(null)
                   if (isSubmenu) {
+                    if (!isSubmenuOpen) hoverOpenedSubmenuRef.current = currentItemIndex
                     setOpenSubmenuIndex(currentItemIndex)
                   }
                 }}
@@ -288,6 +303,7 @@ export default function DropdownMenu({ label, items, onOpenChange }: DropdownMen
                   if (isSubmenu) {
                     if (submenuCloseTimeoutRef.current) clearTimeout(submenuCloseTimeoutRef.current)
                     submenuCloseTimeoutRef.current = setTimeout(() => {
+                      hoverOpenedSubmenuRef.current = null
                       setOpenSubmenuIndex(null)
                       submenuCloseTimeoutRef.current = null
                     }, 200)

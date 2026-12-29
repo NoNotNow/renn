@@ -65,6 +65,35 @@ describe('DropdownMenu submenus (mouse vs touch)', () => {
     expect(screen.getByRole('menuitem', { name: /Nested one/ })).toBeInTheDocument()
   })
 
+  it('keeps a hovered submenu open on first click and closes it on the next click', () => {
+    render(<DropdownMenu label="File" items={items} />)
+    fireEvent.click(screen.getByRole('button', { name: 'File' }))
+    const more = screen.getByRole('menuitem', { name: /More/ })
+    fireEvent.pointerEnter(more, { pointerType: 'mouse' })
+    fireEvent.click(more)
+    expect(screen.getByRole('menuitem', { name: /Nested one/ })).toBeInTheDocument()
+
+    fireEvent.click(more)
+    expect(screen.queryByRole('menuitem', { name: /Nested one/ })).not.toBeInTheDocument()
+  })
+
+  it('cancels a pending hover close when the submenu is activated', () => {
+    vi.useFakeTimers()
+    try {
+      render(<DropdownMenu label="File" items={items} />)
+      fireEvent.click(screen.getByRole('button', { name: 'File' }))
+      const more = screen.getByRole('menuitem', { name: /More/ })
+      fireEvent.pointerEnter(more, { pointerType: 'mouse' })
+      fireEvent.pointerLeave(more, { pointerType: 'mouse' })
+      expect(vi.getTimerCount()).toBeGreaterThan(0)
+      fireEvent.click(more)
+      act(() => { vi.advanceTimersByTime(300) })
+      expect(screen.getByRole('menuitem', { name: /Nested one/ })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('a touch tap opens the submenu: touch hover does not pre-open it', () => {
     render(<DropdownMenu label="File" items={items} />)
     fireEvent.click(screen.getByRole('button', { name: 'File' }))
