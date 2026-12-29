@@ -93,7 +93,7 @@ async function save(name, rotors=[], legs=[]) {
       body.add(child)
     }
     body.userData.rennQuadrupedGait={
-      stride:1.35,lift:.27,maxDrop:.65,maxNodeAngularSpeed:12,maxBodyLinearSpeed:6,
+      stride:1.35,lift:.27,maxDrop:.65,maxNodeAngularSpeed:6,maxBodyLinearSpeed:3,
       legs:[
         {name:'Leg_-1_Rear',touchdown:0}, {name:'Leg_-1_Front',touchdown:.25},
         {name:'Leg_1_Rear',touchdown:.5}, {name:'Leg_1_Front',touchdown:.75},
