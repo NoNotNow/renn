@@ -38,6 +38,7 @@ export type LedgeTarget = {
 export function findCharacterLedgeTarget(
   world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, rig: LedgeGrabRig,
   stepHeight: number, jumpHeight: number, forwardTravel: number,
+  probeOffset: RAPIER.Vector = { x: 0, y: 0, z: 0 }, reachableOnly = false,
 ): LedgeTarget | null {
   const shape = collider.shape
   if (!(shape instanceof RAPIER.Capsule) && !(shape instanceof RAPIER.Cuboid)) return null
@@ -48,7 +49,9 @@ export function findCharacterLedgeTarget(
   if (!(half > 0 && rig.shoulderHeightRatio > 0 && rig.shoulderHeightRatio <= 1 &&
     rig.armLengthRatio > 0 && rig.armLengthRatio <= 1)) return null
   const shoulder = 2 * half * rig.shoulderHeightRatio, arm = 2 * half * rig.armLengthRatio
-  const c = collider.translation(), bottom = c.y - half
+  const current = collider.translation()
+  const c = { x: current.x + probeOffset.x, y: current.y + probeOffset.y, z: current.z + probeOffset.z }
+  const bottom = c.y - half
   const fx = -2 * (r.x * r.z + r.w * r.y), fz = -(1 - 2 * (r.x * r.x + r.y * r.y))
   const length = Math.hypot(fx, fz)
   if (length < 0.9) return null
@@ -72,6 +75,9 @@ export function findCharacterLedgeTarget(
     if (!face || face.collider.handle !== top.collider.handle || face.normal.x * x + face.normal.z * z > -0.65 ||
       face.timeOfImpact >= nearest) continue
     const wall = faceRay.pointAt(face.timeOfImpact)
+    const handTarget = { x: wall.x + x * 0.06, y: topY, z: wall.z + z * 0.06 }
+    if (reachableOnly && (face.timeOfImpact + 0.06 < radius ||
+      Math.hypot(handTarget.x - c.x, topY - (bottom + shoulder), handTarget.z - c.z, 2 * half * 0.04) > arm)) continue
     const landingX = wall.x + x * (radius + 0.10), landingZ = wall.z + z * (radius + 0.10)
     let supported = true
     for (const [along, side] of [[0, 0], [radius * 0.5, 0], [-radius * 0.5, 0], [0, radius * 0.5], [0, -radius * 0.5]]) {
@@ -84,8 +90,9 @@ export function findCharacterLedgeTarget(
     }
     if (!supported) continue
     nearest = face.timeOfImpact
-    best = { handTarget: { x: wall.x + x * 0.06, y: topY, z: wall.z + z * 0.06 },
+    best = { handTarget,
       wall, forward: { x, z }, support: top.collider.handle, radius, half, shoulder, arm }
+    if (reachableOnly) return best
   }
   return best
 }

@@ -124,12 +124,31 @@ describe('airborne ledge grabs', () => {
     } finally { world.dispose() }
   })
 
-  it('does not search again for a ledge added after takeoff', () => {
+  it('catches an opposite ledge that becomes available after takeoff', () => {
     const world = setup(4.5, 0, 3, 0.2791)
     try {
+      world.removeEntity('ledge')
+      world.step(dt)
       tick(world, true, 1.8)
-      world.addEntity(box('new-ledge', [0, 1.2, -2.5], [4, 2.4, 3]), mesh())
-      for (let i = 0; i < 100; i++) expect(tick(world, false, 1.8).mantle).toBeUndefined()
+      world.addEntity(box('new-ledge', [0, 1.2, -2.2], [4, 2.4, 2]), mesh())
+      let caught = false
+      for (let i = 0; i < 100; i++) {
+        if (tick(world, false, 1.8).mantle) { caught = true; break }
+      }
+      expect(caught).toBe(true)
+    } finally { world.dispose() }
+  })
+
+  it('finds the far edge when forward movement begins after takeoff', () => {
+    const world = setup(2.4, 0, 3, 0.2791, 5, 1)
+    try {
+      expect(tick(world, true).mantle).toBeUndefined()
+      for (let i = 0; i < 5; i++) tick(world)
+      let caught = false
+      for (let i = 0; i < 50; i++) {
+        if (tick(world, false, 12).mantle) { caught = true; break }
+      }
+      expect(caught).toBe(true)
     } finally { world.dispose() }
   })
 

@@ -100,6 +100,7 @@ export class PhysicsWorld {
     mantle?: MantleState
     ledgeGrab?: LedgeGrabState
     ledgeTarget?: LedgeTarget
+    ledgeSearchActive?: boolean
     stepHeight: number
   }>()
   private readonly characterControllers = new Map<string, { controller: CharacterController; users: number }>()
@@ -1158,6 +1159,7 @@ export class PhysicsWorld {
         character.mantle = undefined
         character.ledgeGrab = undefined
         character.ledgeTarget = undefined
+        character.ledgeSearchActive = false
         continue
       }
       const body = this.bodyMap.get(id)
@@ -1224,12 +1226,29 @@ export class PhysicsWorld {
           }
         }
       }
+      // Refresh only the nearby reach window in flight. This also discovers
+      // opposite ledges that were outside the takeoff search or appeared later.
+      if (rig && character.ledgeSearchActive && !character.grounded && !character.ledgeGrab &&
+        !motion?.crouch && (character.posture?.crouch ?? 0) < 0.1) {
+        const q = body.rotation()
+        const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
+        if (delta.x * fx + delta.z * fz >= -0.005) {
+          for (const t of [0, 0.5, 1]) {
+            const offset = { x: delta.x * t, y: delta.y * t, z: delta.z * t }
+            const nearby = findCharacterLedgeTarget(this.world, body, collider, rig, character.stepHeight, 0, 0, offset, true)
+            if (!nearby) continue
+            character.ledgeGrab = beginCharacterLedgeGrab(this.world, body, collider, nearby, offset) ?? undefined
+            if (character.ledgeGrab) { character.ledgeTarget = undefined; break }
+          }
+        }
+      }
       if (character.ledgeGrab) {
         const grab = character.ledgeGrab
         const toward = delta.x * (grab.climb.end.x - grab.hang.x) + delta.z * (grab.climb.end.z - grab.hang.z)
         if (motion?.crouch || toward < -0.005 || !this.world.colliders.contains(grab.climb.support)) {
           character.ledgeGrab = undefined
           character.ledgeTarget = undefined
+          character.ledgeSearchActive = false
           velocity.x = velocity.y = velocity.z = 0
           character.grounded = false
         } else {
@@ -1252,12 +1271,13 @@ export class PhysicsWorld {
             if (t >= 1) {
               if (grab.phase === 'catch') { grab.phase = 'hang'; grab.elapsed = 0 }
               else if (grab.phase === 'hang') { grab.phase = 'climb'; grab.elapsed = 0 }
-              else { character.ledgeGrab = undefined; character.ledgeTarget = undefined; character.grounded = true }
+              else { character.ledgeGrab = undefined; character.ledgeTarget = undefined; character.ledgeSearchActive = false; character.grounded = true }
             }
             continue
           }
           character.ledgeGrab = undefined
           character.ledgeTarget = undefined
+          character.ledgeSearchActive = false
           velocity.x = velocity.y = velocity.z = 0
           character.grounded = false
         }
@@ -1340,6 +1360,7 @@ export class PhysicsWorld {
         (character.posture?.crouch ?? 0) < 0.1) {
         const jumpSpeed = Number.isFinite(vertical.jumpSpeed) && vertical.jumpSpeed! > 0 ? vertical.jumpSpeed! : 5.2
         velocity.y = jumpSpeed
+        if (rig) character.ledgeSearchActive = true
         delta.y += jumpSpeed * dt
         result = character.controller.computeMovement(collider, delta, filter)
         character.pendingJumpTime = undefined
@@ -1347,7 +1368,7 @@ export class PhysicsWorld {
       character.jumpHeld = motion?.jump === true
       if (vertical && velocity.y > 0 && result.movement.y < delta.y - 0.005) velocity.y = 0
       character.grounded = result.grounded && (!vertical || velocity.y <= 0)
-      if (character.grounded) character.ledgeTarget = undefined
+      if (character.grounded) { character.ledgeTarget = undefined; character.ledgeSearchActive = false }
       if (result.grounded && velocity.y < 0) velocity.x = velocity.y = velocity.z = 0
       body.setNextKinematicTranslation({
         x: position.x + result.movement.x,
