@@ -17,7 +17,7 @@ function rig() {
   const scene = new THREE.Scene()
   scene.userData.camera = { control: 'follow', mode: 'follow', target: 'player', distance: 10, height: 2 }
   const c = new CameraController({ camera, scene, getEntityPosition: () => new THREE.Vector3() })
-  const dist = () => (c as unknown as { orbitDistance: number }).orbitDistance
+  const dist = () => c.captureAvatarFocusState().orbitDistance
   const fire = (init: WheelEventInit, timeStamp: number) => {
     const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init })
     Object.defineProperty(e, 'timeStamp', { value: timeStamp })
@@ -87,8 +87,8 @@ describe('wheel → camera pipeline', () => {
   test('wheel zoom leaves orbit angles alone; middle-drag orbit (setOrbitDelta) still turns the camera', () => {
     const { fire, frame, dist, controller } = rig()
     const angles = () => {
-      const c = controller as unknown as { orbitYaw: number; orbitPitch: number }
-      return [c.orbitYaw, c.orbitPitch]
+      const { orbitYaw, orbitPitch } = controller.captureAvatarFocusState()
+      return [orbitYaw, orbitPitch]
     }
     const before = angles()
     fire({ deltaY: -100 }, 1000)

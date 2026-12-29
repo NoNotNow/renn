@@ -9,7 +9,7 @@ function orbitController(distance = 10) {
   const scene = new THREE.Scene()
   scene.userData.camera = { control: 'follow', mode: 'follow', target: 'player', distance, height: 2 }
   const c = new CameraController({ camera, scene, getEntityPosition: () => new THREE.Vector3(0, 0, 0) })
-  const dist = () => (c as unknown as { orbitDistance: number }).orbitDistance
+  const dist = () => c.captureAvatarFocusState().orbitDistance
   return { c, dist, camera }
 }
 

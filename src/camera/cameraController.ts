@@ -1,12 +1,15 @@
 import * as THREE from 'three'
-import type { AvatarFocusSnapshot, CameraConfig, CameraControl, CameraMode } from '@/types/world'
-import {
-  DEFAULT_FLUID_ORBIT_DIRECTION,
-  DEFAULT_FLUID_ORBIT_HEIGHT,
-  DEFAULT_FLUID_ORBIT_DISTANCE,
-  DEFAULT_FLUID_ORBIT_SPEED_DEG,
-} from '@/types/world'
+import type { AvatarFocusSnapshot, CameraConfig, CameraControl } from '@/types/world'
 import { DEFAULT_FREE_FLY_KEYS, type FreeFlyKeys } from '@/types/camera'
+import { GameplayOrbit, ORBIT_SENSITIVITY } from './gameplayOrbit'
+
+export {
+  FIRST_PERSON_DOLLY_SEAT,
+  FIRST_PERSON_DOLLY_MIN,
+  FIRST_PERSON_DOLLY_MAX,
+  FIRST_PERSON_DOLLY_PER_DISTANCE_DELTA,
+  FIRST_PERSON_DOLLY_PER_LOG_ZOOM,
+} from './gameplayOrbit'
 
 const FREE_FLY_MOVE_SPEED = 8
 const FREE_FLY_SPRINT_MULTIPLIER = 2
@@ -28,35 +31,17 @@ const FREE_FLY_LOOK_SMOOTH = 16
 /** `worldUp × forward` nearly zero when looking straight up/down — use projected stable right. */
 const FREE_FLY_POLE_EPS_SQ = 1e-6
 const VIEW_PRESET_DISTANCE = 15
-const ORBIT_SENSITIVITY = 0.003
-/** Upright look stops one degree short of the poles, without accumulating overshoot. */
-const UPRIGHT_PITCH_LIMIT = THREE.MathUtils.degToRad(89)
 /** Edit-navigation dolly floor (Builder): keeps the camera out of the geometry it orbits. */
 const ORBIT_DISTANCE_MIN = 1
-const ORBIT_DISTANCE_MAX = 150
-/** Other play modes retain their existing reversible zoom floor. */
-const ORBIT_DISTANCE_FLOOR = 0.01
 /** View-ray focus distance when edit-navigation orbit has no entity pivot. */
 const EDIT_NAV_FOCUS_FALLBACK_DISTANCE = 12
 /** Min polar angle from +Y (rad) to avoid gimbal flip when orbiting in edit mode. */
 const EDIT_NAV_POLAR_EPS = 0.08
 
-/** First person: signed camera dolly from the driver's seat along the car's forward axis (positive = farther behind the car, negative = toward the nose). */
-export const FIRST_PERSON_DOLLY_SEAT = 0
-export const FIRST_PERSON_DOLLY_MIN = -3
-export const FIRST_PERSON_DOLLY_MAX = 20
-/** Maps wheel/pinch distance delta to dolly change (units per unit delta). */
-export const FIRST_PERSON_DOLLY_PER_DISTANCE_DELTA = 0.8
-/** First-person zoom: dolly units per unit of ln(distance ratio) — a mouse notch (0.12) is ≈ 1.2 units of the −3…20 range. */
-export const FIRST_PERSON_DOLLY_PER_LOG_ZOOM = 10
-
 /** Maps lag slider 1–5000 to catch-up rate (higher lag → slower / heavier). */
 const CAMERA_LAG_RESPONSE_SCALE = 800
 
 const FIRST_PERSON_EYE_HEIGHT = 1.6
-/** Pitch above entity forward (local −Z), radians (5°). */
-const FIRST_PERSON_PITCH_UP_RAD = THREE.MathUtils.degToRad(5)
-
 const IDENTITY_QUATERNION = new THREE.Quaternion()
 
 export interface CameraControllerOptions {
@@ -70,7 +55,8 @@ export class CameraController {
   private camera: THREE.PerspectiveCamera
   private getEntityPosition: (entityId: string) => THREE.Vector3 | null
   private getEntityQuaternion: (entityId: string) => THREE.Quaternion | null
-  private config: CameraConfig
+  private readonly orbit: GameplayOrbit
+  private get config(): CameraConfig { return this.orbit.config }
   private currentTarget = new THREE.Vector3()
   private currentOffset = new THREE.Vector3()
   private readonly desiredCameraPosition = new THREE.Vector3()
@@ -78,9 +64,6 @@ export class CameraController {
   private readonly forward = new THREE.Vector3()
   private readonly right = new THREE.Vector3()
   private readonly up = new THREE.Vector3(0, 1, 0)
-  private orbitYaw = 0
-  private orbitPitch = 0
-  private orbitDistance = 10
   /** When true, `update()` runs free-fly only (Builder edit-navigation mode), ignoring `config.control`. */
   private forceFreeFlyNavigation = false
   /** Per-frame wheel/drag pixels for edit-navigation orbit (not mixed with follow-mode `orbitYaw`/`orbitPitch`). */
@@ -133,16 +116,8 @@ export class CameraController {
       distance: 10,
       height: 2,
     }
-    this.config = cam
-    this.orbitDistance = cam.mode === 'firstPerson' ? FIRST_PERSON_DOLLY_SEAT : (cam.distance ?? 10)
-    this.syncFluidOrbitDistanceFromConfig(cam)
+    this.orbit = new GameplayOrbit(cam)
     this.applyPresetIfControl()
-  }
-
-  private syncFluidOrbitDistanceFromConfig(config: CameraConfig): void {
-    if (config.mode !== 'fluid') return
-    this.orbitDistance =
-      config.fluidOrbitDistance ?? config.distance ?? DEFAULT_FLUID_ORBIT_DISTANCE
   }
 
   private applyPresetIfControl(): void {
@@ -151,22 +126,7 @@ export class CameraController {
   }
 
   setConfig(config: CameraConfig): void {
-    const prevControl = this.config.control
-    const prevMode = this.config.mode
-    this.config = config
-    if (config.control !== prevControl) {
-      this.orbitYaw = 0
-      this.orbitPitch = 0
-      this.orbitDistance = config.mode === 'firstPerson' ? FIRST_PERSON_DOLLY_SEAT : (config.distance ?? 10)
-    }
-    if (config.mode === 'firstPerson' && prevMode !== 'firstPerson') {
-      this.orbitYaw = 0
-      this.orbitPitch = 0
-      this.orbitDistance = FIRST_PERSON_DOLLY_SEAT
-    }
-    if (config.mode === 'fluid') {
-      this.syncFluidOrbitDistanceFromConfig(config)
-    }
+    this.orbit.setConfig(config)
     this.applyPresetIfControl()
   }
 
@@ -177,46 +137,21 @@ export class CameraController {
   setOrbitDelta(dx: number, dy: number): void {
     if (!Number.isFinite(dx)) dx = 0
     if (!Number.isFinite(dy)) dy = 0
-    if (!this.forceFreeFlyNavigation && this.config.mode === 'fluid') {
-      return
-    }
     if (this.forceFreeFlyNavigation) {
       this.editNavOrbitPixelDx += dx
       this.editNavOrbitPixelDy += dy
       return
     }
-    const yaw = this.orbitYaw - dx * ORBIT_SENSITIVITY
-    this.orbitYaw = Math.atan2(Math.sin(yaw), Math.cos(yaw))
-    this.orbitPitch -= dy * ORBIT_SENSITIVITY
-    this.clampOrbitPitch()
-  }
-
-  private clampOrbitPitch(): void {
-    const mode = this.config.mode
-    const radius = this.orbitDistance * (mode === 'follow' ? 2 : mode === 'tracking' ? 6 : 1)
-    const height = mode === 'thirdPerson' ? this.thirdPersonHeight() : (this.config.height ?? 2)
-    const base = mode === 'firstPerson' ? FIRST_PERSON_PITCH_UP_RAD : Math.atan2(height, radius)
-    this.orbitPitch = THREE.MathUtils.clamp(this.orbitPitch, -UPRIGHT_PITCH_LIMIT - base, UPRIGHT_PITCH_LIMIT - base)
+    this.orbit.drag(dx, dy)
   }
 
   /** Adjust the orbit distance (zoom). delta > 0 = zoom out, delta < 0 = zoom in. */
   setOrbitDistanceDelta(delta: number): void {
-    if (this.config.mode === 'firstPerson') {
-      this.orbitDistance = THREE.MathUtils.clamp(
-        this.orbitDistance + delta * FIRST_PERSON_DOLLY_PER_DISTANCE_DELTA,
-        FIRST_PERSON_DOLLY_MIN,
-        FIRST_PERSON_DOLLY_MAX,
-      )
-      return
-    }
-    if (this.forceFreeFlyNavigation) {
+    if (this.forceFreeFlyNavigation && this.config.mode !== 'firstPerson') {
       this.editNavZoomDelta += delta
       return
     }
-    this.orbitDistance = Math.min(
-      ORBIT_DISTANCE_MAX,
-      Math.max(this.orbitDistanceFloor(), this.orbitDistance + delta),
-    )
+    this.orbit.zoomByDistance(delta)
   }
 
   /**
@@ -227,25 +162,11 @@ export class CameraController {
    */
   zoomByLog(logDelta: number): void {
     if (logDelta === 0 || !Number.isFinite(logDelta)) return
-    if (this.config.mode === 'firstPerson') {
-      this.orbitDistance = THREE.MathUtils.clamp(
-        this.orbitDistance + logDelta * FIRST_PERSON_DOLLY_PER_LOG_ZOOM,
-        FIRST_PERSON_DOLLY_MIN,
-        FIRST_PERSON_DOLLY_MAX,
-      )
-      return
-    }
-    if (this.forceFreeFlyNavigation) {
+    if (this.forceFreeFlyNavigation && this.config.mode !== 'firstPerson') {
       this.editNavZoomLog += logDelta
       return
     }
-    this.orbitDistance = THREE.MathUtils.clamp(
-      this.orbitDistance === 0 && logDelta > 0
-        ? Math.expm1(logDelta)
-        : this.orbitDistance * Math.exp(logDelta),
-      this.orbitDistanceFloor(),
-      ORBIT_DISTANCE_MAX,
-    )
+    this.orbit.zoomByLog(logDelta)
   }
 
   getConfig(): CameraConfig {
@@ -361,61 +282,23 @@ export class CameraController {
     if (!pos) return
 
     this.updateSmoothedFollowTarget(pos, dt)
-    this.clampOrbitPitch()
-    const height = this.config.height ?? 2
-
-    switch (this.config.mode as CameraMode) {
-      case 'firstPerson': {
-        const entityQ = this.getEntityQuaternion(targetId) ?? IDENTITY_QUATERNION
-        // Signed dolly from the driver's seat along the car's forward axis (negative = toward the nose).
-        this.desiredCameraPosition.copy(this.currentTarget)
-        this.desiredCameraPosition.y += FIRST_PERSON_EYE_HEIGHT
-        if (entityQ) {
-          this.forward.set(0, 0, -1).applyQuaternion(entityQ).normalize()
-          this.desiredCameraPosition.addScaledVector(this.forward, -this.orbitDistance)
-        }
-        this.applySmoothedCameraPosition(this.desiredCameraPosition, dt)
-        // Q = Qentity * Ry(yaw) * Rx(pitch). Pitch rotates about the yawed local
-        // right axis, so its effect is identical at every heading.
-        this.lookYawQuaternion.setFromAxisAngle(this.up, this.orbitYaw)
-        this.lookPitchQuaternion.setFromAxisAngle(this.localRight, this.orbitPitch + FIRST_PERSON_PITCH_UP_RAD)
-        this.camera.up.set(0, 1, 0)
-        this.camera.quaternion.copy(entityQ).multiply(this.lookYawQuaternion).multiply(this.lookPitchQuaternion).normalize()
-        break
-      }
-      case 'follow': {
-        const followQ = this.getEntityQuaternion(targetId)
-        this.currentOffset.copy(this.sphericalOffset(this.orbitDistance * 2, height))
-        if (followQ) this.currentOffset.applyQuaternion(followQ)
-        this.placeOrbitFollowCamera(this.currentOffset, dt)
-        break
-      }
-      case 'thirdPerson': {
-        const thirdPersonQ = this.getEntityQuaternion(targetId)
-        this.currentOffset.copy(this.sphericalOffset(this.orbitDistance, this.thirdPersonHeight()))
-        if (thirdPersonQ) this.currentOffset.applyQuaternion(thirdPersonQ)
-        this.placeOrbitFollowCamera(this.currentOffset, dt)
-        break
-      }
-      case 'tracking': {
-        this.currentOffset.copy(this.sphericalOffset(this.orbitDistance * 2 * 3, height))
-        this.placeOrbitFollowCamera(this.currentOffset, dt)
-        break
-      }
-      case 'fluid': {
-        const speedDeg = this.config.fluidOrbitSpeed ?? DEFAULT_FLUID_ORBIT_SPEED_DEG
-        const direction = this.config.fluidOrbitDirection ?? DEFAULT_FLUID_ORBIT_DIRECTION
-        const fluidHeight =
-          this.config.fluidOrbitHeight ?? this.config.height ?? DEFAULT_FLUID_ORBIT_HEIGHT
-        this.orbitYaw += THREE.MathUtils.degToRad(speedDeg) * direction * dt
-        this.currentOffset.copy(this.sphericalOffset(this.orbitDistance, fluidHeight))
-        this.placeOrbitFollowCamera(this.currentOffset, dt)
-        break
-      }
-      default:
-        this.currentOffset.set(0, height, this.orbitDistance)
-        this.placeOrbitFollowCamera(this.currentOffset, dt)
+    this.orbit.clampPitch()
+    if (this.config.mode === 'firstPerson') {
+      const entityQ = this.getEntityQuaternion(targetId) ?? IDENTITY_QUATERNION
+      this.desiredCameraPosition.copy(this.currentTarget)
+      this.desiredCameraPosition.y += FIRST_PERSON_EYE_HEIGHT
+      this.forward.set(0, 0, -1).applyQuaternion(entityQ).normalize()
+      this.desiredCameraPosition.addScaledVector(this.forward, -this.orbit.firstPersonDolly)
+      this.applySmoothedCameraPosition(this.desiredCameraPosition, dt)
+      this.orbit.firstPersonLook(entityQ, this.camera.quaternion)
+      this.camera.up.set(0, 1, 0)
+      return
     }
+
+    const targetRotation = this.orbit.isEntityRelative ? this.getEntityQuaternion(targetId) : null
+    this.orbit.writeOffset(dt, this.currentOffset)
+    if (targetRotation) this.currentOffset.applyQuaternion(targetRotation)
+    this.placeOrbitFollowCamera(this.currentOffset, dt)
   }
 
   private updateSmoothedFollowTarget(entityPos: THREE.Vector3, dt: number): void {
@@ -468,31 +351,6 @@ export class CameraController {
     this.lookPitchQuaternion.setFromAxisAngle(this.localRight, pitch)
     this.camera.up.set(0, 1, 0)
     this.camera.quaternion.copy(this.lookYawQuaternion).multiply(this.lookPitchQuaternion).normalize()
-  }
-
-  private orbitDistanceFloor(): number {
-    return this.config.mode === 'thirdPerson' ? 0 : ORBIT_DISTANCE_FLOOR
-  }
-
-  /** Scale the full third-person offset so zoom can reach the target pivot. */
-  private thirdPersonHeight(): number {
-    const startingDistance = this.config.distance ?? 10
-    return (this.config.height ?? 2) * this.orbitDistance / (startingDistance > 0 ? startingDistance : 10)
-  }
-
-  /**
-   * Compute a local camera offset from spherical orbit angles.
-   * orbitYaw rotates horizontally, orbitPitch tilts vertically.
-   */
-  private sphericalOffset(radius: number, height: number): THREE.Vector3 {
-    const totalRadius = Math.sqrt(radius * radius + height * height)
-    const basePitch = Math.atan2(height, radius)
-    const pitch = basePitch + this.orbitPitch
-    const yaw = this.orbitYaw
-    const x = totalRadius * Math.sin(yaw) * Math.cos(pitch)
-    const y = totalRadius * Math.sin(pitch)
-    const z = totalRadius * Math.cos(yaw) * Math.cos(pitch)
-    return new THREE.Vector3(x, y, z)
   }
 
   private updateFreeFly(dt: number): void {
@@ -697,18 +555,7 @@ export class CameraController {
 
   /** Session snapshot for avatar switching: config + orbit + live FOV. */
   captureAvatarFocusState(): AvatarFocusSnapshot {
-    const c = this.config
-    return {
-      control: (c.control ?? 'free') as CameraControl,
-      mode: c.mode,
-      target: c.target,
-      distance: c.distance,
-      height: c.height,
-      orbitYaw: this.orbitYaw,
-      orbitPitch: this.orbitPitch,
-      orbitDistance: this.orbitDistance,
-      targetVerticalAngle: c.targetVerticalAngle ?? 0,
-    }
+    return this.orbit.capture()
   }
 
   /**
@@ -721,17 +568,7 @@ export class CameraController {
       this.cameraBlendRotation.copy(this.camera.quaternion)
       this.cameraBlendTime = .65
     }
-    this.config.control = state.control
-    this.config.mode = state.mode
-    this.config.target = state.target
-    this.config.distance = state.distance
-    this.config.height = state.height
-    this.config.targetVerticalAngle = state.targetVerticalAngle ?? 0
-
-    this.orbitYaw = Number.isFinite(state.orbitYaw) ? Math.atan2(Math.sin(state.orbitYaw), Math.cos(state.orbitYaw)) : 0
-    this.orbitPitch = Number.isFinite(state.orbitPitch) ? state.orbitPitch : 0
-    this.orbitDistance = state.orbitDistance
-    this.clampOrbitPitch()
+    this.orbit.restore(state)
 
     this.applyPresetIfControl()
   }

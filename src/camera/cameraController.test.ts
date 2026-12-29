@@ -1216,6 +1216,76 @@ describe('CameraController', () => {
     })
   })
 
+  describe('gameplay orbit configuration transitions', () => {
+    function setup() {
+      const { camera, scene, getEntityPosition } = createTestSetup()
+      scene.userData.camera = {
+        control: 'follow',
+        mode: 'thirdPerson',
+        target: 'player',
+        distance: 10,
+        height: 2,
+      }
+      return { camera, controller: new CameraController({ camera, scene, getEntityPosition }) }
+    }
+
+    it('retains the orbit across same-control mode changes and resets when entering first person', () => {
+      const { controller } = setup()
+      controller.setOrbitDelta(10, -20)
+      controller.setOrbitDistanceDelta(-3)
+      const before = controller.captureAvatarFocusState()
+      controller.setConfig({ ...controller.getConfig(), mode: 'tracking', distance: 20 })
+      expect(controller.captureAvatarFocusState()).toMatchObject({
+        orbitYaw: before.orbitYaw,
+        orbitPitch: before.orbitPitch,
+        orbitDistance: 7,
+      })
+      controller.setConfig({ ...controller.getConfig(), mode: 'firstPerson' })
+      expect(controller.captureAvatarFocusState()).toMatchObject({
+        orbitYaw: 0,
+        orbitPitch: 0,
+        orbitDistance: 0,
+      })
+      controller.zoomByLog(-0.2)
+      controller.setConfig({ ...controller.getConfig(), mode: 'follow' })
+      expect(controller.captureAvatarFocusState().orbitDistance).toBe(-2)
+    })
+
+    it('resynchronizes fluid distance on config updates but restores the snapshot distance directly', () => {
+      const { controller } = setup()
+      controller.setConfig({
+        ...controller.getConfig(), mode: 'fluid', fluidOrbitDistance: 20, fluidOrbitSpeed: 0,
+      })
+      controller.setOrbitDistanceDelta(-5)
+      const saved = controller.captureAvatarFocusState()
+      expect(saved.orbitDistance).toBe(15)
+      controller.setConfig({ ...controller.getConfig(), targetVerticalAngle: 10 })
+      expect(controller.captureAvatarFocusState().orbitDistance).toBe(20)
+
+      const sharedConfig = controller.getConfig()
+      controller.applyAvatarFocusState(saved)
+      expect(controller.getConfig()).toBe(sharedConfig)
+      expect(controller.captureAvatarFocusState()).toEqual(saved)
+    })
+
+    it('clamps a restored fluid orbit using regular height while placing it at fluid height', () => {
+      const { camera, controller } = setup()
+      controller.setConfig({
+        ...controller.getConfig(), mode: 'fluid', height: 2, fluidOrbitHeight: 8,
+        distance: 10, fluidOrbitSpeed: 0,
+      })
+      controller.applyAvatarFocusState({
+        ...controller.captureAvatarFocusState(), orbitPitch: 100, orbitDistance: 5,
+      })
+      controller.update(1 / 60)
+      const clampedPitch = THREE.MathUtils.degToRad(89) - Math.atan2(2, 5)
+      const placementPitch = Math.atan2(8, 5) + clampedPitch
+      expect(controller.captureAvatarFocusState().orbitPitch).toBeCloseTo(clampedPitch, 12)
+      expect(camera.position.y).toBeCloseTo(Math.hypot(8, 5) * Math.sin(placementPitch), 12)
+      expect(camera.position.z).toBeCloseTo(Math.hypot(8, 5) * Math.cos(placementPitch), 12)
+    })
+  })
+
   describe('edit navigation orbit (force free fly)', () => {
     it('setOrbitDelta orbits camera around target entity preserving distance to pivot', () => {
       const { camera, scene, getEntityPosition, entityPositions } = createTestSetup()
