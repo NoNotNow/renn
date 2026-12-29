@@ -329,6 +329,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   }
 
   private readonly transformerChainRequests = new WeakMap<RenderItem, symbol>()
+  private readonly materialRequests = new WeakMap<RenderItem, { doubleSided: Entity['doubleSided'] }>()
   private transformerInitialization: Promise<unknown>[] = []
   private transformerInitializationErrors: string[] = []
 
@@ -946,6 +947,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   ): void {
     const item = this.items.get(id)
     if (!item) return
+    const pending = this.materialRequests.get(item)
+    if (pending && 'doubleSided' in patch) pending.doubleSided = patch.doubleSided || undefined
     applyModelTransformSync(id, item, patch, this.physicsWorld)
     this.refreshCullingWorldSize(item)
     // A model wrapper draws through children (never batchable), but a double-sided edit on a shared
@@ -958,6 +961,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   patchEntityAppearance(id: string, entity: Entity): void {
     const item = this.items.get(id)
     if (!item) return
+    const pending = this.materialRequests.get(item)
+    if (pending) pending.doubleSided = entity.doubleSided
     patchEntityAppearanceSync(item, entity)
     this.refreshCullingWorldSize(item)
     item.instanceDirty = true
@@ -1129,10 +1134,18 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   async updateMaterial(id: string, newEntity: Entity, assetResolver?: DisposableAssetResolver): Promise<void> {
     const item = this.items.get(id)
     if (!item) return
-    this.promoteForAppearanceWrite(item, 'materialOverride')
-    await updateEntityMaterialSync(item, newEntity, assetResolver)
-    // The replacement is usually a shared-cache material again, so re-batching is allowed.
-    item.instanceDirty = true
+    const request = { doubleSided: newEntity.doubleSided }
+    this.materialRequests.set(item, request)
+    const isCurrent = () => this.items.get(id) === item && this.materialRequests.get(item) === request
+    try {
+      await updateEntityMaterialSync(item, newEntity.material, assetResolver, {
+        isCurrent,
+        doubleSided: () => request.doubleSided,
+        beforeCommit: () => this.promoteForAppearanceWrite(item, 'materialOverride'),
+      })
+    } finally {
+      if (this.materialRequests.get(item) === request) this.materialRequests.delete(item)
+    }
   }
 
   /**

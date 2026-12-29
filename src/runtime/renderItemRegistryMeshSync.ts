@@ -472,17 +472,25 @@ export function updateEntityShapeSync(
  */
 export async function updateEntityMaterialSync(
   item: RenderItem,
-  newEntity: Entity,
-  assetResolver?: DisposableAssetResolver,
+  material: Entity['material'],
+  assetResolver: DisposableAssetResolver | undefined,
+  request: {
+    isCurrent: () => boolean
+    doubleSided: () => Entity['doubleSided']
+    beforeCommit: () => void
+  },
 ): Promise<void> {
   const mesh = item.mesh
   const isModelMesh = mesh.userData.usesModel === true || mesh.userData.isTrimeshSource === true
-  if (isModelMesh && newEntity.material === undefined) {
-    const entries = mesh.userData.originalMaterialEntries as
-      | Array<{ mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }>
-      | undefined
+  const entries = mesh.userData.originalMaterialEntries as
+    | Array<{ mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }>
+    | undefined
+  // The originals belong to the model until it is disposed, even while an override is active.
+  const released = new Set((entries ?? []).flatMap(entry => entry.material))
+  if (isModelMesh && material === undefined) {
+    if (!request.isCurrent()) return
+    request.beforeCommit()
     if (entries && entries.length > 0) {
-      const released = new Set<THREE.Material>()
       for (const { mesh: childMesh, material: storedMat } of entries) {
         const current = childMesh.material
         childMesh.material = storedMat
@@ -490,25 +498,40 @@ export async function updateEntityMaterialSync(
       }
     }
   } else {
-    const newMat = await materialFromRef(newEntity.material, assetResolver, {
-      forceDoubleSided: newEntity.doubleSided === true,
-    })
+    let forceDoubleSided = request.doubleSided() === true
+    let newMat = await materialFromRef(material, assetResolver, { forceDoubleSided })
+    // The model-side setting may change independently while a texture is loading.
+    while (request.isCurrent() && forceDoubleSided !== (request.doubleSided() === true)) {
+      releaseSharedMaterial(newMat)
+      forceDoubleSided = request.doubleSided() === true
+      newMat = await materialFromRef(material, assetResolver, { forceDoubleSided })
+    }
+    if (!request.isCurrent()) {
+      releaseSharedMaterial(newMat)
+      return
+    }
+    request.beforeCommit()
     if (isModelMesh) {
-      const released = new Set<THREE.Material>()
+      let assigned = false
       mesh.traverse((child) => {
         if (child === mesh) return
         if (child instanceof THREE.Mesh) {
           const old = child.material
           child.material = newMat
+          assigned = true
           releaseMaterialSlots(old, released)
         }
       })
+      if (!assigned) releaseSharedMaterial(newMat)
     } else {
       const old = mesh.material
       mesh.material = newMat
       releaseMaterialSlots(old, new Set<THREE.Material>())
     }
   }
+  const newEntity: Entity = { ...item.entity, material, doubleSided: request.doubleSided() }
+  if (newEntity.material === undefined) delete newEntity.material
+  if (newEntity.doubleSided === undefined) delete newEntity.doubleSided
   item.entity = newEntity
   mesh.userData.entity = newEntity
   if (isModelMesh) {
