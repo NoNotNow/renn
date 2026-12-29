@@ -95,7 +95,7 @@ export class ExplorerVerticalMotion {
     this.airPitch = approach(this.airPitch, input.airborne ? THREE.MathUtils.clamp(input.verticalSpeed / 5, -1, 1) : 0)
     this.lateral = approach(this.lateral, THREE.MathUtils.clamp(input.lateral ?? 0, 0, 1))
     const crouch = this.crouch * (1 - this.air)
-    this.hips.position.y = this.hipPosition.y - 0.18 * crouch - 0.26 * this.lateral * (1 - this.air) * (1 - crouch)
+    this.hips.position.y = this.hipPosition.y - 0.18 * crouch - 0.12 * this.lateral * (1 - this.air) * (1 - crouch)
     const rotate = (pose: Pose, x: number, y = 0, z = 0) => {
       this.angles.set(x, y, z)
       this.offset.setFromEuler(this.angles)

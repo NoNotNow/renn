@@ -17,7 +17,10 @@ type Leg = {
   toe?: THREE.Object3D
   neutral: THREE.Vector3
   anchor: FootTarget | null
-  swing: { from: FootTarget; to: FootTarget; elapsed: number; duration: number } | null
+  swing: { from: FootTarget; to: FootTarget; elapsed: number; duration: number; lift?: number } | null
+  lastPose?: FootTarget
+  previousPose?: FootTarget
+  velocity?: THREE.Vector3
 }
 
 type FootTarget = FootGround & {
@@ -39,8 +42,13 @@ export class ExplorerFootPlant {
   private rollStrength = 0
   private lateral: { direction: number; phase: number; nextStep: number; lead: number } | null = null
   private settlingLateral = false
+  private settlingForward = false
+  private microStepping = false
+  private microNeutral: THREE.Vector3[] | null = null
+  private previousForwardSpeed = 0
+  private frameTime = 1 / 60
   private supportFrame: SupportPose | null = null
-  private handoff: { from: (FootTarget | null)[]; elapsed: number } | null = null
+  private handoff: { from: (FootTarget | null)[]; velocity: THREE.Vector3[]; elapsed: number } | null = null
 
   static create(root: THREE.Object3D): ExplorerFootPlant | null {
     let enabled = false
@@ -70,13 +78,21 @@ export class ExplorerFootPlant {
   /** Drop contacts on teleports, animation overrides and discontinuities. */
   clear(): void {
     this.reset()
-    for (const leg of this.legs) { leg.anchor = null; leg.swing = null }
+    for (const leg of this.legs) {
+      leg.anchor = null; leg.swing = null
+      leg.lastPose = leg.previousPose = undefined
+      leg.velocity = undefined
+    }
     this.previous = null
     this.stepping = false
     this.straightTime = 0
     this.crouching = false
     this.lateral = null
     this.settlingLateral = false
+    this.settlingForward = false
+    this.microStepping = false
+    this.microNeutral = null
+    this.previousForwardSpeed = 0
     this.supportFrame = null
     this.handoff = null
   }
@@ -125,6 +141,13 @@ export class ExplorerFootPlant {
   advance(phase: number, weight: number, groundQuery: FootGroundQuery, dt: number,
     posture?: { crouch: number; airborne: boolean }, stanceFraction = 0.6, rollStrength = 0): void {
     if (!Number.isFinite(phase) || !(dt > 0) || !Number.isFinite(dt)) return
+    this.frameTime = Math.min(dt, 0.03)
+    for (const leg of this.legs) {
+      if (leg.lastPose && leg.previousPose) {
+        leg.velocity = leg.lastPose.point.clone().sub(leg.previousPose.point).divideScalar(dt).clampLength(0, 6)
+      }
+      leg.previousPose = leg.lastPose
+    }
     if (this.handoff) {
       this.handoff.elapsed += dt
       if (this.handoff.elapsed >= 0.18) this.handoff = null
@@ -170,27 +193,92 @@ export class ExplorerFootPlant {
     const midpointRight = new THREE.Vector3(midpointForward.z, 0, -midpointForward.x)
     const forwardTravel = Math.abs(delta.dot(midpointForward))
     const lateralTravel = Math.abs(delta.dot(midpointRight))
+    const forwardSpeed = forwardTravel / (dt * unit)
+    const wasForwardSpeed = this.previousForwardSpeed
+    this.previousForwardSpeed = forwardSpeed
     const walkingForward = weight >= 0.5 && forwardTravel > 0.05 * dt * unit && forwardTravel >= lateralTravel
     const signedLateral = delta.dot(midpointRight)
+    const planarSpeed = Math.hypot(forwardTravel, lateralTravel) / (dt * unit)
+    // At a nudge, use short adjustments around the current support rather than
+    // starting a full stride. The resolved displacement determines the target.
+    if (!this.crouching && (!this.stepping || this.lateral) && planarSpeed > 0.005 && planarSpeed < 0.55) {
+      this.beginHandoff()
+      // Preserve the actual standing footprint for very small moves.
+      this.microNeutral = this.lateral ? null : this.legs.map(leg => {
+        const point = leg.lastPose?.point.clone().sub(delta) ??
+          this.root.localToWorld(leg.neutral.clone()).sub(delta)
+        return this.root.worldToLocal(point)
+      })
+      this.lateral = null
+      this.settlingLateral = false
+      this.microStepping = this.stepping = true
+      for (const leg of this.legs) {
+        const from = leg.lastPose
+        leg.anchor = from ? this.target(from.point, forward, groundQuery) : null
+        leg.swing = null
+      }
+    }
+    if (this.microStepping) {
+      if (planarSpeed > 0.75 || this.crouching || Math.abs(yaw) / dt > 0.15) {
+        this.beginHandoff()
+        this.microStepping = this.stepping = false
+        this.microNeutral = null
+        for (const leg of this.legs) { leg.anchor = null; leg.swing = null }
+      } else {
+        if (planarSpeed > 0.005) this.advanceSteps(forward, delta, yaw, dt, unit, groundQuery, false, true)
+        else this.advanceLateralSettle(forward, dt, groundQuery)
+        return
+      }
+    }
     const lateralGait = lateralTravel > 0.05 * dt * unit &&
       lateralTravel > forwardTravel * (this.lateral ? 0.85 : 1.15)
     if (lateralGait && !this.crouching) {
+      this.settlingForward = false
       this.stepping = true
       this.advanceLateral(forward, right, signedLateral, lateralTravel / (dt * unit), unit, groundQuery)
       return
     }
+    if (!this.stepping && !this.crouching && forwardSpeed < 0.85 && forwardSpeed < wasForwardSpeed &&
+      wasForwardSpeed > 0.05 && forwardTravel >= lateralTravel) {
+      this.beginHandoff()
+      this.settlingForward = this.stepping = true
+      for (const leg of this.legs) {
+        const from = leg.lastPose
+        if (!from) continue
+        const target = this.target(this.root.localToWorld(leg.neutral.clone()), forward, groundQuery)
+        if (!target) continue
+        if (from.point.y - target.point.y > 0.025) {
+          leg.anchor = null
+          leg.swing = { from, to: target, elapsed: 0, duration: 0.20 }
+        } else {
+          leg.anchor = this.target(from.point, forward, groundQuery)
+          leg.swing = null
+        }
+      }
+    }
+    if (this.settlingForward) {
+      if (forwardSpeed > 1.05 || (forwardSpeed > 0.12 && forwardSpeed > wasForwardSpeed + 0.002) ||
+        this.crouching || Math.abs(yaw) / dt > 0.04) {
+        this.beginHandoff()
+        this.settlingForward = this.stepping = false
+        for (const leg of this.legs) { leg.anchor = null; leg.swing = null }
+      } else {
+        this.advanceLateralSettle(forward, dt, groundQuery)
+        return
+      }
+    }
     if (walkingForward && (this.lateral || this.settlingLateral)) {
-      this.handoff = { from: this.legs.map(leg => this.currentTarget(leg)), elapsed: 0 }
+      this.beginHandoff()
     }
     if (this.lateral) {
+      if (!walkingForward) this.beginHandoff()
       this.lateral = null
       this.settlingLateral = true
       for (const leg of this.legs) {
         if (!leg.swing) continue
-        const from = this.currentTarget(leg)
-        const to = leg.swing.to
-        const remaining = Math.max(0.08, 0.22 * (1 - leg.swing.elapsed / leg.swing.duration))
-        leg.swing = from ? { from, to, elapsed: 0, duration: remaining } : null
+        const progress = leg.swing.elapsed / leg.swing.duration
+        leg.swing.duration = 0.22
+        leg.swing.elapsed = progress * 0.22
       }
     }
     if (this.settlingLateral && !walkingForward && Math.abs(yaw) / dt < 0.04 && !this.crouching) {
@@ -253,9 +341,10 @@ export class ExplorerFootPlant {
   private advanceLateral(forward: THREE.Vector3, right: THREE.Vector3, travel: number,
     speed: number, unit: number, groundQuery: FootGroundQuery): void {
     const direction = Math.sign(travel)
-    const stride = THREE.MathUtils.lerp(0.68, 1.12, THREE.MathUtils.smoothstep(speed, 0.9, 2.52))
+    const stride = THREE.MathUtils.lerp(0.55, 0.82, THREE.MathUtils.smoothstep(speed, 0.9, 2.52))
     const across = right.clone().multiplyScalar(direction)
     if (!this.lateral || this.lateral.direction !== direction) {
+      this.beginHandoff()
       // Start from the current soles, including when reversing mid-step.
       for (const leg of this.legs) {
         const current = this.currentTarget(leg)
@@ -273,7 +362,7 @@ export class ExplorerFootPlant {
     }
     const state = this.lateral
     const end = state.phase + Math.abs(travel) / (stride * unit)
-    const swingFraction = 0.41
+    const swingFraction = 0.48
     const advanceSwings = (amount: number) => {
       for (const leg of this.legs) {
         if (!leg.swing) continue
@@ -292,7 +381,7 @@ export class ExplorerFootPlant {
       const leg = this.legs[index]!
       if (leg.anchor && !leg.swing) {
         // Land ahead of the moving pelvis, with room between the feet at double support.
-        const spread = THREE.MathUtils.lerp(0.105, 0.22, THREE.MathUtils.smoothstep(speed, 0.9, 2.52))
+        const spread = THREE.MathUtils.lerp(0.065, 0.14, THREE.MathUtils.smoothstep(speed, 0.9, 2.52))
         const side = index === state.lead ? 1 : -1
         // The target is centered over the following stance interval.
         const landingLead = swingFraction + (1 - swingFraction) * 0.5
@@ -308,6 +397,43 @@ export class ExplorerFootPlant {
     }
     advanceSwings(end - state.phase)
     state.phase = end
+    // Reforecast early in the swing as speed changes. Freeze the landing
+    // target near the ground so the sole can come to rest before contact.
+    for (const [index, leg] of this.legs.entries()) {
+      if (!leg.swing) continue
+      const progress = leg.swing.elapsed / leg.swing.duration
+      if (progress >= 0.65) continue
+      const spread = THREE.MathUtils.lerp(0.065, 0.14, THREE.MathUtils.smoothstep(speed, 0.9, 2.52))
+      const side = index === state.lead ? 1 : -1
+      const lead = (swingFraction - leg.swing.elapsed + (1 - swingFraction) * 0.5) * stride
+      const point = this.root.localToWorld(leg.neutral.clone()).addScaledVector(across, (lead + side * spread) * unit)
+      const difference = point.clone().sub(leg.swing.to.point)
+      difference.y = 0
+      if (difference.length() < 0.02 * unit) continue
+      const target = this.target(point, forward, groundQuery)
+      if (target) {
+        const blend = 1 - THREE.MathUtils.smoothstep(progress, 0.35, 0.65)
+        leg.swing.to.point.lerp(target.point, blend * 0.35)
+        leg.swing.to.normal.lerp(target.normal, blend * 0.35).normalize()
+        leg.swing.to.rotation.slerp(target.rotation, blend * 0.35)
+        const support = leg.swing.to.support?.()
+        if (support && leg.swing.to.local) {
+          const inverse = support.rotation.clone().invert()
+          leg.swing.to.local.point.copy(leg.swing.to.point).sub(support.position).applyQuaternion(inverse)
+          leg.swing.to.local.normal.copy(leg.swing.to.normal).applyQuaternion(inverse)
+          leg.swing.to.local.rotation.copy(inverse).multiply(leg.swing.to.rotation)
+        }
+      }
+    }
+  }
+
+  /** Carry the current foot motion into a newly requested direction. */
+  private beginHandoff(): void {
+    this.handoff = {
+      from: this.legs.map(leg => leg.lastPose ?? this.currentTarget(leg)),
+      velocity: this.legs.map(leg => leg.velocity?.clone() ?? new THREE.Vector3()),
+      elapsed: this.frameTime,
+    }
   }
 
   private currentTarget(leg: Leg): FootTarget | null {
@@ -319,8 +445,13 @@ export class ExplorerFootPlant {
     const normal = from.normal.clone().lerp(to.normal, blend).normalize()
     const point = from.point.clone().lerp(to.point, blend)
     const scale = Math.abs(this.root.getWorldScale(new THREE.Vector3()).x)
-    point.addScaledVector(normal, 0.105 * scale * Math.sin(Math.PI * t) ** 2)
-    return { point, normal, rotation: from.rotation.clone().slerp(to.rotation, blend) }
+    const lift = Math.sin(Math.PI * t)
+    const liftHeight = leg.swing.lift ?? 0.075
+    point.addScaledVector(normal, liftHeight * scale * lift ** 3)
+    const rotation = from.rotation.clone().slerp(to.rotation, blend)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0),
+        0.12 * Math.min(1, liftHeight / 0.075) * Math.sin(2 * Math.PI * t) * lift ** 2))
+    return { point, normal, rotation }
   }
 
   private advanceLateralSettle(forward: THREE.Vector3, dt: number, groundQuery: FootGroundQuery): void {
@@ -334,22 +465,25 @@ export class ExplorerFootPlant {
     }
     if (this.legs.some(leg => leg.swing)) return
     let best: { leg: Leg; target: FootTarget; distance: number } | null = null
-    for (const leg of this.legs) {
+    for (const [index, leg] of this.legs.entries()) {
       const anchor = this.resolve(leg.anchor)
-      const target = this.target(this.root.localToWorld(leg.neutral.clone()), forward, groundQuery)
+      const neutral = this.microStepping ? this.microNeutral?.[index] ?? leg.neutral : leg.neutral
+      const target = this.target(this.root.localToWorld(neutral.clone()), forward, groundQuery)
       if (!anchor || !target) continue
       const distance = anchor.point.distanceTo(target.point)
       if (distance > 0.035 && (!best || distance > best.distance)) best = { leg, target, distance }
     }
     if (best?.leg.anchor) {
-      best.leg.swing = { from: best.leg.anchor, to: best.target, elapsed: 0, duration: 0.22 }
+      const scale = Math.max(1e-4, Math.abs(this.root.getWorldScale(new THREE.Vector3()).x))
+      best.leg.swing = { from: best.leg.anchor, to: best.target, elapsed: 0, duration: 0.22,
+        lift: Math.min(0.075, best.distance / scale * 0.22) }
       best.leg.anchor = null
     }
   }
 
   /** Reposition one foot at a time when the resolved root turns or travels sideways. */
   private advanceSteps(forward: THREE.Vector3, delta: THREE.Vector3, yaw: number, dt: number,
-    unit: number, groundQuery: FootGroundQuery, finishOnly: boolean): void {
+    unit: number, groundQuery: FootGroundQuery, finishOnly: boolean, small = false): void {
     let swinging = false
     for (const leg of this.legs) {
       if (leg.anchor && !this.resolve(leg.anchor)) leg.anchor = null
@@ -376,16 +510,17 @@ export class ExplorerFootPlant {
     // At higher speeds, shorten steps before the planted leg runs out of reach.
     const duration = THREE.MathUtils.clamp(Math.min(0.21, 0.24 / Math.max(speed, 0.01),
       0.65 / Math.max(angularSpeed, 0.01)), 0.035, 0.21)
-    const lead = duration * 1.35
+    const lead = small ? duration * 0.5 : duration * 1.35
     const projectedDelta = delta.clone().multiplyScalar(lead / dt)
     const predictedTurn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw * lead / dt)
     const futureForward = forward.clone().applyQuaternion(predictedTurn)
     const origin = this.root.getWorldPosition(new THREE.Vector3())
     let best: { leg: Leg; score: number; point: THREE.Vector3 } | null = null
-    for (const leg of this.legs) {
+    for (const [index, leg] of this.legs.entries()) {
       const anchor = this.resolve(leg.anchor)
       if (!anchor) continue
-      const neutral = this.root.localToWorld(leg.neutral.clone())
+      const reference = small ? this.microNeutral?.[index] ?? leg.neutral : leg.neutral
+      const neutral = this.root.localToWorld(reference.clone())
       const offset = neutral.clone().sub(anchor.point)
       offset.y = 0
       const plantedForward = FORWARD.clone().applyQuaternion(anchor.rotation)
@@ -400,12 +535,13 @@ export class ExplorerFootPlant {
     if (!best || !best.leg.anchor) return
     const target = this.target(best.point, futureForward, groundQuery)
     if (!target) return
-    best.leg.swing = { from: best.leg.anchor, to: target, elapsed: 0, duration }
+    const lift = small ? Math.min(0.075, best.leg.anchor.point.distanceTo(target.point) / unit * 0.22) : undefined
+    best.leg.swing = { from: best.leg.anchor, to: target, elapsed: 0, duration, lift }
     best.leg.anchor = null
   }
 
   /** Reproject stored contacts onto the sampled pose. Safe to repeat during rendering. */
-  apply(phase: number, weight: number, _groundQuery: FootGroundQuery): void {
+  apply(phase: number, weight: number, _groundQuery: FootGroundQuery, recordPose = true): void {
     if (!Number.isFinite(phase)) return
     const pole = FORWARD.clone().applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion()))
     for (const [i, leg] of this.legs.entries()) {
@@ -421,13 +557,22 @@ export class ExplorerFootPlant {
             target = { point: SOLE.clone().applyMatrix4(leg.foot.matrixWorld),
               normal: new THREE.Vector3(0, 1, 0), rotation: leg.foot.getWorldQuaternion(new THREE.Quaternion()) }
           }
-          const t = THREE.MathUtils.smoothstep(this.handoff.elapsed, 0, 0.18)
-          target = { point: from.point.clone().lerp(target.point, t),
+          const elapsed = this.handoff.elapsed
+          const t = THREE.MathUtils.smoothstep(elapsed, 0, 0.18)
+          const carried = from.point.clone().addScaledVector(this.handoff.velocity[i]!,
+            elapsed * Math.exp(-elapsed / 0.075))
+          target = { point: carried.lerp(target.point, t),
             normal: from.normal.clone().lerp(target.normal, t).normalize(),
             rotation: from.rotation.clone().slerp(target.rotation, t) }
         }
       }
-      if (!target) continue
+      const remember = () => {
+        if (!recordPose) return
+        leg.foot.updateWorldMatrix(true, false)
+        leg.lastPose = { point: SOLE.clone().applyMatrix4(leg.foot.matrixWorld),
+          normal: new THREE.Vector3(0, 1, 0), rotation: leg.foot.getWorldQuaternion(new THREE.Quaternion()) }
+      }
+      if (!target) { remember(); continue }
       // Roll around the active ground point while retaining its support-space anchor.
       const roll = sampleFootRoll(wrapGaitPhase(phase - i * 0.5), this.stanceFraction,
         !this.stepping && leg.anchor && leg.toe ? this.rollStrength : 0)
@@ -443,12 +588,13 @@ export class ExplorerFootPlant {
       const a = hip.distanceTo(knee)
       const b = knee.distanceTo(oldAnkle)
       const solution = solveTwoBoneKnee(hip, ankle, pole, a, b)
-      if (!solution) continue
+      if (!solution) { remember(); continue }
       // A planted sole stays fixed throughout stance. Fade only for unreachable targets.
       const reachError = solution.ankle.distanceTo(ankle)
-      const strength = (this.stepping || weight > 0.999 ? 1 : THREE.MathUtils.clamp(weight, 0, 1)) *
+      const strength = this.settlingForward || this.settlingLateral || this.handoff || this.stepping ? 1 :
+        (weight > 0.999 ? 1 : THREE.MathUtils.clamp(weight, 0, 1)) *
         (1 - THREE.MathUtils.smoothstep(reachError, 0.005, 0.08))
-      if (strength <= 0) continue
+      if (strength <= 0) { remember(); continue }
       const aim = (bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vector3) => {
         const origin = bone.getWorldPosition(new THREE.Vector3())
         const current = child.getWorldPosition(new THREE.Vector3()).sub(origin).normalize()
@@ -474,6 +620,7 @@ export class ExplorerFootPlant {
         leg.toe.quaternion.slerp(toeRotation, strength)
         leg.toe.updateWorldMatrix(false, true)
       }
+      remember()
     }
   }
 }

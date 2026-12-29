@@ -51,6 +51,21 @@ describe('explorer vertical posture', () => {
     expect(ascent.hips.position.y).toBeCloseTo(0.86)
   })
 
+  it('keeps lateral posture upright and restores it smoothly', () => {
+    const { hips, motion } = makeExplorer()
+    const heights: number[] = []
+    for (let frame = 0; frame < 150; frame++) {
+      motion!.restoreBase(); motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: false, verticalSpeed: 0, lateral: frame < 75 ? 1 : 0 }, 1 / 60)
+      heights.push(hips.position.y)
+    }
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(0.74 - 1e-6)
+    expect(heights.at(-1)).toBeCloseTo(0.86, 4)
+    for (let frame = 1; frame < heights.length; frame++) {
+      expect(Math.abs(heights[frame]! - heights[frame-1]!)).toBeLessThan(0.03)
+    }
+  })
+
   it('leaves untagged rigs unchanged', () => {
     expect(makeExplorer(false).motion).toBeNull()
   })

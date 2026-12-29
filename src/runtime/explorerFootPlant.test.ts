@@ -123,7 +123,7 @@ describe('explorer foot planting', () => {
       plant.apply(0, 0, ground)
       highest = Math.max(highest, sole(root, 'L').y, sole(root, 'R').y)
     }
-    expect(highest).toBeGreaterThan(0.06)
+    expect(highest).toBeGreaterThan(mode === 'sideways' ? 0.03 : 0.06)
     expect(Math.max(sole(root, 'L').distanceTo(initial[0]), sole(root, 'R').distanceTo(initial[1]))).toBeGreaterThan(0.1)
   })
 

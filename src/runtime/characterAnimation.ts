@@ -267,7 +267,7 @@ export class CharacterAnimation {
     if (!this.footPlant || this.vehicleActive) return
     this.footPlant.reset()
     if (this.getUpState === 'done') {
-      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery)
+      this.footPlant.apply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, false)
     }
   }
 
@@ -284,10 +284,11 @@ export class CharacterAnimation {
     const blend = 1 - Math.exp(-12 * dt)
     if (this.runStride && this.run) {
       const target = THREE.MathUtils.smoothstep(speed, explorerGaitProfile.runBlendStart, explorerGaitProfile.runBlendEnd)
-      this.gaitRunBlend = discontinuity ? 0 : THREE.MathUtils.lerp(this.gaitRunBlend, target, blend)
+      const gaitBlend = 1 - Math.exp(-5 * dt)
+      this.gaitRunBlend = discontinuity ? 0 : THREE.MathUtils.lerp(this.gaitRunBlend, target, gaitBlend)
       const fastTarget = this.fastRun ? THREE.MathUtils.smoothstep(speed,
         explorerGaitProfile.runReferenceSpeed, explorerGaitProfile.fastRunReferenceSpeed) : 0
-      this.gaitFastBlend = discontinuity ? 0 : THREE.MathUtils.lerp(this.gaitFastBlend, fastTarget, blend)
+      this.gaitFastBlend = discontinuity ? 0 : THREE.MathUtils.lerp(this.gaitFastBlend, fastTarget, gaitBlend)
     }
     if (this.footPlant && this.walk) {
       if (discontinuity) {
@@ -350,8 +351,9 @@ export class CharacterAnimation {
       const runStart = Math.max(2.5, this.walkReferenceSpeed * 1.3)
       const runEnd = Math.max(4, runStart + 0.75)
       if (this.runStride && this.run && this.walk) {
+        const locomotionTarget = THREE.MathUtils.smoothstep(speed, 0, 0.45)
         const locomotion = Math.min(remainingWeight, THREE.MathUtils.lerp(
-          this.gaitWeight(), moving ? 1 : 0, blend))
+          this.gaitWeight(), locomotionTarget, 1 - Math.exp(-14 * dt)))
         this.walk.setEffectiveWeight(locomotion * (1 - this.gaitRunBlend))
         this.run.setEffectiveWeight(locomotion * this.gaitRunBlend * (1 - this.gaitFastBlend))
         this.fastRun?.setEffectiveWeight(locomotion * this.gaitRunBlend * this.gaitFastBlend)
@@ -382,7 +384,7 @@ export class CharacterAnimation {
     if (this.getUpState === 'done') {
       const lateral = THREE.MathUtils.smoothstep(Math.abs(lateralSpeed), 0.05, 0.4) *
         THREE.MathUtils.smoothstep(Math.abs(lateralSpeed) / Math.max(0.01, Math.abs(forwardSpeed)), 0.85, 1.5) *
-        THREE.MathUtils.lerp(0.55, 1, THREE.MathUtils.smoothstep(Math.abs(lateralSpeed), 0.9, 2.52))
+        THREE.MathUtils.lerp(0.65, 1, THREE.MathUtils.smoothstep(Math.abs(lateralSpeed), 0.9, 2.52))
       this.verticalMotion?.advance({ crouch: posture?.crouch ?? 0, airborne: posture?.airborne ?? false,
         verticalSpeed: posture?.verticalVelocity ?? 0, lateral }, Math.min(dt, 0.25))
     }

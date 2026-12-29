@@ -61,7 +61,7 @@ describe('explorer lateral gait', () => {
         const previous = frames[frame - 1]![side]!
         const current = frames[frame]![side]!
         expect(current.y).toBeGreaterThan(-0.015)
-        if (previous.y < 0.001 && current.y < 0.001) {
+        if (Math.abs(previous.y) < 0.00001 && Math.abs(current.y) < 0.00001) {
           expect(current.distanceTo(previous)).toBeLessThan(0.003)
           plantedFrames++
         }
@@ -107,6 +107,80 @@ describe('explorer lateral gait', () => {
       }
     }
     expect(largest).toBeLessThan(0.25)
+  })
+
+
+  it.each(['lateral', 'forward'] as const)('starts and stops %s smoothly at low speed', async mode => {
+    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
+    const config = world.transformers['explorer-walking']
+    const transform = new Function(`${config.code}; return transform`)()
+    const state = {}
+    const speeds: number[] = []
+    const frames = await lateralTrace(0, 1, frame => {
+      const result = transform({ isControlled: true, actions: {
+        forward: mode === 'forward' && frame < 140 ? 1 : 0,
+        strafe_right: mode === 'lateral' && frame < 140 ? 1 : 0,
+      }, position: [0, 0, 0], quaternion: [0, 0, 0, 1] }, 1 / 60, config.params, state, {})
+      const p = result.setPose?.position ?? [0, 0, 0]
+      speeds.push(Math.hypot(p[0], p[2]) * 60)
+      return [p[0] * 60, p[2] * 60]
+    })
+    let largest = 0
+    for (let frame = 2; frame < 300; frame++) {
+      if (Math.max(...speeds.slice(frame-2, frame+1)) > 1) continue
+      for (let side = 0; side < 2; side++) {
+        const acceleration = frames[frame]![side]!.clone().add(frames[frame-2]![side]!)
+          .addScaledVector(frames[frame-1]![side]!, -2).length()
+        largest = Math.max(largest, acceleration)
+      }
+    }
+    expect(largest).toBeLessThan(0.045)
+    for (const feet of frames.slice(290, 300)) {
+      expect(Math.max(...feet.map(foot => foot.y))).toBeLessThan(0.04)
+    }
+  })
+
+
+  it('can interrupt a side step with forward and reverse input', async () => {
+    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
+    const config = world.transformers['explorer-walking']
+    const transform = new Function(`${config.code}; return transform`)()
+    const state = {}
+    const frames = await lateralTrace(0, 1, frame => {
+      const result = transform({ isControlled: true, actions: {
+        strafe_right: frame < 90 ? 1 : 0,
+        forward: frame >= 90 && frame < 180 ? 1 : 0,
+        strafe_left: frame >= 180 && frame < 270 ? 1 : 0,
+        backward: frame >= 270 ? 1 : 0,
+      }, position: [0, 0, 0], quaternion: [0, 0, 0, 1] }, 1 / 60, config.params, state, {})
+      const p = result.setPose?.position ?? [0, 0, 0]
+      return [p[0] * 60, p[2] * 60]
+    })
+    for (let frame = 2; frame < frames.length; frame++) {
+      for (let side = 0; side < 2; side++) {
+        expect(frames[frame]![side]!.distanceTo(frames[frame-1]![side]!)).toBeLessThan(0.32)
+      }
+    }
+  })
+
+
+  it.each((['left', 'right', 'forward', 'backward'] as const).flatMap(direction =>
+    [1, 4, 12, 24].map(frames => ({ direction, frames }))))('keeps $direction foot adjustments proportional to a $frames-frame nudge', async ({ direction, frames: count }) => {
+    const speed = 0.3
+    const distance = speed * count / 60
+    const frames = await lateralTrace(0, 1, frame => {
+      const v = frame < count ? speed : 0
+      return direction === 'left' ? [-v, 0] : direction === 'right' ? [v, 0]
+        : direction === 'forward' ? [0, -v] : [0, v]
+    })
+    let excursion = 0, lift = 0
+    for (const feet of frames.slice(1, 150)) for (let side = 0; side < 2; side++) {
+      const foot = feet[side]!, start = frames[0]![side]!
+      excursion = Math.max(excursion, Math.hypot(foot.x - start.x, foot.z - start.z))
+      lift = Math.max(lift, foot.y)
+    }
+    expect(excursion).toBeLessThan(distance * 1.6 + 0.025)
+    expect(lift).toBeLessThan(distance * 0.35 + 0.012)
   })
 
 })

@@ -58,8 +58,8 @@ also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
 
 The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
-Shift walks at 1.8 m/s. Releasing Shift runs up to 5.04 m/s. Running accelerates at
-4.8 m/s², reaching full speed from rest in about 1.05 s. Its model is rotated
+Shift walks at 1.8 m/s. Releasing Shift runs up to 5.04 m/s. Running starts
+immediately at up to 7.2 m/s² and tapers near the target speed. The model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the
 central shrine until the crashed spacecraft is placed.
@@ -94,10 +94,11 @@ camera restoration. Editor free-flight keeps its existing unrestricted rotation.
 
 ## Running stops
 
-Releasing movement brakes the explorer at 18 m/s². From 5.04 m/s the
-stopping time is approximately 0.28 s and the distance approximately 0.71 m
-on unobstructed ground. The character controller still resolves collisions.
-Reversing direction brakes through zero before accelerating the other way.
+Releasing movement ramps the braking acceleration up and then tapers it near
+rest. At 60 Hz on flat ground, a full-speed run reaches 99% of top speed in about
+1.03 s. Braking from top speed takes about 1.23 s and 1.45 m until velocity is
+clamped to zero. Reversals brake through zero before accelerating in the
+opposite direction. Collision resolution still applies.
 
 Rigs can opt into a small additive recovery lean with
 `characterRig.brakingLean` and tagged `spine`, `chest`, `leftUpperArm` and
@@ -217,3 +218,29 @@ nacheinander zurück, beim Wechsel zum Vorwärtsgang werden die Kontakte
 
 Die Regressionstests laufen mit
 `npx vitest run src/runtime/explorerLateral.integration.test.ts src/runtime/explorerFootPlant.test.ts src/test/scenarios/character-steering.integration.test.ts`.
+
+## Seitliche Explorer-Schritte
+
+Im Beispiel `self_hunt_rebuild` steuern die linken und rechten Pfeiltasten die
+Seitwärtsbewegung. Die seitliche Zielgeschwindigkeit beträgt die Hälfte der
+entsprechenden Vorwärtsgeschwindigkeit. Bei diagonaler Eingabe bleibt das
+Vorwärtstempo entsprechend der Eingabenormierung begrenzt.
+
+Bei überwiegend seitlicher Bewegung wechseln Führungs- und Nachstellbein
+streckenabhängig ab. Die Fußziele liegen seitlich versetzt und werden über die
+Standzeit am Boden gehalten. Die Hüfte sinkt bei Seitwärtsbewegung höchstens
+12 cm ab. Die Fußziele werden früh im Schritt an das aktuelle Tempo angepasst
+und vor dem Aufsetzen eingefroren. Beim Anhalten setzen sich die Füße
+nacheinander zurück. Beim Wechsel der Bewegungsart werden Position und
+Geschwindigkeit der Füße für den Übergang übernommen. Beim Abbremsen des
+Vorwärtsgangs landen die Füße wieder in der Standposition. Die Berechnung
+berücksichtigt bewegliche Standflächen.
+
+Die Regressionstests laufen mit
+`npx vitest run src/runtime/explorerLateral.integration.test.ts src/runtime/explorerFootPlant.test.ts src/test/scenarios/character-steering.integration.test.ts`.
+
+
+Small movements use the standing footprint and short, distance-dependent
+adjustments. Swing height scales with the requested foot displacement. A
+short input responds on the first frame and removes the remaining acceleration
+when released, keeping the resulting travel bounded.
