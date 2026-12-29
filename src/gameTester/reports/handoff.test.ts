@@ -174,6 +174,27 @@ describe('Spiegeln mit kleinen Archiven und ohne Hänger', () => {
     expect(steps).toEqual(['vorbereiten 1/1', 'senden 1/1', 'fertig 1/1'])
   })
 
+  it('sends asset bytes when requested after a metadata-only sync', async () => {
+    vi.stubGlobal('localStorage', fakeStorage())
+    const report = await gameTesterReportStore.createDraft({
+      ...capture,
+      payload: { ...capture.payload, assets: new Map([['baum', new Blob(['asset bytes'], { type: 'image/png' })]]) },
+    }, { description: 'Mit Asset' })
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ path: '/projekt/asset' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(await syncGameTesterReports([report.id])).toMatchObject({ synced: 1, skipped: 0 })
+    expect(await syncGameTesterReports([report.id], { includeAssets: true })).toMatchObject({ synced: 1, skipped: 0 })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const first = readGameTesterReportZip(Buffer.from(await (fetchMock.mock.calls[0]![1].body as Blob).arrayBuffer()))
+    const second = readGameTesterReportZip(Buffer.from(await (fetchMock.mock.calls[1]![1].body as Blob).arrayBuffer()))
+    expect([...first.keys()].filter(name => /^assets\/[a-f0-9]{64}\.bin$/.test(name))).toHaveLength(0)
+    const asset = [...second.entries()].find(([name]) => /^assets\/[a-f0-9]{64}\.bin$/.test(name))
+    expect(asset?.[1].toString('utf8')).toBe('asset bytes')
+    expect(await syncGameTesterReports([report.id], { includeAssets: true })).toMatchObject({ skipped: 1 })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('skips a report whose fingerprint matches and sends it again on force', async () => {
     vi.stubGlobal('localStorage', fakeStorage())
     const report = await gameTesterReportStore.createDraft(capture, { description: 'Gemerkt' })

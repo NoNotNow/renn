@@ -85,12 +85,9 @@ export function downloadGameTesterArchive(blob: Blob, filename: string): void {
 export async function handoffGameTesterReport(blob: Blob): Promise<string | null> {
   if (!import.meta.env.DEV) return null
   try {
-    const response = await fetch(GAME_TESTER_REPORT_ENDPOINT, {
-      method: 'POST', headers: { 'Content-Type': 'application/zip', 'X-Renn-Mcp-Dev-Token': resolveBrowserDevToken() }, body: blob,
-    })
+    const response = await postGameTesterReport(blob)
     if (!response.ok) return null
-    const result = await response.json() as { path?: unknown }
-    return typeof result.path === 'string' && /^(?:\/|[a-zA-Z]:[\\/])/.test(result.path) ? result.path : null
+    return (await readGameTesterReportWriteResult(response)).path
   } catch { return null }
 }
 
@@ -154,15 +151,29 @@ export const GAME_TESTER_REPORT_REQUEST_TIMEOUT_MS = 60_000
 const SYNC_FINGERPRINTS_KEY = 'rennGameTesterReportSync'
 const MAX_FINGERPRINT_LENGTH = 4096
 
-function isAbsolutePath(value: unknown): value is string {
-  return typeof value === 'string' && /^(?:\/|[a-zA-Z]:[\\/])/.test(value)
+async function postGameTesterReport(blob: Blob, signal?: AbortSignal): Promise<Response> {
+  try {
+    return await fetch(GAME_TESTER_REPORT_ENDPOINT, {
+      method: 'POST', headers: { 'Content-Type': 'application/zip', 'X-Renn-Mcp-Dev-Token': resolveBrowserDevToken() },
+      body: blob, signal,
+    })
+  } catch { throw new Error(SYNC_UNAVAILABLE) }
 }
 
-/** Fingerprint of the report state a sync wrote; a match means there is nothing to send. */
+async function readGameTesterReportWriteResult(response: Response): Promise<{ path: string; unchanged: boolean }> {
+  const result = await response.json() as { path?: unknown; unchanged?: unknown }
+  if (typeof result.path !== 'string' || !/^(?:\/|[a-zA-Z]:[\\/])/.test(result.path)) {
+    throw new Error('Der lokale Dienst hat keinen Ordnerpfad geliefert.')
+  }
+  return { path: result.path, unchanged: result.unchanged === true }
+}
+
+/** Fingerprint of the report state and archive mode a sync wrote. */
 export function gameTesterReportSyncFingerprint(
   report: Pick<GameTesterReport, 'id' | 'updatedAt' | 'captureIds' | 'worldHash'>,
+  includeAssets = false,
 ): string {
-  return [report.id, report.updatedAt, String(report.captureIds.length), report.worldHash].join('|')
+  return [report.id, report.updatedAt, String(report.captureIds.length), report.worldHash, includeAssets ? 'with-assets' : 'metadata-only'].join('|')
 }
 
 function syncStorage(): Storage | null {
@@ -233,7 +244,7 @@ export async function syncGameTesterReports(
     if (options.signal?.aborted) { summary.cancelled = true; break }
     const step: GameTesterReportSyncStep = { id, index: index + 1, total: ids.length }
     const report = known.get(id)
-    const fingerprint = report ? gameTesterReportSyncFingerprint(report) : null
+    const fingerprint = report ? gameTesterReportSyncFingerprint(report, includeAssets) : null
     if (!options.force && fingerprint && fingerprints[id] === fingerprint) {
       summary.skipped += 1
       summary.unchanged += 1
@@ -246,14 +257,7 @@ export async function syncGameTesterReports(
         `Die Vorbereitung hat zu lange gedauert (${seconds(exportTimeoutMs)} s). Versuche es erneut.`)
       options.onSend?.(step)
       const controller = new AbortController()
-      const request = (async () => {
-        try {
-          return await fetch(GAME_TESTER_REPORT_ENDPOINT, {
-            method: 'POST', headers: { 'Content-Type': 'application/zip', 'X-Renn-Mcp-Dev-Token': resolveBrowserDevToken() },
-            body: archive.blob, signal: controller.signal,
-          })
-        } catch { throw new Error(SYNC_UNAVAILABLE) }
-      })()
+      const request = postGameTesterReport(archive.blob, controller.signal)
       let response: Response
       try {
         response = await withTimeout(request, requestTimeoutMs,
@@ -271,11 +275,9 @@ export async function syncGameTesterReports(
         } catch { /* The service may answer without a JSON body. */ }
         throw new Error(reason || SYNC_UNAVAILABLE)
       }
-      const result = await response.json() as { path?: unknown; unchanged?: unknown }
-      if (!isAbsolutePath(result.path)) throw new Error('Der lokale Dienst hat keinen Ordnerpfad geliefert.')
-      const unchanged = result.unchanged === true
-      summary.entries.push({ id, path: result.path, unchanged })
-      summary.paths.push(result.path)
+      const { path, unchanged } = await readGameTesterReportWriteResult(response)
+      summary.entries.push({ id, path, unchanged })
+      summary.paths.push(path)
       if (unchanged) summary.unchanged += 1
       else summary.synced += 1
       if (fingerprint) {
