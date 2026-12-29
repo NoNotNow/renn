@@ -7,6 +7,7 @@ interface MotionNode {
   axis: THREE.Vector3
   amplitude: number
   cyclesPerMeter: number
+  cyclesPerSecond: number
   phase: number
   offset: number
   idleAmplitude: number
@@ -49,6 +50,7 @@ function readMotion(node: THREE.Object3D): MotionNode | null {
     axis: axis.normalize(),
     amplitude: finiteNumber(data.amplitude),
     cyclesPerMeter: finiteNumber(data.cyclesPerMeter),
+    cyclesPerSecond: finiteNumber(data.cyclesPerSecond),
     phase: finiteNumber(data.phase),
     offset: finiteNumber(data.offset),
     idleAmplitude: finiteNumber(data.idleAmplitude),
@@ -341,7 +343,7 @@ export class ModelMotion {
         continue
       }
       if (motion.mode === 'spin') {
-        const angle = (this.signedDistance - this.turn * motion.sideOffset) * motion.cyclesPerMeter * Math.PI * 2
+        const angle = ((this.signedDistance - this.turn * motion.sideOffset) * motion.cyclesPerMeter + this.elapsed * motion.cyclesPerSecond) * Math.PI * 2
         this.rotation.setFromAxisAngle(motion.axis, angle)
         motion.node.quaternion.copy(motion.rest).multiply(this.rotation)
         continue

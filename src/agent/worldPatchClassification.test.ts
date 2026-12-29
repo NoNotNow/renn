@@ -36,7 +36,7 @@ describe('world patch entity classification', () => {
 
   it.each([
     { mass: 3 },
-    { bodyType: 'fixed' as const },
+    { bodyType: 'dynamic' as const },
     { shape: { type: 'box' as const, width: 3, height: 2, depth: 1 } },
     { model: 'model-id' },
     { scripts: ['on_update'] },

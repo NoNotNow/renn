@@ -53,8 +53,9 @@ function bearing(p,axis,r,len) {
   for(const t of [0,.5,1]) ring(t===.5?'dark':'trim',a.clone().lerp(b,t),axis,r*.9,r*.11)
   tube('steel',b,b.clone().addScaledVector(axis,.05),r*.52)
 }
-async function save(name) {
+async function save(name, rotors=[]) {
   if(process.env.RENN_HAULER_GUARD_ONLY==='1') return
+  if(process.env.RENN_ROBOT_VARIANT && process.env.RENN_ROBOT_VARIANT!==name) return
   const scene=new T.Scene()
   for(const [k,gs] of Object.entries(parts)) if(gs.length) {
     const mesh=new T.Mesh(mergeVertices(mergeGeometries(gs,false),1e-4),palette[k])
@@ -62,10 +63,28 @@ async function save(name) {
   }
   const b=new T.Box3().setFromObject(scene), c=b.getCenter(V(0,0,0))
   for(const m of scene.children) m.geometry.translate(-c.x,-b.min.y,-c.z)
+  for(const {name,hub,direction} of rotors) {
+    const node=new T.Group()
+    node.name=name
+    node.position.copy(hub).sub(V(c.x,b.min.y,c.z))
+    node.userData.rennMotion={mode:'spin',axis:[0,1,0],cyclesPerSecond:direction*2.4}
+    const blades=[]
+    for(let i=0;i<3;i++) {
+      const a=i*Math.PI*2/3
+      let g=new RoundedBoxGeometry(.25,.035,.075,1,.015)
+      g.applyMatrix4(new T.Matrix4().compose(V(Math.cos(a)*.16,0,Math.sin(a)*.16),rot(0,-a,0),V(1,1,1)))
+      if(g.index) g=g.toNonIndexed()
+      for(const attr of Object.keys(g.attributes)) if(!['position','normal'].includes(attr)) g.deleteAttribute(attr)
+      blades.push(g)
+    }
+    node.add(new T.Mesh(mergeVertices(mergeGeometries(blades,false),1e-4),palette.steel))
+    scene.add(node)
+  }
   const bounds=new T.Box3().setFromObject(scene)
   const data=await new GLTFExporter().parseAsync(scene,{binary:true})
   await writeFile(output+'/'+name+'.glb',Buffer.from(data))
-  const tris=scene.children.reduce((n,m)=>n+m.geometry.index.count/3,0)
+  let tris=0
+  scene.traverse(m=>{if(m.isMesh) tris+=(m.geometry.index?.count ?? m.geometry.attributes.position.count)/3})
   console.log(name, 'bounds',bounds.min.toArray(),bounds.max.toArray(),'triangles',tris,'bytes',data.byteLength)
 }
 
@@ -111,16 +130,14 @@ ball('hull',V(0,1.12,0),[.65,.39,.87])
 ball('plate',V(0,1.36,-.10),[.49,.22,.69])
 box('trim',V(0,1.54,-.22),[.16,.08,.54],.035)
 ring('trim',V(0,.94,0),Y,.50,.045)
-for(const s of [-1,1]) for(const z of [-.54,.52]) {
+const droneRotors=[]
+for(const s of [-1,1]) for(const [index,z] of [-.54,.52].entries()) {
   const hub=V(s*1.02,1.04,z)
   tube('dark',V(s*.42,1.10,z*.75),hub,.10,.075)
   ring('hull',hub,Y,.31,.095)
   ring('trim',hub.clone().add(V(0,.06,0)),Y,.31,.026)
   tube('dark',hub.clone().add(V(0,-.09,0)),hub.clone().add(V(0,.09,0)),.095)
-  for(let i=0;i<3;i++) {
-    const a=i*Math.PI*2/3
-    box('steel',hub.clone().add(V(Math.cos(a)*.16,0,Math.sin(a)*.16)),[.25,.035,.075],.015,rot(0,-a,0))
-  }
+  droneRotors.push({name:'Rotor_'+s+'_'+index,hub,direction:s*(index===0?1:-1)})
 }
 ball('glass',V(0,.82,.22),[.30,.26,.30])
 tube('dark',V(0,.78,.28),V(0,.70,.47),.17)
@@ -134,7 +151,7 @@ for(const s of [-1,1]) {
   ball('light',V(s*.43,1.76,-.60),[.065,.08,.065])
 }
 for(let i=0;i<4;i++) box('light',V(-.27+i*.18,1.11,.79),[.10,.055,.05],.02)
-await save('robot-hover-drone')
+await save('robot-hover-drone',droneRotors)
 
 // Tracked foundry hauler: continuous treads, a rotating turret and asymmetric lifting arm.
 start([0x7d3c25,0xc76c34,0xd6ac60,0x70e2ff])
@@ -181,6 +198,7 @@ await save('robot-tracked-hauler')
 
 // Articulated guard variant. Each belt shoe follows a capsule around the wheels.
 async function saveHaulerGuard() {
+  if(process.env.RENN_ROBOT_VARIANT && process.env.RENN_ROBOT_VARIANT!=='robot-hauler-guard') return
   const root=new T.Group()
   root.name='HaulerGuard'
   root.userData.rennUpAxis='Y'
