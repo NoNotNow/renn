@@ -204,6 +204,7 @@ export class ModelMotion {
     this.strikeWeight = target && Number.isFinite(target.weight) && target.position.every(Number.isFinite)
       ? THREE.MathUtils.clamp(target.weight, 0, 1) : 0
     if (target && this.strikeWeight) this.strikeTarget.set(...target.position)
+    this.footPlant?.setStrikeCrouch(this.strikeWeight ? this.strikeTarget : null, this.strikeWeight)
   }
 
   private restoreStrike(): void {

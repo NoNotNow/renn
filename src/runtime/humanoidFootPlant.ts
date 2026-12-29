@@ -38,6 +38,7 @@ export class HumanoidFootPlant {
   private swing: Swing | null = null
   private lastLeg = 1
   private drop = 0
+  private strikeCrouch: { target: THREE.Vector3; weight: number } | null = null
   private weight = 1
   private readonly restPelvis: THREE.Vector3
   private readonly body: THREE.Object3D | undefined
@@ -106,6 +107,11 @@ export class HumanoidFootPlant {
     this.weight = 1
     for (const leg of this.legs) leg.contact = null
     this.pelvis.position.copy(this.restPelvis)
+  }
+
+  /** Request a crouch for low strike targets while retaining planted soles. */
+  setStrikeCrouch(target: THREE.Vector3 | null, weight: number): void {
+    this.strikeCrouch = target && weight > 0 ? { target: target.clone(), weight } : null
   }
 
   /** Remove the last IK pose before evaluating another physics or display pose. */
@@ -339,8 +345,12 @@ export class HumanoidFootPlant {
       const vertical = Math.sqrt(Math.max(0, reach * reach - horizontal * horizontal))
       required = Math.max(required, hip.y - ankles[i]!.y - vertical)
     }
-    const drop = Math.min(this.config.maxDrop * unit,
-      Math.max(required, dt === undefined ? this.drop : this.drop * Math.exp(-8 * dt)))
+    const groundY = Math.min(...targets.map(target => target.point.y))
+    const crouch = this.strikeCrouch
+      ? unit * 0.85 * this.strikeCrouch.weight *
+        (1 - THREE.MathUtils.smoothstep(this.strikeCrouch.target.y - groundY, 0, unit * 1.1)) : 0
+    const drop = Math.max(crouch, Math.min(this.config.maxDrop * unit,
+      Math.max(required, dt === undefined ? this.drop : this.drop * Math.exp(-8 * dt))))
     if (dt !== undefined) this.drop = drop
     if (drop > 0) {
       const parent = this.pelvis.parent

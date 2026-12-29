@@ -21,6 +21,25 @@ async function foundry(yaw = 0) {
 }
 
 describe('Foundry visual strike IK', () => {
+  it('crouches with planted feet to reach a ground-level target', async () => {
+    const { root, motion, socket } = await foundry()
+    const pelvis = root.getObjectByName('Pelvis')!
+    const knee = root.getObjectByName('R_Knee')!
+    const neutralKnee = knee.quaternion.clone()
+    const neutralHeight = pelvis.getWorldPosition(new THREE.Vector3()).y
+    const target = new THREE.Vector3(root.position.x, 0, root.position.z - 3.5)
+    const ground = (p: THREE.Vector3) => ({
+      point: new THREE.Vector3(p.x, 0, p.z), normal: new THREE.Vector3(0, 1, 0),
+    })
+    motion.setStrike({ position: target.toArray(), weight: 1 })
+    motion.advance(root.position, 1 / 60, ground)
+    expect(pelvis.getWorldPosition(new THREE.Vector3()).y).toBeLessThan(neutralHeight - 0.5)
+    expect(knee.quaternion.angleTo(neutralKnee)).toBeGreaterThan(0.2)
+    expect(socket.getWorldPosition(new THREE.Vector3()).distanceTo(target)).toBeLessThan(0.2)
+    motion.refreshFootPlant()
+    expect(socket.getWorldPosition(new THREE.Vector3()).distanceTo(target)).toBeLessThan(0.2)
+  })
+
   it('keeps elbow flex on the local X hinge and extends toward distant targets', async () => {
     const { root, motion, elbow, socket } = await foundry()
     const neutral = elbow.quaternion.clone()

@@ -69,5 +69,7 @@ if (attack.targetId && target) {
   if (t >= 1.95) { reset(); shoulder = 0; waist = 0; weight = 0; }
 }
 ctx.setTransformerParam(id, "custom", "attackPose", {
-  shoulder, elbow, waist, weight, target: attack.targetId ? target : null
+  shoulder, elbow, waist, weight,
+  // Aim at the explorer's foot plane for a ground-level punch.
+  target: attack.targetId && target ? (driving ? target : [target[0], target[1] - 1, target[2]]) : null
 });
