@@ -114,7 +114,7 @@ describe('explorer lateral gait', () => {
 
   it.each(['lateral', 'forward'] as const)('starts and stops %s smoothly at low speed', async mode => {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
-    const config = world.transformers!['explorer-walking']
+    const config = world.transformers!['explorer-fast-walking']
     const transform = new Function(`${config.code}; return transform`)()
     const state = {}
     const speeds: number[] = []
@@ -145,7 +145,7 @@ describe('explorer lateral gait', () => {
 
   it('can interrupt a side step with forward and reverse input', async () => {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
-    const config = world.transformers!['explorer-walking']
+    const config = world.transformers!['explorer-fast-walking']
     const transform = new Function(`${config.code}; return transform`)()
     const state = {}
     const frames = await lateralTrace(0, 1, frame => {
@@ -160,7 +160,8 @@ describe('explorer lateral gait', () => {
     })
     for (let frame = 2; frame < frames.length; frame++) {
       for (let side = 0; side < 2; side++) {
-        expect(frames[frame]![side]!.distanceTo(frames[frame-1]![side]!)).toBeLessThan(0.32)
+        // The faster Self Hunt runner covers more ground per frame.
+        expect(frames[frame]![side]!.distanceTo(frames[frame-1]![side]!)).toBeLessThan(0.38)
       }
     }
   })

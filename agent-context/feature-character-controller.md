@@ -58,7 +58,8 @@ also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
 
 The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
-Shift walks at 1.8 m/s. Releasing Shift runs up to 5.04 m/s. Running starts
+Shift walks at 1.8 m/s. Self Hunt Rebuild runs up to 7.56 m/s when Shift is released.
+The standard explorer runs up to 5.04 m/s. Running starts
 immediately at up to 7.2 m/s² and tapers near the target speed. The model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the

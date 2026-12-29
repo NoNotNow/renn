@@ -9,7 +9,9 @@ The rendered model is `public/global/characters/explorer.glb`. Its source rig is
 `scripts/generate-explorer.mjs` and `scripts/generate-explorer-wakeup.mjs` regenerate
 the source rig and the rendered model respectively.
 
-Worlds reference the definition with `characterRef: "explorer"`. They own the
+Worlds reference the definition with `characterRef: "explorer"`. Self Hunt Rebuild
+uses `characterRef: "explorer-fast"` for its faster running speed. Both variants
+share the rig and controls. Worlds own the
 entity ID, name, position, rotation and world-specific scripts. Loading expands
 the reference for editing and simulation. Saving removes the expanded fields and
 global stages. Local edits to shared fields are discarded, and the inspector

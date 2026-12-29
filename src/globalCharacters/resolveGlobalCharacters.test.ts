@@ -2,7 +2,7 @@ import { applyLogicVerificationWorldPatch } from '@/agent/applyLogicVerification
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { RennWorld } from '@/types/world'
-import { EXPLORER } from '@/globalCharacters/explorer'
+import { EXPLORER, EXPLORER_FAST } from '@/globalCharacters/explorer'
 import {
   compactGlobalCharacters, enforceGlobalCharacters, globalCharacterAssetPath, resolveGlobalCharacters,
 } from '@/globalCharacters/resolveGlobalCharacters'
@@ -10,10 +10,12 @@ import {
 const readWorld = (id: string) => JSON.parse(readFileSync('public/exampleWorlds/' + id + '/world.json', 'utf8')) as RennWorld
 
 describe('global characters', () => {
-  it('ships both worlds as references to the same definition', () => {
+  it('ships the same explorer rig with world-specific running speeds', () => {
     for (const id of ['self_hunt_rebuild', 'terrace_village']) {
       const raw = readWorld(id)
-      const placement = raw.entities.find(e => e.characterRef === 'explorer')!
+      const fast = id === 'self_hunt_rebuild'
+      const expectedWalking = fast ? EXPLORER_FAST.transformers['explorer-fast-walking'] : EXPLORER.transformers['explorer-walking']
+      const placement = raw.entities.find(e => e.characterRef === (fast ? 'explorer-fast' : 'explorer'))!
       expect(placement).toBeDefined()
       expect(placement.model).toBeUndefined()
       expect(raw.transformers?.['explorer-walking']).toBeUndefined()
@@ -21,10 +23,22 @@ describe('global characters', () => {
       const explorer = resolved.entities.find(e => e.id === placement.id)!
       expect(explorer.model).toBe(EXPLORER.entity.model)
       expect(explorer.characterController).toEqual(EXPLORER.entity.characterController)
-      expect(resolved.transformers?.['explorer-walking']).toEqual(EXPLORER.transformers['explorer-walking'])
+      const walking = fast ? 'explorer-fast-walking' : 'explorer-walking'
+      expect(resolved.transformers?.[walking]).toEqual(expectedWalking)
+      expect(resolved.transformers?.[walking]?.params?.runSpeed).toBe(fast ? 7.56 : 5.04)
       expect(compactGlobalCharacters(resolved).entities.find(e => e.id === placement.id)).toEqual(placement)
     }
     expect(globalCharacterAssetPath(EXPLORER.entity.model!)).toBe('global/characters/explorer.glb')
+  })
+
+  it('keeps Self Hunt gravity and the faster run scoped to the intended worlds', () => {
+    expect(readWorld('self_hunt_flexible').world.gravity).toEqual([0, -60, 0])
+    const rebuild = resolveGlobalCharacters(readWorld('self_hunt_rebuild'))
+    expect(rebuild.world.gravity).toEqual([0, -60, 0])
+    expect(rebuild.transformers?.['explorer-fast-walking']?.params?.runSpeed).toBe(7.56)
+    const terrace = resolveGlobalCharacters(readWorld('terrace_village'))
+    expect(terrace.transformers?.['explorer-walking']?.params?.runSpeed).toBe(5.04)
+    expect(terrace.transformers?.['explorer-fast-walking']).toBeUndefined()
   })
 
   it('keeps placement edits while discarding local changes to shared properties and stages', () => {

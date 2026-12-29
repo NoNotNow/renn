@@ -90,3 +90,15 @@ export const EXPLORER = {
     }
   }
 } satisfies { entity: Omit<Entity, 'id'>; transformers: Record<string, TransformerDef> }
+
+/** Self Hunt's faster explorer keeps its movement stage separate from other worlds. */
+export const EXPLORER_FAST = {
+  entity: { ...EXPLORER.entity, transformers: ['explorer-input', 'explorer-fast-walking'] },
+  transformers: {
+    'explorer-input': EXPLORER.transformers['explorer-input']!,
+    'explorer-fast-walking': {
+      ...EXPLORER.transformers['explorer-walking']!,
+      params: { ...EXPLORER.transformers['explorer-walking']!.params, runSpeed: 7.56 },
+    },
+  },
+} satisfies { entity: typeof EXPLORER.entity; transformers: Record<string, TransformerDef> }

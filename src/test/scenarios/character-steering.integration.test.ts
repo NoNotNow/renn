@@ -28,7 +28,7 @@ describe('explorer steering through physics rotations', () => {
     expect(controls.arrowRight).toBe('strafe_right')
     expect(controls.arrowUp).toBe('jump')
     expect(controls.arrowDown).toBe('crouch')
-    const config = world.transformers!['explorer-walking']!
+    const config = world.transformers!['explorer-fast-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => { setPose?: { position: number[]; rotation: number[] } }
@@ -42,20 +42,20 @@ describe('explorer steering through physics rotations', () => {
     expect(first.position[2]).toBeCloseTo(0)
     expect(first.rotation[1]).toBe(0)
     for (let i = 0; i < 240; i++) step()
-    expect(step()!.position[0] / dt).toBeCloseTo(2.52)
+    expect(step()!.position[0] / dt).toBeCloseTo(3.78)
     input.actions.forward = 1
     for (let i = 0; i < 240; i++) step()
     const diagonal = step()!
-    expect(diagonal.position[0] / dt).toBeCloseTo(2.52 / Math.sqrt(2))
-    expect(-diagonal.position[2] / dt).toBeCloseTo(5.04 / Math.sqrt(2))
+    expect(diagonal.position[0] / dt).toBeCloseTo(3.78 / Math.sqrt(2))
+    expect(-diagonal.position[2] / dt).toBeCloseTo(7.56 / Math.sqrt(2))
     input.actions.forward = 0
     input.actions.strafe_right = 0
     input.actions.strafe_left = 1
     const reversing = step()!
     expect(Math.hypot(reversing.position[0], reversing.position[2]) / dt)
-      .toBeLessThan(Math.hypot(2.52, 5.04) / Math.sqrt(2))
+      .toBeLessThan(Math.hypot(3.78, 7.56) / Math.sqrt(2))
     for (let i = 0; i < 300; i++) step()
-    expect(step()!.position[0] / dt).toBeCloseTo(-2.52)
+    expect(step()!.position[0] / dt).toBeCloseTo(-3.78)
   })
 
   it.each([['w', 's', 1], ['s', 'w', -1]] as const)(
@@ -66,7 +66,7 @@ describe('explorer steering through physics rotations', () => {
           arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false },
         wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 }, lookYaw: 0,
       }
-      const configs = [world.transformers!['explorer-input']!, world.transformers!['explorer-walking']!]
+      const configs = [world.transformers!['explorer-input']!, world.transformers!['explorer-fast-walking']!]
       const chain = (await createTransformerChain(configs, () => raw))!
       const input = createMockTransformInput({ isControlled: true, quaternion: [0, 0, 0, 1] })
       const dt = 1 / 60
@@ -89,20 +89,20 @@ describe('explorer steering through physics rotations', () => {
       // Releasing the newer key restores the key that is still held.
       raw.keys[secondKey] = false
       const returning = speed() * sign
-      expect(returning).toBeGreaterThan(-5.04)
+      expect(returning).toBeGreaterThan(-7.56)
       let resumed = false
       for (let frame = 0; frame < 12; frame++) {
         if (speed() * sign > 0.02) { resumed = true; break }
       }
       expect(resumed).toBe(true)
       for (let frame = 0; frame < 180; frame++) speed()
-      expect(speed() * sign).toBeCloseTo(5.04)
+      expect(speed() * sign).toBeCloseTo(7.56)
     },
   )
 
   it('changes direction immediately without waiting at rest', () => {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
-    const config = world.transformers!['explorer-walking']!
+    const config = world.transformers!['explorer-fast-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => { setPose?: { position: number[] } }
@@ -128,7 +128,7 @@ describe('explorer steering through physics rotations', () => {
 
   it('starts steering sideways before forward motion has stopped', () => {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
-    const config = world.transformers!['explorer-walking']!
+    const config = world.transformers!['explorer-fast-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => { setPose?: { position: number[] } }
@@ -146,7 +146,7 @@ describe('explorer steering through physics rotations', () => {
 
   it('eases acceleration and braking without abrupt changes in acceleration', () => {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
-    const config = world.transformers!['explorer-walking']!
+    const config = world.transformers!['explorer-fast-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => { setPose?: { position: number[] } }
@@ -165,14 +165,14 @@ describe('explorer steering through physics rotations', () => {
       previous = speed
       previousAcceleration = acceleration
     }
-    expect(maximumSpeed).toBeCloseTo(5.04, 2)
+    expect(maximumSpeed).toBeCloseTo(7.56, 2)
     expect(previous).toBeLessThan(0.001)
     expect(maximumJerk).toBeLessThan(100)
   })
 
   it.each([30, 60, 120])('responds immediately to a short tap at %s Hz', hz => {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
-    const config = world.transformers!['explorer-walking']!
+    const config = world.transformers!['explorer-fast-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => { setPose?: { position: number[] } }
@@ -196,7 +196,7 @@ describe('explorer steering through physics rotations', () => {
 
   it('publishes jump and crouch even while standing still', () => {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
-    const config = world.transformers!['explorer-walking']!
+    const config = world.transformers!['explorer-fast-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => { characterMotion?: { jump: boolean; crouch: boolean }; setPose?: unknown }
@@ -212,7 +212,7 @@ describe('explorer steering through physics rotations', () => {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     const controls = world.transformers!['explorer-input']!
     expect(controls.inputMapping?.keyboard?.shift).toBe('walk')
-    const config = world.transformers!['explorer-walking']!
+    const config = world.transformers!['explorer-fast-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => { setPose?: { position: number[] } }
@@ -226,7 +226,7 @@ describe('explorer steering through physics rotations', () => {
     const first = step()!
     expect(-first[2] / dt).toBeCloseTo(7.2 * dt)
     for (let i = 0; i < 240; i++) step()
-    expect(-step()![2] / dt).toBeCloseTo(5.04)
+    expect(-step()![2] / dt).toBeCloseTo(7.56)
     input.actions.walk = 1
     for (let i = 0; i < 120; i++) step()
     expect(-step()![2] / dt).toBeCloseTo(1.8)
@@ -243,7 +243,7 @@ describe('explorer steering through physics rotations', () => {
 
   it('brakes over a short distance after releasing a full-speed run', () => {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
-    const config = world.transformers!['explorer-walking']!
+    const config = world.transformers!['explorer-fast-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => { setPose?: { position: number[] } }
@@ -254,7 +254,7 @@ describe('explorer steering through physics rotations', () => {
     const step = () => transform(input, 1 / 60, config.params!, state, {}).setPose?.position
     for (let i = 0; i < 240; i++) step()
     input.actions.forward = 0
-    let distance = 0, previousSpeed = 5.04, frames = 0
+    let distance = 0, previousSpeed = 7.56, frames = 0
     for (; frames < 180; frames++) {
       const pose = step()
       if (!pose) break
@@ -264,8 +264,8 @@ describe('explorer steering through physics rotations', () => {
       distance -= pose[2]
     }
     expect(frames / 60).toBeLessThan(1.5)
-    expect(distance).toBeGreaterThan(1.2)
-    expect(distance).toBeLessThan(1.7)
+    expect(distance).toBeGreaterThan(2.3)
+    expect(distance).toBeLessThan(3.0)
   })
 
   it('turns repeatedly in both directions and follows an external pose reset', async () => {
@@ -303,12 +303,12 @@ describe('explorer steering through physics rotations', () => {
     // Prime the Rapier query index before the first character movement.
     pw.step(dt)
     registry.syncFromPhysics(dt)
-    const turnRate = (world.transformers!['explorer-walking']!.params!.turnRate as number)
+    const turnRate = (world.transformers!['explorer-fast-walking']!.params!.turnRate as number)
     let heading = authored.rotation![1]
     let maxHeadingError = 0
     let maxPositionError = 0
     let expectedX = 0, expectedZ = 0
-    const config = world.transformers!['explorer-walking']!
+    const config = world.transformers!['explorer-fast-walking']!
     const oracle = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
     ) => { setPose?: { position: number[] } }

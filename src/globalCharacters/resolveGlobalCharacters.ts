@@ -1,9 +1,11 @@
-import { EXPLORER } from '@/globalCharacters/explorer'
+import { EXPLORER, EXPLORER_FAST } from '@/globalCharacters/explorer'
+import type { TransformerDef } from '@/types/transformer'
 import type { Entity, RennWorld } from '@/types/world'
 
-const GLOBAL_CHARACTERS: Record<string, typeof EXPLORER> = { explorer: EXPLORER }
+type CharacterDefinition = { entity: typeof EXPLORER.entity; transformers: Record<string, TransformerDef> }
+const GLOBAL_CHARACTERS: Record<string, CharacterDefinition> = { explorer: EXPLORER, 'explorer-fast': EXPLORER_FAST }
 
-function getGlobalCharacter(id: string): typeof EXPLORER {
+function getGlobalCharacter(id: string): CharacterDefinition {
   if (!Object.prototype.hasOwnProperty.call(GLOBAL_CHARACTERS, id)) {
     throw new Error('Unknown global character: ' + id)
   }
