@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, act } from '@testing-library/react'
+import { render, act, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { type MutableRefObject } from 'react'
+import { type MutableRefObject, type ChangeEvent } from 'react'
 import { ProjectProvider } from './ProjectContext'
 import { useProjectContext } from '@/hooks/useProjectContext'
 import type { RennWorld, Vec3, Rotation } from '@/types/world'
@@ -434,6 +434,103 @@ describe('ProjectContext – restore last project on reload', () => {
     })
 
     expect(storage.has('renn-last-project-id')).toBe(false)
+  })
+})
+
+describe('ProjectContext – document replacement', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockListProjects.mockResolvedValue([])
+    mockLoadAllAssets.mockResolvedValue(new Map())
+    createLocalStorageMock()
+    vi.stubGlobal('confirm', vi.fn(() => true))
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('preserves the per-source asset, history, camera, identity and scene reset policies', async () => {
+    const captured = renderContext()
+    await flushEffects()
+    const context = () => captured.current!
+    const baseline: RennWorld = {
+      version: '1.0',
+      world: {
+        gravity: [0, -9.81, 0],
+        camera: {
+          control: 'free',
+          mode: 'thirdPerson',
+          target: CAR_ID,
+          editorFreePose: { position: [1, 2, 3], quaternion: [0, 0, 0, 1] },
+        },
+      },
+      entities: [{ id: CAR_ID, bodyType: 'dynamic', shape: { type: 'box', width: 2, height: 1, depth: 4 } }],
+    }
+    const globalBlob = new Blob(['global'])
+    const oldBlob = new Blob(['old'])
+    const loadedBlob = new Blob(['loaded'])
+    const exampleBlob = new Blob(['example'])
+    const initialEpoch = context().documentEpoch
+    const initialVersion = context().version
+
+    act(() => {
+      context().updateAssets(() => new Map([['global', globalBlob], ['shared', oldBlob]]))
+      context().recordEntityWorkHistory(CAR_ID)
+      context().newProject()
+    })
+    expect(context().assets).toEqual(new Map([['global', globalBlob], ['shared', oldBlob]]))
+    expect(context().entityWorkHistory).toEqual([])
+    expect(context().editorFreePoseRef.current).toBeNull()
+    expect(context().currentProject).toEqual({ id: null, name: 'Untitled', isDirty: false })
+
+    mockLoadProject.mockResolvedValue({
+      world: baseline,
+      assets: new Map([['shared', loadedBlob]]),
+      entityWorkHistory: [CAR_ID, 'missing'],
+    })
+    mockListProjects.mockResolvedValue([{ id: 'saved', name: 'Saved', updatedAt: 1 }])
+    await act(async () => { expect(await context().loadProject('saved')).toBe(true) })
+    expect(context().assets).toEqual(new Map([['global', globalBlob], ['shared', loadedBlob]]))
+    expect(context().assets.get('shared')).toBe(loadedBlob)
+    expect(context().entityWorkHistory).toEqual([CAR_ID])
+    expect(context().cameraControl).toBe('free')
+    expect(context().editorFreePoseRef.current).toEqual(baseline.world.camera?.editorFreePose)
+    expect(context().currentProject).toEqual({ id: 'saved', name: 'Saved', isDirty: false })
+    expect(localStorage.getItem('renn-last-project-id')).toBe('saved')
+
+    const exampleAssets = new Map([['example', exampleBlob]])
+    act(() => context().loadExampleWorld(baseline, 'example', exampleAssets))
+    expect(context().assets).toEqual(exampleAssets)
+    expect(context().assets).not.toBe(exampleAssets)
+    expect(context().entityWorkHistory).toEqual([])
+    expect(context().currentProject).toEqual({ id: null, name: 'example', isDirty: false, exampleWorldId: 'example' })
+    expect(localStorage.getItem('renn-last-project-id')).toBeNull()
+
+    act(() => {
+      context().updateAssets(() => new Map([['updated', loadedBlob]]))
+      context().recordEntityWorkHistory(CAR_ID)
+      context().setCameraControl('top')
+      context().editorFreePoseRef.current = null
+      context().updateWorld((world) => ({ ...world, world: { ...world.world, gravity: [0, -5, 0] } }))
+    })
+    await act(async () => { expect(await context().reloadWorld()).toBe(true) })
+    expect(context().assets).toEqual(new Map([['updated', loadedBlob]]))
+    expect(context().entityWorkHistory).toEqual([])
+    expect(context().world.world.gravity).toEqual(baseline.world.gravity)
+    expect(context().cameraControl).toBe('free')
+    expect(context().editorFreePoseRef.current).toEqual(baseline.world.camera?.editorFreePose)
+    expect(context().currentProject).toEqual({ id: null, name: 'example', isDirty: false, exampleWorldId: 'example' })
+
+    const input = document.createElement('input')
+    const file = new File([JSON.stringify(baseline)], 'world.json', { type: 'application/json' })
+    Object.defineProperty(input, 'files', { value: [file] })
+    act(() => context().onFileChange({ target: input } as ChangeEvent<HTMLInputElement>))
+    await waitFor(() => expect(context().documentEpoch).toBe(initialEpoch + 5))
+    expect(context().assets.size).toBe(0)
+    expect(context().entityWorkHistory).toEqual([])
+    expect(context().currentProject).toEqual({ id: null, name: 'Untitled', isDirty: false })
+    expect(context().editorFreePoseRef.current).toEqual(baseline.world.camera?.editorFreePose)
+    expect(context().version).toBe(initialVersion + 5)
+    expect(localStorage.getItem('renn-last-project-id')).toBeNull()
   })
 })
 
