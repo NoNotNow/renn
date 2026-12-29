@@ -20,7 +20,7 @@ async function setup(ledge = false) {
   const obstacle: Entity = { id: 'ledge', bodyType: 'static', position: [0, 0.35, -1.15],
     shape: { type: 'box', width: 3, height: 0.7, depth: 0.8 } }
   const entities = ledge ? [floor, obstacle, entity] : [floor, entity]
-  const world: RennWorld = { version: '1.0', world: { gravity: [0, -9.81, 0] }, entities, transformers: source.transformers }
+  const world: RennWorld = { version: '1.0', world: { gravity: source.world.gravity }, entities, transformers: source.transformers }
   const loaded = entities.map(e => ({ entity: e, mesh: new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()) }))
   const controlled = { current: entity.id as string | null }
   const raw: RawInput = {
@@ -36,7 +36,7 @@ async function setup(ledge = false) {
   registry.get(entity.id)!.transformerChain = chain!
   registry.markTransformerSetDirty()
   const tick = () => { registry.executeTransformers(dt); physics.step(dt); registry.syncFromPhysics(dt) }
-  for (let i = 0; i < 10; i++) tick()
+  for (let i = 0; i < 60; i++) tick()
   return { physics, raw, tick, id: entity.id }
 }
 
@@ -49,7 +49,7 @@ describe('shipped explorer vertical controls', () => {
       raw.keys.arrowUp = true
       let peak = start
       for (let i = 0; i < 90; i++) { tick(); peak = Math.max(peak, body.translation().y) }
-      expect(peak - start).toBeGreaterThan(1)
+      expect(peak - start).toBeGreaterThan(0.2)
       expect(body.translation().y).toBeCloseTo(start, 1)
       raw.keys.arrowUp = false
       raw.keys.arrowDown = true
@@ -104,8 +104,8 @@ describe('shipped explorer vertical controls', () => {
         peak = Math.max(peak, body.translation().y)
         if (physics.getCharacterMotionState(id)?.airborne) airborneFrames++
       }
-      expect(peak - before.y).toBeGreaterThan(1)
-      expect(airborneFrames).toBeGreaterThan(40)
+      expect(peak - before.y).toBeGreaterThan(0.2)
+      expect(airborneFrames).toBeGreaterThan(8)
       expect(before.z - body.translation().z).toBeGreaterThan(5)
       expect(body.translation().y).toBeCloseTo(before.y, 1)
       expect(physics.getCharacterMotionState(id)?.grounded).toBe(true)

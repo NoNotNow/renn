@@ -26,9 +26,9 @@ box('main-street', 'Stone lane', 0, 0.015, -24, 16, 0.03, 140, 'stone', decor)
 
 // Each roof is a solid house. The spaces between them are open to the street.
 const roofs = [
-  [0, 12, 3, 3.15, 7], [0.4, 0.5, -7.5, 3.15, 6],
-  [-0.5, -10, -18, 3.85, 5.5], [0.4, -20.4, -29.4, 4.55, 5],
-  [0, -31.8, -40.8, 3, 6], [0, -43.2, -52.2, 3.7, 6],
+  [0, 12, 3, 3.15, 7], [0.4, 1.6, -7.5, 3.15, 6],
+  [-0.5, -8.9, -18, 3.85, 5.5], [0.4, -19.4, -29.4, 4.55, 5],
+  [0, -30.8, -40.8, 3, 6], [0, -42.2, -52.2, 3.7, 6],
   [0, -69, -79, 9.2, 8],
 ]
 function house(id, x, near, far, top, width, wall) {
@@ -65,9 +65,9 @@ for (let i = 0; i < 7; i++) {
   box('entry-step-' + i, 'Entry stair', 0, h / 2, 19.8 - i * 1.2, 3.6, h, 1.2, 'cream')
 }
 // A long staircase rises from the sixth roof to the village lookout.
-for (let i = 0; i < 10; i++) {
-  const h = 3.7 + (i + 1) * 0.55
-  box('lookout-step-' + i, 'Lookout stair', 0, h / 2, -53.04 - i * 1.68, 3.4, h, 1.68, 'clay')
+for (let i = 0; i < 14; i++) {
+  const h = 3.7 + (i + 1) * (5.5 / 14)
+  box('lookout-step-' + i, 'Lookout stair', 0, h / 2, -52.8 - i * 1.2, 3.4, h, 1.2, 'clay')
 }
 // Side route with climbable ledges from the street.
 for (let i = 0; i < 8; i++) {
@@ -136,7 +136,7 @@ entities.push({ id: 'runner', name: 'Village runner', characterRef: 'explorer', 
 const world = {
   version: '1.0',
   world: {
-    gravity: [0, -9.81, 0], ambientLight: [0.68, 0.7, 0.75],
+    gravity: [0, -100, 0], ambientLight: [0.68, 0.7, 0.75],
     directionalLight: { direction: [1, 2, 1], color: [1, 0.89, 0.72], intensity: 1.3 },
     skyColor: [0.53, 0.75, 0.88],
     camera: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4.5, height: 2, targetVerticalAngle: 3 },
