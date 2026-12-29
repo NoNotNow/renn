@@ -13,7 +13,7 @@ ATTACK = "additional-robot-guard-contact"
 
 # Range is measured from the model's center, with a separate height limit.
 PROFILES = {
-    "baked-visual-nocturne-sentinel-east": {"radius": 5.2, "height": 13.8, "speed": 6.5, "stop": 4.2, "drone": False, "home": [458, 7.75, -132]},
+    "baked-visual-nocturne-sentinel-east": {"radius": 5.2, "height": 13.8, "speed": 6.5, "stop": 2.5, "drone": False, "home": [458, 7.75, -132]},
     "nocturne_district_00145": {"radius": 3.5, "height": 6.5, "speed": 4.5, "stop": 1.8, "drone": False, "home": [418, 3.0840511440107674, -131]},
     # The explorer runs at 7.56 m/s. Leave enough distance gain to escape a drone.
     "foundry-maintenance-drone-west": {"radius": 3.5, "height": 8, "speed": 5.5, "stop": 1.2, "drone": True, "home": [423, 6.5, -179]},
@@ -23,7 +23,8 @@ PROFILE_CODE = "const profiles = " + json.dumps(PROFILES) + ";\n"
 
 MOVE_CODE = HUMAN_HELPER + "\n" + TERRITORY_HELPER + "\n" + PROFILE_CODE + """
 function transform(input, dt, params, state, api) {
-  const id = resolveHuman(input, params, api);
+  const id = input.entityId === "baked-visual-nocturne-sentinel-east" && input.controlledEntityId === "plaza-coupe" && api.getEntity("plaza-coupe")
+    ? "plaza-coupe" : resolveHuman(input, params, api);
   const position = id && api.getWorldPosition(id);
   const profile = profiles[input.entityId];
   if (input.isControlled || !profile) {
@@ -43,18 +44,14 @@ function transform(input, dt, params, state, api) {
     goal.position[1] = state.returning ? profile.home[1] : position[1] + 5 - 3.5 * dive;
   }
   if (input.entityId === "baked-visual-nocturne-sentinel-east") {
-    input.modelJoints = [{ nodeName: "R_Shoulder", pitch: motion.shoulder || 0 }];
-    if (state.engaged && position &&
-        Math.hypot(position[0] - input.position[0], position[2] - input.position[2]) <= profile.stop + 0.05) {
-      goal.rotation[1] += 0.93;
-    }
+    input.modelLookAt = state.engaged && position ? { nodeName: "Head", position } : undefined;
   } else {
     goal.rotation[0] = motion.pitch || 0;
   }
   input.target = {
     pose: goal,
     speed: profile.speed,
-    label: state.returning ? "home" : "explorer"
+    label: state.returning ? "home" : id === "plaza-coupe" ? "car" : "explorer"
   };
   return {};
 }
@@ -108,12 +105,6 @@ if (attack.targetId) {
     attack.checked = true;
     const hitHeight = profile.drone ? 3.5 : profile.height;
     let impact = close && targetId === attack.targetId && Math.abs(target[1] - robot[1]) <= hitHeight;
-    if (impact && id === "baked-visual-nocturne-sentinel-east") {
-      const forward = ctx.getForwardVector(id);
-      const fistX = forward ? forward[0] * 2.33 - forward[2] * 3.1 : Infinity;
-      const fistZ = forward ? forward[2] * 2.33 + forward[0] * 3.1 : Infinity;
-      impact = Math.hypot(target[0] - robot[0] - fistX, target[2] - robot[2] - fistZ) <= 1.65;
-    }
     if (impact) {
       ctx.setDamage(Math.min(100, ctx.getDamage() + 10));
     }
@@ -131,7 +122,8 @@ def apply(world):
         entity = entities[entity_id]
         if entity_id == "baked-visual-nocturne-sentinel-east":
             # Same sentinel model as the west guard, with distance-driven joints.
-            entity["model"] = "foundry-robot-articulated"
+            if entity.get("model") != "global-foundry-sentinel":
+                entity["model"] = "foundry-robot-articulated"
             entity["modelRotation"] = [0, 3.141592653589793, 0]
         entity["bodyType"] = "kinematic"
         for key in ("transformers", "scripts"):
@@ -139,7 +131,11 @@ def apply(world):
         for transformer in (MOVE, STEER):
             if transformer not in entity["transformers"]:
                 entity["transformers"].append(transformer)
-        if ATTACK not in entity["scripts"]:
+        if entity_id == "baked-visual-nocturne-sentinel-east":
+            entity["scripts"] = [s for s in entity["scripts"] if s != ATTACK]
+            if "foundry-sentinel-fist-strike" not in entity["scripts"]:
+                entity["scripts"].append("foundry-sentinel-fist-strike")
+        elif ATTACK not in entity["scripts"]:
             entity["scripts"].append(ATTACK)
     world.setdefault("transformers", {}).update({
         MOVE: {"type": "custom", "priority": 6, "enabled": True, "name": "Robot guard pursuit",

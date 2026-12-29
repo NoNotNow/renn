@@ -66,7 +66,8 @@ describe('reusable guard catalog', () => {
     const strike = run(GUARD_STRIKE)
     const strikeState = {}
     strike(sentinel, .65, {}, strikeState, api)
-    expect(sentinel.modelJoints).toEqual([{ nodeName: 'Waist', pitch: -.15 }, { nodeName: 'R_Shoulder', pitch: -2.7 }])
+    expect(sentinel.modelJoints).toEqual([{ nodeName: 'Waist', pitch: -.15 }, { nodeName: 'R_Shoulder', pitch: -2.7 },
+      { nodeName: 'R_Elbow', pitch: -1.65 }])
     const vine: Record<string, unknown> = { isControlled: true, actions: { primary: 1 },
       position: [1, 10, 3], rotation: [0, 0, 0], grabbedEntityId: 'crate' }
     const grip = run(NOX_GRIP), state = {}, params = GUARD_TRANSFORMERS[NOX_GRIP]!.params!

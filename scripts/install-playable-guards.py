@@ -1,6 +1,7 @@
 """Install player controls on the Self Hunt guards without replacing their world AI."""
 import json
 import math
+import re
 import runpy
 import subprocess
 from pathlib import Path
@@ -91,6 +92,10 @@ if (activeId === id) {
             "robot[0] - 435", "robot[0] - home[0]").replace("robot[2] + 195", "robot[2] - home[2]")
     world["scripts"][strike]["source"] = source
     contact = world["scripts"]["additional-robot-guard-contact"]
+    # The east sentinel now uses the shared Foundry strike script.
+    contact["source"] = re.sub(
+        r'    if \(impact && id === "baked-visual-nocturne-sentinel-east"\) \{\n.*?\n    \}\n',
+        '', contact["source"], flags=re.DOTALL)
     if "ctx.additionalRobotAttack = undefined;" not in contact["source"]:
         contact["source"] = contact["source"].replace("const id = ctx.entity.id;", """const id = ctx.entity.id;
 if (ctx.getCurrentAvatar() === id) {
@@ -106,6 +111,19 @@ if (ctx.getCurrentAvatar() === id) {
         code = code.replace("  const position = id && api.getWorldPosition(id);",
             '  const position = id && api.getWorldPosition(id);\n'
             '  if (input.entityId === "baked-visual-nocturne-sentinel-east") input.modelLookAt = undefined;')
+    code = code.replace("  const id = resolveHuman(input, params, api);",
+        '  const id = input.entityId === "baked-visual-nocturne-sentinel-east" && input.controlledEntityId === "plaza-coupe"\n'
+        '    ? "plaza-coupe" : resolveHuman(input, params, api);')
+    code = code.replace('input.controlledEntityId === "plaza-coupe"\n',
+                        'input.controlledEntityId === "plaza-coupe" && api.getEntity("plaza-coupe")\n')
+    code = code.replace('"speed": 6.5, "stop": 4.2', '"speed": 6.5, "stop": 2.5')
+    code = code.replace('label: state.returning ? "home" : "explorer"',
+                        'label: state.returning ? "home" : id === "plaza-coupe" ? "car" : "explorer"')
+    code = code.replace("""    if (state.engaged && position &&
+        Math.hypot(position[0] - input.position[0], position[2] - input.position[2]) <= profile.stop + 0.05) {
+      goal.rotation[1] += 0.93;
+    }
+""", "")
     chase["code"] = code
 
     # The surveyor walks on the ground. Maintenance drones retain their flight.
@@ -123,6 +141,7 @@ if (ctx.getCurrentAvatar() === id) {
             entity.pop("characterController", None)
         else:
             entity["characterController"] = ground_controller
+    runpy.run_path("scripts/update-foundry-sentinel.py")["apply"](world)
     for key in ("scripts", "transformers"):
         text = replace(text, key, world[key])
     result = patch(text, world)

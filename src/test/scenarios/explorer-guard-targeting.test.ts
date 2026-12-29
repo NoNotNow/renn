@@ -67,11 +67,11 @@ describe.each(guardKeys)('%s', (key, id) => {
     return { home, input, api, state: {} }
   }
 
-  it('pursues a nearby human while a vehicle is controlled and abandons a distant human', () => {
+  it('pursues its designated target and abandons a distant target', () => {
     const detect = transformer(key)
     const { home, input, api, state } = localGuard()
-    expect(detect(input, state, api).targetLabel).toBe(key === 'nox-guard-detection' ? 'car' : 'explorer')
-    expect(state).toMatchObject({ targetId: 'explorer-player' })
+    expect(detect(input, state, api).targetLabel).toBe(key === 'hauler-guard-detection' ? 'explorer' : 'car')
+    expect(state).toMatchObject({ targetId: key === 'foundry-car-detection' ? 'plaza-coupe' : 'explorer-player' })
     api.positions['explorer-player'] = [home[0], home[1], home[2] - 500]
     api.positions['plaza-coupe'] = [...api.positions['explorer-player']]
     detect(input, state, api)
@@ -90,6 +90,7 @@ describe.each(guardKeys)('%s', (key, id) => {
     expect(state).toMatchObject({ targetId: 'other-avatar' })
     input.controlledEntityId = 'plaza-coupe'
     delete api.entities['explorer-player']
+    if (key === 'foundry-car-detection') delete api.entities['plaza-coupe']
     expect(detect(input, state, api).targetLabel).toBeUndefined()
     expect(input.modelLookAt).toBeUndefined()
   })

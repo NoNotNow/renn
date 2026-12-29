@@ -86,6 +86,8 @@ export interface ScriptCtxBase {
   readonly entities: Entity[]
   readonly detect: DetectHelpers
   getEntity(id: string): Entity | undefined
+  getModelPoint(id: string, nodeName: string): [number, number, number] | null
+  getColliderPointDistance(id: string, point: [number, number, number]): number | null
   getPosition(id?: string): [number, number, number] | null
   setPosition(id: string | undefined, x: number, y: number, z: number): void
   getRotation(id?: string): [number, number, number] | null
@@ -304,6 +306,8 @@ function baseCtx(game: GameAPI, entity: Entity): ScriptCtxBase {
       return detect
     },
     getEntity: (id) => game.getEntity(id),
+    getModelPoint: (id, name) => game.getModelPoint(id, name),
+    getColliderPointDistance: (id, point) => game.getColliderPointDistance(id, point),
     ...delegations,
     setTransformerEnabled: (a, b, c) => game.setTransformerEnabled(a, b, c),
     setTransformerParam: (a, b, c, d) => game.setTransformerParam(a, b, c, d),

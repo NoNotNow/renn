@@ -18,6 +18,8 @@ type Leg = {
 type Swing = { leg: number; from: Contact; to: Contact; elapsed: number; duration: number }
 type GaitConfig = {
   stride: number; lift: number; maxDrop: number
+  alternateSteps?: boolean
+  footYawScale?: number
   walkSpeed?: [number, number]; body?: string
   shoulders?: string[]; elbows?: string[]; waist?: string
   legs: { hip: string; knee: string; ankle: string; sole: number[] }[]
@@ -98,6 +100,7 @@ export class HumanoidFootPlant {
     this.velocity.set(0, 0, 0)
     this.yawVelocity = 0
     this.swing = null
+    this.lastLeg = 1
     this.drop = 0
     this.weight = 1
     for (const leg of this.legs) leg.contact = null
@@ -227,20 +230,58 @@ export class HumanoidFootPlant {
         const angular = contact.rotation.angleTo(nominal[i]!.rotation)
         return Math.max(d.length(), angular * unit * 0.4)
       })
-      const preferred = errors[0]! > errors[1]! + 1e-4 * unit ? 0 :
+      const mostDisplaced = errors[0]! > errors[1]! + 1e-4 * unit ? 0 :
         errors[1]! > errors[0]! + 1e-4 * unit ? 1 : 1 - this.lastLeg
-      if (errors[preferred]! > threshold) {
-        const duration = effectiveSpeed < 0.07 * unit ? 0.22 :
+      // Some rigs use a continuous alternating walk. Choosing the most
+      // displaced foot can otherwise lift the same foot twice in succession.
+      const preferred = this.config.alternateSteps && effectiveSpeed >= 0.07 * unit
+        ? 1 - this.lastLeg : mostDisplaced
+      if (errors[mostDisplaced]! > threshold) {
+        let duration = effectiveSpeed < 0.07 * unit ? 0.22 :
           THREE.MathUtils.clamp(stride * 0.24 / effectiveSpeed, 0.12, 0.62)
+        if (this.config.alternateSteps && Math.abs(this.yawVelocity) > 0.01) {
+          // A slow straight-walk cadence leaves a planted foot behind the
+          // body during a tight turn. Shorten the swing without changing
+          // the forward stride length.
+          duration = Math.min(duration, Math.max(0.12, 0.30 / Math.abs(this.yawVelocity)))
+        }
         const leadTime = effectiveSpeed < 0.07 * unit ? 0 : duration + stride * 0.2 / effectiveSpeed
-        const yawLead = new THREE.Quaternion().setFromAxisAngle(up, this.yawVelocity * leadTime)
+        const yawAhead = this.config.alternateSteps
+          ? THREE.MathUtils.clamp(this.yawVelocity * leadTime, -0.65, 0.65) : this.yawVelocity * leadTime
+        const yawLead = new THREE.Quaternion().setFromAxisAngle(up, yawAhead)
         const origin = this.root.getWorldPosition(new THREE.Vector3())
         const predicted = nominal[preferred]!.point.clone().sub(origin).applyQuaternion(yawLead)
           .add(origin).addScaledVector(this.velocity, leadTime)
         const rotation = yawLead.clone().multiply(nominal[preferred]!.rotation)
-        const to = this.surface(predicted, rotation, query)
         const from = this.legs[preferred]!.contact
-        if (to && from) this.swing = { leg: preferred, from, to, elapsed: 0, duration }
+        const resolvedFrom = this.resolve(from)
+        if (resolvedFrom) {
+          // Limit the yaw travelled by the sole during each swing. Preserve
+          // its ground normal and its landing position on sloped surfaces.
+          const oldForward = new THREE.Vector3(0, 0, 1).applyQuaternion(resolvedFrom.rotation)
+          const newForward = new THREE.Vector3(0, 0, 1).applyQuaternion(rotation)
+          oldForward.y = newForward.y = 0
+          oldForward.normalize()
+          newForward.normalize()
+          const yaw = Math.atan2(up.dot(oldForward.clone().cross(newForward)), oldForward.dot(newForward))
+          const scale = this.config.footYawScale
+          if (finite(scale) && scale >= 0 && scale < 1) {
+            rotation.premultiply(new THREE.Quaternion().setFromAxisAngle(up, (scale - 1) * yaw))
+          }
+          const step = predicted.clone().sub(resolvedFrom.point)
+          step.y = 0
+          const radial = nominal[preferred]!.point.clone().sub(origin)
+          const travel = this.velocity.clone().add(new THREE.Vector3().crossVectors(up, radial).multiplyScalar(this.yawVelocity))
+          travel.y = 0
+          // An alternating foot can still be ahead of its next landing
+          // during braking. Wait for a meaningful step in the travel direction.
+          const settleTurn = effectiveSpeed < 0.07 * unit && Math.abs(yaw) > 0.4
+          const meaningful = !this.config.alternateSteps || settleTurn || (step.length() > stride * 0.065 &&
+            (effectiveSpeed < 0.07 * unit || travel.lengthSq() < 1e-8 ||
+              step.dot(travel.normalize()) > stride * 0.065))
+          const to = meaningful ? this.surface(predicted, rotation, query) : null
+          if (to && from) this.swing = { leg: preferred, from, to, elapsed: 0, duration }
+        }
       }
     }
 

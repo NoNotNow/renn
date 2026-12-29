@@ -66,7 +66,8 @@ TERRITORY_HELPER = """function territoryGoal(input, params, state, api, position
 
 WAKE_CODE = HUMAN_HELPER + """
 function transform(input, dt, params, state, api) {
-  const id = resolveHuman(input, params, api);
+  const id = input.entityId === "baked-visual-nocturne-sentinel-west" && input.controlledEntityId === "plaza-coupe"
+    ? "plaza-coupe" : resolveHuman(input, params, api);
   state.awake = input.isControlled || !!id;
   if (!state.awake) {
     input.target = undefined;
@@ -84,7 +85,7 @@ def wake_config():
 
 CHASE_CODE = HUMAN_HELPER + "\n" + TERRITORY_HELPER + """
 function transform(input, dt, params, state, api) {
-  const id = resolveHuman(input, params, api);
+  const id = input.controlledEntityId === "plaza-coupe" && api.getEntity("plaza-coupe") ? "plaza-coupe" : resolveHuman(input, params, api);
   state.targetId = id;
   if (input.isControlled) {
     state.engaged = false;
@@ -104,7 +105,7 @@ function transform(input, dt, params, state, api) {
   input.target = {
     pose: goal,
     speed: params.speed,
-    label: state.returning ? "home" : "explorer"
+    label: state.returning ? "home" : id === "plaza-coupe" ? "car" : "explorer"
   };
   return { targetLabel: input.target.label };
 }"""

@@ -861,6 +861,14 @@ export class PhysicsWorld {
     return this.touchingCache.get(entityId)
   }
 
+  /** Distance from a world point to the solid collider, including rotated shapes. */
+  getColliderPointDistance(entityId: string, point: [number, number, number]): number | null {
+    if (!point.every(Number.isFinite)) return null
+    const projection = this.colliderMap.get(entityId)?.projectPoint({ x: point[0], y: point[1], z: point[2] }, true)
+    if (!projection) return null
+    return Math.hypot(point[0] - projection.point.x, point[1] - projection.point.y, point[2] - projection.point.z)
+  }
+
   /**
    * Diagnostics (Builder snapshot): every collider currently in contact with `entityId` — which entity, deepest
    * penetration (negative contactDist = overlap), contact normal. Not used in the simulation loop.

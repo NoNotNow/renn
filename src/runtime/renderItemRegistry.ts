@@ -1256,6 +1256,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       input.modelGrab = undefined
       input.modelThrow = undefined
       input.modelReach = undefined
+      input.modelStrike = undefined
       input.modelJoint = undefined
       input.modelJoints = undefined
       input.grabbedEntityId = this.physicsWorld.getGrabbedEntityId(item.entity.id)
@@ -1354,6 +1355,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         item.modelMotion?.setLookAt(input.modelLookAt)
         item.modelMotion?.setReach(input.modelReach)
         item.modelMotion?.setJoints(input.modelJoint, input.modelJoints)
+        item.modelMotion?.setStrike(input.modelStrike)
         item.modelMotion?.setFrozen(Boolean(input.modelFrozen))
         if (input.modelGrab || input.modelThrow || input.grabbedEntityId) {
           this._grabRequests.push({ item, grab: input.modelGrab, release: input.modelThrow })

@@ -9,7 +9,7 @@ const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/wo
 
 describe('Additional robot guard physics', () => {
   for (const id of ['baked-visual-nocturne-sentinel-east', 'foundry-maintenance-drone-west']) {
-    it(`${id} moves toward the human while the car is controlled`, async () => {
+    it(`${id} pursues its target while the car is controlled`, async () => {
       const original = world.entities.find(entity => entity.id === id)!
       const [x, y, z] = original.position!
       const guard: Entity = {
@@ -48,8 +48,12 @@ describe('Additional robot guard physics', () => {
           registry.syncFromPhysics(1 / 60)
         }
         const position = registry.get(id)!.mesh.position
-        expect(position.z).toBeLessThan(z - 3)
-        expect(Math.abs(position.x - x)).toBeLessThan(0.1)
+        if (id === 'baked-visual-nocturne-sentinel-east') {
+          expect(position.x).toBeGreaterThan(x + 2)
+        } else {
+          expect(position.z).toBeLessThan(z - 3)
+          expect(Math.abs(position.x - x)).toBeLessThan(0.1)
+        }
       } finally { registry.clear(); physics.dispose() }
     })
   }

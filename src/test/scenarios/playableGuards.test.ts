@@ -62,7 +62,9 @@ describe('Self Hunt playable guards', () => {
       getDamage: () => 0, setDamage: vi.fn(), setTransformerParam: setParams,
     }
     update(ctx)
-    expect(setParams).toHaveBeenLastCalledWith(east, 'custom', 'attackPose', { shoulder: -2.7, waist: -0.15 })
+    expect(setParams).toHaveBeenLastCalledWith(east, 'custom', 'attackPose', {
+      shoulder: -2.7, elbow: -1.65, waist: -0.15, weight: 0, target: [461.1, 0.85, -134.33],
+    })
     expect(world.entities.find(e => e.id === east)?.scripts).toContain('foundry-sentinel-fist-strike')
   })
 
@@ -73,6 +75,6 @@ describe('Self Hunt playable guards', () => {
       getCurrentAvatar: () => east, setTransformerParam: setParams }
     update(ctx)
     expect(ctx.foundryAttack).toBeUndefined()
-    expect(setParams).toHaveBeenCalledWith(east, 'custom', 'attackPose', { shoulder: 0, waist: 0 })
+    expect(setParams).toHaveBeenCalledWith(east, 'custom', 'attackPose', { shoulder: 0, elbow: 0, waist: 0, weight: 0 })
   })
 })

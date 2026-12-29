@@ -60,6 +60,8 @@ function buildScriptCtxBaseInterface(): string {
   readonly entities: Entity[];
   readonly detect: DetectHelpers;
   getEntity(id: string): Entity | undefined;
+  getModelPoint(id: string, nodeName: string): [number, number, number] | null;
+  getColliderPointDistance(id: string, point: [number, number, number]): number | null;
 ${methodLines}
   setTransformerEnabled(entityId: string, transformerType: string, enabled: boolean): void;
   setTransformerParam(entityId: string, transformerType: string, paramName: string, value: unknown): void;

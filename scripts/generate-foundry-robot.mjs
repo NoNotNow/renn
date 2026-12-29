@@ -68,8 +68,9 @@ function joint(p,axis,r,len){
 }
 // Broad, stable boots, inset tread and heel pistons.
 for(const s of [-1,1]){
-  const x=s*.72
-  const ankle=V(x,.83,-.06),knee=V(s*.77,2.02,.08),hip=V(s*.55,3.21,0)
+  // Keep the hip, knee and ankle in the same sagittal plane.
+  const x=s*.68
+  const ankle=V(x,.83,-.06),knee=V(x,2.02,.08),hip=V(x,3.21,0)
   const side=s===1?'L':'R'
   // Define the chain top-down. Populate its segments in the original authoring order.
   const thigh=segment(side+'_Hip',hip,pelvis)
@@ -84,8 +85,8 @@ for(const s of [-1,1]){
   joint(ankle,V(1,0,0),.24,.65)
   active=segments.find(s=>s.node===shin)
   cyl('dark',ankle,knee,.18)
-  box('steel',V(x,1.41,.03),[.59,.94,.59],.13,rot(.10,0,-s*.035))
-  box('orange',V(x,1.43,.34),[.50,.80,.15],.07,rot(.10,0,-s*.035))
+  box('steel',V(x,1.41,.03),[.59,.94,.59],.13,rot(.10,0,0))
+  box('orange',V(x,1.43,.34),[.50,.80,.15],.07,rot(.10,0,0))
   for(let j=0;j<3;j++)box('dark',V(x,1.19+j*.15,.433),[.30,.046,.026],.012)
   for(const y of [1.11,1.78])for(const dx of [-.19,.19])bolt(V(x+dx,y,.43),Z,.043)
   joint(knee,V(1,0,0),.28,.72)
@@ -93,8 +94,8 @@ for(const s of [-1,1]){
   active=segments.find(s=>s.node===thigh)
   cyl('dark',knee,hip,.20)
   const mid=knee.clone().lerp(hip,.55)
-  box('red',mid,[.62,.93,.58],.15,rot(.05,0,-s*.13))
-  box('ivory',mid.clone().add(V(0,0,.29)),[.44,.68,.12],.06,rot(.05,0,-s*.13))
+  box('red',mid,[.62,.93,.58],.15,rot(.05,0,0))
+  box('ivory',mid.clone().add(V(0,0,.29)),[.44,.68,.12],.06,rot(.05,0,0))
   for(const dy of [-.24,.24])bolt(mid.clone().add(V(0,dy,.37)),Z,.045)
   joint(hip,V(1,0,0),.24,.45)
 }
@@ -200,7 +201,14 @@ for(const s of [-1,1]){
   for(const dx of [-.18,.18]){
     cyl('bolt',el.clone().add(V(dx,-.15,-.20)),wr.clone().add(V(dx,.15,-.20)),.048)
   }
-  segment(side+'_Wrist',wr,elbow)
+  const wrist=segment(side+'_Wrist',wr,elbow)
+  if(side==='R'){
+    // Contact on the front plate of the closed fist, in wrist-local coordinates.
+    const socket=new T.Group()
+    socket.name='R_StrikeSocket'
+    socket.position.copy(V(s*1.55,1.39,.47)).sub(wr)
+    wrist.add(socket)
+  }
   joint(wr,Y,.17,.22)
   const palm=V(s*1.55,1.38,.22)
   box('red',palm,[.52,.40,.42],.09)
@@ -235,7 +243,7 @@ motion('Head',[0,1,0],.04,Math.PI,0,.035,.25)
 // Opt in to world-space sole planting. Values use this model's authored units.
 // The ankle-local contact point lies on the centre of the broad tread.
 pelvis.userData.rennHumanoidGait={
-  stride:2.45,lift:.24,maxDrop:.34,
+  stride:3.185,lift:.24,maxDrop:.34,alternateSteps:true,footYawScale:.5,
   shoulders:['L_Shoulder','R_Shoulder'],elbows:['L_Elbow','R_Elbow'],waist:'Waist',
   legs:['L','R'].map(side=>({
     hip:side+'_Hip',knee:side+'_Knee',ankle:side+'_Ankle',sole:[0,-.828,.25]

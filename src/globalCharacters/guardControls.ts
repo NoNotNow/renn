@@ -55,13 +55,14 @@ const strike = `function transform(input, dt, params, state) {
   if (!state.time) return {};
   const t = state.time;
   const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };
-  let shoulder = 0, waist = 0;
-  if (t < .65) { const u = ease(t / .65); shoulder = -2.7 * u; waist = -.15 * u; }
-  else if (t < .9) { const u = ease((t - .65) / .25); shoulder = -2.7 + 1.55 * u; waist = -.15 + 1.3 * u; }
+  let shoulder = 0, elbow = 0, waist = 0;
+  if (t < .65) { const u = ease(t / .65); shoulder = -2.7 * u; elbow = -1.65 * u; waist = -.15 * u; }
+  else if (t < .9) { const u = ease((t - .65) / .25); shoulder = -2.7 + 1.55 * u; elbow = -1.65 * (1 - u * u); waist = -.15 + 1.3 * u; }
   else if (t < 1.05) { shoulder = -1.15; waist = 1.15; }
   else if (t < 1.65) { const u = 1 - ease((t - 1.05) / .6); shoulder = -1.15 * u; waist = 1.15 * u; }
   else { state.time = 0; return {}; }
-  input.modelJoints = [{ nodeName: 'Waist', pitch: waist }, { nodeName: 'R_Shoulder', pitch: shoulder }];
+  input.modelJoints = [{ nodeName: 'Waist', pitch: waist }, { nodeName: 'R_Shoulder', pitch: shoulder },
+    { nodeName: 'R_Elbow', pitch: elbow }];
   return {};
 }`
 

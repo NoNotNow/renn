@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
 import { describe, expect, it, vi } from 'vitest'
 import { KinematicMovementTransformer } from '@/transformers/presets/kinematicMovementTransformer'
 import { CustomCodeTransformer } from '@/transformers/customCodeTransformer'
@@ -26,6 +25,9 @@ function makeAttack() {
   let player: string | null = 'explorer-player'
   let humanExists = true
   let damage = 0
+  const fist = [438.1, 1, -197.33]
+  const getPosition = (id: string) => positions[id]
+    ? positions[id]!.map((v, i) => v + home[i] - (i === 1 ? 7.3 : 0)) : null
   const ctx = {
     entity: { id: sentinel },
     dt: 0,
@@ -34,8 +36,13 @@ function makeAttack() {
       ? humanExists ? { id, characterRef: 'explorer-fast' } : null
       : id === 'plaza-coupe' ? { id, model: 'plaza-coupe' }
       : id === 'other' ? { id, model: 'global-explorer-model' } : null,
-    getPosition: (id: string) => positions[id]
-      ? positions[id]!.map((v, i) => v + home[i] - (i === 1 ? 7.3 : 0)) : null,
+    getPosition,
+    getModelPoint: () => fist,
+    getColliderPointDistance: (id: string, point: number[]) => {
+      const target = getPosition(id)
+      return target ? Math.hypot(...point.map((v, i) => v - target[i]!)) : null
+    },
+    applyImpulse: vi.fn(),
     getForwardVector: () => [0, 0, -1],
     getDamage: () => damage,
     setDamage: vi.fn((value: number) => { damage = value }),
@@ -45,9 +52,7 @@ function makeAttack() {
       walker.setParams({ [name]: value })
     },
   }
-  const source = execFileSync('python3', ['-c',
-    "import runpy; print(runpy.run_path('scripts/update-foundry-sentinel.py')['ATTACK_CODE'])",
-  ], { encoding: 'utf8' })
+  const source = readFileSync('scripts/foundry-sentinel-strike.js', 'utf8')
   const update = new Function('ctx', source) as (ctx: object) => void
   function step(dt: number) {
     ctx.dt = dt
@@ -66,9 +71,11 @@ describe('Foundry sentinel fist strike', () => {
     const attack = makeAttack()
     const windup = attack.step(0.65)
     expect(windup?.find(j => j.nodeName === 'R_Shoulder')?.pitch).toBeCloseTo(-2.7)
+    expect(windup?.find(j => j.nodeName === 'R_Elbow')?.pitch).toBeCloseTo(-1.65)
     expect(windup?.find(j => j.nodeName === 'Waist')?.pitch).toBeCloseTo(-0.15)
     const strike = attack.step(0.25)
     expect(strike?.find(j => j.nodeName === 'R_Shoulder')?.pitch).toBeCloseTo(-1.15)
+    expect(strike?.find(j => j.nodeName === 'R_Elbow')?.pitch).toBeCloseTo(0)
     expect(strike?.find(j => j.nodeName === 'Waist')?.pitch).toBeCloseTo(1.15)
     expect(attack.ctx.setDamage).toHaveBeenCalledTimes(1)
     attack.step(0.2)
@@ -88,6 +95,17 @@ describe('Foundry sentinel fist strike', () => {
     attack.setPlayer('other')
     attack.step(0.9)
     expect(attack.ctx.setDamage).not.toHaveBeenCalled()
+  })
+
+  it('keeps the elbow bent during windup and early approach, then extends it', () => {
+    const attack = makeAttack()
+    const windup = attack.step(.65)
+    const approach = attack.step(.10)
+    const extension = attack.step(.15)
+    const elbow = (joints: typeof windup) => joints?.find(j => j.nodeName === 'R_Elbow')?.pitch
+    expect(elbow(windup)).toBeCloseTo(-1.65)
+    expect(elbow(approach)!).toBeLessThan(-1.3)
+    expect(elbow(extension)).toBeCloseTo(0)
   })
 
   it('cannot hit itself or a player behind it or on another level', () => {
@@ -111,19 +129,17 @@ describe('Foundry sentinel fist strike', () => {
     expect(attack.ctx.setDamage).not.toHaveBeenCalled()
   })
 
-  it('strikes the seated human while the car is controlled, and never an empty car', () => {
+  it('strikes the driven car and ignores an empty car', () => {
     const attack = makeAttack()
     attack.setPlayer('plaza-coupe')
-    attack.positions['explorer-player'] = [0, 1, -12]
     attack.step(1)
+    expect(attack.ctx.applyImpulse).toHaveBeenCalledTimes(1)
     expect(attack.ctx.setDamage).not.toHaveBeenCalled()
-    attack.positions['explorer-player'] = [3.1, 1, -2.33]
-    attack.step(1)
-    expect(attack.ctx.setDamage).toHaveBeenCalledTimes(1)
     const empty = makeAttack()
-    empty.setPlayer('plaza-coupe')
+    empty.setPlayer(null)
     empty.removeHuman()
     empty.step(1)
+    expect(empty.ctx.applyImpulse).not.toHaveBeenCalled()
     expect(empty.ctx.setDamage).not.toHaveBeenCalled()
   })
 

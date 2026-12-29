@@ -10,12 +10,18 @@ import type { AvatarSession } from '@/runtime/avatarSession'
 import type { EntityHandlePort } from '@/runtime/renderItemRegistryPorts'
 import type { VehicleClip } from '@/runtime/characterAnimation'
 import { createVehicleTransition, vehicleMarker } from '@/runtime/vehicleRig'
+import { Quaternion, Vector3 } from 'three'
+import { applyVisualBase } from '@/utils/visualBaseQuaternion'
 
 export interface GameAPI {
   time: number
   entities: Entity[]
   getEntity(id: string): Entity | undefined
   getPosition(id: string): [number, number, number] | null
+  /** World position of a named visual rig node, or null if absent. */
+  getModelPoint(id: string, nodeName: string): [number, number, number] | null
+  /** Distance from a displayed world point to the displayed solid collider. */
+  getColliderPointDistance(id: string, point: [number, number, number]): number | null
   setPosition(id: string, x: number, y: number, z: number): void
   getRotation(id: string): [number, number, number] | null
   setRotation(id: string, x: number, y: number, z: number): void
@@ -156,6 +162,27 @@ export function createGameAPI(
     },
     getPosition(id: string): [number, number, number] | null {
       return getPosition(id)
+    },
+    getModelPoint(id, nodeName) {
+      const node = getRenderItemRegistry()?.get(id)?.mesh.getObjectByName(nodeName)
+      return node ? node.getWorldPosition(new Vector3()).toArray() as [number, number, number] : null
+    },
+    getColliderPointDistance(id, point) {
+      const physics = getPhysicsWorld()
+      if (!physics || !point.every(Number.isFinite)) return null
+      const mesh = getRenderItemRegistry()?.get(id)?.mesh
+      const cached = physics.getCachedTransform(id)
+      if (!mesh || !cached) return physics.getColliderPointDistance(id, point)
+      // Scripts run after visual interpolation. Project the displayed point into
+      // the collider's current physics pose before querying the solid shape.
+      const visualPosition = mesh.getWorldPosition(new Vector3())
+      const visualRotation = mesh.getWorldQuaternion(new Quaternion()).invert()
+      const physicalRotation = applyVisualBase(new Quaternion(
+        cached.rotation.x, cached.rotation.y, cached.rotation.z, cached.rotation.w,
+      ), mesh)
+      const physicalPoint = new Vector3(...point).sub(visualPosition).applyQuaternion(visualRotation)
+        .applyQuaternion(physicalRotation).add(new Vector3(cached.position.x, cached.position.y, cached.position.z))
+      return physics.getColliderPointDistance(id, physicalPoint.toArray())
     },
     setPosition(id: string, x: number, y: number, z: number) {
       setPosition(id, x, y, z)

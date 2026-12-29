@@ -31,6 +31,8 @@ function makeGameAPI(overrides: Partial<GameAPI> = {}): GameAPI {
     entities: [],
     getEntity: vi.fn().mockReturnValue(undefined),
     getPosition: vi.fn().mockReturnValue(null),
+    getModelPoint: vi.fn().mockReturnValue(null),
+    getColliderPointDistance: vi.fn().mockReturnValue(null),
     setPosition: vi.fn(),
     getRotation: vi.fn().mockReturnValue(null),
     setRotation: vi.fn(),

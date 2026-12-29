@@ -226,6 +226,8 @@ export interface TransformInput {
   modelThrow?: { targetId: string; velocity: Vec3 }
   /** World-space point for articulated arms to reach toward. */
   modelReach?: { position: Vec3; bend?: number }
+  /** World-space fist contact and pose weight for rigs with a strike socket. */
+  modelStrike?: { position: Vec3; weight: number }
   /** Drive one named model joint away from its authored pose. Offsets are radians about the node's
    * local axes (`yaw` = +Y, `pitch` = +X) and ease toward zero when the request is dropped.
    * Cleared each update. */

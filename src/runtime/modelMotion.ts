@@ -139,6 +139,14 @@ export class ModelMotion {
   private readonly releaseTarget = new THREE.Vector3()
   private readonly bodyPitchAxis = new THREE.Vector3(1, 0, 0)
   private readonly footPlant: HumanoidFootPlant | null
+  private readonly strikeRig: {
+    waist: THREE.Object3D; shoulder: THREE.Object3D; elbow: THREE.Object3D; socket: THREE.Object3D
+    elbowNeutral: THREE.Quaternion
+  } | null
+  private readonly strikeTarget = new THREE.Vector3()
+  private strikeWeight = 0
+  private strikeBase: { node: THREE.Object3D; rotation: THREE.Quaternion }[] = []
+  private readonly strikeWaistNeutral = new THREE.Quaternion()
 
   constructor(root: THREE.Object3D) {
     this.root = root
@@ -169,6 +177,12 @@ export class ModelMotion {
     this.groundFrame = this.groundFeet[0]?.hip.parent ?? null
     if (this.groundFrame) this.groundHeight = this.lowestFoot()
     this.grabSocket = root.getObjectByName('GrabSocket')
+    const waist = root.getObjectByName('Waist'), shoulder = root.getObjectByName('R_Shoulder')
+    const elbow = root.getObjectByName('R_Elbow'), socket = root.getObjectByName('R_StrikeSocket')
+    let ancestor: THREE.Object3D | null | undefined = socket
+    while (ancestor && ancestor !== elbow) ancestor = ancestor.parent
+    this.strikeRig = waist && shoulder?.parent === waist && elbow?.parent === shoulder && socket && ancestor === elbow
+      ? { waist, shoulder, elbow, socket, elbowNeutral: elbow.quaternion.clone() } : null
     if (this.grabSocket) for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
       const shoulder = this.nodes.find(entry => entry.node.name === side + '_Shoulder')
       const elbow = this.nodes.find(entry => entry.node.name === side + '_Elbow')
@@ -183,6 +197,83 @@ export class ModelMotion {
       this.reachTarget.set(...target.position)
       this.reachBend = THREE.MathUtils.clamp(target.bend ?? 1, 0, 1)
     }
+  }
+
+  /** Weight is supplied by the animation timeline. The target is in world coordinates. */
+  setStrike(target: TransformInput['modelStrike']): void {
+    this.strikeWeight = target && Number.isFinite(target.weight) && target.position.every(Number.isFinite)
+      ? THREE.MathUtils.clamp(target.weight, 0, 1) : 0
+    if (target && this.strikeWeight) this.strikeTarget.set(...target.position)
+  }
+
+  private restoreStrike(): void {
+    for (const { node, rotation } of this.strikeBase) node.quaternion.copy(rotation)
+    this.strikeBase = []
+  }
+
+  /** Solve the authored two-link arm to the fist surface, after the gait pose. */
+  private poseStrike(): void {
+    if (!this.strikeRig || this.strikeWeight <= 0) return
+    const { waist, shoulder, elbow, socket, elbowNeutral } = this.strikeRig
+    const weight = this.strikeWeight
+    this.strikeBase = [waist, shoulder, elbow].map(node => ({ node, rotation: node.quaternion.clone() }))
+    const shoulderRest = shoulder.quaternion.clone(), elbowRest = elbow.quaternion.clone()
+    const waistRest = waist.quaternion.clone()
+    // The model faces local +Z. Lean around the waist before solving the arm.
+    // Start from the gait pose, excluding any legacy strike joint offsets.
+    waist.quaternion.copy(this.strikeWaistNeutral)
+    const targetInWaist = waist.worldToLocal(this.strikeTarget.clone())
+    const aimAngle = Math.atan2(targetInWaist.z, targetInWaist.y)
+    const shoulderAngle = Math.atan2(shoulder.position.z, shoulder.position.y)
+    const lean = THREE.MathUtils.clamp(aimAngle - shoulderAngle, 0, 1.4)
+    const waistGoal = this.strikeWaistNeutral.clone()
+      .multiply(new THREE.Quaternion().setFromAxisAngle(this.bodyPitchAxis, lean))
+    waist.quaternion.copy(waistRest).slerp(waistGoal, weight)
+
+    const target = waist.worldToLocal(this.strikeTarget.clone())
+    const socketInElbow = elbow.worldToLocal(socket.getWorldPosition(new THREE.Vector3()))
+    const upper = elbow.position.clone()
+    const direction = target.sub(shoulder.position)
+    const distance = direction.length()
+    if (distance < 1e-8 || upper.lengthSq() < 1e-12 || socketInElbow.lengthSq() < 1e-12) return
+
+    // The elbow's mechanical hinge rotates about its authored local X axis.
+    // Solve the hinge angle from the requested shoulder-to-fist distance.
+    const u = upper.clone().applyQuaternion(elbowNeutral.clone().invert())
+    const v = socketInElbow
+    const a = u.y * v.y + u.z * v.z
+    const b = u.z * v.y - u.y * v.z
+    const radius = Math.hypot(a, b)
+    if (radius < 1e-10) return
+    const c = (distance * distance - upper.lengthSq() - v.lengthSq()) * .5 - u.x * v.x
+    const flex = THREE.MathUtils.clamp(Math.atan2(b, a) - Math.acos(THREE.MathUtils.clamp(c / radius, -1, 1)), -2.65, 0)
+    const elbowGoal = elbowNeutral.clone()
+      .multiply(new THREE.Quaternion().setFromAxisAngle(this.bodyPitchAxis, flex))
+
+    // Rotate the shoulder so the bent arm points at the target, with the
+    // elbow outward and down. This keeps the hinge on X without losing reach.
+    const reach = v.clone().applyQuaternion(elbowGoal).add(upper)
+    const basis = (axis: THREE.Vector3, bend: THREE.Vector3): THREE.Quaternion | null => {
+      const x = axis.clone().normalize()
+      const y = bend.clone().addScaledVector(x, -bend.dot(x))
+      if (y.lengthSq() < 1e-12) {
+        // A target along the preferred bend direction still needs a stable plane.
+        const ax = Math.abs(x.x), ay = Math.abs(x.y), az = Math.abs(x.z)
+        if (ax <= ay && ax <= az) y.set(1, 0, 0)
+        else if (ay <= az) y.set(0, 1, 0)
+        else y.set(0, 0, 1)
+        y.addScaledVector(x, -y.dot(x))
+      }
+      y.normalize()
+      const z = x.clone().cross(y).normalize()
+      return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z))
+    }
+    const source = basis(reach, upper)
+    const destination = basis(direction, new THREE.Vector3(-1, -.6, 0))
+    if (!source || !destination) return
+    const shoulderGoal = destination.multiply(source.invert())
+    shoulder.quaternion.copy(shoulderRest).slerp(shoulderGoal, weight)
+    elbow.quaternion.copy(elbowRest).slerp(elbowGoal, weight)
   }
 
   /** Drive one named joint away from its authored pose; dropping the request eases it back. */
@@ -253,7 +344,13 @@ export class ModelMotion {
 
   /** Reproject contacts after the root is interpolated for display. */
   refreshFootPlant(): void {
-    if (!this.frozen && this.footPlant?.reproject()) this.poseJoint(0, true)
+    if (this.frozen) return
+    this.restoreStrike()
+    if (this.footPlant?.reproject()) {
+      if (this.strikeRig && this.strikeWeight > 0) this.strikeWaistNeutral.copy(this.strikeRig.waist.quaternion)
+      this.poseJoint(0, true)
+    }
+    this.poseStrike()
   }
 
   /** Aim a motion pivot at a world position, or smoothly return it to its gait pose. */
@@ -273,6 +370,7 @@ export class ModelMotion {
   /** Hold all joints at their authored pose while a model is dormant. */
   setFrozen(frozen: boolean): void {
     if (frozen && !this.frozen) {
+      this.restoreStrike()
       this.footPlant?.reset()
       for (const motion of this.nodes) {
         motion.node.position.copy(motion.restPosition)
@@ -294,6 +392,7 @@ export class ModelMotion {
   /** Advance the visual pose using horizontal world displacement from one physics step. */
   advance(position: THREE.Vector3, dt: number, groundQuery?: FootGroundQuery): void {
     if (!(dt > 0)) return
+    this.restoreStrike()
     this.footPlant?.beginPhysicsStep()
     const dx = position.x - this.previousPosition.x
     const dz = position.z - this.previousPosition.z
@@ -383,8 +482,10 @@ export class ModelMotion {
       if (body) body.node.position.y += offset
     }
     this.footPlant?.advance(position, dt, this.reachActive || this.reachBlend > 0.02 ? undefined : groundQuery)
+    if (this.strikeRig && this.strikeWeight > 0) this.strikeWaistNeutral.copy(this.strikeRig.waist.quaternion)
     this.poseJoint(dt)
     this.poseReach()
+    this.poseStrike()
     if (this.lookNode) {
       const { node, rest } = this.lookNode
       let yaw = 0

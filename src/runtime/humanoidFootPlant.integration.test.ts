@@ -6,7 +6,7 @@ import { buildEntityMesh } from '@/loader/createPrimitive'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { ModelMotion } from './modelMotion'
 
-async function sentinel() {
+async function sentinel(footYawScale?: number, stride?: number) {
   const bytes = readFileSync('public/global/characters/foundry-sentinel.glb')
   const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   const resolver = { loadModel: vi.fn().mockResolvedValue(gltf) } as unknown as DisposableAssetResolver
@@ -15,6 +15,8 @@ async function sentinel() {
     [0, 7.15, 0], [0, 0, 0], [1, 1, 1], resolver, 'global-foundry-sentinel',
     [0, 0, 0], [0, Math.PI, 0], [14.3, 14.3, 14.3],
   )
+  if (footYawScale !== undefined) root.getObjectByName('Pelvis')!.userData.rennHumanoidGait.footYawScale = footYawScale
+  if (stride !== undefined) root.getObjectByName('Pelvis')!.userData.rennHumanoidGait.stride = stride
   const motion = new ModelMotion(root)
   const soles = ['L', 'R'].map(side => {
     const ankle = root.getObjectByName(side + '_Ankle')!
@@ -28,6 +30,123 @@ async function sentinel() {
 }
 
 describe('Foundry sentinel foot planting', () => {
+  it('takes longer forward steps than the previous stride while keeping the soles planted', async () => {
+    const measure = async (stride?: number) => {
+      const { root, motion, soles, ground } = await sentinel(undefined, stride)
+      const previous = soles.map(s => s())
+      const starts: (THREE.Vector3 | null)[] = [null, null]
+      const distances: number[] = []
+      for (let frame = 0; frame < 600; frame++) {
+        root.position.z -= 2.99 / 60
+        motion.advance(root.position, 1 / 60, ground)
+        soles.forEach((sole, i) => {
+          const point = sole()
+          if (point.y > 0.05 && !starts[i]) starts[i] = previous[i]!.clone()
+          if (Math.abs(point.y) < 1e-5 && starts[i]) {
+            if (frame > 60) distances.push(Math.abs(point.z - starts[i]!.z))
+            starts[i] = null
+          }
+          previous[i] = point
+        })
+      }
+      expect(distances.length).toBeGreaterThan(10)
+      return distances.reduce((sum, distance) => sum + distance, 0) / distances.length
+    }
+    const old = await measure(2.45), current = await measure()
+    expect(current / old).toBeCloseTo(1.3, 1)
+  })
+
+  it('halves sole yaw per turn step without moving a planted sole', async () => {
+    const firstTurn = async (scale: number) => {
+      const { root, motion, soles, ground } = await sentinel(scale)
+      const ankles = ['L', 'R'].map(side => root.getObjectByName(side + '_Ankle')!)
+      const heading = (ankle: THREE.Object3D) => {
+        const forward = new THREE.Vector3(0, 0, 1)
+          .applyQuaternion(ankle.getWorldQuaternion(new THREE.Quaternion()))
+        return Math.atan2(forward.x, forward.z)
+      }
+      const initial = ankles.map(heading), lifted = [false, false]
+      const previous = soles.map(s => s())
+      let drift = 0
+      for (let frame = 0; frame < 180; frame++) {
+        root.rotation.y += 0.9 / 60
+        motion.advance(root.position, 1 / 60, ground)
+        for (let i = 0; i < 2; i++) {
+          const point = soles[i]!()
+          if (Math.abs(point.y) < 1e-5 && Math.abs(previous[i]!.y) < 1e-5) {
+            drift = Math.max(drift, point.distanceTo(previous[i]!))
+          }
+          if (point.y > 0.05) lifted[i] = true
+          if (lifted[i] && Math.abs(point.y) < 1e-5) {
+            const angle = heading(ankles[i]!) - initial[i]!
+            return { yaw: Math.abs(Math.atan2(Math.sin(angle), Math.cos(angle))), drift }
+          }
+          previous[i] = point
+        }
+      }
+      throw new Error('No completed turn step')
+    }
+    const full = await firstTurn(1), half = await firstTurn(0.5)
+    expect(full.yaw).toBeGreaterThan(0.1)
+    expect(half.yaw / full.yaw).toBeCloseTo(0.5, 2)
+    expect(Math.max(full.drift, half.drift)).toBeLessThan(0.001)
+  })
+
+  it.each([-5, 5])('alternates each lifted foot and keeps thighs in the sagittal plane at %s m/s', async speed => {
+    const { root, motion, soles, ground } = await sentinel()
+    const pelvis = root.getObjectByName('Pelvis')!
+    const legs = ['L', 'R'].map(side => ({
+      hip: root.getObjectByName(side + '_Hip')!, knee: root.getObjectByName(side + '_Knee')!,
+    }))
+    const lifted = [false, false], steps: number[] = []
+    let sideways = 0
+    for (let frame = 0; frame < 360; frame++) {
+      root.position.z += speed / 60
+      motion.advance(root.position, 1 / 60, ground)
+      for (let i = 0; i < 2; i++) {
+        const leg = legs[i]!
+        const hip = pelvis.worldToLocal(leg.hip.getWorldPosition(new THREE.Vector3()))
+        const knee = pelvis.worldToLocal(leg.knee.getWorldPosition(new THREE.Vector3()))
+        sideways = Math.max(sideways, Math.abs(knee.x - hip.x))
+        const high = soles[i]!().y > 0.05
+        if (high && !lifted[i]) steps.push(i)
+        lifted[i] = high
+      }
+    }
+    expect(steps.length).toBeGreaterThan(15)
+    expect(steps.slice(1).every((side, i) => side !== steps[i])).toBe(true)
+    expect(sideways).toBeLessThan(0.002)
+  })
+
+  it('takes steps in the direction of travel while accelerating, braking and reversing', async () => {
+    const { root, motion, soles, ground } = await sentinel()
+    const previous = soles.map(s => s())
+    const swings: ({ start: THREE.Vector3; speed: number } | null)[] = [null, null]
+    let movingSteps = 0
+    for (let frame = 0; frame < 720; frame++) {
+      const t = frame / 60
+      const speed = t < 2 ? 3 * t : t < 4 ? 6 : t < 6 ? 3 * (6 - t) :
+        t < 8 ? 0 : t < 10 ? -3 * (t - 8) : -6
+      root.position.z -= speed / 60
+      motion.advance(root.position, 1 / 60, ground)
+      for (let i = 0; i < 2; i++) {
+        const point = soles[i]!()
+        if (point.y > 0.05 && !swings[i]) swings[i] = { start: previous[i]!, speed }
+        if (Math.abs(point.y) < 1e-5 && swings[i]) {
+          const swing = swings[i]!
+          if (Math.abs(swing.speed) > 1) {
+            const progress = (swing.start.z - point.z) * Math.sign(swing.speed)
+            expect(progress).toBeGreaterThan(0.05)
+            movingSteps++
+          }
+          swings[i] = null
+        }
+        previous[i] = point
+      }
+    }
+    expect(movingSteps).toBeGreaterThan(15)
+  })
+
   it('swings the arms against the feet and turns the waist with the stride', async () => {
     const { root, motion, soles, ground } = await sentinel()
     const pelvis = root.getObjectByName('Pelvis')!
