@@ -3,12 +3,8 @@ import * as THREE from 'three'
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import type { LoadedEntity } from '@/loader/loadWorld'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
-import {
-  DEFAULT_ROTATION,
-  type CameraConfig,
-  type RennWorld,
-} from '@/types/world'
-import { eulerToQuaternion } from '@/utils/rotationUtils'
+import type { CameraConfig, RennWorld } from '@/types/world'
+import { applyInitialSceneCameraPose } from '@/runtime/sceneInitialCameraPose'
 import {
   createSceneRenderer,
   disposeSceneRenderer,
@@ -129,33 +125,12 @@ export async function executeSceneRuntimeLoadPath(
   const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 1000)
 
   const currentCameraConfig = config.cameraConfig ?? config.world.world.camera
-  const controlMode = currentCameraConfig?.control ?? 'free'
-  const useFreePlacement =
-    controlMode === 'free' || handles.editNavigationModeRef.current
-  const sessionSaved = handles.savedCameraStateRef.current
-  const shouldRestoreSession = Boolean(sessionSaved && useFreePlacement)
-  const editorPose = currentCameraConfig?.editorFreePose
-
-  if (shouldRestoreSession && sessionSaved) {
-    cam.position.copy(sessionSaved.position)
-    cam.quaternion.copy(sessionSaved.quaternion)
-    cam.up.copy(sessionSaved.up)
-  } else if (useFreePlacement && editorPose) {
-    const [px, py, pz] = editorPose.position
-    cam.position.set(px, py, pz)
-    const [qx, qy, qz, qw] = editorPose.quaternion
-    cam.quaternion.set(qx, qy, qz, qw)
-    cam.up.set(0, 1, 0)
-  } else if (currentCameraConfig?.defaultPosition) {
-    const [px, py, pz] = currentCameraConfig.defaultPosition
-    cam.position.set(px, py, pz)
-    const quat = eulerToQuaternion(currentCameraConfig.defaultRotation ?? DEFAULT_ROTATION)
-    cam.quaternion.copy(quat)
-    cam.up.set(0, 1, 0)
-  } else {
-    cam.position.set(0, 5, 10)
-    cam.lookAt(0, 0, 0)
-  }
+  applyInitialSceneCameraPose(
+    cam,
+    currentCameraConfig,
+    handles.editNavigationModeRef.current,
+    handles.savedCameraStateRef.current,
+  )
   host.setCamera(cam)
   if (isStale()) return null
 
