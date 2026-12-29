@@ -57,6 +57,7 @@ import { getSmoothedChainMs, isTransformerProfilerEnabled, noteChainMs, profiler
 import type { TransformerTraceStep } from '@/transformers/transformerTrace'
 import type { TransformerChain } from '@/transformers/transformer'
 import { clearCoordinateEntries } from '@/runtime/coordinateOverlayBridge'
+import { applyTransformerPhysicsOutput } from '@/runtime/transformerPhysicsOutput'
 import type { EntityHandlePort, SceneEditPort, SimulationFramePort } from '@/runtime/renderItemRegistryPorts'
 import { VisualPoseStateRegistry } from '@/runtime/renderItemRegistryVisualPose'
 import {
@@ -119,15 +120,6 @@ function computeMeshCullingRadius(root: THREE.Mesh, fallbackDiameter: number): n
   const radius = _cullingSphere.radius
   if (!Number.isFinite(radius) || radius <= 0) return fallbackRadius
   return radius
-}
-
-function isZeroVec(v: readonly number[] | null | undefined): boolean {
-  return !v || (v[0] === 0 && v[1] === 0 && v[2] === 0)
-}
-
-/** Output that would not change a resting body (no force / torque / turn / pose). */
-function isInertOutput(o: TransformOutput): boolean {
-  return isZeroVec(o.force) && isZeroVec(o.impulse) && isZeroVec(o.torque) && isZeroVec(o.addRotation as number[] | null | undefined) && !o.setPose && !o.characterMotion
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1743,45 +1735,8 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         publishTransformerLiveTrace(item.entity.id, traceSteps)
       }
 
-      // The socket joint owns the held body's motion until release. Continue
-      // evaluating its chain so visual output and transformer state can update.
-      if (!this.physicsWorld.isGrabbed(item.entity.id)) {
-        if (output.characterMotion) this.physicsWorld.setCharacterMotion(item.entity.id, output.characterMotion)
-        if (output.vehicleControl) this.physicsWorld.setVehicleControl(item.entity.id, output.vehicleControl)
-        else if (item.entity.vehicleSuspension) this.physicsWorld.clearVehicleControl(item.entity.id)
-        if (sleepTick && isInertOutput(output)) continue
-
-        // Apply forces to physics body (hasPhysicsBody() is guaranteed by loop guard)
-        if (output.force) {
-          this.physicsWorld.applyForceFromTransformer(item.entity.id, output.force)
-        }
-        if (output.impulse) {
-          this.physicsWorld.applyImpulseFromTransformer(item.entity.id, output.impulse)
-        }
-        if (output.torque) {
-          this.physicsWorld.applyTorqueFromTransformer(item.entity.id, output.torque)
-        }
-        // A suspended vehicle can steer only through supported wheels.
-        // Keep its physical angular velocity intact while it is airborne.
-        if (output.addRotation != null && (!env.vehicleSuspension || env.isGrounded === true)) {
-          this._addRotationBuf[0] = this._tfRotation[0] + output.addRotation[0]
-          this._addRotationBuf[1] = this._tfRotation[1] + output.addRotation[1]
-          this._addRotationBuf[2] = this._tfRotation[2] + output.addRotation[2]
-          this.physicsWorld.applyRotationFromTransformer(item.entity.id, this._addRotationBuf)
-        }
-        if (output.setPose) {
-          const p = output.setPose.position
-          const r = output.setPose.rotation
-          if (cached.isKinematic) {
-            this.physicsWorld.setNextKinematicPose(item.entity.id, p[0], p[1], p[2], r)
-          } else {
-            this.physicsWorld.setPosition(item.entity.id, p[0], p[1], p[2])
-            this.physicsWorld.setRotation(item.entity.id, r)
-            this.physicsWorld.setLinearVelocity(item.entity.id, 0, 0, 0)
-            this.physicsWorld.setAngularVelocity(item.entity.id, 0, 0, 0)
-          }
-        }
-      }
+      if (!applyTransformerPhysicsOutput(this.physicsWorld, item.entity, output, cached, env,
+        sleepTick, this._tfRotation, this._addRotationBuf)) continue
       if (output.color) {
         this.setColor(item.entity.id, output.color[0], output.color[1], output.color[2])
       } else if (output.color === null) {
