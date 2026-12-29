@@ -90,6 +90,8 @@ export interface GameTesterSnapshot {
     dt?: number
     tick: number
     time: number
+    /** Next transformer scheduling frame. Older snapshots omit this clock. */
+    nextTransformerFrameIndex?: number
     entities: SnapshotEntity[]
     /** Absent in older snapshots and when no socket is holding an entity. */
     grabs?: SocketGrabSnapshot[]

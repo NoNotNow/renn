@@ -34,6 +34,8 @@ export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
     worldHash: gameTesterWorldHash(sourceWorld ?? handles.worldRef.current), buildId: buildId(), capturedAt: new Date().toISOString(),
     simulation: {
       tick: handles.gameTesterTickRef?.current ?? 0, dt: resolveSimulationSettings(handles.worldRef.current.world.simulation).fixedDt, time: handles.timeRef.current,
+      ...(handles.gameTesterNextTransformerFrameRef
+        ? { nextTransformerFrameIndex: handles.gameTesterNextTransformerFrameRef.current } : {}),
       entities,
       ...(grabs ? { grabs } : {}),
       transformers: transformers.states,
@@ -105,6 +107,9 @@ function applyBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCa
   if (snapshot.simulation.transformers) errors.push(...restoreGameTesterTransformerState(registry, snapshot.simulation.transformers))
   handles.timeRef.current = snapshot.simulation.time
   if (handles.gameTesterTickRef) handles.gameTesterTickRef.current = snapshot.simulation.tick
+  if (handles.gameTesterNextTransformerFrameRef && snapshot.simulation.nextTransformerFrameIndex !== undefined) {
+    handles.gameTesterNextTransformerFrameRef.current = snapshot.simulation.nextTransformerFrameIndex
+  }
   if (snapshot.camera && cam) {
     if (!restoreBrowserCamera(handles, cam, snapshot.camera)) errors.push('Invalid camera snapshot')
   }

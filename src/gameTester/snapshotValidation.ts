@@ -87,6 +87,8 @@ export function isGameTesterSnapshotCore(value: unknown): boolean {
   return Number.isSafeInteger(simulation.tick) && (simulation.tick as number) >= 0 &&
     typeof simulation.time === 'number' && Number.isFinite(simulation.time) && simulation.time >= 0 &&
     (simulation.dt === undefined || (typeof simulation.dt === 'number' && Number.isFinite(simulation.dt) && simulation.dt > 0)) &&
+    (simulation.nextTransformerFrameIndex === undefined ||
+      (Number.isSafeInteger(simulation.nextTransformerFrameIndex) && (simulation.nextTransformerFrameIndex as number) >= 0)) &&
     (simulation.activeAvatarId === null || typeof simulation.activeAvatarId === 'string') &&
     rawInput(simulation.input) &&
     scriptState(simulation.scripts) &&

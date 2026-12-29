@@ -1528,6 +1528,16 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     return false
   }
 
+  /** Clock used when the caller does not supply a display-frame index. */
+  getGameTesterNextTransformerFrameIndex(): number {
+    return this._transformerFrameIndex
+  }
+
+  restoreGameTesterNextTransformerFrameIndex(index: number): void {
+    if (!Number.isSafeInteger(index) || index < 0) throw new Error('Invalid transformer frame index')
+    this._transformerFrameIndex = index
+  }
+
   executeTransformers(dt: number, wind?: Vec3, frameIndex?: number): void {
     if (!this.physicsWorld) return
     clearCoordinateEntries()

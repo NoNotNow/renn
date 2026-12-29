@@ -117,7 +117,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
   let lastRafTime: number | null = null
   let simAccumulator = 0
   let previousFixedDt: number | null = null
-  let transformerFrameIndex = 0
+  let nextTransformerFrameIndex = handles.gameTesterNextTransformerFrameRef?.current ?? 1
 
   // World-owned effects live for as long as this loop: created here because this is the first
   // point where the scene, registry and physics refs are all reachable.
@@ -136,7 +136,6 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
 
   const animate = (rafTime: number): void => {
     if (ctx.isCancelled()) return
-    transformerFrameIndex += 1
     handles.frameRef.current = ctx.requestAnimationFrame(animate)
 
     const sim = resolveSimulationSettings(handles.worldRef.current.world.simulation)
@@ -162,6 +161,13 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
       Boolean(paused) &&
       !handles.gameTesterRestoringRef?.current &&
       (handles.gameTesterStepRequestRef?.current ?? 0) > 0
+    // Paused display frames do not consume the saved scheduling phase. A
+    // running RAF or a queued step consumes one index, shared by catch-up ticks.
+    const transformerFrameIndex = handles.gameTesterNextTransformerFrameRef?.current ?? nextTransformerFrameIndex
+    if (!paused || stepRequested) {
+      nextTransformerFrameIndex = transformerFrameIndex + 1
+      if (handles.gameTesterNextTransformerFrameRef) handles.gameTesterNextTransformerFrameRef.current = nextTransformerFrameIndex
+    }
     const pausedFrame = Boolean(paused) && !stepRequested
     const elapsedSec = paused
       ? stepRequested

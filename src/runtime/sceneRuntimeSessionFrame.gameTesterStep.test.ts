@@ -41,6 +41,7 @@ function createLoop(options: {
     gameTesterPausedRef: { current: options.paused },
     gameTesterRestoringRef: { current: false },
     gameTesterStepRequestRef: stepRequestRef,
+    gameTesterNextTransformerFrameRef: { current: 1 },
     rawWheelRef: { current: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 } },
     rawKeyboardRef: { current: {} },
     freeFlyKeysRef: { current: null },
@@ -109,6 +110,38 @@ function setFixedDt(scene: ReturnType<typeof loop>, fixedDt: number): void {
 }
 
 describe('game tester Schritt and Zeitlupe in the frame loop', () => {
+  it('keeps the transformer frame clock through pause and restore and advances it for queued steps', () => {
+    const scene = loop({ paused: false })
+    const next = scene.handles.gameTesterNextTransformerFrameRef as { current: number }
+    const paused = scene.handles.gameTesterPausedRef as { current: boolean }
+    const restoring = scene.handles.gameTesterRestoringRef as { current: boolean }
+    scene.frame(0)
+    scene.frame(1) // Running render frames count even without a physics step.
+    expect(next.current).toBe(3)
+    expect(scene.tickRef.current).toBe(0)
+    paused.current = true
+    for (let frame = 2; frame <= 10; frame++) scene.frame(frame)
+    expect(next.current).toBe(3)
+    next.current = 57 // A restored checkpoint owns the next frame index.
+    scene.stepRequestRef.current = 2
+    restoring.current = true
+    scene.frame(11)
+    expect(next.current).toBe(57)
+    expect(scene.stepRequestRef.current).toBe(2)
+    restoring.current = false
+    scene.frame(12)
+    expect(next.current).toBe(58)
+    expect(scene.tickRef.current).toBe(1)
+    scene.frame(13)
+    expect(next.current).toBe(59)
+    expect(scene.tickRef.current).toBe(2)
+    scene.frame(14)
+    expect(next.current).toBe(59)
+    paused.current = false
+    scene.frame(15)
+    expect(next.current).toBe(60)
+  })
+
   it('drops whole stale ticks while preserving fractional phase on a timestep change', () => {
     for (const [oldDt, newDt] of [[1 / 15, 1 / 240], [1 / 240, 1 / 15]]) {
       expect(rebaseSceneFrameAccumulator(oldDt! * 3.75, oldDt!, newDt!)).toBeCloseTo(newDt! * .75, 14)

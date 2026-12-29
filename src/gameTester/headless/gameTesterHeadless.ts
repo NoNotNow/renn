@@ -30,6 +30,7 @@ export function captureGameTesterHeadless(
     simulation: {
       tick: host.getStepCount(),
       time: host.getSimTime(),
+      nextTransformerFrameIndex: registry.getGameTesterNextTransformerFrameIndex(),
       dt,
       input: host.getGameTesterInput(),
       entities,
@@ -79,6 +80,9 @@ export async function restoreGameTesterHeadless(
   })
   try {
     const { registry, physicsWorld } = host.getLiveSceneConfig()
+    if (snapshot.simulation.nextTransformerFrameIndex !== undefined) {
+      registry.restoreGameTesterNextTransformerFrameIndex(snapshot.simulation.nextTransformerFrameIndex)
+    }
     const entityRestore = restoreSnapshotEntities(registry, physicsWorld, entities, snapshot.simulation.grabs)
     let entitiesComplete = entityRestore.ok
     const warnings = [...entityRestore.warnings]

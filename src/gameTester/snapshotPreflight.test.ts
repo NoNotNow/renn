@@ -89,6 +89,8 @@ describe('shared Game Tester snapshot preflight', () => {
     ['invalid sensor flag', (s: GameTesterSnapshot) => { Object.assign(s.simulation.entities[0]!, { colliderSensor: 1 }) }],
     ['invalid transition flag', (s: GameTesterSnapshot) => { Object.assign(s.simulation.entities[0]!, { vehicleTransitionLocked: null }) }],
     ['invalid timestep', (s: GameTesterSnapshot) => { s.simulation.dt = -1 }],
+    ['negative transformer frame index', (s: GameTesterSnapshot) => { s.simulation.nextTransformerFrameIndex = -1 }],
+    ['fractional transformer frame index', (s: GameTesterSnapshot) => { s.simulation.nextTransformerFrameIndex = 1.5 }],
     ['invalid avatar id', (s: GameTesterSnapshot) => { Reflect.set(s.simulation, 'activeAvatarId', 12) }],
     ['invalid diagnostics', (s: GameTesterSnapshot) => { Reflect.set(s.diagnostics, 'unsupported', 'not an array') }],
     ['invalid entity list', (s: GameTesterSnapshot) => { Reflect.set(s.simulation, 'entities', null) }],

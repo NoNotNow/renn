@@ -145,6 +145,8 @@ export interface SceneRuntimeHandleBag {
   touchDriveRef?: MutableRefObject<RawDriveTouchState | null>
   timeRef: MutableRefObject<number>
   gameTesterTickRef?: MutableRefObject<number>
+  /** Next transformer scheduling frame, held while the tester is paused. */
+  gameTesterNextTransformerFrameRef?: MutableRefObject<number>
   gameTesterPausedRef?: MutableRefObject<boolean>
   gameTesterRestoringRef?: MutableRefObject<boolean>
   /** Tester **Schritt**: queued single-tick requests, one consumed per rAF frame while paused. */
@@ -355,6 +357,7 @@ export function createSceneRuntimeSession(
       host.setSceneBootstrapPending(true)
       if (!isActiveGeneration()) return
       if (handles.gameTesterTickRef) handles.gameTesterTickRef.current = 0
+      if (handles.gameTesterNextTransformerFrameRef) handles.gameTesterNextTransformerFrameRef.current = 1
       if (handles.gameTesterRestoringRef) handles.gameTesterRestoringRef.current = Boolean(config.gameTesterRestore)
       host.setSchemaLoadWarnings([])
       if (!isActiveGeneration()) return

@@ -345,6 +345,7 @@ function SceneViewInner({
   const assetResolverRef = useRef<DisposableAssetResolver | null>(null)
   const timeRef = useRef(0)
   const gameTesterTickRef = useRef(0)
+  const gameTesterNextTransformerFrameRef = useRef(1)
   const gameTesterPausedRef = useRef(gameTesterPaused)
   gameTesterPausedRef.current = gameTesterPaused
   const gameTesterRestoringRef = useRef(false)
@@ -995,6 +996,7 @@ function SceneViewInner({
       touchDriveRef,
       timeRef,
       gameTesterTickRef,
+      gameTesterNextTransformerFrameRef,
       gameTesterPausedRef,
       gameTesterRestoringRef,
       gameTesterStepRequestRef,
@@ -1059,6 +1061,7 @@ function SceneViewInner({
       touchDriveRef,
       timeRef,
       gameTesterTickRef,
+      gameTesterNextTransformerFrameRef,
       gameTesterPausedRef,
       gameTesterRestoringRef,
       gameTesterStepRequestRef,
