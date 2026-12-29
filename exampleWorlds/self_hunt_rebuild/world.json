@@ -76,10 +76,7 @@
     "white-kitsune": {"type":"model","path":"assets/white-kitsune.glb"},
     "hunt-wreck": {"type":"model","path":"assets/hunt-wreck.glb"},
     "shrine-key": {"type":"model","path":"assets/shrine-key.glb"},
-    "explorer-player": {
-      "type": "model",
-      "path": "assets/explorer-wakeup.glb"
-    },
+
     "aurora-launch-installation": {"type":"model","path":"assets/aurora-launch-installation.glb"},
     "aurora-vehicle": {"type":"model","path":"assets/aurora-vehicle.glb"},
     "robot-hauler-guard": {
@@ -1504,63 +1501,7 @@
     {"id":"self-hunt-shrine-key","name":"Vehicle key at the fox shrine","bodyType":"static","colliderEnabled":false,"shape":{"type":"box","width":0.1,"height":0.1,"depth":0.1},"position":[-15,1.25,-116],"rotation":[0,0,0],"model":"shrine-key","modelScale":[1.15,1.15,1.15]},
     {"id":"self-hunt-key-plinth","name":"Fox shrine key pedestal","bodyType":"static","colliderEnabled":false,"shape":{"type":"cylinder","radius":0.38,"height":0.5},"position":[-15,0.45,-116],"material":{"color":[0.42,0.16,0.08],"metalness":0.45,"roughness":0.5},"mapLabel":"Fox shrine"},
     {"id":"self-hunt-wreck","name":"Crashed explorer spacecraft","bodyType":"static","shape":{"type":"box","width":10,"height":4,"depth":16},"position":[30.838242232814252,2.170527193150457,65.96964707252579],"rotation":[-3.1224438843674283,-0.4022956777472013,3.0803600647352387],"scale":[1,1,1],"model":"hunt-wreck","modelScale":[18,18,18],"mapLabel":"Crash site"},
-    {
-      "id": "explorer-player",
-      "scripts": ["explorer-guard-contact", "self-hunt-start-objective"],
-      "name": "Explorer astronaut",
-      "bodyType": "kinematic",
-      "characterController": {
-        "maxStepHeight": 0.45,
-        "maxSlopeAngle": 0.7853981633974483,
-        "snapToGroundDistance": 0.2,
-        "verticalMotion": {
-          "jumpSpeed": 5,
-          "climbHeight": 0.85,
-          "automaticClimb": true,
-          "crouchHeightRatio": 0.68
-        }
-      },
-      "shape": {
-        "type": "capsule",
-        "radius": 0.28,
-        "height": 1.85
-      },
-      "position": [
-        21,
-        1.055,
-        68
-      ],
-      "rotation": [
-        0,
-        -1.15,
-        0
-      ],
-      "model": "explorer-player",
-      "modelScale": [
-        1.85,
-        1.85,
-        1.85
-      ],
-      "transformers": [
-        "explorer-input",
-        "explorer-walking"
-      ],
-      "avatar": {
-        "enabled": true,
-        "preferredCamera": {
-          "control": "follow",
-          "mode": "thirdPerson",
-          "distance": 4.5,
-          "height": 2.0,
-          "targetVerticalAngle": 3
-        }
-      },
-      "modelRotation": [
-        0,
-        3.141592653589793,
-        0
-      ]
-    },
+    {"id": "explorer-player", "name": "Explorer astronaut", "position": [21, 1.055, 68], "rotation": [0, -1.15, 0], "scripts": ["explorer-guard-contact", "self-hunt-start-objective"], "characterRef": "explorer"},
     {
       "id": "ground",
       "name": "Ground",
@@ -199803,45 +199744,8 @@
     "explorer-guard-contact": {"event": "onTimer", "interval": 0.75, "source": "const id = ctx.entity.id;\nif (ctx.getCurrentAvatar() !== id) return;\nconst p = ctx.getPosition(id);\nif (!p) return;\nconst guards = [\n  { id: \"myth-landmark-vine-emissary\", radius: 5.3, height: 12.48 },\n  { id: \"nocturne_district_00147\", radius: 5.8, height: 7.5 }\n];\nconst inContact = guards.some(guard => {\n  const g = ctx.getPosition(guard.id);\n  return g && Math.hypot(p[0] - g[0], p[2] - g[2]) <= guard.radius &&\n    Math.abs(p[1] - g[1]) <= guard.height / 2 + 1.5;\n});\nif (!inContact) return;\nconst damage = Math.min(100, ctx.getDamage() + 10);\nctx.setDamage(damage);\nif (damage >= 100) {\n  ctx.setPosition(id, 21, 1.055, 68);\n  ctx.setDamage(0);\n  ctx.snackbar(\"Zum Landeplatz zurückgekehrt\", 2);\n} else {\n  ctx.snackbar(\"Von der Wache getroffen\", 0.6);\n}"}
   },
   "transformers": {
-    "explorer-input": {
-      "type": "input",
-      "priority": 0,
-      "enabled": true,
-      "name": "Explorer controls",
-      "inputMapping": {
-        "keyboard": {
-          "w": "forward",
-          "s": "backward",
-          "a": "turn_left",
-          "d": "turn_right",
-          "shift": "walk",
-          "arrowLeft": "strafe_left",
-          "arrowRight": "strafe_right",
-          "arrowUp": "jump",
-          "arrowDown": "crouch"
-        },
-        "sensitivity": {
-          "keyboard": 1,
-          "wheel": 1
-        }
-      }
-    },
-    "explorer-walking": {
-      "type": "custom",
-      "priority": 10,
-      "enabled": true,
-      "name": "Explorer walking",
-      "params": {
-        "walkSpeed": 1.8,
-        "runSpeed": 5.04,
-        "runAcceleration": 7.2,
-        "walkAcceleration": 12,
-        "deceleration": 20,
-        "braking": 18,
-        "turnRate": 2.4
-      },
-      "code": "function transform(input, dt, params, state, api) {\n  if (!input.isControlled || !(dt > 0) || !Number.isFinite(dt)) {\n    state.speed = 0;\n    state.lateralSpeed = 0;\n    state.acceleration = 0;\n    state.lateralAcceleration = 0;\n    state.reversing = false;\n    state.commandX = 0;\n    state.commandL = 0;\n    state.forwardHeld = state.backwardHeld = false;\n    state.driveDirection = 0;\n    return {};\n  }\n  const forward = input.actions.forward || 0;\n  const backward = input.actions.backward || 0;\n  // When W and S overlap, the most recently pressed direction wins.\n  if (forward && !state.forwardHeld) state.driveDirection = 1;\n  if (backward && !state.backwardHeld) state.driveDirection = -1;\n  if (forward && !backward) state.driveDirection = 1;\n  if (backward && !forward) state.driveDirection = -1;\n  state.forwardHeld = !!forward;\n  state.backwardHeld = !!backward;\n  const drive = forward && backward\n    ? (state.driveDirection === -1 ? -backward : forward)\n    : forward - backward;\n  const strafe = (input.actions.strafe_right || 0) - (input.actions.strafe_left || 0);\n  const turn = (input.actions.turn_left || 0) - (input.actions.turn_right || 0);\n  const characterMotion = { jump: !!input.actions.jump, crouch: !!input.actions.crouch };\n  const walking = !!input.actions.walk;\n  const magnitude = Math.max(1, Math.hypot(drive, strafe));\n  const topSpeed = characterMotion.crouch ? params.walkSpeed * 0.5 : walking ? params.walkSpeed : params.runSpeed;\n  const desired = drive * topSpeed / magnitude;\n  const desiredLateral = 0.5 * strafe * topSpeed / magnitude;\n  const current = state.speed || 0;\n  const lateral = state.lateralSpeed || 0;\n  const reversing = current * desired + lateral * desiredLateral < 0;\n  const braking = (!drive && !strafe) || reversing;\n  const target = desired;\n  const targetLateral = desiredLateral;\n  const slowing = Math.hypot(target, targetLateral) < Math.hypot(current, lateral);\n  const rate = reversing ? 2 * params.braking : braking ? params.braking : slowing ? params.deceleration\n    : (walking || characterMotion.crouch) ? params.walkAcceleration : params.runAcceleration;\n  const directionalRate = braking || slowing ? rate : rate * Math.hypot(drive, 0.5 * strafe) / magnitude;\n  // Ramp acceleration as well as velocity, and taper it near the target.\n  const dv = target - current, dl = targetLateral - lateral;\n  const distance = Math.hypot(dv, dl);\n  const desiredAcceleration = Math.min(directionalRate, (reversing ? 18 : 6) * distance);\n  const wantedX = distance > 0 ? dv / distance * desiredAcceleration : 0;\n  const wantedL = distance > 0 ? dl / distance * desiredAcceleration : 0;\n  let ax = state.acceleration || 0, al = state.lateralAcceleration || 0;\n  // Respond on the first input frame. Subsequent changes still use the\n  // acceleration ramp, including braking and direction changes.\n  if (!braking && Math.hypot(current, lateral) < 0.0001 && Math.hypot(ax, al) < 0.0001) {\n    ax = wantedX;\n    al = wantedL;\n  }\n  // Releasing or reversing input must not keep adding speed during a tap.\n  // Remove acceleration along the current velocity before ramping the brake.\n  const velocitySquared = current * current + lateral * lateral;\n  const accelerating = ax * current + al * lateral;\n  if (braking && velocitySquared > 0 && accelerating > 0) {\n    ax -= current * accelerating / velocitySquared;\n    al -= lateral * accelerating / velocitySquared;\n  }\n  // A new direction takes effect immediately, even while still moving.\n  const priorCommand = Math.hypot(state.commandX || 0, state.commandL || 0);\n  const commandLength = Math.hypot(desired, desiredLateral);\n  const directionChanged = priorCommand > 0 && commandLength > 0 &&\n    ((state.commandX || 0) * desired + (state.commandL || 0) * desiredLateral) <\n      0.75 * priorCommand * commandLength;\n  if ((reversing && !state.reversing) || directionChanged) {\n    const response = reversing ? 1 : 0.5;\n    ax = wantedX * response;\n    al = wantedL * response;\n  }\n  state.commandX = desired;\n  state.commandL = desiredLateral;\n  state.reversing = reversing;\n  const accelerationSize = Math.hypot(ax, al);\n  if (!reversing && accelerationSize > directionalRate) {\n    ax *= directionalRate / accelerationSize;\n    al *= directionalRate / accelerationSize;\n  }\n  const change = Math.hypot(wantedX - ax, wantedL - al);\n  const jerk = (braking || slowing ? 64 : walking || characterMotion.crouch ? 48 : 32)\n    * (braking || slowing ? 1 : Math.hypot(drive, 0.5 * strafe) / magnitude);\n  const blend = change > 0 ? Math.min(1, jerk * dt / change) : 1;\n  let speed = current + (ax + (wantedX - ax) * blend) * dt;\n  let lateralSpeed = lateral + (al + (wantedL - al) * blend) * dt;\n  if (distance < 0.005 || (target - speed) * dv + (targetLateral - lateralSpeed) * dl <= 0) {\n    speed = target;\n    lateralSpeed = targetLateral;\n  }\n  state.acceleration = (speed - current) / dt;\n  state.lateralAcceleration = (lateralSpeed - lateral) / dt;\n  state.speed = speed;\n  state.lateralSpeed = lateralSpeed;\n  if (!speed && !lateralSpeed && !turn && !input.actions.look_yaw) return { characterMotion };\n  const look = input.actions.look_yaw || 0;\n  let heading;\n  if (input.quaternion) {\n    const [x, y, z, w] = input.quaternion;\n    heading = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y));\n  } else {\n    const forward = api.vec.getForwardVector(input.rotation);\n    heading = Math.atan2(-forward[0], -forward[2]);\n  }\n  const next = heading + (turn * params.turnRate + look) * dt;\n  const yaw = Math.atan2(Math.sin(next), Math.cos(next));\n  return { characterMotion, setPose: {\n    position: [\n      input.position[0] + (-Math.sin(yaw) * speed + Math.cos(yaw) * lateralSpeed) * dt,\n      input.position[1],\n      input.position[2] + (-Math.cos(yaw) * speed - Math.sin(yaw) * lateralSpeed) * dt\n    ],\n    rotation: [0, yaw, 0]\n  } };\n}"
-    },
+
+
     "coupe-input": {
       "type": "input",
       "priority": 0,

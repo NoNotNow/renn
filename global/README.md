@@ -20,3 +20,9 @@ Disk copies of shared **custom transformer code** and **pipe manifests** used by
 3. On any browser/port: **File → Example Worlds** → `self_drive_*` or `hunt_repair2` (loads embedded registry from exported `world.json`).
 
 IndexedDB projects are per-browser; **example worlds on disk** are the portable pipe + scene copies.
+
+## Global characters
+
+The explorer model lives in `characters/explorer.glb`, with its source rig in
+`characters/explorer-source.glb`. Character definitions and behavior are owned by
+`src/globalCharacters/`. See its README for world references and editing.
