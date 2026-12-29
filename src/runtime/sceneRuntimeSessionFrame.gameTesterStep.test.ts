@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { scheduleSceneRuntimeFrameLoop, type SceneRuntimeFrameLoopContext } from './sceneRuntimeSessionFrame'
+import { rebaseSceneFrameAccumulator, scheduleSceneRuntimeFrameLoop, type SceneRuntimeFrameLoopContext } from './sceneRuntimeSessionFrame'
+import { advanceSemiFixedAccumulator } from './sceneFrameLoop'
 
 /**
  * These tests drive the real `scheduleSceneRuntimeFrameLoop` with the real `runSceneFrame` (no mocks):
@@ -102,7 +103,27 @@ function loop(options: { paused: boolean; speed?: number; fixedDt?: number }) {
   return created
 }
 
+function setFixedDt(scene: ReturnType<typeof loop>, fixedDt: number): void {
+  const worldRef = scene.handles.worldRef as { current: { world: { simulation: { fixedDt: number } } } }
+  worldRef.current.world.simulation.fixedDt = fixedDt
+}
+
 describe('game tester Schritt and Zeitlupe in the frame loop', () => {
+  it('drops whole stale ticks while preserving fractional phase on a timestep change', () => {
+    for (const [oldDt, newDt] of [[1 / 15, 1 / 240], [1 / 240, 1 / 15]]) {
+      expect(rebaseSceneFrameAccumulator(oldDt! * 3.75, oldDt!, newDt!)).toBeCloseTo(newDt! * .75, 14)
+      const unchanged = oldDt! * .37
+      expect(rebaseSceneFrameAccumulator(unchanged, oldDt!, oldDt!)).toBe(unchanged)
+    }
+  })
+
+  it('clears invalid timing values when rebasing', () => {
+    for (const [accumulator, oldDt, newDt] of [
+      [NaN, 1 / 60, 1 / 125], [Infinity, 1 / 60, 1 / 125], [-1, 1 / 60, 1 / 125],
+      [.01, 0, 1 / 125], [.01, NaN, 1 / 125], [.01, 1 / 60, 0], [.01, 1 / 60, Infinity],
+    ]) expect(rebaseSceneFrameAccumulator(accumulator!, oldDt!, newDt!)).toBe(0)
+  })
+
   it('does not advance the tick or the clock while paused', () => {
     const scene = loop({ paused: true })
     scene.frame(0)
@@ -152,8 +173,7 @@ describe('game tester Schritt and Zeitlupe in the frame loop', () => {
     scene.frame(0)
     scene.frame(50) // A partial old tick remains in the accumulator.
     expect(scene.tickRef.current).toBe(0)
-    const worldRef = scene.handles.worldRef as { current: { world: { simulation: { fixedDt: number } } } }
-    worldRef.current.world.simulation.fixedDt = 1 / 125
+    setFixedDt(scene, 1 / 125)
     ;(scene.handles.gameTesterPausedRef as { current: boolean }).current = true
     scene.stepRequestRef.current = 3
     for (let frame = 1; frame <= 3; frame++) {
@@ -165,6 +185,84 @@ describe('game tester Schritt and Zeitlupe in the frame loop', () => {
     expect(scene.tickRef.current).toBe(3)
     expect(scene.stepRequestRef.current).toBe(0)
     expect(scene.timeRef.current).toBeCloseTo(3 / 125, 12)
+  })
+
+  it.each([[1 / 15, 1 / 240], [1 / 240, 1 / 15]])(
+    'preserves fractional phase when changing fixedDt from %s to %s', (oldDt, newDt) => {
+      const scene = loop({ paused: false, fixedDt: oldDt })
+      scene.frame(0)
+      const initialMs = oldDt * .75 * 1000
+      scene.frame(initialMs)
+      expect(scene.tickRef.current).toBe(0)
+      setFixedDt(scene, newDt)
+      scene.frame(initialMs)
+      // Old seconds cannot become a backlog of ticks at the new rate.
+      expect(scene.tickRef.current).toBe(0)
+      scene.frame(initialMs + newDt * 240)
+      expect(scene.tickRef.current).toBe(0)
+      scene.frame(initialMs + newDt * 260)
+      expect(scene.tickRef.current).toBe(1)
+      expect(scene.timeRef.current).toBeCloseTo(newDt, 12)
+    },
+  )
+
+  it.each([[1 / 15, 1 / 240], [1 / 240, 1 / 15]])(
+    'rebases while paused and steps once at the new rate from %s to %s', (oldDt, newDt) => {
+      const scene = loop({ paused: false, fixedDt: oldDt })
+      scene.frame(0)
+      const initialMs = oldDt * .75 * 1000
+      scene.frame(initialMs)
+      ;(scene.handles.gameTesterPausedRef as { current: boolean }).current = true
+      setFixedDt(scene, newDt)
+      scene.frame(initialMs + 10)
+      expect(scene.tickRef.current).toBe(0)
+      scene.stepRequestRef.current = 2
+      scene.frame(initialMs + 20)
+      expect(scene.tickRef.current).toBe(1)
+      scene.frame(initialMs + 30)
+      expect(scene.tickRef.current).toBe(2)
+      expect(scene.timeRef.current).toBeCloseTo(2 * newDt, 12)
+      ;(scene.handles.gameTesterPausedRef as { current: boolean }).current = false
+      scene.frame(initialMs + 30 + newDt * 240)
+      expect(scene.tickRef.current).toBe(2)
+      scene.frame(initialMs + 30 + newDt * 260)
+      expect(scene.tickRef.current).toBe(3)
+      expect(scene.timeRef.current).toBeCloseTo(3 * newDt, 12)
+    },
+  )
+
+  it('keeps stable timestep behavior identical to the ordinary accumulator', () => {
+    const fixedDt = 1 / 125
+    const scene = loop({ paused: false, fixedDt })
+    let accumulator = 0
+    let ticks = 0
+    let previousMs = 0
+    scene.frame(0)
+    for (let frame = 1; frame <= 200; frame++) {
+      const ms = frame * 7
+      const next = advanceSemiFixedAccumulator({ accumulator, elapsedSec: (ms - previousMs) / 1000, fixedDt, maxStepsPerFrame: 4 })
+      accumulator = next.accumulator
+      ticks += next.stepsToRun
+      previousMs = ms
+      scene.frame(ms)
+      expect(scene.tickRef.current).toBe(ticks)
+      expect(scene.timeRef.current).toBeCloseTo(ticks * fixedDt, 11)
+    }
+  })
+
+  it('recovers after an invalid timestep without carrying a poisoned accumulator', () => {
+    const scene = loop({ paused: false, fixedDt: 1 / 60 })
+    scene.frame(0)
+    scene.frame(4)
+    setFixedDt(scene, NaN)
+    scene.frame(8)
+    expect(scene.tickRef.current).toBe(0)
+    setFixedDt(scene, 1 / 125)
+    scene.frame(8)
+    expect(scene.tickRef.current).toBe(0)
+    scene.frame(16.1)
+    expect(scene.tickRef.current).toBe(1)
+    expect(scene.timeRef.current).toBeCloseTo(1 / 125, 12)
   })
 
   it('keeps a queued step back while a snapshot restore owns the simulation', () => {

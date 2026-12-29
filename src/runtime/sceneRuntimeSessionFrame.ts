@@ -93,11 +93,30 @@ export interface SceneRuntimeFrameLoopContext {
   loadedScene: THREE.Scene
 }
 
+/**
+ * When the fixed timestep changes, carry only the fractional phase into the
+ * new timestep. Whole ticks belong to the old timestep and are discarded.
+ * A stable timestep retains the accumulator, including any pending backlog.
+ */
+export function rebaseSceneFrameAccumulator(accumulator: number, previousFixedDt: number, fixedDt: number): number {
+  if (!Number.isFinite(accumulator) || accumulator < 0 ||
+    !Number.isFinite(previousFixedDt) || previousFixedDt <= 0 ||
+    !Number.isFinite(fixedDt) || fixedDt <= 0) return 0
+  if (previousFixedDt === fixedDt) return accumulator
+  const phase = (accumulator % previousFixedDt) / previousFixedDt
+  const rebased = phase * fixedDt
+  // Rounding can produce exactly one tick at the upper boundary.
+  if (rebased < fixedDt) return rebased
+  const upper = fixedDt * (1 - Number.EPSILON)
+  return upper < fixedDt ? upper : 0
+}
+
 /** Schedules the semi-fixed rAF loop (orchestration only; `runSceneFrame` unchanged). */
 export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext): () => void {
   const { handles, host, loadedScene } = ctx
   let lastRafTime: number | null = null
   let simAccumulator = 0
+  let previousFixedDt: number | null = null
   let transformerFrameIndex = 0
 
   // World-owned effects live for as long as this loop: created here because this is the first
@@ -122,6 +141,10 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
 
     const sim = resolveSimulationSettings(handles.worldRef.current.world.simulation)
     const { fixedDt, maxStepsPerFrame, timeScale } = sim
+    if (previousFixedDt !== null && previousFixedDt !== fixedDt) {
+      simAccumulator = rebaseSceneFrameAccumulator(simAccumulator, previousFixedDt, fixedDt)
+    }
+    previousFixedDt = fixedDt
     const recordStats = handles.recordFrameStatsOverlayRef.current
 
     const rawElapsed = lastRafTime == null ? 0 : Math.max(0, (rafTime - lastRafTime) / 1000)
