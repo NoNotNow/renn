@@ -880,6 +880,11 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   patchScale(id: string, v: Vec3): void {
     const item = this.items.get(id)
     if (!item) return
+    if (item.entity.characterRef) {
+      // TransformControls may already have changed the mesh during a drag.
+      item.mesh.scale.fromArray(item.entity.scale ?? [1, 1, 1])
+      return
+    }
     item.patchScale(v)
     // Instance rows are refreshed by the next batch sync; the cached batch sphere also covers the
     // instance corners, which a scale change moves.
@@ -905,6 +910,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   applyGizmoScaleBake(id: string): boolean {
     const item = this.items.get(id)
     if (!item) return false
+    if (item.entity.characterRef) {
+      item.mesh.scale.fromArray(item.entity.scale ?? [1, 1, 1])
+      return true
+    }
     const mesh = item.mesh
     if (!(mesh instanceof THREE.Mesh)) return false
 

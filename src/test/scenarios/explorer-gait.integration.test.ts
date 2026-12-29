@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { ExplorerFootPlant } from '@/runtime/explorerFootPlant'
 
 async function loadExplorer() {
-  const bytes = readFileSync('public/exampleWorlds/self_hunt_rebuild/assets/explorer.glb')
+  const bytes = readFileSync('public/global/characters/explorer-source.glb')
   return new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
 }
 

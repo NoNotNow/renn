@@ -1,3 +1,4 @@
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
@@ -7,7 +8,7 @@ import { createTransformerChain } from '@/transformers/transformerRegistry'
 import type { EntityWorldPoseGetter } from '@/types/transformer'
 import type { RennWorld } from '@/types/world'
 
-const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
 
 type GuardInput = {
   entityId: string

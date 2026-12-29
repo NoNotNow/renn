@@ -1,3 +1,4 @@
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import * as THREE from 'three'
 import { validateWorldDocument } from '@/schema/validate'
 import {
@@ -94,6 +95,7 @@ export async function loadWorld(
   worldData: unknown,
   assets?: LoadWorldAssetsArg
 ): Promise<LoadWorldResult> {
+  worldData = resolveGlobalCharacters(worldData as RennWorld)
   migrateWorldScripts(worldData)
   const warnings: string[] = []
   migrateDistanceCullingFields(worldData)
@@ -173,15 +175,15 @@ export async function loadWorld(
 
   // Create asset resolver if assets are provided (getter = same URLs for scene lifetime; do not dispose mid-load)
   const assetResolver: DisposableAssetResolver | null =
-    assets === undefined
+    assets === undefined && !world.entities.some(entity => entity.characterRef)
       ? null
       : typeof assets === 'function'
         ? createAssetResolverFromGetter(assets, {
             isVideoAsset: (id) => isVideoMapAsset(id, world.assets, assets()),
             videoTextureMaxAnisotropy,
           })
-        : createAssetResolver(assets, {
-            isVideoAsset: (id) => isVideoMapAsset(id, world.assets, assets),
+        : createAssetResolver(assets ?? new Map(), {
+            isVideoAsset: (id) => isVideoMapAsset(id, world.assets, assets ?? new Map()),
             videoTextureMaxAnisotropy,
           })
 

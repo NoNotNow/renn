@@ -1,3 +1,5 @@
+import type { RennWorld } from '@/types/world'
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -5,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { CharacterAnimation, registerCharacterClips } from './characterAnimation'
 
 async function lateralTrace(speed: number, direction: number, velocity?: (frame: number) => number | [number, number]) {
-  const bytes = readFileSync('public/exampleWorlds/self_hunt_rebuild/assets/explorer.glb')
+  const bytes = readFileSync('public/global/characters/explorer-source.glb')
   const buffer = new ArrayBuffer(bytes.length)
   new Uint8Array(buffer).set(bytes)
   const model = await new GLTFLoader().parseAsync(buffer, '')
@@ -111,8 +113,8 @@ describe('explorer lateral gait', () => {
 
 
   it.each(['lateral', 'forward'] as const)('starts and stops %s smoothly at low speed', async mode => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
-    const config = world.transformers['explorer-walking']
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
+    const config = world.transformers!['explorer-walking']
     const transform = new Function(`${config.code}; return transform`)()
     const state = {}
     const speeds: number[] = []
@@ -142,8 +144,8 @@ describe('explorer lateral gait', () => {
 
 
   it('can interrupt a side step with forward and reverse input', async () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
-    const config = world.transformers['explorer-walking']
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
+    const config = world.transformers!['explorer-walking']
     const transform = new Function(`${config.code}; return transform`)()
     const state = {}
     const frames = await lateralTrace(0, 1, frame => {

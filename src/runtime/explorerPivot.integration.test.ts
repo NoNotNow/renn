@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { CharacterAnimation, registerCharacterClips } from './characterAnimation'
 
 async function pivotTrace(direction: number, radians: number) {
-  const bytes = readFileSync('public/exampleWorlds/self_hunt_rebuild/assets/explorer.glb')
+  const bytes = readFileSync('public/global/characters/explorer-source.glb')
   const buffer = new ArrayBuffer(bytes.length)
   new Uint8Array(buffer).set(bytes)
   const model = await new GLTFLoader().parseAsync(buffer, '')

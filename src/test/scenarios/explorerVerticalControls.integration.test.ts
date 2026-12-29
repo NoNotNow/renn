@@ -1,3 +1,4 @@
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
@@ -11,7 +12,7 @@ beforeAll(async () => { await initRapier() })
 const dt = 1 / 60
 
 async function setup(ledge = false) {
-  const source = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+  const source = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
   const entity = { ...source.entities.find(e => e.id === 'explorer-player')!, position: [0, 0.94, 0] as [number, number, number],
     rotation: [0, 0, 0] as [number, number, number] }
   const floor: Entity = { id: 'floor', bodyType: 'static', position: [0, -0.5, 0],

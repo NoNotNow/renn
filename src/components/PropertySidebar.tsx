@@ -116,6 +116,7 @@ export default function PropertySidebar({
   const selectedResolvedEntities = selectedEntityIds
     .map((id) => world.entities.find((e) => e.id === id))
     .filter((e): e is Entity => e != null)
+  const hasGlobalCharacter = selectedResolvedEntities.some(entity => !!entity.characterRef)
   const canResetPoseToSaved =
     selectedResolvedEntities.length > 0 && selectedResolvedEntities.some((e) => !e.locked)
 
@@ -239,7 +240,13 @@ export default function PropertySidebar({
             overflow: undefined,
           }}
         >
-          {activeTab === 'properties' && (
+          {hasGlobalCharacter && (activeTab === 'properties' || activeTab === 'code') && (
+            <div style={{ padding: 12 }}>
+              Global character: {selectedResolvedEntities.find(entity => entity.characterRef)?.characterRef}.
+              {' '}Move or rotate it with the scene gizmos. Edit its shared definition in src/globalCharacters/explorer.ts.
+            </div>
+          )}
+          {activeTab === 'properties' && !hasGlobalCharacter && (
             <PropertyPanel
               world={world}
               assets={assets}
@@ -261,7 +268,7 @@ export default function PropertySidebar({
               onSelectEntity={onSelectEntity}
             />
           )}
-          {activeTab === 'code' && (
+          {activeTab === 'code' && !hasGlobalCharacter && (
             <CodingTabPanel
               world={world}
               selectedEntityIds={selectedEntityIds}

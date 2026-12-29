@@ -623,6 +623,8 @@ export interface ModelColliderSpec {
 
 export interface Entity {
   id: string
+  /** Global character definition. Only placement and world scripts are editable locally. */
+  characterRef?: string
   name?: string
   /** Optional fixed landmark label shown on the Game Hub map. */
   mapLabel?: string

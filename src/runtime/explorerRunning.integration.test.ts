@@ -11,7 +11,7 @@ type FootSample = {
 }
 
 async function sampleRun(direction: number, speedAt = (_frame: number) => 5.04, sampleFrom = 120) {
-  const bytes = readFileSync('public/exampleWorlds/self_hunt_rebuild/assets/explorer.glb')
+  const bytes = readFileSync('public/global/characters/explorer-source.glb')
   const buffer = new ArrayBuffer(bytes.length)
   new Uint8Array(buffer).set(bytes)
   const model = await new GLTFLoader().parseAsync(buffer, '')

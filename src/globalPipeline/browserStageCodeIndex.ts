@@ -5,6 +5,7 @@ import {
   worldHasStageCodeReferences,
   type StageCodeIndex,
 } from '@/globalPipeline/stageCodeReference'
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import type { RennWorld } from '@/types/world'
 
 /**
@@ -30,6 +31,7 @@ export function getShippedStageCodeIndex(): Promise<StageCodeIndex> {
  * Throws `StageCodeReferenceError` when a reference cannot be resolved and the stage embeds no source.
  */
 export async function resolveShippedStageCodeReferences(world: RennWorld): Promise<RennWorld> {
-  if (!worldHasStageCodeReferences(world)) return world
-  return resolveStageCodeReferences(world, await getShippedStageCodeIndex())
+  const resolved = resolveGlobalCharacters(world)
+  if (!worldHasStageCodeReferences(resolved)) return resolved
+  return resolveStageCodeReferences(resolved, await getShippedStageCodeIndex())
 }

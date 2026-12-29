@@ -34,7 +34,7 @@ try {
     const { CharacterAnimation, registerCharacterClips } = await import('/src/runtime/characterAnimation.ts')
     const base = '/exampleWorlds/self_hunt_rebuild/assets/'
     const loader = new GLTFLoader()
-    const [explorer, coupe] = await Promise.all(['explorer-wakeup.glb', 'plaza-coupe.glb'].map(name => loader.loadAsync(base + name)))
+    const [explorer, coupe] = await Promise.all(['/global/characters/explorer.glb', base + 'plaza-coupe.glb'].map(url => loader.loadAsync(url)))
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x263442)
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })

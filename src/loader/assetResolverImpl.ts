@@ -1,3 +1,4 @@
+import { globalCharacterAssetPath } from '@/globalCharacters/resolveGlobalCharacters'
 import { decodeMaterialImageBitmap } from './decodeMaterialImageBitmap'
 import * as THREE from 'three'
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -53,6 +54,8 @@ export function createAssetResolverFromGetter(
   const textureCache = new Map<string, THREE.Texture>()
 
   const resolve = (assetId: string): string | null => {
+    const globalPath = globalCharacterAssetPath(assetId)
+    if (globalPath) return (import.meta.env.BASE_URL || '/') + globalPath
     const assets = getAssets()
     const blob = assets.get(assetId)
     if (!blob) {

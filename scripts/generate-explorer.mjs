@@ -646,6 +646,6 @@ for(const m of scene.children.filter(o=>o.isSkinnedMesh)){
   m.geometry.computeBoundingBox();bounds.union(m.geometry.boundingBox);triangles+=m.geometry.index.count/3
 }
 const glb=await new GLTFExporter().parseAsync(scene,{binary:true,animations:clips})
-await writeFile('public/exampleWorlds/self_hunt_rebuild/assets/explorer.glb',Buffer.from(glb))
+await writeFile('public/global/characters/explorer-source.glb',Buffer.from(glb))
 const data=Buffer.from(glb),json=JSON.parse(data.subarray(20,20+data.readUInt32LE(12)).toString())
 console.log({bounds:[bounds.min.toArray(),bounds.max.toArray()],triangles,bytes:glb.byteLength,skins:json.skins.length,animations:json.animations.map(a=>a.name),faceRoles:json.nodes.filter(n=>n.extras?.characterRole).map(n=>n.extras),joints:bones.length})

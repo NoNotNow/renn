@@ -1,6 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 
-const source = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8'))
 const entities = []
 const colors = {
   ground: [0.48, 0.43, 0.32], stone: [0.49, 0.42, 0.33],
@@ -133,10 +132,7 @@ for (let i = 0; i < roofs.length - 1; i++) {
     }
   }
 }
-const explorer = structuredClone(source.entities.find(e => e.id === 'explorer-player'))
-delete explorer.scripts
-Object.assign(explorer, { id: 'runner', name: 'Village runner', position: [0, 1.03, 25], rotation: [0, 0, 0] })
-entities.push(explorer)
+entities.push({ id: 'runner', name: 'Village runner', characterRef: 'explorer', position: [0, 1.03, 25], rotation: [0, 0, 0] })
 const world = {
   version: '1.0',
   world: {
@@ -145,8 +141,6 @@ const world = {
     skyColor: [0.53, 0.75, 0.88],
     camera: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4.5, height: 2, targetVerticalAngle: 3 },
   },
-  assets: { 'explorer-player': { type: 'model', path: 'assets/explorer-wakeup.glb' } },
-  transformers: Object.fromEntries(['explorer-input', 'explorer-walking'].map(id => [id, source.transformers[id]])),
   entities,
 }
 writeFileSync('public/exampleWorlds/terrace_village/world.json', JSON.stringify(world, null, 2) + '\n')

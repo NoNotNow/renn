@@ -1,3 +1,4 @@
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
@@ -14,14 +15,14 @@ beforeAll(async () => { await initRapier() })
 
 describe('explorer steering through physics rotations', () => {
   it('loads the shipped world without dropping vertical motion settings', () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     expect(getValidationErrors(world)).toEqual([])
     expect(world.entities.find(e => e.id === 'explorer-player')?.characterController?.verticalMotion?.climbHeight).toBe(0.85)
     expect(world.entities.find(e => e.id === 'explorer-player')?.characterController?.verticalMotion?.automaticClimb).toBe(true)
   })
 
   it('strafes without turning, limits diagonal speed, and brakes on reversal', () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     const controls = world.transformers!['explorer-input']!.inputMapping!.keyboard!
     expect(controls.arrowLeft).toBe('strafe_left')
     expect(controls.arrowRight).toBe('strafe_right')
@@ -59,7 +60,7 @@ describe('explorer steering through physics rotations', () => {
 
   it.each([['w', 's', 1], ['s', 'w', -1]] as const)(
     'prioritizes %s then %s while both keys are held', async (firstKey, secondKey, sign) => {
-      const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+      const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
       const raw: RawInput = {
         keys: { w: false, s: false, a: false, d: false, space: false, shift: false,
           arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false },
@@ -100,7 +101,7 @@ describe('explorer steering through physics rotations', () => {
   )
 
   it('changes direction immediately without waiting at rest', () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     const config = world.transformers!['explorer-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
@@ -126,7 +127,7 @@ describe('explorer steering through physics rotations', () => {
   })
 
   it('starts steering sideways before forward motion has stopped', () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     const config = world.transformers!['explorer-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
@@ -144,7 +145,7 @@ describe('explorer steering through physics rotations', () => {
   })
 
   it('eases acceleration and braking without abrupt changes in acceleration', () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     const config = world.transformers!['explorer-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
@@ -170,7 +171,7 @@ describe('explorer steering through physics rotations', () => {
   })
 
   it.each([30, 60, 120])('responds immediately to a short tap at %s Hz', hz => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     const config = world.transformers!['explorer-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
@@ -194,7 +195,7 @@ describe('explorer steering through physics rotations', () => {
   })
 
   it('publishes jump and crouch even while standing still', () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     const config = world.transformers!['explorer-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
@@ -208,7 +209,7 @@ describe('explorer steering through physics rotations', () => {
   })
 
   it('accelerates, walks with Shift, and coasts to a stop', () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     const controls = world.transformers!['explorer-input']!
     expect(controls.inputMapping?.keyboard?.shift).toBe('walk')
     const config = world.transformers!['explorer-walking']!
@@ -241,7 +242,7 @@ describe('explorer steering through physics rotations', () => {
   })
 
   it('brakes over a short distance after releasing a full-speed run', () => {
-    const world = JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
     const config = world.transformers!['explorer-walking']!
     const transform = new Function(`${config.code}; return transform`)() as (
       input: object, dt: number, params: object, state: object, api: object,
@@ -268,9 +269,9 @@ describe('explorer steering through physics rotations', () => {
   })
 
   it('turns repeatedly in both directions and follows an external pose reset', async () => {
-    const source = JSON.parse(readFileSync(
+    const source = resolveGlobalCharacters(JSON.parse(readFileSync(
       'public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8',
-    )) as RennWorld
+    )) as RennWorld)
     const authored = source.entities.find((e) => e.id === 'explorer-player')!
     const entity = {
       ...authored, position: [0, 0, 0] as [number, number, number],

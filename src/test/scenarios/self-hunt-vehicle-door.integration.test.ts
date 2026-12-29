@@ -1,3 +1,4 @@
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { readFileSync } from 'node:fs'
 import { beforeAll, expect, it } from 'vitest'
 import * as THREE from 'three'
@@ -13,7 +14,7 @@ import type { Entity, RennWorld } from '@/types/world'
 beforeAll(async () => { await initRapier() })
 it('allows entry at the parked Plaza Coupe after settling in the authored world', async () => {
   const dir = 'public/exampleWorlds/self_hunt_rebuild'
-  const original = JSON.parse(readFileSync(dir + '/world.json', 'utf8')) as RennWorld
+  const original = resolveGlobalCharacters(JSON.parse(readFileSync(dir + '/world.json', 'utf8')) as RennWorld)
   const entities = original.entities.filter(e => e.id === 'ground' || e.id === 'explorer-player' ||
     (e.position && Math.hypot(e.position[0] - 2, e.position[2] + 22) < 14 && Math.abs(e.position[1]) < 8))
     .map(e => structuredClone(e))

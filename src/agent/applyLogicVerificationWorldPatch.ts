@@ -1,3 +1,4 @@
+import { enforceGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import type { TransformerConfig, TransformerPipe } from '@/types/transformer'
 import type { Entity, RennWorld } from '@/types/world'
 import { validateCustomTransformerSource } from '@/transformers/customCodeTransformer'
@@ -237,6 +238,24 @@ export function applyLogicVerificationWorldPatch(
     }
   }
 
+  const linked = prev.entities.filter(entity => entity.characterRef)
+  const linkedIds = new Set(linked.map(entity => entity.id))
+  const sharedStages = new Set(linked.flatMap(entity => entity.transformers ?? []))
+  const placementFields = new Set(['name', 'position', 'rotation', 'scripts'])
+  for (const [id, fields] of Object.entries(patch.entities?.update ?? {})) {
+    if (linkedIds.has(id) && Object.keys(fields).some(key => !placementFields.has(key))) {
+      return { ok: false, message: `Entity ${id} uses a global character. Edit its shared definition in src/globalCharacters/.` }
+    }
+  }
+  for (const id of Object.keys(patch.transformers ?? {})) {
+    if (sharedStages.has(id)) {
+      return { ok: false, message: `Transformer ${id} belongs to a global character. Edit it in src/globalCharacters/.` }
+    }
+  }
+  if (patch.entityPipeStack?.some(entry => linkedIds.has(entry.entityId))) {
+    return { ok: false, message: 'Global character movement cannot be edited in a world.' }
+  }
+
   const nextWorld = structuredClone(prev) as RennWorld
   nextWorld.transformers = nextWorld.transformers ?? {}
   nextWorld.transformerPipes = nextWorld.transformerPipes ?? {}
@@ -417,10 +436,11 @@ export function applyLogicVerificationWorldPatch(
     mode = entitySceneMutation ? 'entity-scene' : 'transformers'
   }
 
+  const resolvedWorld = enforceGlobalCharacters(prev, nextWorld)
   return {
     ok: true,
     affectedEntityIds,
-    nextWorld,
+    nextWorld: resolvedWorld,
     mode,
     removedEntityIds: removedEntityIds.length ? removedEntityIds : undefined,
     addedEntities: addedEntities.length ? addedEntities : undefined,

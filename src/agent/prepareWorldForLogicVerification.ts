@@ -3,6 +3,7 @@
  * Used by bundle loader, inline MCP loads, and headless host (see CONTEXT.md glossary).
  */
 
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { validateWorldDocument } from '@/schema/validate'
 import {
   migrateCustomTransformerNames,
@@ -31,16 +32,17 @@ export function prepareWorldForLogicVerification(
   options: PrepareWorldForLogicVerificationOptions = {},
 ): RennWorld {
   const doc = options.inPlace ? worldJson : structuredClone(worldJson)
-  migrateWorldScripts(doc)
-  migrateCustomTransformerNames(doc)
-  migrateEntityTransformersToRegistry(doc)
-  migrateTransformerPipeToStack(doc)
-  migrateTransformerPipeDefaultParams(doc)
-  migrateWorldSimplificationFields(doc)
-  migrateWorldRingShapesToCylinder(doc)
-  validateWorldDocument(doc, {
+  const resolved = resolveGlobalCharacters(doc as RennWorld)
+  migrateWorldScripts(resolved)
+  migrateCustomTransformerNames(resolved)
+  migrateEntityTransformersToRegistry(resolved)
+  migrateTransformerPipeToStack(resolved)
+  migrateTransformerPipeDefaultParams(resolved)
+  migrateWorldSimplificationFields(resolved)
+  migrateWorldRingShapesToCylinder(resolved)
+  validateWorldDocument(resolved, {
     tolerateAdditionalProperties: true,
     logAdditionalProperties: true,
   })
-  return doc as RennWorld
+  return resolved
 }

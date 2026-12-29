@@ -4,8 +4,8 @@ import { writeFile } from 'node:fs/promises'
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
-const assetDir = 'public/exampleWorlds/self_hunt_rebuild/assets'
-const source = readFileSync(`${assetDir}/explorer.glb`)
+const assetDir = 'public/global/characters'
+const source = readFileSync(`${assetDir}/explorer-source.glb`)
 const jsonLength = source.readUInt32LE(12)
 const document = JSON.parse(source.subarray(20, 20 + jsonLength).toString())
 const originalBinary = source.subarray(28 + jsonLength)
@@ -151,8 +151,8 @@ const output = Buffer.concat([header, json, binaryHeader, binary])
 const result = await loader.parseAsync(output.buffer.slice(output.byteOffset, output.byteOffset + output.byteLength), '')
 const getUp = result.animations.find(clip => clip.name === 'GetUp')
 if (!getUp?.validate()) throw new Error('Invalid GetUp animation')
-await writeFile(`${assetDir}/explorer-wakeup.glb`, output)
-console.log(`Generated ${getUp.name} (${getUp.duration.toFixed(2)}s, ${getUp.tracks.length} tracks) from explorer.glb`)
+await writeFile(`${assetDir}/explorer.glb`, output)
+console.log(`Generated ${getUp.name} (${getUp.duration.toFixed(2)}s, ${getUp.tracks.length} tracks) from explorer-source.glb`)
 for (const time of [0, 0.65, 1.30, 1.96, duration]) {
   poseAt(time)
   const bounds = worldBounds()

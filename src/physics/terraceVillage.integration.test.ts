@@ -1,10 +1,11 @@
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import type { Entity, RennWorld } from '@/types/world'
 import { initRapier, PhysicsWorld } from './rapierPhysics'
 
-const village = JSON.parse(readFileSync('public/exampleWorlds/terrace_village/world.json', 'utf8')) as RennWorld
+const village = resolveGlobalCharacters(resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/terrace_village/world.json', 'utf8')) as RennWorld))
 const find = (id: string) => {
   const entity = village.entities.find(e => e.id === id)
   if (!entity) throw new Error('Missing village entity ' + id)

@@ -1,3 +1,4 @@
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { readFileSync, existsSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
@@ -14,7 +15,7 @@ import type { RennWorld } from '@/types/world'
 
 const directory = 'public/exampleWorlds/self_hunt_rebuild'
 const ids = ['explorer-player', 'plaza-coupe', 'self-hunt-fox-guide', 'self-hunt-shrine-key']
-const readWorld = () => JSON.parse(readFileSync(directory + '/world.json', 'utf8')) as RennWorld
+const readWorld = () => resolveGlobalCharacters(JSON.parse(readFileSync(directory + '/world.json', 'utf8')) as RennWorld)
 
 beforeAll(async () => { await initRapier() })
 
@@ -58,7 +59,7 @@ describe('self hunt shrine encounter', () => {
     const loaded = await Promise.all(entities.map(async entity => {
       if (entity.id === 'explorer-player' || entity.id === 'plaza-coupe') {
         const path = entity.id === 'explorer-player' ? 'explorer-wakeup.glb' : 'plaza-coupe.glb'
-        const bytes = Uint8Array.from(readFileSync(directory + '/assets/' + path)).buffer
+        const bytes = Uint8Array.from(readFileSync(entity.id === 'explorer-player' ? 'public/global/characters/explorer.glb' : directory + '/assets/' + path)).buffer
         const gltf = await new GLTFLoader().parseAsync(bytes, '')
         const resolver = { loadModel: async () => gltf } as unknown as DisposableAssetResolver
         const mesh = await buildEntityMesh(entity.shape, undefined, entity.position ?? [0, 0, 0],

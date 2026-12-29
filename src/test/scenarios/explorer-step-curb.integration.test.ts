@@ -1,3 +1,4 @@
+import { resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as THREE from 'three'
@@ -39,7 +40,7 @@ beforeAll(async () => { await initRapier() })
 const mesh = () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial())
 
 function loadWorld(): RennWorld {
-  return JSON.parse(readFileSync(WORLD_FILE, 'utf8')) as RennWorld
+  return resolveGlobalCharacters(JSON.parse(readFileSync(WORLD_FILE, 'utf8')) as RennWorld)
 }
 
 function entityOf(world: RennWorld, id: string): Entity {

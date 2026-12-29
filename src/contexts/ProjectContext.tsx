@@ -1,3 +1,4 @@
+import { enforceGlobalCharacters, resolveGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import {
   createContext,
   useState,
@@ -276,6 +277,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [resetCameraFromWorld, replaceEntityWorkHistoryFromLoaded, setAssets, captureWorldReloadBaseline])
 
   const loadExampleWorld = useCallback((world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => {
+    world = resolveGlobalCharacters(world)
     uiLogger.select('Builder', 'Open example world', { worldName: name })
     worldRevisionRef.current += 1
     worldRef.current = world
@@ -538,7 +540,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, [setAssets, markProjectDirty])
 
   const updateWorld = useCallback((updater: (prev: RennWorld) => RennWorld) => {
-    const next = updater(worldRef.current)
+    const next = enforceGlobalCharacters(worldRef.current, updater(worldRef.current))
     worldRef.current = next
     setWorld(next)
     const validIds = new Set(next.entities.map((e) => e.id))
@@ -570,7 +572,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         ...e,
         position: pose.position,
         rotation: pose.rotation,
-        ...(pose.scale !== undefined ? { scale: pose.scale } : {}),
+        ...(pose.scale !== undefined && !e.characterRef ? { scale: pose.scale } : {}),
       }
     }),
   }), [])
@@ -649,7 +651,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       const reader = new FileReader()
       reader.onload = () => {
         try {
-          const w = JSON.parse(reader.result as string) as RennWorld
+          const w = resolveGlobalCharacters(JSON.parse(reader.result as string) as RennWorld)
           worldRevisionRef.current += 1
           worldRef.current = w
           setWorld(w)

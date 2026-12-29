@@ -1,3 +1,4 @@
+import { compactGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import type { RennWorld, EditorFreePose } from '@/types/world'
 import type { CameraState } from '@/hooks/useCameraState'
 
@@ -19,7 +20,7 @@ export function buildWorldToSave(
 ): RennWorld {
   const docCam = currentWorld.world.camera
   const mergedEditorFreePose = editorFreePose ?? docCam?.editorFreePose
-  return {
+  return compactGlobalCharacters({
     ...currentWorld,
     world: {
       ...currentWorld.world,
@@ -38,5 +39,5 @@ export function buildWorldToSave(
         ...(mergedEditorFreePose != null ? { editorFreePose: mergedEditorFreePose } : {}),
       },
     },
-  }
+  })
 }

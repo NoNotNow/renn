@@ -598,6 +598,7 @@
       "required": ["id"],
       "properties": {
         "id": { "type": "string" },
+        "characterRef": { "type": "string", "description": "Global character library identifier." },
         "name": { "type": "string" },
         "mapLabel": { "type": "string", "description": "Fixed landmark label on the Game Hub map." },
         "bodyType": { "enum": ["static", "dynamic", "kinematic"] },

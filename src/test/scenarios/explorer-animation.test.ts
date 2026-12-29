@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { Quaternion } from 'three'
 import { describe, expect, it } from 'vitest'
 
-const glb = readFileSync('public/exampleWorlds/self_hunt_rebuild/assets/explorer.glb')
+const glb = readFileSync('public/global/characters/explorer-source.glb')
 const jsonLength = glb.readUInt32LE(12)
 const model = JSON.parse(glb.subarray(20, 20 + jsonLength).toString())
 const binaryStart = 20 + jsonLength + 8
