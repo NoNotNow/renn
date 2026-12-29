@@ -2,7 +2,7 @@ import type { LoadedEntity } from '@/loader/loadWorld'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import { AvatarSession } from '@/runtime/avatarSession'
 import type { RenderItemRegistry } from '@/runtime/renderItemRegistry'
-import { createGameAPI } from '@/scripts/gameApi'
+import { createRegistryGameAPI } from '@/scripts/registryGameApi'
 import { ScriptRunner } from '@/scripts/scriptRunner'
 import type { RennWorld } from '@/types/world'
 import type { SnapshotScripts } from '../snapshot'
@@ -38,21 +38,13 @@ export class GameTesterHeadlessScripts {
     // Agent-controlled entities need not be roster members. Preserve the explicit
     // headless controller ID, including an explicitly inactive avatar.
     if (options.initialAvatarId !== undefined) controlledEntityIdRef.current = options.initialAvatarId
-    const game = createGameAPI(
-      id => registry.getPosition(id),
-      (id, x, y, z) => registry.setPositionXYZ(id, x, y, z),
-      id => registry.getRotation(id),
-      (id, x, y, z) => registry.setRotationEuler(id, x, y, z),
-      id => registry.getUpVector(id),
-      id => registry.getForwardVector(id),
-      () => physicsWorld,
-      () => registry,
-      () => entities.map(({ entity }) => entity),
-      { get current() { return options.getTime() } },
-      undefined,
-      undefined,
-      this.avatarSession,
-    )
+    const game = createRegistryGameAPI({
+      getRegistry: () => registry,
+      getPhysicsWorld: () => physicsWorld,
+      entities: () => entities.map(({ entity }) => entity),
+      timeRef: { get current() { return options.getTime() } },
+      avatarSession: this.avatarSession,
+    })
     // ScriptRunner owns its membership list independently of the scene registry.
     this.runner = new ScriptRunner(world, game, id => registry.get(id)?.mesh ?? null, [...entities], true)
     if (options.mode === 'run') for (const { entity } of entities) this.runner.runOnSpawn(entity.id)

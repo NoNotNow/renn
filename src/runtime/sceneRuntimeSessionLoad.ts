@@ -7,7 +7,6 @@ import {
   DEFAULT_ROTATION,
   type CameraConfig,
   type RennWorld,
-  type Vec3,
 } from '@/types/world'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
 import {
@@ -19,7 +18,8 @@ import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
 import { setMobileTextureQuality } from '@/runtime/mobileTextureQuality'
 import { disposeMobileVisualGeometry, setMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import { CameraController } from '@/camera/cameraController'
-import { createGameAPI, type HudPatch } from '@/scripts/gameApi'
+import type { HudPatch } from '@/scripts/gameApi'
+import { createRegistryGameAPI } from '@/scripts/registryGameApi'
 import { ScriptRunner } from '@/scripts/scriptRunner'
 import { BUILDER_VARIABLE_OVERLAY_GROUP_WIDTH } from '@/editor/transformGizmoController'
 import { getSceneUserData } from '@/types/sceneUserData'
@@ -216,19 +216,6 @@ export async function executeSceneRuntimeLoadPath(
   }
 
   const getPhysicsWorld = () => handles.physicsRef.current
-  const getRenderItemRegistry = () => handles.registryRef.current
-  const getPositionForGame = (id: string): Vec3 | null =>
-    handles.registryRef.current?.getPosition(id) ?? null
-  const setPositionForGame = (id: string, x: number, y: number, z: number): void =>
-    handles.registryRef.current?.setPosition(id, [x, y, z])
-  const getRotationForGame = (id: string): Vec3 | null =>
-    handles.registryRef.current?.getRotation(id) ?? null
-  const setRotationForGame = (id: string, x: number, y: number, z: number): void =>
-    handles.registryRef.current?.setRotation(id, [x, y, z])
-  const getUpVectorForGame = (id: string): Vec3 | null =>
-    handles.registryRef.current?.getUpVector(id) ?? null
-  const getForwardVectorForGame = (id: string): Vec3 | null =>
-    handles.registryRef.current?.getForwardVector(id) ?? null
   const onScriptSnackbar = (message: string, durationSeconds: number) => {
     if (isStale()) return
     if (ctx.scriptSnackbarTimer.id !== undefined) {
@@ -248,21 +235,15 @@ export async function executeSceneRuntimeLoadPath(
     if (!isStale()) handles.hudPatchBridgeRef.current(patch)
   }
   setTransformerHudFn(onHudPatch)
-  const gameApi = createGameAPI(
-    getPositionForGame,
-    setPositionForGame,
-    getRotationForGame,
-    setRotationForGame,
-    getUpVectorForGame,
-    getForwardVectorForGame,
+  const gameApi = createRegistryGameAPI({
+    getRegistry: () => handles.registryRef.current,
     getPhysicsWorld,
-    getRenderItemRegistry,
-    () => handles.entitiesRef.current.map(({ entity }) => entity),
-    handles.timeRef,
-    onScriptSnackbar,
+    entities: () => handles.entitiesRef.current.map(({ entity }) => entity),
+    timeRef: handles.timeRef,
+    onSnackbar: onScriptSnackbar,
     onHudPatch,
     avatarSession,
-  )
+  })
   const scriptRunner = new ScriptRunner(loadedWorld, gameApi, (id) => {
     const obj = loadedScene.getObjectByName(id)
     return obj instanceof THREE.Mesh ? obj : null
