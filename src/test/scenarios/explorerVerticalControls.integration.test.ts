@@ -60,18 +60,31 @@ describe('shipped explorer vertical controls', () => {
     } finally { physics.dispose() }
   })
 
-  it('climbs the ledge with Up held at the obstacle', async () => {
+  it.each([true, false])('steps onto the ledge without Up (walking: %s)', async walking => {
     const { physics, raw, tick, id } = await setup(true)
     try {
       const body = physics.getBody(id)!
       raw.keys.w = true
-      for (let i = 0; i < 90 && body.translation().z > -0.43; i++) tick()
-      raw.keys.arrowUp = true
+      raw.keys.shift = walking
       let peak = body.translation().y
       for (let i = 0; i < 80; i++) { tick(); peak = Math.max(peak, body.translation().y) }
       expect(body.translation().z).toBeLessThan(-1.5)
       expect(peak).toBeGreaterThan(1.5)
       expect(peak).toBeLessThan(1.7)
+    } finally { physics.dispose() }
+  })
+
+  it('jumps while running toward a ledge when Up is pressed', async () => {
+    const { physics, raw, tick, id } = await setup(true)
+    try {
+      const body = physics.getBody(id)!
+      raw.keys.w = true
+      for (let i = 0; i < 90 && body.translation().z > -0.25; i++) tick()
+      const start = body.translation().y
+      raw.keys.arrowUp = true
+      tick()
+      expect(body.translation().y).toBeGreaterThan(start + 0.04)
+      expect(physics.getCharacterMotionState(id)!.verticalVelocity).toBeGreaterThan(4)
     } finally { physics.dispose() }
   })
 })
