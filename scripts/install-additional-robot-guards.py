@@ -14,8 +14,9 @@ ATTACK = "additional-robot-guard-contact"
 PROFILES = {
     "baked-visual-nocturne-sentinel-east": {"radius": 4.5, "height": 9.5, "speed": 6.5, "stop": 2.4, "drone": False},
     "nocturne_district_00145": {"radius": 3.5, "height": 6.5, "speed": 4.5, "stop": 1.8, "drone": False},
-    "foundry-maintenance-drone-west": {"radius": 3.5, "height": 8, "speed": 9, "stop": 1.2, "drone": True},
-    "foundry-maintenance-drone-east": {"radius": 3.5, "height": 8, "speed": 9, "stop": 1.2, "drone": True},
+    # The explorer runs at 7.56 m/s. Leave enough distance gain to escape a drone.
+    "foundry-maintenance-drone-west": {"radius": 3.5, "height": 8, "speed": 5.5, "stop": 1.2, "drone": True},
+    "foundry-maintenance-drone-east": {"radius": 3.5, "height": 8, "speed": 5.5, "stop": 1.2, "drone": True},
 }
 PROFILE_CODE = "const profiles = " + json.dumps(PROFILES) + ";\n"
 
@@ -71,10 +72,11 @@ if (attack.targetId) {
   const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };
   if (t < 0.5) {
     pitch = 0.15 * ease(t / 0.5);
+    if (profile.drone) dive = 0.85 * ease(t / 0.5);
   } else if (t < 0.75) {
     const u = ease((t - 0.5) / 0.25);
     pitch = 0.15 - (profile.drone ? 0.65 : 0.30) * u;
-    dive = u;
+    dive = profile.drone ? 0.85 + 0.15 * u : u;
   } else if (t < 1.4) {
     const u = 1 - ease((t - 0.75) / 0.65);
     pitch = (profile.drone ? -0.5 : -0.15) * u;

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
+import { EXPLORER_FAST } from '@/globalCharacters/explorer'
 import { KinematicMovementTransformer } from '@/transformers/presets/kinematicMovementTransformer'
 import { createMockTransformInput } from '@/test/helpers/transformer'
 import type { TransformInput } from '@/types/transformer'
@@ -113,4 +114,21 @@ describe('Additional Self Hunt robot guards', () => {
     expect(sim.positions['foundry-maintenance-drone-west']![1]).toBeLessThan(4)
     expect(sim.ctx.setDamage).toHaveBeenCalledTimes(1)
   })
+
+  for (const id of ['foundry-maintenance-drone-west', 'foundry-maintenance-drone-east']) {
+    it(`lets the running explorer escape ${id}`, () => {
+      const sim = simulation(id)
+      const runSpeed = EXPLORER_FAST.transformers['explorer-fast-walking']!.params!.runSpeed as number
+      sim.positions['explorer-player'] = [0, 1, -20]
+      const initialDistance = 20
+      const dt = 1 / 60
+      for (let frame = 0; frame < 120; frame++) {
+        sim.positions['explorer-player']![2] -= runSpeed * dt
+        const target = sim.step(dt)
+        expect(target?.speed).toBeLessThan(runSpeed)
+      }
+      expect(Math.abs(sim.positions[id]![2] - sim.positions['explorer-player']![2])).toBeGreaterThan(initialDistance + 3)
+      expect(sim.ctx.setDamage).not.toHaveBeenCalled()
+    })
+  }
 })

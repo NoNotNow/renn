@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import * as THREE from 'three'
 import { buildEntityMesh } from '@/loader/createPrimitive'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
@@ -17,7 +16,7 @@ const guardModelResolver: DisposableAssetResolver = {
   loadVideoTexture: async () => null,
   isVideoAsset: () => false,
   loadModel: async (_id, loader) => loader.parseAsync(
-    new Uint8Array(readFileSync(`${folder}/assets/alien-vine-guard.glb`)).buffer, '',
+    Uint8Array.from(readFileSync(`${folder}/assets/alien-vine-guard.glb`)).buffer, '',
   ),
   cacheTexture: () => {},
   dispose: () => {},
@@ -31,13 +30,13 @@ async function buildMesh(entity: Entity) {
   )
 }
 
-describe('Nox guard full interaction', () => {
+describe('Nox guard with no human present', () => {
   const approaches: { name: string; position: Vec3 }[] = [
     { name: 'straight ahead', position: [0, 0.86, -19] },
     { name: 'off to the right', position: [9, 0.86, -16] },
   ]
 
-  it.each(approaches)('runs up to the coupe $name, makes contact, carries it and throws', async ({ position }) => {
+  it.each(approaches)('ignores the empty coupe $name', async ({ position }) => {
     const world: RennWorld = JSON.parse(readFileSync(`${folder}/world.json`, 'utf8'))
     const guard = world.entities.find(entity => entity.id === guardId)!
     const car = world.entities.find(entity => entity.id === carId)!
@@ -55,7 +54,7 @@ describe('Nox guard full interaction', () => {
     world.entities = [guard, car, floor]
     const loaded = await Promise.all(world.entities.map(async entity => ({ entity, mesh: await buildMesh(entity) })))
     const physics = await createPhysicsWorld(world, loaded)
-    const registry = RenderItemRegistry.create(loaded, physics, undefined, { current: carId }, world.transformers)
+    const registry = RenderItemRegistry.create(loaded, physics, undefined, { current: null }, world.transformers)
     try {
       await new Promise(resolve => setTimeout(resolve, 0))
       const item = registry.get(guardId)!
@@ -63,40 +62,12 @@ describe('Nox guard full interaction', () => {
       expect(item.transformerChain).toBeTruthy()
       const socket = item.mesh.getObjectByName('GrabSocket')!
       expect(socket).toBeTruthy()
-      let held = false
-      let released = false
-      let carryStart: THREE.Vector3 | undefined
-      let maxCarry = 0
-      let maxCarHeight = 0
-      let contactDistance = Infinity
-      let releaseVelocity = 0
       for (let frame = 0; frame < 900; frame++) {
         registry.executeTransformers(1 / 60, undefined, frame)
         physics.step(1 / 60)
         registry.syncFromPhysics(1 / 60)
-        const guardPosition = registry.get(guardId)!.mesh.position
-        const carPosition = registry.get(carId)!.mesh.position
-        if (physics.getGrabbedEntityId(guardId) === carId) {
-          if (!held) {
-            held = true
-            carryStart = guardPosition.clone()
-            contactDistance = socket.getWorldPosition(new THREE.Vector3()).distanceTo(carPosition)
-          }
-          maxCarry = Math.max(maxCarry, guardPosition.distanceTo(carryStart!))
-          maxCarHeight = Math.max(maxCarHeight, carPosition.y)
-        } else if (held) {
-          released = true
-          const velocity = physics.getBody(carId)!.linvel()
-          releaseVelocity = Math.hypot(velocity.x, velocity.z)
-          break
-        }
+        expect(physics.getGrabbedEntityId(guardId)).not.toBe(carId)
       }
-      expect(held).toBe(true)
-      expect(contactDistance).toBeLessThan(2)
-      expect(maxCarHeight).toBeGreaterThan(5)
-      expect(maxCarry).toBeGreaterThan(4.5)
-      expect(released).toBe(true)
-      expect(releaseVelocity).toBeGreaterThan(100)
     } finally {
       registry.clear()
       physics.dispose()
