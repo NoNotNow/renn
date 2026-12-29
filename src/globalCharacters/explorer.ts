@@ -13,7 +13,7 @@ export const EXPLORER = {
         "jumpSpeed": 14,
         "climbHeight": 0.85,
         "automaticClimb": true,
-        "mantleHeight": 1.65,
+        "ledgeGrab": { "shoulderHeightRatio": 0.7784220739729469, "armLengthRatio": 0.2791301611956688 },
         "crouchHeightRatio": 0.68
       }
     },

@@ -11,14 +11,15 @@ import type { Entity, RennWorld } from '@/types/world'
 beforeAll(async () => { await initRapier() })
 const dt = 1 / 60
 
-async function setup(ledge = false) {
+async function setup(ledge: boolean | number = false) {
   const source = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/self_hunt_rebuild/world.json', 'utf8')) as RennWorld)
   const entity = { ...source.entities.find(e => e.id === 'explorer-player')!, position: [0, 0.94, 0] as [number, number, number],
     rotation: [0, 0, 0] as [number, number, number] }
   const floor: Entity = { id: 'floor', bodyType: 'static', position: [0, -0.5, 0],
     shape: { type: 'box', width: 30, height: 1, depth: 30 } }
-  const obstacle: Entity = { id: 'ledge', bodyType: 'static', position: [0, 0.35, -1.15],
-    shape: { type: 'box', width: 3, height: 0.7, depth: 0.8 } }
+  const ledgeHeight = typeof ledge === 'number' ? ledge : 0.7
+  const obstacle: Entity = { id: 'ledge', bodyType: 'static', position: [0, ledgeHeight / 2, -1.15],
+    shape: { type: 'box', width: 3, height: ledgeHeight, depth: 0.8 } }
   const entities = ledge ? [floor, obstacle, entity] : [floor, entity]
   const world: RennWorld = { version: '1.0', world: { gravity: source.world.gravity }, entities, transformers: source.transformers }
   const loaded = entities.map(e => ({ entity: e, mesh: new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()) }))
@@ -88,6 +89,24 @@ describe('shipped explorer vertical controls', () => {
       expect(physics.getCharacterMotionState(id)!.mantle).toBeUndefined()
       expect(body.translation().y).toBeGreaterThan(1.55)
       expect(body.translation().z).toBeLessThan(-0.9)
+    } finally { physics.dispose() }
+  })
+
+  it('jumps, catches and climbs a higher ledge through the explorer controls', async () => {
+    const { physics, raw, tick, id } = await setup(2.4)
+    try {
+      raw.keys.w = true
+      const body = physics.getBody(id)!
+      for (let i = 0; i < 90 && body.translation().z > -0.25; i++) tick()
+      raw.keys.arrowUp = true
+      const phases = new Set<string>()
+      for (let i = 0; i < 120; i++) {
+        tick()
+        const phase = physics.getCharacterMotionState(id)?.mantle?.phase
+        if (phase) { phases.add(phase); raw.keys.w = false }
+      }
+      expect([...phases]).toEqual(['catch', 'hang', 'climb'])
+      expect(body.translation().y).toBeGreaterThan(3.2)
     } finally { physics.dispose() }
   })
 

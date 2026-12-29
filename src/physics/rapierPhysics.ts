@@ -14,7 +14,7 @@ import { findVehicleRecoveryTarget } from './vehicleRecoveryTarget'
 import { CharacterController } from './characterController'
 import type { CharacterControllerSettings, CharacterVerticalMotionSettings } from './characterController'
 import { CharacterPosture } from './characterPosture'
-import { findCharacterMantle, mantlePosition, mantleStepClear, type MantleState } from './characterMantle'
+import { findCharacterLedgeGrab, findCharacterMantle, mantlePosition, mantleStepClear, type LedgeGrabState, type MantleState } from './characterMantle'
 import { resolveCollisionGroups } from './collisionGroups'
 
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
@@ -25,7 +25,7 @@ export type CharacterMotionState = {
   airborne: boolean
   crouch: number
   verticalVelocity: number
-  mantle?: { progress: number; height: number; handTarget: { x: number; y: number; z: number } }
+  mantle?: { progress: number; height: number; handTarget: { x: number; y: number; z: number }; phase?: 'catch' | 'hang' | 'climb' }
 }
 
 export interface RaycastResult {
@@ -98,6 +98,8 @@ export class PhysicsWorld {
     jumpHeld?: boolean
     pendingJumpTime?: number
     mantle?: MantleState
+    ledgeGrab?: LedgeGrabState
+    grabArmed?: boolean
     stepHeight: number
   }>()
   private readonly characterControllers = new Map<string, { controller: CharacterController; users: number }>()
@@ -338,12 +340,16 @@ export class PhysicsWorld {
   getCharacterMotionState(id: string): CharacterMotionState | null {
     const character = this.characters.get(id)
     if (!character?.verticalMotion) return null
+    const grab = character.ledgeGrab
     return {
       grounded: character.grounded,
       airborne: !character.grounded,
       crouch: character.posture?.crouch ?? 0,
       verticalVelocity: character.velocity.y,
-      ...(character.mantle ? { mantle: { progress: Math.min(1, character.mantle.elapsed / character.mantle.duration),
+      ...(grab ? { mantle: { phase: grab.phase,
+        progress: Math.min(1, grab.elapsed / (grab.phase === 'catch' ? 0.16 : grab.phase === 'hang' ? 0.18 : grab.climb.duration)),
+        height: grab.climb.height, handTarget: grab.climb.handTarget } }
+        : character.mantle ? { mantle: { progress: Math.min(1, character.mantle.elapsed / character.mantle.duration),
         height: character.mantle.height, handTarget: character.mantle.handTarget } } : {}),
     }
   }
@@ -522,6 +528,7 @@ export class PhysicsWorld {
     if (collider) {
       for (const other of this.characters.values()) {
         if (other.mantle?.support === collider.handle) other.mantle = undefined
+        if (other.ledgeGrab?.climb.support === collider.handle) other.ledgeGrab = undefined
       }
       this.colliderHandleToEntityId.delete(collider.handle)
       this.colliderMap.delete(entityId)
@@ -1148,6 +1155,8 @@ export class PhysicsWorld {
       if (this.culledForDistance.has(id) || this.isGrabbed(id)) {
         character.jumpHeld = false
         character.mantle = undefined
+        character.ledgeGrab = undefined
+        character.grabArmed = false
         continue
       }
       const body = this.bodyMap.get(id)
@@ -1187,7 +1196,57 @@ export class PhysicsWorld {
       }
       const filter = { filterGroups: collider.collisionGroups() }
       const jumpPressed = motion?.jump === true && !character.jumpHeld
-      const mantleHeight = vertical?.mantleHeight
+      const rig = vertical?.ledgeGrab
+      if (rig && !character.ledgeGrab && !character.mantle &&
+        ((jumpPressed && character.grounded) || (character.grabArmed && !character.grounded)) &&
+        !motion?.crouch && (character.posture?.crouch ?? 0) < 0.1) {
+        const q = body.rotation()
+        const forwardX = -2 * (q.x * q.z + q.w * q.y), forwardZ = -(1 - 2 * (q.x * q.x + q.y * q.y))
+        if (delta.x * forwardX + delta.z * forwardZ >= -0.005) {
+          character.ledgeGrab = findCharacterLedgeGrab(this.world, body, collider, rig, character.stepHeight) ?? undefined
+        }
+      }
+      if (character.ledgeGrab) {
+        const grab = character.ledgeGrab
+        const toward = delta.x * (grab.climb.end.x - grab.hang.x) + delta.z * (grab.climb.end.z - grab.hang.z)
+        if (motion?.crouch || toward < -0.005 || !this.world.colliders.contains(grab.climb.support)) {
+          character.ledgeGrab = undefined
+          character.grabArmed = false
+          velocity.x = velocity.y = velocity.z = 0
+          character.grounded = false
+        } else {
+          const duration = grab.phase === 'catch' ? 0.16 : grab.phase === 'hang' ? 0.18 : grab.climb.duration
+          grab.elapsed = Math.min(duration, grab.elapsed + dt)
+          const t = grab.elapsed / duration
+          const eased = t * t * (3 - 2 * t)
+          const next = grab.phase === 'catch' ? {
+            x: grab.start.x + (grab.hang.x - grab.start.x) * eased,
+            y: grab.start.y + (grab.hang.y - grab.start.y) * eased,
+            z: grab.start.z + (grab.hang.z - grab.start.z) * eased,
+          } : grab.phase === 'hang' ? grab.hang : mantlePosition(grab.climb, t)
+          if (mantleStepClear(this.world, body, collider, next)) {
+            body.setNextKinematicRotation(body.rotation())
+            body.setNextKinematicTranslation(next)
+            velocity.x = velocity.y = velocity.z = 0
+            character.grounded = false
+            character.jumpHeld = motion?.jump === true
+            character.target = undefined
+            if (t >= 1) {
+              if (grab.phase === 'catch') { grab.phase = 'hang'; grab.elapsed = 0 }
+              else if (grab.phase === 'hang') { grab.phase = 'climb'; grab.elapsed = 0 }
+              else { character.ledgeGrab = undefined; character.grabArmed = false; character.grounded = true }
+            }
+            continue
+          }
+          character.ledgeGrab = undefined
+          character.grabArmed = false
+          velocity.x = velocity.y = velocity.z = 0
+          character.grounded = false
+        }
+      }
+      // Retain the original direct mantle for low ledges and legacy controllers.
+      const mantleHeight = vertical?.mantleHeight ?? (rig ? 2 * (collider.shape instanceof RAPIER.Capsule
+        ? collider.shape.halfHeight + collider.shape.radius : collider.shape instanceof RAPIER.Cuboid ? collider.shape.halfExtents.y : 0) * rig.shoulderHeightRatio : undefined)
       if (!character.mantle && jumpPressed && character.grounded &&
         (character.posture?.crouch ?? 0) < 0.1 && mantleHeight !== undefined &&
         Number.isFinite(mantleHeight) && mantleHeight > 0) {
@@ -1264,6 +1323,7 @@ export class PhysicsWorld {
         (character.posture?.crouch ?? 0) < 0.1) {
         const jumpSpeed = Number.isFinite(vertical.jumpSpeed) && vertical.jumpSpeed! > 0 ? vertical.jumpSpeed! : 5.2
         velocity.y = jumpSpeed
+        if (rig) character.grabArmed = true
         delta.y += jumpSpeed * dt
         result = character.controller.computeMovement(collider, delta, filter)
         character.pendingJumpTime = undefined
@@ -1271,6 +1331,7 @@ export class PhysicsWorld {
       character.jumpHeld = motion?.jump === true
       if (vertical && velocity.y > 0 && result.movement.y < delta.y - 0.005) velocity.y = 0
       character.grounded = result.grounded && (!vertical || velocity.y <= 0)
+      if (character.grounded) character.grabArmed = false
       if (result.grounded && velocity.y < 0) velocity.x = velocity.y = velocity.z = 0
       body.setNextKinematicTranslation({
         x: position.x + result.movement.x,

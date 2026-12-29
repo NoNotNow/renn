@@ -205,22 +205,24 @@ walking or running. Up jumps immediately from the ground, including near a
 ledge. Ordinary steps and descents use autostep, ground snapping and gravity.
 The configured `climbHeight` limits the higher automatic steps. Controllers
 without `automaticClimb` retain the existing Up-to-climb behavior.
-On a fresh Up press facing a reachable ledge, the explorer can perform a
-hand-assisted mantle. The controller checks the face, walkable top, landing
-footprint and standing capsule clearance. It lifts and transfers the body over
-the lip over roughly 0.7–1.1 seconds, sweeping the collider on every step.
-Reversing or crouching cancels the mantle. Losing the support or encountering a
-new obstruction returns control to gravity. Up still jumps when no suitable
-ledge is found. Ordinary low steps remain automatic.
+Up jumps when no ledge is within reach. During the jump the explorer can catch
+a fixed ledge automatically, hang briefly, pull up, bring a knee over and stand.
+An immediately reachable ledge can be caught from the ground. Low steps remain
+automatic. Reversing or crouching releases the grip. Losing support or finding
+a new obstruction returns control to gravity. The controller checks the face,
+walkable top, landing footprint and capsule clearance, and sweeps each move.
 
-`verticalMotion.mantleHeight` opts a controller into this behavior and limits
-the height in world units. The explorer uses 1.65 m. The current detector
-accepts fixed ledges only. The animation uses a measured hand target with
-reach-limited two-link arm IK, a leading knee and a phased torso push. It
-releases the hand targets during the final stand. Contact can be approximate
-when a target lies beyond arm reach. Facing stays fixed during the mantle.
-Airborne grabs and moving ledges are currently unsupported. Other controllers
-retain their defaults.
+`verticalMotion.ledgeGrab` opts in with shoulder height and shoulder-to-wrist
+length as fractions of standing collider height. The detector checks the
+distance to the lip against that arm length, including horizontal and lateral
+reach. The explorer ratios come from the normalized shoulder, elbow and wrist
+positions in `public/global/characters/explorer.glb`. The character's jump and
+the available clearance determine the world-space height it can reach.
+The older `mantleHeight` setting remains available for direct mantles on other
+controllers. Moving ledges are currently unsupported. Hand IK is reach-limited,
+and facing stays fixed during the catch and climb.
+The wrist joints turn independently. Fingers point upward while reaching past
+the face and forward across the top once the wrists clear the lip.
 See [the ledge climb research and plan](plan-explorer-ledge-climb.md).
 
 During a running jump, the controller retains horizontal travel and applies

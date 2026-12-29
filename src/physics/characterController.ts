@@ -19,6 +19,8 @@ export interface CharacterVerticalMotionSettings {
   automaticClimb?: boolean
   /** Maximum height for a hand-assisted mantle on Up. Disabled by default. */
   mantleHeight?: number
+  /** Enable airborne ledge catches using the rig's standing-height proportions. */
+  ledgeGrab?: { shoulderHeightRatio: number; armLengthRatio: number }
   crouchHeightRatio?: number
   crouchRate?: number
 }

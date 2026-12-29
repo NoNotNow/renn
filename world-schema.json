@@ -622,6 +622,15 @@
                 "climbHeight": { "type": "number", "minimum": 0, "maximum": 2 },
                 "automaticClimb": { "type": "boolean" },
                 "mantleHeight": { "type": "number", "minimum": 0, "maximum": 2.5 },
+                "ledgeGrab": {
+                  "type": "object",
+                  "properties": {
+                    "shoulderHeightRatio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+                    "armLengthRatio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+                  },
+                  "required": ["shoulderHeightRatio", "armLengthRatio"],
+                  "additionalProperties": false
+                },
                 "crouchHeightRatio": { "type": "number", "minimum": 0.1, "maximum": 1 },
                 "crouchRate": { "type": "number", "exclusiveMinimum": 0 }
               },

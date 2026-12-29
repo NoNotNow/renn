@@ -129,21 +129,29 @@ describe('explorer vertical posture', () => {
       bone(`Explorer_${side}_Foot`, shin, 0, -0.4)
     }
     const motion = ExplorerVerticalMotion.create(root)!
-    const frame = (progress?: number) => {
+    const frame = (progress?: number, targetY = 1) => {
       motion.restoreBase(); motion.captureBase()
       motion.advance({ crouch: 0, airborne: true, verticalSpeed: 0,
-        mantle: progress === undefined ? undefined : { progress, height: 1.2, handTarget: { x: 0, y: 1, z: 0.4 } } }, 1 / 60)
+        mantle: progress === undefined ? undefined : { progress, height: 1.2, handTarget: { x: 0, y: targetY, z: 0.4 } } }, 1 / 60)
     }
     frame(0.35)
     for (const [index, hand] of hands.entries()) {
       const position = hand.getWorldPosition(new THREE.Vector3())
       expect(position.x).toBeCloseTo(index === 0 ? 0.128 : -0.128, 2)
       expect(position.z).toBeCloseTo(0.4, 2)
+      const fingers = new THREE.Vector3(0, -1, 0).applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()))
+      expect(fingers.z).toBeGreaterThan(0.95)
+    }
+    frame(0.35, 2)
+    for (const hand of hands) {
+      const fingers = new THREE.Vector3(0, -1, 0).applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()))
+      expect(fingers.y).toBeGreaterThan(0.95)
     }
     frame(0.65)
     expect(Math.abs(thighs[0]!.quaternion.x - thighs[1]!.quaternion.x)).toBeGreaterThan(0.3)
     motion.reset()
     for (const thigh of thighs) expect(thigh.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-7)
+    for (const hand of hands) expect(hand.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-7)
     const hand = hands[0]!.getWorldPosition(new THREE.Vector3())
     expect(hand.x).toBeCloseTo(0.2)
     expect(hand.z).toBeCloseTo(0)

@@ -9,13 +9,14 @@ const mesh = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMa
 const box = (id: string, position: [number, number, number], size: [number, number, number]): Entity => ({
   id, bodyType: 'static', position, shape: { type: 'box', width: size[0], height: size[1], depth: size[2] },
 })
-function setup(height = 1.2, mantleHeight = 1.65, depth = 2) {
+function setup(height = 1.2, mantleHeight = 1.65, depth = 2, armLengthRatio?: number) {
   const world = new PhysicsWorld([0, -9.81, 0])
   world.addEntity(box('floor', [0, -0.5, 0], [20, 1, 20]), mesh())
   world.addEntity(box('ledge', [0, height / 2, -1 - depth / 2], [4, height, depth]), mesh())
   world.addEntity({ id: 'actor', bodyType: 'kinematic', position: [0, 0.94, -0.45],
     shape: { type: 'capsule', radius: 0.28, height: 1.85 }, characterController: {
-      maxStepHeight: 0.45, verticalMotion: { jumpSpeed: 5, climbHeight: 0.85, automaticClimb: true, mantleHeight },
+      maxStepHeight: 0.45, verticalMotion: { jumpSpeed: 5, climbHeight: 0.85, automaticClimb: true,
+        ...(armLengthRatio === undefined ? { mantleHeight } : { ledgeGrab: { shoulderHeightRatio: 0.7784, armLengthRatio } }) },
     } }, mesh())
   for (let i = 0; i < 10; i++) world.step(dt)
   return world
@@ -106,6 +107,80 @@ describe('hand-assisted character mantle', () => {
       for (let i = 0; i < 30; i++) if (!tick(world).mantle) { interrupted = true; break }
       expect(interrupted).toBe(true)
       expect(world.getBody('actor')!.translation().y).toBeLessThan(1.3)
+    } finally { world.dispose() }
+  })
+})
+
+describe('airborne ledge grabs', () => {
+  it('jumps to a higher ledge, hangs automatically and pulls up', () => {
+    const world = setup(2.4, 0, 3, 0.2791)
+    try {
+      const first = tick(world, true, 1.8)
+      expect(first.verticalVelocity).toBeGreaterThan(4)
+      expect(first.mantle).toBeUndefined()
+      const phases = new Set<string>()
+      let handY: number | undefined
+      for (let i = 0; i < 120; i++) {
+        const state = tick(world, false, i < 25 ? 1.8 : 0)
+        if (state.mantle?.phase) {
+          phases.add(state.mantle.phase)
+          handY ??= state.mantle.handTarget.y
+          expect(state.mantle.handTarget.y).toBeCloseTo(handY, 5)
+        }
+      }
+      expect([...phases]).toEqual(['catch', 'hang', 'climb'])
+      expect(world.getBody('actor')!.translation().y).toBeGreaterThan(3.2)
+      expect(world.getCharacterMotionState('actor')!.grounded).toBe(true)
+    } finally { world.dispose() }
+  })
+
+  it('does not grab without a jump or beyond the arm reach', () => {
+    for (const [height, jump] of [[2.4, false], [4.5, true]] as const) {
+      const world = setup(height, 0, 3, 0.2791)
+      try {
+        for (let i = 0; i < 100; i++) expect(tick(world, jump && i === 0, 1.8).mantle).toBeUndefined()
+      } finally { world.dispose() }
+    }
+  })
+
+  it('uses the configured arm length to determine whether a ledge can be caught', () => {
+    const short = setup(2.25, 0, 3, 0.08)
+    const long = setup(2.25, 0, 3, 0.5)
+    try {
+      for (let i = 0; i < 7; i++) { tick(short, false, 1.8); tick(long, false, 1.8) }
+      expect(tick(short, true).mantle).toBeUndefined()
+      expect(tick(long, true).mantle?.phase).toBe('catch')
+    } finally { short.dispose(); long.dispose() }
+  })
+
+  it('releases the ledge when the player pulls away while hanging', () => {
+    const world = setup(2.4, 0, 3, 0.2791)
+    try {
+      tick(world, true, 1.8)
+      let hanging = false
+      for (let i = 0; i < 80; i++) {
+        if (tick(world, false, 1.8).mantle?.phase === 'hang') { hanging = true; break }
+      }
+      expect(hanging).toBe(true)
+      expect(tick(world, false, -2).mantle).toBeUndefined()
+      for (let i = 0; i < 120; i++) tick(world)
+      expect(world.getCharacterMotionState('actor')!.grounded).toBe(true)
+    } finally { world.dispose() }
+  })
+
+  it('releases a disappearing ledge during the hang', () => {
+    const world = setup(2.4, 0, 3, 0.2791)
+    try {
+      tick(world, true, 1.8)
+      let hanging = false
+      for (let i = 0; i < 80; i++) {
+        if (tick(world, false, 1.8).mantle?.phase === 'hang') { hanging = true; break }
+      }
+      expect(hanging).toBe(true)
+      world.removeEntity('ledge')
+      expect(tick(world).mantle).toBeUndefined()
+      for (let i = 0; i < 120; i++) tick(world)
+      expect(world.getCharacterMotionState('actor')!.grounded).toBe(true)
     } finally { world.dispose() }
   })
 })
