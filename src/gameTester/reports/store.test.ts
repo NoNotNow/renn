@@ -187,6 +187,23 @@ describe('game tester report drafts', () => {
     expect(await storedCounts(name)).toEqual({ worlds: 0, assets: 0, captures: 0 })
   })
 
+  it('rejects mismatched appended captures and retests without altering the report', async () => {
+    const name = databaseName()
+    const store = createGameTesterReportStore(name)
+    const report = await store.createDraft(fixture())
+    const bad = fixture(33)
+    bad.payload.world.world.gravity![0] = 2
+    await expect(store.addCapture(report.id, bad)).rejects.toThrow('world does not match')
+    await expect(store.addRetest(report.id, report.captureIds[0]!, bad, 'fixed', 'Verified')).rejects.toThrow('world does not match')
+    expect((await store.loadEditor(report.id)).report.captureIds).toEqual(report.captureIds)
+    expect(await store.listRetests(report.id)).toEqual([])
+    expect(await storedCounts(name)).toEqual({ worlds: 1, assets: 1, captures: 1 })
+
+    bad.payload.snapshot.worldHash = gameTesterWorldHash(bad.payload.world)
+    await store.addCapture(report.id, bad)
+    expect((await store.loadEditor(report.id)).report.captureIds).toHaveLength(2)
+  })
+
   it('stores independent retests and cleans up only unreferenced data on deletion', async () => {
     const name = databaseName()
     const store = createGameTesterReportStore(name)

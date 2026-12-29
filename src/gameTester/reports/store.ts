@@ -1,7 +1,7 @@
 import { openDB, type DBSchema } from 'idb'
 import { materializeAsset, prepareAssetPayload, type AssetReference } from '../assetPayload'
 import type { RennWorld } from '@/types/world'
-import type { GameTesterSnapshot } from '../snapshot'
+import { gameTesterWorldHash, type GameTesterSnapshot } from '../snapshot'
 import type { GameTesterReport, GameTesterReportCapture, GameTesterReportCaptureInput, GameTesterReportCaptureView, GameTesterReportFields, GameTesterReportPatch, GameTesterReportRetest, GameTesterReportRetestView, GameTesterRetestOutcome, GameTesterSnapshotIdentity } from './types'
 
 type StoredCapture = Omit<GameTesterReportCapture, 'payload'> & {
@@ -54,6 +54,7 @@ async function prepareCapture(reportId: string, input: GameTesterReportCaptureIn
   const snapshot = structuredClone(payload.snapshot)
   const metadata = structuredClone({ diagnostics, hud })
   const assetEntries = [...payload.assets]
+  if (snapshot.worldHash !== gameTesterWorldHash(world)) throw new Error('Capture world does not match the snapshot.')
   const worldKey = await sha256(new TextEncoder().encode(JSON.stringify(world)))
   const { assetRefs, assetHashes, uniqueAssets } = await prepareAssetPayload(assetEntries,
     'Report storage requires a secure browser context (HTTPS or localhost).')
