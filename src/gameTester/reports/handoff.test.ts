@@ -232,6 +232,30 @@ describe('Spiegeln mit kleinen Archiven und ohne Hänger', () => {
     expect(summary.failed[0]?.error).toContain('zu lange gedauert')
   })
 
+  it.each([200, 400])('times out a stalled response body for HTTP %i and continues', async status => {
+    let requestSignal: AbortSignal | undefined
+    const readBody = vi.fn(() => new Promise<never>((_resolve, reject) => {
+      requestSignal?.addEventListener('abort', () => reject(new Error('Body aborted')), { once: true })
+    }))
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      if (!requestSignal) {
+        requestSignal = init.signal ?? undefined
+        return { ok: status === 200, status, json: readBody } as unknown as Response
+      }
+      return new Response(JSON.stringify({ path: '/projekt/danach' }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const stuck = await gameTesterReportStore.createDraft(capture, { description: 'Body hängt' })
+    const next = await gameTesterReportStore.createDraft(capture, { description: 'Danach' })
+    const summary = await syncGameTesterReports([stuck.id, next.id], { requestTimeoutMs: 30 })
+    expect(readBody).toHaveBeenCalledOnce()
+    expect(requestSignal?.aborted).toBe(true)
+    expect(summary).toMatchObject({ synced: 1, cancelled: false, paths: ['/projekt/danach'] })
+    expect(summary.failed).toHaveLength(1)
+    expect(summary.failed[0]).toMatchObject({ id: stuck.id, error: expect.stringContaining('zu lange gedauert') })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('stops after the current report when the caller aborts', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ path: '/projekt/eins' }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)

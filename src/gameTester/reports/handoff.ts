@@ -257,25 +257,28 @@ export async function syncGameTesterReports(
         `Die Vorbereitung hat zu lange gedauert (${seconds(exportTimeoutMs)} s). Versuche es erneut.`)
       options.onSend?.(step)
       const controller = new AbortController()
-      const request = postGameTesterReport(archive.blob, controller.signal)
-      let response: Response
+      const request = (async () => {
+        const response = await postGameTesterReport(archive.blob, controller.signal)
+        if (!response.ok) {
+          let reason = ''
+          try {
+            const body = await response.json() as { error?: unknown }
+            if (typeof body.error === 'string') reason = body.error
+          } catch { /* The service may answer without a JSON body. */ }
+          throw new Error(reason || SYNC_UNAVAILABLE)
+        }
+        return readGameTesterReportWriteResult(response)
+      })()
+      let result: { path: string; unchanged: boolean }
       try {
-        response = await withTimeout(request, requestTimeoutMs,
+        result = await withTimeout(request, requestTimeoutMs,
           `Das Senden hat zu lange gedauert (${seconds(requestTimeoutMs)} s). Versuche es erneut.`)
       } catch (error) {
-        // Free the connection of a request that never answered.
+        // Free the connection even if the response headers arrived before the body stalled.
         controller.abort()
         throw error
       }
-      if (!response.ok) {
-        let reason = ''
-        try {
-          const body = await response.json() as { error?: unknown }
-          if (typeof body.error === 'string') reason = body.error
-        } catch { /* The service may answer without a JSON body. */ }
-        throw new Error(reason || SYNC_UNAVAILABLE)
-      }
-      const { path, unchanged } = await readGameTesterReportWriteResult(response)
+      const { path, unchanged } = result
       summary.entries.push({ id, path, unchanged })
       summary.paths.push(path)
       if (unchanged) summary.unchanged += 1
