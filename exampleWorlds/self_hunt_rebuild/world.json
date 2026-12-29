@@ -177123,6 +177123,29 @@
       ],
       "scripts": [
         "foundry-sentinel-fist-strike"
+      ],
+      "modelColliders": [
+        {
+          "nodeName": "R_Elbow",
+          "shape": {
+            "type": "box",
+            "width": 0.95,
+            "height": 3,
+            "depth": 1.05
+          },
+          "offset": [
+            0,
+            -1.7,
+            0.15
+          ]
+        },
+        {
+          "nodeName": "R_StrikeSocket",
+          "shape": {
+            "type": "sphere",
+            "radius": 0.55
+          }
+        }
       ]
     },
     {
@@ -177185,7 +177208,30 @@
         "maxStepHeight": 0.5,
         "maxSlopeAngle": 0.7853981633974483,
         "snapToGroundDistance": 0.3
-      }
+      },
+      "modelColliders": [
+        {
+          "nodeName": "R_Elbow",
+          "shape": {
+            "type": "box",
+            "width": 0.95,
+            "height": 3,
+            "depth": 1.05
+          },
+          "offset": [
+            0,
+            -1.7,
+            0.15
+          ]
+        },
+        {
+          "nodeName": "R_StrikeSocket",
+          "shape": {
+            "type": "sphere",
+            "radius": 0.55
+          }
+        }
+      ]
     },
     {
       "id": "aurora-installation-west",
@@ -200694,7 +200740,7 @@
       "enabled": true,
       "name": "Sentinel strike",
       "params": {},
-      "code": "function transform(input, dt, params, state) {\n  if (!input.isControlled) { state.time = 0; return {}; }\n  if (!(dt > 0) || !Number.isFinite(dt)) return {};\n  if (!state.time && input.actions.primary) state.time = dt;\n  else if (state.time) state.time += dt;\n  if (!state.time) return {};\n  const t = state.time;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  let shoulder = 0, elbow = 0, waist = 0;\n  if (t < .65) { const u = ease(t / .65); shoulder = -2.7 * u; elbow = -1.65 * u; waist = -.15 * u; }\n  else if (t < .9) { const u = ease((t - .65) / .25); shoulder = -2.7 + 1.55 * u; elbow = -1.65 * (1 - u * u); waist = -.15 + 1.3 * u; }\n  else if (t < 1.05) { shoulder = -1.15; waist = 1.15; }\n  else if (t < 1.65) { const u = 1 - ease((t - 1.05) / .6); shoulder = -1.15 * u; waist = 1.15 * u; }\n  else { state.time = 0; return {}; }\n  input.modelJoints = [{ nodeName: 'Waist', pitch: waist }, { nodeName: 'R_Shoulder', pitch: shoulder },\n    { nodeName: 'R_Elbow', pitch: elbow }];\n  return {};\n}"
+      "code": "function transform(input, dt, params, state) {\n  if (!input.isControlled) { state.time = 0; return {}; }\n  if (!(dt > 0) || !Number.isFinite(dt)) return {};\n  if (!state.time && input.actions.primary) state.time = dt;\n  else if (state.time) state.time += dt;\n  if (!state.time) return {};\n  const t = state.time;\n  const ease = v => { const u = Math.max(0, Math.min(1, v)); return u * u * (3 - 2 * u); };\n  let shoulder = 0, elbow = 0, waist = 0;\n  if (t < .65) { const u = ease(t / .65); shoulder = -2.7 * u; elbow = -1.65 * u; waist = -.15 * u; }\n  else if (t < .9) { const u = ease((t - .65) / .25); shoulder = -2.7 + 1.55 * u; elbow = -1.65 * (1 - u * u); waist = -.15 + 1.3 * u; }\n  else if (t < 1.05) { shoulder = -1.15; waist = 1.15; }\n  else if (t < 1.65) { const u = 1 - ease((t - 1.05) / .6); shoulder = -1.15 * u; waist = 1.15 * u; }\n  else { state.time = 0; return {}; }\n  input.modelJoints = [{ nodeName: 'Waist', pitch: waist }, { nodeName: 'R_Shoulder', pitch: shoulder },\n    { nodeName: 'R_Elbow', pitch: elbow }];\n  input.modelPunch = { nodeName: 'R_StrikeSocket', radius: .55, active: t >= .65 && t < 1.05 };\n  return {};\n}"
     },
     "global-nox-grip": {
       "type": "custom",
