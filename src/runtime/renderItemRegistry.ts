@@ -625,6 +625,16 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     // Even an in-place update or removal supersedes earlier asynchronous builds.
     this.transformerChainRequests.delete(item)
     this.physicsWorld?.clearVehicleControl(id)
+    // A disabled or removed chain cannot renew its grab, even if the owner is
+    // locked or culled and never executes another transformer frame.
+    if (!configs?.some(config => config.enabled !== false)) {
+      this.physicsWorld?.updateGrab(id)
+      // A replacement may be built asynchronously. Stop the old chain now so
+      // it cannot recreate the grab before the replacement is installed.
+      for (const transformer of item.transformerChain?.getInConfigOrder() ?? []) {
+        transformer.enabled = false
+      }
+    }
 
     // Map configs into worldTransformers and build the ID array
     // Live ids live in their own namespace and in a copy of the registry: `worldTransformers` is the document's
@@ -648,7 +658,6 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
 
     if (!configs?.length) {
-      this.physicsWorld?.updateGrab(id)
       item.transformerChain = null
       this._tfEntityIdsDirty = true
       return
