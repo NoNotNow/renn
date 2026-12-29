@@ -105,6 +105,14 @@ export class AgentObservationSession {
   registerProbes(probes: AgentObservationProbe[]): void {
     this.probes = [...probes]
     this.rebuildProbeStates()
+    if (this.running) this.applyTraceTargets()
+  }
+
+  /** Add macro samples without discarding probes registered by the caller. */
+  mergeProbes(probes: AgentObservationProbe[]): void {
+    const byId = new Map(this.probes.map(probe => [probe.id, probe]))
+    for (const probe of probes) byId.set(probe.id, probe)
+    this.registerProbes([...byId.values()])
   }
 
   setCompileErrors(errors: { configKey: string; message: string }[]): void {

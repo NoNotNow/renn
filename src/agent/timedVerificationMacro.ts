@@ -291,7 +291,7 @@ export function createHostTimedMacroRunner(host: LogicVerificationHost): TimedMa
     getDt: () => host.getDt(),
     getSimTime: () => host.getSimTime(),
     registerProbes: (probes) => {
-      host.registerObservationProbes(probes)
+      host.mergeObservationProbes(probes)
     },
     startObservationRun: (options) => {
       host.startObservationRun(options)

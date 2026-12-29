@@ -434,6 +434,10 @@ export class LogicVerificationHost {
     this.observationSession.registerProbes(probes)
   }
 
+  mergeObservationProbes(probes: AgentObservationProbe[]): void {
+    this.observationSession.mergeProbes(probes)
+  }
+
   startObservationRun(options?: { carryOverTimeline?: boolean }): void {
     this.observationSession.startRun(options)
   }
