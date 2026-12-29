@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { heelPivot, toePivot, sampleFootRoll } from './explorerFootRoll.mjs'
-import { solveTwoBoneKnee, wrapGaitPhase } from './explorerGaitMath'
+import { wrapGaitPhase } from './explorerGaitMath'
+import { solveTwoBoneContact } from './twoBoneContact'
 
 export type SupportPose = { position: THREE.Vector3; rotation: THREE.Quaternion }
 export type FootGround = {
@@ -692,10 +693,10 @@ export class ExplorerFootPlant {
       const oldAnkle = leg.foot.getWorldPosition(new THREE.Vector3())
       const a = hip.distanceTo(knee)
       const b = knee.distanceTo(oldAnkle)
-      const solution = solveTwoBoneKnee(hip, ankle, pole, a, b)
+      const solution = solveTwoBoneContact(hip, ankle, pole, a, b)
       if (!solution) { remember(); continue }
       // A planted sole stays fixed throughout stance. Fade only for unreachable targets.
-      const reachError = solution.ankle.distanceTo(ankle)
+      const reachError = solution.end.distanceTo(ankle)
       const strength = this.settlingForward || this.settlingLateral || this.handoff || this.stepping ? 1 :
         (weight > 0.999 ? 1 : THREE.MathUtils.clamp(weight, 0, 1)) *
         (1 - THREE.MathUtils.smoothstep(reachError, 0.005, 0.08))
@@ -712,8 +713,8 @@ export class ExplorerFootPlant {
         bone.quaternion.slerp(rotation, strength)
         bone.updateWorldMatrix(false, true)
       }
-      aim(leg.thigh, leg.shin, solution.knee)
-      aim(leg.shin, leg.foot, solution.ankle)
+      aim(leg.thigh, leg.shin, solution.joint)
+      aim(leg.shin, leg.foot, solution.end)
       const localFoot = footRotation.clone()
       if (leg.foot.parent) localFoot.premultiply(leg.foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert())
       this.base.set(leg.foot, leg.foot.quaternion.clone())

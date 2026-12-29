@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { solveTwoBoneKnee } from './explorerGaitMath'
+import { solveTwoBoneContact } from './twoBoneContact'
 
 export interface ExplorerVerticalInput {
   crouch: number
@@ -316,7 +316,7 @@ export class ExplorerVerticalMotion {
     const shoulder = upper.getWorldPosition(new THREE.Vector3())
     const elbow = fore.getWorldPosition(new THREE.Vector3())
     const currentWrist = hand.getWorldPosition(new THREE.Vector3())
-    const solution = solveTwoBoneKnee(shoulder, wrist, pole, shoulder.distanceTo(elbow), elbow.distanceTo(currentWrist))
+    const solution = solveTwoBoneContact(shoulder, wrist, pole, shoulder.distanceTo(elbow), elbow.distanceTo(currentWrist))
     if (!solution) return
     const aimLink = (bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vector3, blend: number) => {
       const origin = bone.getWorldPosition(new THREE.Vector3())
@@ -328,8 +328,8 @@ export class ExplorerVerticalMotion {
       bone.quaternion.slerp(rotation, blend)
       bone.updateWorldMatrix(true, true)
     }
-    aimLink(upper, fore, solution.knee, weight)
-    aimLink(fore, hand, solution.ankle, weight)
+    aimLink(upper, fore, solution.joint, weight)
+    aimLink(fore, hand, solution.end, weight)
     // Keep the wrist outside the face until it has enough clearance over the lip.
     const actual = hand.getWorldPosition(new THREE.Vector3())
     const clearance = THREE.MathUtils.smoothstep(actual.y - surface.y, span * 0.03, span * 0.18)
@@ -339,10 +339,10 @@ export class ExplorerVerticalMotion {
       const shoulderNow = upper.getWorldPosition(new THREE.Vector3())
       const elbowNow = fore.getWorldPosition(new THREE.Vector3())
       const safe = actual.clone().addScaledVector(forward, -intrusion)
-      const correction = solveTwoBoneKnee(shoulderNow, safe, pole, shoulderNow.distanceTo(elbowNow), elbowNow.distanceTo(actual))
+      const correction = solveTwoBoneContact(shoulderNow, safe, pole, shoulderNow.distanceTo(elbowNow), elbowNow.distanceTo(actual))
       if (correction) {
-        aimLink(upper, fore, correction.knee, 1)
-        aimLink(fore, hand, correction.ankle, 1)
+        aimLink(upper, fore, correction.joint, 1)
+        aimLink(fore, hand, correction.end, 1)
       }
     }
     // Local -Y follows the fingers and local +Z is the back of the hand.

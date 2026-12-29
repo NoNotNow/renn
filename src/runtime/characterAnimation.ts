@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { CharacterAttention, type AttentionActor } from './characterAttention'
 import { CharacterBraking } from './characterBraking'
 import { advanceGaitPhase, wrapGaitPhase } from './explorerGaitMath'
+import { solveTwoBoneContact } from './twoBoneContact'
 import explorerGaitProfile from './explorerGaitProfile.json'
 import { ExplorerFootPlant, type FootGroundQuery } from './explorerFootPlant'
 import { ExplorerBodyMotion } from './explorerBodyMotion'
@@ -175,18 +176,11 @@ export class CharacterAnimation {
     }
     const start = worldPos(upper), elbow = worldPos(lower), wrist = worldPos(hand)
     const a = start.distanceTo(elbow), b = elbow.distanceTo(wrist)
-    const axis = target.clone().sub(start)
-    const distance = axis.length()
-    if (distance < 1e-5 || a < 1e-5 || b < 1e-5) return
-    axis.normalize()
-    const d = THREE.MathUtils.clamp(distance, Math.abs(a - b) + 1e-4, a + b - 1e-4)
-    const along = (a * a + d * d - b * b) / (2 * d)
-    const pole = elbow.clone().sub(start)
-    pole.addScaledVector(axis, -pole.dot(axis)).normalize()
-    const bend = start.clone().addScaledVector(axis, along)
-      .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along)))
-    aim(upper, lower, bend)
-    aim(lower, hand, start.clone().addScaledVector(axis, d))
+    if (start.distanceTo(target) < 1e-5 || a < 1e-5 || b < 1e-5) return
+    const solution = solveTwoBoneContact(start, target, elbow.clone().sub(start), a, b)
+    if (!solution) return
+    aim(upper, lower, solution.joint)
+    aim(lower, hand, solution.end)
   }
 
   /** Sample an authored vehicle clip at an externally controlled normalized time. */
