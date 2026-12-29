@@ -710,8 +710,11 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     if (request.minForwardDistance !== undefined) {
       this._grabPoint.z = Math.min(this._grabPoint.z, -request.minForwardDistance)
     }
+    // The nearest search excludes held bodies. Keep this owner's existing
+    // target while the socket request remains active.
     const targetId = request.targetId ?? (request.nearest
-      ? physics.nearestFreeDynamicBodyId(item.entity.id, this._grabSocketWorld, request.reach)
+      ? physics.getGrabbedEntityId(item.entity.id) ??
+        physics.nearestFreeDynamicBodyId(item.entity.id, this._grabSocketWorld, request.reach)
       : undefined)
     if (!targetId) return
     physics.updateGrab(item.entity.id, {

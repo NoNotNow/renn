@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { initRapier, PhysicsWorld } from '@/physics/rapierPhysics'
 import { createTransformerChain } from '@/transformers/transformerRegistry'
 import type { Entity } from '@/types/world'
+import type { TransformerDef } from '@/types/transformer'
 import { RenderItemRegistry } from './renderItemRegistry'
 
 beforeAll(async () => { await initRapier() })
@@ -137,6 +138,78 @@ describe('animated socket grab', () => {
       physics.dispose()
       geometry.dispose()
       material.dispose()
+    }
+  })
+})
+
+describe('nearest model socket grabs', () => {
+  it('keeps the original body attached as the socket moves, then releases and reacquires', async () => {
+    const physics = new PhysicsWorld([0, 0, 0])
+    const shape = { type: 'box' as const, width: 0.3, height: 0.3, depth: 0.3 }
+    const entities: Entity[] = [
+      { id: 'owner', bodyType: 'kinematic', position: [0, 0, 0], shape, transformers: ['grab'] },
+      { id: 'first', bodyType: 'dynamic', position: [2, 0, 0], shape },
+      { id: 'second', bodyType: 'dynamic', position: [2, 0, 2], shape },
+    ]
+    const loaded = entities.map(entity => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial())
+      mesh.position.fromArray(entity.position ?? [0, 0, 0])
+      if (entity.id === 'owner') {
+        const socket = new THREE.Object3D()
+        socket.name = 'socket'
+        socket.position.set(2, 0, 0)
+        mesh.add(socket)
+      }
+      physics.addEntity(entity, mesh)
+      return { entity, mesh }
+    })
+    const transformers: Record<string, TransformerDef> = {
+      grab: {
+        type: 'custom',
+        code: `function transform(input) {
+          if (input.frameIndex < 60 || input.frameIndex === 61)
+            input.modelGrab = { socketName: 'socket', reach: 5, nearest: true };
+          if (input.frameIndex === 62)
+            input.modelGrab = { socketName: 'socket', reach: 5, targetId: 'first' };
+          return {};
+        }`,
+      },
+    }
+    const registry = RenderItemRegistry.create(loaded, physics, undefined, { current: 'owner' }, transformers)
+    const socket = loaded[0]!.mesh.getObjectByName('socket')!
+    const step = (frame: number) => {
+      registry.executeTransformers(1 / 60, undefined, frame)
+      physics.step(1 / 60)
+      registry.syncFromPhysics(1 / 60)
+    }
+    try {
+      await registry.waitForTransformerInitialization()
+      step(0)
+      expect(physics.getGrabbedEntityId('owner')).toBe('first')
+      for (let frame = 1; frame < 60; frame++) {
+        socket.position.y = Math.min(1, frame / 30)
+        step(frame)
+        expect(physics.getGrabbedEntityId('owner')).toBe('first')
+      }
+      expect(physics.getBody('first')!.translation().y).toBeGreaterThan(0.7)
+      expect(physics.getBody('second')!.translation().y).toBeCloseTo(0, 2)
+
+      step(60)
+      expect(physics.getGrabbedEntityId('owner')).toBeUndefined()
+      socket.position.set(2, 0, 2)
+      step(61)
+      expect(physics.getGrabbedEntityId('owner')).toBe('second')
+      step(62)
+      expect(physics.getGrabbedEntityId('owner')).toBe('first')
+      step(63)
+      expect(physics.getGrabbedEntityId('owner')).toBeUndefined()
+    } finally {
+      registry.clear()
+      physics.dispose()
+      for (const { mesh } of loaded) {
+        mesh.geometry.dispose()
+        ;(mesh.material as THREE.Material).dispose()
+      }
     }
   })
 })
