@@ -23,6 +23,55 @@ function applyStacksToEntities(world: RennWorld, entityIds: string[], configs: T
 }
 
 describe('commitTransformerConfigsToWorld', () => {
+  const sharedStageWorld = (): RennWorld => ({
+    version: '1',
+    world: {},
+    entities: [
+      { id: 'e1', transformers: ['shared'] },
+      { id: 'e2', transformers: ['shared'] },
+    ],
+    transformers: { shared: { type: 'input' } },
+  })
+
+  it('keeps a shared stage when it is removed from one entity', () => {
+    const world = sharedStageWorld()
+    const next = commitTransformerConfigsToWorld(world, 'e1', [], [])
+    expect(next.entities[0]?.transformers).toEqual([])
+    expect(next.entities[1]?.transformers).toEqual(['shared'])
+    expect(next.transformers?.shared).toEqual(world.transformers?.shared)
+  })
+
+  it('keeps a stage referenced only by a pipe after removing it from an entity', () => {
+    const world = sharedStageWorld()
+    world.entities = [world.entities[0]!]
+    world.transformerPipes = {
+      pipe: { id: 'pipe', name: 'Pipe', stageIds: ['shared'], stages: [{ type: 'input' }], members: [{ kind: 'stage', stageId: 'shared' }] },
+    }
+    const next = commitTransformerConfigsToWorld(world, 'e1', [], [])
+    expect(next.entities[0]?.transformers).toEqual([])
+    expect(next.transformerPipes?.pipe?.stageIds).toEqual(['shared'])
+    expect(next.transformers?.shared).toEqual(world.transformers?.shared)
+  })
+
+  it('keeps a stage referenced by a local pipe binding even when it is disabled', () => {
+    const world = sharedStageWorld()
+    world.entities[1] = {
+      id: 'e2',
+      transformers: [],
+      transformerPipeStack: [{ pipeId: 'pipe', enabled: false, localStageIds: ['shared'] }],
+    }
+    world.transformerPipes = { pipe: { id: 'pipe', name: 'Pipe', stageIds: [], stages: [] } }
+    const next = commitTransformerConfigsToWorld(world, 'e1', [], [])
+    expect(next.transformers?.shared).toEqual(world.transformers?.shared)
+  })
+
+  it('removes a stage after its final entity reference is removed', () => {
+    const first = commitTransformerConfigsToWorld(sharedStageWorld(), 'e1', [], [])
+    const next = commitTransformerConfigsToWorld(first, 'e2', [], [])
+    expect(next.entities.map(entity => entity.transformers)).toEqual([[], []])
+    expect(next.transformers?.shared).toBeUndefined()
+  })
+
   it('matches Builder multi-entity path: defs live in registry, entities hold stable per-entity ids', () => {
     const configs: TransformerConfig[] = [
       { type: 'input', priority: 0, enabled: true, params: {} },
@@ -374,6 +423,43 @@ describe('Transformer Pipes utilities', () => {
       expect(Object.keys(next.transformerPipes!).sort()).toEqual(['inner', 'other'])
       expect(Object.keys(next.transformers!).sort()).toEqual(['a', 'x'])
       expect(next.entities[0]!.transformers).toEqual(['a', 'x'])
+    })
+
+    it('keeps a deleted pipe stage independently used by another entity at top level', () => {
+      const world: RennWorld = {
+        version: '1', world: {},
+        entities: [
+          { id: 'pipeUser', transformers: ['shared'], transformerPipeStack: [{ pipeId: 'pipe' }] },
+          { id: 'topLevelUser', transformers: ['shared'] },
+        ],
+        transformers: { shared: { type: 'input' } },
+        transformerPipes: {
+          pipe: { id: 'pipe', name: 'Pipe', stageIds: ['shared'], stages: [{ type: 'input' }], members: [{ kind: 'stage', stageId: 'shared' }] },
+        },
+      }
+      const next = deletePipeFromWorld(world, 'pipe')
+      expect(next.transformerPipes?.pipe).toBeUndefined()
+      expect(next.entities[0]?.transformers).toEqual([])
+      expect(next.entities[1]?.transformers).toEqual(['shared'])
+      expect(next.transformers?.shared).toEqual(world.transformers?.shared)
+    })
+
+    it('keeps a stage used by a surviving local pipe binding', () => {
+      const world: RennWorld = {
+        version: '1', world: {},
+        entities: [
+          { id: 'pipeUser', transformers: ['shared'], transformerPipeStack: [{ pipeId: 'removed' }] },
+          { id: 'localUser', transformers: ['shared'], transformerPipeStack: [{ pipeId: 'kept', localStageIds: ['shared'] }] },
+        ],
+        transformers: { shared: { type: 'input' } },
+        transformerPipes: {
+          removed: { id: 'removed', name: 'Removed', stageIds: ['shared'], stages: [{ type: 'input' }] },
+          kept: { id: 'kept', name: 'Kept', stageIds: [], stages: [] },
+        },
+      }
+      const next = deletePipeFromWorld(world, 'removed')
+      expect(next.entities[1]?.transformers).toEqual(['shared'])
+      expect(next.transformers?.shared).toEqual(world.transformers?.shared)
     })
   })
 

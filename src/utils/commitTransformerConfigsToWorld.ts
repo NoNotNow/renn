@@ -7,6 +7,8 @@ import type {
 import type { RennWorld } from '@/types/world'
 import { syncPriorities } from '@/transformers/transformerUtils'
 import { allocatePipeId, nextCopyPipeName } from '@/utils/allocatePipeId'
+import { removeUnreferencedTransformerStages } from '@/utils/transformerStageRegistry'
+import { topLevelStageIds } from '@/utils/pipeStageResolve'
 import {
   buildInitialBindingParams,
   entityLinksPipe,
@@ -192,14 +194,11 @@ export function commitTransformerConfigsToWorld(
     nextWorldTransformers[id] = synced[i]!
   }
 
-  for (const oldId of prevIds) {
-    if (!ids.includes(oldId)) {
-      delete nextWorldTransformers[oldId]
-    }
-  }
-
   const nextEntities = world.entities.map((e) => (e.id === entityId ? { ...e, transformers: ids } : e))
-  return { ...world, transformers: nextWorldTransformers, entities: nextEntities }
+  return removeUnreferencedTransformerStages(
+    { ...world, transformers: nextWorldTransformers, entities: nextEntities },
+    prevIds.filter((id) => !ids.includes(id)),
+  )
 }
 
 export interface AssignPipeOptions {
@@ -313,6 +312,13 @@ export function deletePipeFromWorld(world: RennWorld, pipeId: string): RennWorld
     for (const sid of p.stageIds) keptStageIds.add(sid)
     for (const m of normalizePipeMembers(p)) if (m.kind === 'stage') keptStageIds.add(m.stageId)
   }
+  for (const entity of world.entities) {
+    for (const binding of getEntityPipeStack(entity)) {
+      if (!doomed.has(binding.pipeId)) {
+        for (const id of binding.localStageIds ?? []) keptStageIds.add(id)
+      }
+    }
+  }
   const doomedStageIds = new Set<string>()
   for (const id of doomed) {
     const pipe = registry[id]
@@ -324,27 +330,26 @@ export function deletePipeFromWorld(world: RennWorld, pipeId: string): RennWorld
 
   const nextPipes = { ...registry }
   for (const id of doomed) delete nextPipes[id]
-  const nextTransformers = { ...(world.transformers ?? {}) }
-  for (const sid of doomedStageIds) delete nextTransformers[sid]
-
   const nextEntities = world.entities.map((e) => {
     const stackBefore = getEntityPipeStack(e)
     const stack = stackBefore.filter((b) => !doomed.has(b.pipeId))
     const hadLegacy = legacyEntityPipeId(e) === pipeId
     let next = e
     if (stack.length !== stackBefore.length || hadLegacy) next = withPipeStackBindings(e, stack)
+    // Flat entities own all their stages. Piped entities may also have
+    // independent top-level stages alongside the removed pipe.
     if ((next.transformers ?? []).some((sid) => doomedStageIds.has(sid))) {
-      next = { ...next, transformers: (next.transformers ?? []).filter((sid) => !doomedStageIds.has(sid)) }
+      const topLevel = new Set(getEntityPipeStack(e).length ? topLevelStageIds(world, e) : e.transformers ?? [])
+      next = { ...next, transformers: (next.transformers ?? []).filter((sid) => !doomedStageIds.has(sid) || topLevel.has(sid)) }
     }
     return next
   })
 
-  return {
+  return removeUnreferencedTransformerStages({
     ...world,
-    ...(world.transformers ? { transformers: nextTransformers } : {}),
     transformerPipes: nextPipes,
     entities: nextEntities,
-  }
+  }, doomedStageIds)
 }
 
 /** Creates a new pipe from an entity's current pipeline. */

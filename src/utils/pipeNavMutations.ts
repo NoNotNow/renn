@@ -4,6 +4,7 @@ import { remapBindingScopes, remapPipeMemberScopes } from '@/utils/schedulingSco
 import { pipeScopeKeyFromPath } from '@/utils/pipeStageResolve'
 import type { Entity, RennWorld } from '@/types/world'
 import { allocatePipeId, nextFreeDefaultPipeName } from '@/utils/allocatePipeId'
+import { removeUnreferencedTransformerStages } from '@/utils/transformerStageRegistry'
 import {
   assignPipeToEntity,
   clonePipeTreeForEntityCopy,
@@ -452,23 +453,12 @@ export function setTopLevelStageIds(world: RennWorld, entityId: string, ids: str
   const stackList = (entity.transformers ?? []).filter((id) => inStack.includes(id))
   const nextIds = [...stackList, ...ids.filter((id) => !inStack.includes(id))]
 
-  let nextWorld: RennWorld = {
+  const nextWorld: RennWorld = {
     ...world,
     entities: world.entities.map((e) => (e.id === entityId ? { ...e, transformers: nextIds } : e)),
   }
   const removed = previous.filter((id) => !ids.includes(id))
-  if (removed.length > 0) {
-    const stillUsed = new Set<string>()
-    for (const e of nextWorld.entities) for (const id of e.transformers ?? []) stillUsed.add(id)
-    for (const p of Object.values(nextWorld.transformerPipes ?? {})) {
-      for (const id of p.stageIds) stillUsed.add(id)
-      for (const m of normalizePipeMembers(p)) if (m.kind === 'stage') stillUsed.add(m.stageId)
-    }
-    const registry = { ...(nextWorld.transformers ?? {}) }
-    for (const id of removed) if (!stillUsed.has(id)) delete registry[id]
-    nextWorld = { ...nextWorld, transformers: registry }
-  }
-  return nextWorld
+  return removeUnreferencedTransformerStages(nextWorld, removed)
 }
 
 /** Shallow-merge `patch` into `base`; a key whose patch value is `undefined` is removed (param reset). */
