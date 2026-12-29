@@ -17,8 +17,9 @@ import * as path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { resolveMcpDevToken, verifyMcpDevToken } from './logicVerificationMcpAuth'
 import type { GameTesterSnapshot } from '@/gameTester/snapshot'
-import { isGameTesterCameraSnapshot } from '../gameTester/cameraSnapshotValidation'
-import { isGameTesterSnapshotCore, isSnapshotEntityCharacterStates } from '../gameTester/snapshotValidation'
+import { gameTesterWorldHash } from '../gameTester/snapshot'
+import { validateCaptureSnapshot } from '../gameTester/reports/captureSnapshotValidation'
+import { validateWorldDocument } from '../schema/validate'
 import type { RennWorld } from '@/types/world'
 
 export const GAME_TESTER_REPORT_ENDPOINT = '/__renn-agent/dev/game-tester-report'
@@ -196,16 +197,16 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
     readJson(manifest.worldPath, 'world')
     readJson(manifest.diagnosticsPath, 'diagnostics')
     for (const capture of [...manifest.captures, ...(manifest.retests ?? [])]) {
-      readJson(capture.worldPath, 'capture world')
+      const world = readJson(capture.worldPath, 'capture world')
+      try { validateWorldDocument(world) } catch { throw new Error('Invalid report world') }
       readJson(capture.diagnosticsPath, 'capture diagnostics')
       const snapshot = readJson(capture.snapshotPath, 'capture snapshot')
       const camera = readJson(capture.cameraPath, 'capture camera')
-      if (!isRecord(snapshot) || (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera))) {
-        throw new Error('Invalid report camera snapshot')
-      }
-      if (!isGameTesterSnapshotCore(snapshot) || !isRecord(snapshot.simulation) ||
-        !isSnapshotEntityCharacterStates(snapshot.simulation.entities)) throw new Error('Invalid report snapshot')
-      if (JSON.stringify(camera) !== JSON.stringify(snapshot.camera)) throw new Error('Report camera differs from snapshot')
+      const result = validateCaptureSnapshot(snapshot, capture, gameTesterWorldHash(world))
+      if (result.error === 'camera' || result.error === 'object') throw new Error('Invalid report camera snapshot')
+      if (result.error) throw new Error('Invalid report snapshot')
+      const validatedSnapshot = result.snapshot
+      if (JSON.stringify(camera) !== JSON.stringify(validatedSnapshot.camera)) throw new Error('Report camera differs from snapshot')
     }
     if (manifest.assetManifestPath) {
       validateGameTesterAssetListing(readJson(manifest.assetManifestPath, 'asset list'), manifest, {

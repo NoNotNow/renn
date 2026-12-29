@@ -110,11 +110,11 @@ function replaceManifestFile(zip: JSZip, manifest: GameTesterReportArchiveManife
   manifest.files[path] = { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') }
 }
 
-async function expectBothReadersToReject(zip: JSZip) {
+async function expectBothReadersToReject(zip: JSZip, message?: string) {
   const blob = await blobFromZip(zip)
   const bytes = Buffer.from(await blob.arrayBuffer())
-  await expect(readGameTesterReportArchive(blob)).rejects.toThrow()
-  expect(() => readGameTesterReportZip(bytes)).toThrow()
+  await expect(readGameTesterReportArchive(blob)).rejects.toThrow(message)
+  expect(() => readGameTesterReportZip(bytes)).toThrow(message)
 }
 
 describe('game tester report archive', () => {
@@ -190,16 +190,39 @@ describe('game tester report archive', () => {
     expect(readGameTesterReportZip(Buffer.from(await blob.arrayBuffer())).has('retests/001/snapshot.json')).toBe(true)
   })
 
-  it('leaves snapshot content validation to the browser after the server verifies archive integrity', async () => {
+  it('rejects a snapshot tick mismatch in both readers after checksums are updated', async () => {
     const { zip, manifest } = await pairedArchive(true)
     const path = manifest.captures[0]!.snapshotPath
     const snapshot = JSON.parse(await zip.file(path)!.async('string'))
     snapshot.simulation.tick = 999
     replaceManifestFile(zip, manifest, path, new TextEncoder().encode(JSON.stringify(snapshot)))
     saveManifest(zip, manifest)
-    const blob = await blobFromZip(zip)
-    expect(readGameTesterReportZip(Buffer.from(await blob.arrayBuffer())).has(path)).toBe(true)
-    await expect(readGameTesterReportArchive(blob)).rejects.toThrow('snapshot')
+    await expectBothReadersToReject(zip)
+  })
+
+  it.each([
+    ['capture', 'tick'], ['capture', 'capturedAt'], ['capture', 'worldHash'], ['capture', 'world'],
+    ['retest', 'tick'], ['retest', 'capturedAt'], ['retest', 'worldHash'], ['retest', 'world'],
+  ] as const)('rejects %s snapshot metadata inconsistent with %s', async (kind, field) => {
+    const { zip, manifest } = await pairedArchive(true)
+    const entry = kind === 'capture' ? manifest.captures[1]! : manifest.retests![0]!
+    const path = field === 'world' ? 'worlds/999.json' : entry.snapshotPath
+    const sourcePath = field === 'world' ? entry.worldPath : entry.snapshotPath
+    const value = JSON.parse(await zip.file(sourcePath)!.async('string'))
+    if (field === 'tick') value.simulation.tick++
+    if (field === 'capturedAt') value.capturedAt = '2026-02-01T00:00:00.000Z'
+    if (field === 'worldHash') {
+      // Matching snapshot and manifest hashes still have to identify the actual world.
+      value.worldHash = 'fnv1a32:00000000'
+      entry.worldHash = value.worldHash
+    }
+    if (field === 'world') {
+      value.world.gravity = [9, -9.81, 0]
+      entry.worldPath = path
+    }
+    replaceManifestFile(zip, manifest, path, new TextEncoder().encode(JSON.stringify(value)))
+    saveManifest(zip, manifest)
+    await expectBothReadersToReject(zip, 'snapshot')
   })
 
   it.each([

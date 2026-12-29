@@ -12,8 +12,7 @@ import type JSZip from 'jszip'
 import type { RennWorld } from '@/types/world'
 import { validateWorldDocument } from '@/schema/validate'
 import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterSnapshot } from '../snapshot'
-import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
-import { getGameTesterSnapshotCoreError, isSnapshotEntityCharacterStates } from '../snapshotValidation'
+import { validateCaptureSnapshot } from './captureSnapshotValidation'
 import { gameTesterReportStore } from './store'
 import type { GameTesterReport, GameTesterReportCapture, GameTesterReportDiagnostics, GameTesterReportFields, GameTesterReportStatus, GameTesterReportRetest } from './types'
 
@@ -275,7 +274,6 @@ export function readGameTesterZipEntry(zip: JSZip, path: string, bytes: number):
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
-function nonempty(value: unknown): value is string { return typeof value === 'string' && value.length > 0 && value.length <= 1024 }
 function timestamp(value: unknown): value is string { return typeof value === 'string' && Number.isFinite(Date.parse(value)) }
 function finite(value: unknown): value is number { return typeof value === 'number' && Number.isFinite(value) }
 function nullableString(value: unknown): boolean { return value === null || typeof value === 'string' }
@@ -301,22 +299,15 @@ function editableFields(report: GameTesterReport): GameTesterReportFields {
 }
 
 function validateSnapshot(value: unknown, capture: GameTesterReportArchiveCapture, world: RennWorld): GameTesterSnapshot {
-  const coreError = getGameTesterSnapshotCoreError(value)
-  if (!object(value) || coreError === 'snapshot' || value.version !== GAME_TESTER_SNAPSHOT_VERSION || value.worldHash !== capture.worldHash ||
-    value.worldHash !== gameTesterWorldHash(world) || value.capturedAt !== capture.capturedAt || !nullableString(value.worldId) || !nullableString(value.buildId) ||
-    !object(value.simulation) || value.simulation.tick !== capture.tick || !finite(value.simulation.time) || value.simulation.time < 0 ||
-    (value.simulation.dt !== undefined && (!finite(value.simulation.dt) || value.simulation.dt <= 0)) || !nullableString(value.simulation.activeAvatarId) ||
-    !Array.isArray(value.simulation.entities) || !object(value.diagnostics) || !Array.isArray(value.diagnostics.unsupported) ||
-    value.diagnostics.unsupported.some(item => typeof item !== 'string')) invalid('snapshot version, world hash, clock or structure differs from manifest')
-  if (!isSnapshotEntityCharacterStates(value.simulation.entities)) invalid('invalid snapshot entity pose')
-  for (const entity of value.simulation.entities) {
-    if (!object(entity) || !nonempty(entity.id)) invalid('invalid snapshot entity pose')
+  const result = validateCaptureSnapshot(value, capture, gameTesterWorldHash(world))
+  switch (result.error) {
+    case 'entity': return invalid('invalid snapshot entity pose')
+    case 'socketGrabs': return invalid('invalid snapshot socket grabs')
+    case 'camera': return invalid('invalid snapshot camera')
+    case 'object':
+    case 'snapshot': return invalid('snapshot version, world hash, clock or structure differs from manifest')
   }
-  if (coreError === 'socketGrabs') invalid('invalid snapshot socket grabs')
-  if (value.camera !== null && !isGameTesterCameraSnapshot(value.camera)) invalid('invalid snapshot camera')
-  if (value.simulation.scripts !== null && (!object(value.simulation.scripts) || !finite(value.simulation.scripts.score) || !finite(value.simulation.scripts.damage) ||
-    !Array.isArray(value.simulation.scripts.timers))) invalid('invalid snapshot script state')
-  return value as unknown as GameTesterSnapshot
+  return result.snapshot
 }
 
 function validateDiagnostics(value: unknown): GameTesterReportDiagnostics {

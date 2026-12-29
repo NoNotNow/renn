@@ -20,7 +20,7 @@ import {
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
 async function makeZip(
-  world: unknown, snapshot: { worldHash: string; camera: unknown; simulation: { tick: number } }, reportId = 'report',
+  world: unknown, snapshot: { worldHash: string; capturedAt: string; camera: unknown; simulation: { tick: number } }, reportId = 'report',
   options: {
     worldId?: string
     /** Assets the manifest references; `withFile: false` keeps their bytes out of the ZIP. */
@@ -54,7 +54,7 @@ async function makeZip(
   const manifest = { format: 'renn.game-tester-report', version: 1, reportId, reportPath: 'report.json',
     worldPath: 'world.json', diagnosticsPath: 'diagnostics.json', files,
     ...(excluded.length ? { assetManifestPath: 'assets.json' } : {}), captures: [{ id: 'capture', tick: snapshot.simulation.tick,
-      capturedAt: '2026-01-01T00:00:00.000Z', worldHash: snapshot.worldHash, worldPath: 'world.json', snapshotPath: 'captures/001/snapshot.json',
+      capturedAt: snapshot.capturedAt, worldHash: snapshot.worldHash, worldPath: 'world.json', snapshotPath: 'captures/001/snapshot.json',
       cameraPath: 'captures/001/camera.json', diagnosticsPath: 'captures/001/diagnostics.json', assets }] }
   const zip = new JSZip()
   for (const [name, data] of Object.entries(contents)) zip.file(name, data)
@@ -103,6 +103,39 @@ describe('local report handoff', () => {
       const written = await writeGameTesterReport(Buffer.from(bytes))
       expect(written).toMatchObject({ reportId: 'report', unchanged: false })
       expect((await loadGameTesterReportDirectory(written.path)).snapshot.worldHash).toBe(snapshot.worldHash)
+    } finally {
+      host.dispose()
+    }
+  })
+
+  it('rejects rehashed snapshots whose metadata disagrees with the capture or world', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host)
+      const original = await makeZip(host.getWorld(), snapshot)
+      expect(() => readGameTesterReportZip(original)).not.toThrow()
+      for (const field of ['tick', 'capturedAt', 'worldHash', 'world'] as const) {
+        const zip = await JSZip.loadAsync(original)
+        const manifest = JSON.parse(await zip.file('manifest.json')!.async('string'))
+        const entry = manifest.captures[0]
+        const file = field === 'world' ? entry.worldPath : entry.snapshotPath
+        const value = JSON.parse(await zip.file(file)!.async('string'))
+        if (field === 'tick') value.simulation.tick++
+        if (field === 'capturedAt') value.capturedAt = '2026-02-01T00:00:00.000Z'
+        if (field === 'worldHash') {
+          value.worldHash = 'fnv1a32:00000000'
+          entry.worldHash = value.worldHash
+        }
+        if (field === 'world') value.world.gravity = [9, -9.81, 0]
+        const bytes = Buffer.from(JSON.stringify(value))
+        zip.file(file, bytes)
+        manifest.files[file] = { bytes: bytes.length, sha256: hash(bytes) }
+        zip.file('manifest.json', JSON.stringify(manifest))
+        const modified = await zip.generateAsync({ type: 'nodebuffer' })
+        expect(() => readGameTesterReportZip(modified), field).toThrow('Invalid report snapshot')
+        await expect(writeGameTesterReport(modified), field).rejects.toThrow('Invalid report snapshot')
+      }
+      expect(await fs.readdir(root)).toEqual([])
     } finally {
       host.dispose()
     }
@@ -255,7 +288,7 @@ describe('local report handoff', () => {
       expect(index).toContain('Titel report')
       expect(index).toContain('| open |')
       expect(index).toContain('game-a')
-      expect(index).toContain('2026-01-01T00:00:00.000Z')
+      expect(index).toContain(snapshot.capturedAt)
       expect(index).toContain('1 Bericht.')
       const workflow = await fs.readFile(path.join(root, 'WORKFLOW.md'), 'utf8')
       expect(workflow).toContain(GAME_TESTER_RESULT_FILE)
