@@ -83,8 +83,8 @@ describe('explorer walking cadence after turning', () => {
   it.each([-1, 1])('keeps walking cadence during a sustained turn of direction %s', async turn => {
     const straight = await sampleWalk(0)
     const turned = await sampleWalk(turn, 600)
-    const reference = peakFrames(straight, 210, 590)
-    const actual = peakFrames(turned, 210, 590)
+    const reference = peakFrames(straight, 150, 590)
+    const actual = peakFrames(turned, 150, 590)
     for (let side = 0; side < 2; side++) {
       const intervals = (frames: number[]) => frames.slice(1).map((frame, i) => frame - frames[i]!)
       const expected = intervals(reference[side]!)
@@ -104,13 +104,13 @@ describe('explorer walking cadence after turning', () => {
         expect(Math.max(...heights)).toBeLessThan(0.04)
       }
     }
-    const actual = peakFrames(pivoted, 420, 700)
+    const actual = peakFrames(pivoted, 360, 700)
     for (let side = 0; side < 2; side++) {
       const intervals = (frames: number[]) => frames.slice(1).map((frame, i) => frame - frames[i]!)
       const measured = intervals(actual[side]!)
       expect(measured.length).toBeGreaterThan(3)
       expect(Math.max(...measured) - Math.min(...measured)).toBeLessThanOrEqual(2)
-      expect(Math.abs(measured.reduce((a, b) => a + b, 0) / measured.length - (60 * 1.55 / 1.8))).toBeLessThanOrEqual(1)
+      expect(Math.abs(measured.reduce((a, b) => a + b, 0) / measured.length - 45)).toBeLessThanOrEqual(1)
     }
   })
 

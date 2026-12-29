@@ -1,6 +1,4 @@
 {
-  "walkStrideLength": 1.55,
-  "walkReferenceSpeed": 1.8,
   "runStrideLength": 2.5,
   "runReferenceSpeed": 3.6,
   "fastRunStrideLength": 3.5,

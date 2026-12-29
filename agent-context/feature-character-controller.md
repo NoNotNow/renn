@@ -161,12 +161,6 @@ forward axis advances or reverses the same phase. The generated walk uses a
 CMU-derived knee flexion curve and geometric hip and ankle angles. See
 [the motion source](explorer-motion-source.md) for attribution and limits.
 
-The walking pose uses phase-aligned public CMU walking and slow-walking
-captures for arm swing, elbow flexion, knee recovery and foot pitch. Pelvis
-motion is constrained by leg reach during support. The walk stride is 1.55 m
-at a reference speed of 1.8 m/s. See
-[walking research](explorer-walking-research.md) for reproduction and limits.
-
 The runtime locks the sole during reachable stance on sampled surfaces and
 reapplies the constraint after render interpolation. The foot target is held
 in world space on static ground and in the support's frame on moving bodies. Unreachable
