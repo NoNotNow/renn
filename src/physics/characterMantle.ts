@@ -20,6 +20,8 @@ export type LedgeGrabState = {
 }
 
 export type LedgeGrabRig = { shoulderHeightRatio: number; armLengthRatio: number }
+export const LEDGE_CATCH_SECONDS = 0.16
+export const LEDGE_HANG_SECONDS = 0.32
 
 /** Find a lip inside the standing rig's shoulder-to-wrist reach. */
 export function findCharacterLedgeGrab(

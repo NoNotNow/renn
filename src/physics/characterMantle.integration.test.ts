@@ -120,15 +120,23 @@ describe('airborne ledge grabs', () => {
       expect(first.mantle).toBeUndefined()
       const phases = new Set<string>()
       let handY: number | undefined
+      let hangY: number | undefined, hangFrames = 0
       for (let i = 0; i < 120; i++) {
         const state = tick(world, false, i < 25 ? 1.8 : 0)
         if (state.mantle?.phase) {
           phases.add(state.mantle.phase)
           handY ??= state.mantle.handTarget.y
           expect(state.mantle.handTarget.y).toBeCloseTo(handY, 5)
+          if (state.mantle.phase === 'hang') {
+            const y = world.getBody('actor')!.translation().y
+            hangY ??= y
+            expect(y).toBeCloseTo(hangY, 5)
+            hangFrames++
+          }
         }
       }
       expect([...phases]).toEqual(['catch', 'hang', 'climb'])
+      expect(hangFrames).toBeGreaterThanOrEqual(18)
       expect(world.getBody('actor')!.translation().y).toBeGreaterThan(3.2)
       expect(world.getCharacterMotionState('actor')!.grounded).toBe(true)
     } finally { world.dispose() }

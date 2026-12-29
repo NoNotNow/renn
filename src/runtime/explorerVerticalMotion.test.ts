@@ -116,6 +116,7 @@ describe('explorer vertical posture', () => {
     const hips = bone('Explorer_Hips', root, 0, 0.86)
     const spine = bone('spine', hips, 0, 0.18, 'spine')
     const chest = bone('chest', spine, 0, 0.23, 'chest')
+    const head = bone('head', chest, 0, 0.3, 'head')
     const hands: THREE.Object3D[] = [], thighs: THREE.Object3D[] = []
     for (const [index, side] of ['L', 'R'].entries()) {
       const sign = index === 0 ? 1 : -1
@@ -129,10 +130,10 @@ describe('explorer vertical posture', () => {
       bone(`Explorer_${side}_Foot`, shin, 0, -0.4)
     }
     const motion = ExplorerVerticalMotion.create(root)!
-    const frame = (progress?: number, targetY = 1) => {
+    const frame = (progress?: number, targetY = 1, targetZ = 0.4, phase?: 'catch' | 'hang' | 'climb') => {
       motion.restoreBase(); motion.captureBase()
       motion.advance({ crouch: 0, airborne: true, verticalSpeed: 0,
-        mantle: progress === undefined ? undefined : { progress, height: 1.2, handTarget: { x: 0, y: targetY, z: 0.4 } } }, 1 / 60)
+        mantle: progress === undefined ? undefined : { progress, height: 1.2, phase, handTarget: { x: 0, y: targetY, z: targetZ } } }, 1 / 60)
     }
     frame(0.35)
     for (const [index, hand] of hands.entries()) {
@@ -147,6 +148,13 @@ describe('explorer vertical posture', () => {
       const fingers = new THREE.Vector3(0, -1, 0).applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()))
       expect(fingers.y).toBeGreaterThan(0.95)
     }
+    frame(0.5, 1.8, 0.05, 'hang')
+    expect(spine.rotation.x).toBeLessThanOrEqual(0)
+    const headCenter = head.getWorldPosition(new THREE.Vector3()).add(
+      new THREE.Vector3(0, 0.14, 0.064).applyQuaternion(head.getWorldQuaternion(new THREE.Quaternion())))
+    expect(headCenter.z + 0.16).toBeLessThanOrEqual(0.05 - 0.06 + 0.025)
+    frame(0.65, 0.8, 0.4, 'climb')
+    expect(spine.rotation.x).toBeGreaterThan(0.05)
     frame(0.65)
     expect(Math.abs(thighs[0]!.quaternion.x - thighs[1]!.quaternion.x)).toBeGreaterThan(0.3)
     motion.reset()

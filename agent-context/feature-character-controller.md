@@ -206,7 +206,9 @@ ledge. Ordinary steps and descents use autostep, ground snapping and gravity.
 The configured `climbHeight` limits the higher automatic steps. Controllers
 without `automaticClimb` retain the existing Up-to-climb behavior.
 Up jumps when no ledge is within reach. During the jump the explorer can catch
-a fixed ledge automatically, hang briefly, pull up, bring a knee over and stand.
+a fixed ledge automatically, hang for about 0.32 seconds, pull up, bring a knee
+over and stand. The torso stays upright during the hang. Forward lean is delayed
+and limited by an estimated head volume at the lip.
 An immediately reachable ledge can be caught from the ground. Low steps remain
 automatic. Reversing or crouching releases the grip. Losing support or finding
 a new obstruction returns control to gravity. The controller checks the face,

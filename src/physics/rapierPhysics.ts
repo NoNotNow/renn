@@ -14,7 +14,7 @@ import { findVehicleRecoveryTarget } from './vehicleRecoveryTarget'
 import { CharacterController } from './characterController'
 import type { CharacterControllerSettings, CharacterVerticalMotionSettings } from './characterController'
 import { CharacterPosture } from './characterPosture'
-import { findCharacterLedgeGrab, findCharacterMantle, mantlePosition, mantleStepClear, type LedgeGrabState, type MantleState } from './characterMantle'
+import { findCharacterLedgeGrab, findCharacterMantle, mantlePosition, mantleStepClear, LEDGE_CATCH_SECONDS, LEDGE_HANG_SECONDS, type LedgeGrabState, type MantleState } from './characterMantle'
 import { resolveCollisionGroups } from './collisionGroups'
 
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
@@ -347,7 +347,7 @@ export class PhysicsWorld {
       crouch: character.posture?.crouch ?? 0,
       verticalVelocity: character.velocity.y,
       ...(grab ? { mantle: { phase: grab.phase,
-        progress: Math.min(1, grab.elapsed / (grab.phase === 'catch' ? 0.16 : grab.phase === 'hang' ? 0.18 : grab.climb.duration)),
+        progress: Math.min(1, grab.elapsed / (grab.phase === 'catch' ? LEDGE_CATCH_SECONDS : grab.phase === 'hang' ? LEDGE_HANG_SECONDS : grab.climb.duration)),
         height: grab.climb.height, handTarget: grab.climb.handTarget } }
         : character.mantle ? { mantle: { progress: Math.min(1, character.mantle.elapsed / character.mantle.duration),
         height: character.mantle.height, handTarget: character.mantle.handTarget } } : {}),
@@ -1215,7 +1215,7 @@ export class PhysicsWorld {
           velocity.x = velocity.y = velocity.z = 0
           character.grounded = false
         } else {
-          const duration = grab.phase === 'catch' ? 0.16 : grab.phase === 'hang' ? 0.18 : grab.climb.duration
+          const duration = grab.phase === 'catch' ? LEDGE_CATCH_SECONDS : grab.phase === 'hang' ? LEDGE_HANG_SECONDS : grab.climb.duration
           grab.elapsed = Math.min(duration, grab.elapsed + dt)
           const t = grab.elapsed / duration
           const eased = t * t * (3 - 2 * t)
@@ -1244,9 +1244,8 @@ export class PhysicsWorld {
           character.grounded = false
         }
       }
-      // Retain the original direct mantle for low ledges and legacy controllers.
-      const mantleHeight = vertical?.mantleHeight ?? (rig ? 2 * (collider.shape instanceof RAPIER.Capsule
-        ? collider.shape.halfHeight + collider.shape.radius : collider.shape instanceof RAPIER.Cuboid ? collider.shape.halfExtents.y : 0) * rig.shoulderHeightRatio : undefined)
+      // Direct mantles remain available to controllers that explicitly request them.
+      const mantleHeight = vertical?.mantleHeight
       if (!character.mantle && jumpPressed && character.grounded &&
         (character.posture?.crouch ?? 0) < 0.1 && mantleHeight !== undefined &&
         Number.isFinite(mantleHeight) && mantleHeight > 0) {

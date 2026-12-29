@@ -40,6 +40,7 @@ export class ExplorerVerticalMotion {
     let chest: THREE.Object3D | undefined
     let leftArm: THREE.Object3D | undefined
     let rightArm: THREE.Object3D | undefined
+    let head: THREE.Object3D | undefined
     root.traverse(node => {
       const rig = node.userData.characterRig
       if (rig?.explorerGait === true && rig.forwardAxis === '+Z') enabled = true
@@ -48,6 +49,7 @@ export class ExplorerVerticalMotion {
         case 'chest': chest = node; break
         case 'leftUpperArm': leftArm = node; break
         case 'rightUpperArm': rightArm = node; break
+        case 'head': head = node; break
       }
     })
     const hips = root.getObjectByName('Explorer_Hips')
@@ -68,7 +70,7 @@ export class ExplorerVerticalMotion {
         sleeve: sleeve ? pose(sleeve) : undefined, hand: hand ? pose(hand) : undefined }
     })
     return new ExplorerVerticalMotion(hips, pose(spine), pose(chest), upperArms[0]!, upperArms[1]!,
-      legs.map(leg => ({ thigh: pose(leg.thigh!), shin: pose(leg.shin!), foot: pose(leg.foot!) })), arms)
+      legs.map(leg => ({ thigh: pose(leg.thigh!), shin: pose(leg.shin!), foot: pose(leg.foot!) })), arms, head)
   }
 
   private constructor(
@@ -79,6 +81,7 @@ export class ExplorerVerticalMotion {
     private readonly rightArm: Pose,
     private readonly legs: Leg[],
     private readonly arms: Arm[],
+    private readonly head?: THREE.Object3D,
   ) {}
 
   private forEachPose(fn: (pose: Pose) => void): void {
@@ -168,10 +171,18 @@ export class ExplorerVerticalMotion {
       this.offset.setFromEuler(this.angles)
       pose.node.quaternion.copy(pose.rotation).multiply(this.offset)
     }
-    const pull = mantleWeight * (1 - THREE.MathUtils.smoothstep(progress, 0.6, 0.92))
+    // Keep the chest upright while hanging. Lean over only after the pull begins.
+    const pull = mantle?.phase
+      ? mantle.phase === 'climb' ? mantleWeight * THREE.MathUtils.smoothstep(phaseProgress, 0.28, 0.7) *
+        (1 - THREE.MathUtils.smoothstep(phaseProgress, 0.78, 1)) : 0
+      : mantleWeight * (1 - THREE.MathUtils.smoothstep(progress, 0.6, 0.92))
+    const hangLean = mantle?.phase ? -0.10 * mantleWeight * hang : 0
     this.hips.position.y -= 0.045 * mantleWeight * mantleHeight
-    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull)
-    rotate(this.chest, 0.10 * crouch - 0.04 * this.airPitch + 0.20 * pull)
+    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull + hangLean)
+    rotate(this.chest, 0.10 * crouch - 0.04 * this.airPitch + 0.20 * pull + 0.5 * hangLean)
+    if (mantle?.handTarget && this.head) {
+      this.keepHeadOutsideLedge(mantle.handTarget, mantleWeight)
+    }
     const aim = (pose: Pose, x: number, weight: number) => {
       this.angles.setFromQuaternion(pose.rotation)
       this.angles.x = x
@@ -254,6 +265,47 @@ export class ExplorerVerticalMotion {
       }
     }
     this.applied = true
+  }
+
+  /** Limit forward torso lean until the head clears the ledge. */
+  private keepHeadOutsideLedge(target: { x: number; y: number; z: number }, weight: number): void {
+    if (!this.head || weight <= 0 || ![target.x, target.y, target.z].every(Number.isFinite)) return
+    const head = this.head
+    const left = this.leftArm.node.getWorldPosition(new THREE.Vector3())
+    const right = this.rightArm.node.getWorldPosition(new THREE.Vector3())
+    const side = left.sub(right)
+    const span = side.length()
+    if (span < 1e-6) return
+    const up = new THREE.Vector3(0, 1, 0)
+    const forward = side.normalize().cross(up).normalize()
+    const surface = new THREE.Vector3(target.x, target.y, target.z)
+    const radius = span * 0.43
+    const penetration = () => {
+      const rotation = head.getWorldQuaternion(new THREE.Quaternion())
+      const center = head.getWorldPosition(new THREE.Vector3())
+        .add(new THREE.Vector3(0, span * 0.35, span * 0.16).applyQuaternion(rotation))
+      const aboveLip = Math.max(0, center.y - target.y - span * 0.05)
+      if (aboveLip >= radius) return 0
+      const extent = Math.sqrt(Math.max(0, radius * radius - aboveLip * aboveLip))
+      return center.sub(surface).dot(forward) + extent + 0.06
+    }
+    if (penetration() <= 0) return
+    // Find the smallest backward lean that clears the head, with a continuous
+    // allowance for the head passing above the edge.
+    const base = this.spine.node.quaternion.clone()
+    const axis = new THREE.Vector3(1, 0, 0)
+    const setLean = (angle: number) => this.spine.node.quaternion.copy(base)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(axis, -angle))
+    let low = 0, high = 0.84
+    setLean(high)
+    if (penetration() > 0) return
+    for (let i = 0; i < 8; i++) {
+      const mid = (low + high) * 0.5
+      setLean(mid)
+      if (penetration() > 0) low = mid
+      else high = mid
+    }
+    setLean(high)
   }
 
   /** Aim the two arm links toward a ledge contact, clamping unreachable targets. */
