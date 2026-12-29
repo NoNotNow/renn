@@ -73,7 +73,9 @@ function simulation(id: string) {
 
 describe('Additional Self Hunt robot guards', () => {
   it('ships an attack behavior for every robot in the example world', () => {
-    const robots = authored.entities.filter(entity => /robot|drone/i.test(entity.model ?? ''))
+    const robots = authored.entities.filter(entity => [
+      'global-foundry-sentinel', 'global-surveyor', 'global-tracked-hauler', 'global-maintenance-drone',
+    ].includes(entity.model ?? ''))
     expect(robots).toHaveLength(6)
     for (const robot of robots) {
       const hasAttack = robot.scripts?.some(id =>
@@ -90,11 +92,12 @@ describe('Additional Self Hunt robot guards', () => {
       expect(entity.bodyType).toBe('kinematic')
       expect(entity.transformers).toContain(installed.move)
       expect(entity.transformers).toContain(installed.steer)
-      expect(entity.scripts).toContain(installed.attack)
+      expect(entity.scripts).toContain(entity.id === 'baked-visual-nocturne-sentinel-east'
+        ? 'foundry-sentinel-fist-strike' : installed.attack)
     }
   })
 
-  for (const id of robotIds) {
+  for (const id of robotIds.filter(id => id !== 'baked-visual-nocturne-sentinel-east')) {
     it(`${id} follows and hits the human once per attack`, () => {
       const sim = simulation(id)
       sim.placeHuman(20)

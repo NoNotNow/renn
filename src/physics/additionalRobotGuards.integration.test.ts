@@ -23,14 +23,20 @@ describe('Additional robot guard physics', () => {
         id: 'plaza-coupe', bodyType: 'static', position: [x + 20, 1, z],
         shape: { type: 'box', width: 2, height: 1, depth: 4 },
       }
-      const loaded = await Promise.all([guard, player, car].map(async entity => ({
+      // Ground walkers use a supported character controller. Recreate the floor
+      // beneath the authored starting pose before testing pursuit.
+      const floor: Entity = {
+        id: 'floor', bodyType: 'static', position: [x, y - (guard.shape?.type === 'box' ? guard.shape.height : 2) / 2 - .5, z],
+        shape: { type: 'box', width: 100, height: 1, depth: 100 },
+      }
+      const loaded = await Promise.all([guard, player, car, floor].map(async entity => ({
         entity,
         mesh: await buildEntityMesh(
           entity.shape, undefined, entity.position ?? [0, 0, 0], entity.rotation ?? [0, 0, 0],
           entity.scale ?? [1, 1, 1],
         ),
       })))
-      const testWorld = { ...world, entities: [guard, player, car] }
+      const testWorld = { ...world, entities: [guard, player, car, floor] }
       const physics = await createPhysicsWorld(testWorld, loaded)
       const registry = RenderItemRegistry.create(loaded, physics, undefined, { current: car.id }, world.transformers)
       try {

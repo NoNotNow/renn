@@ -11,7 +11,7 @@ import type { RawInput } from '@/types/transformer'
 import type { Entity, RennWorld } from '@/types/world'
 
 describe('shared guards in a new world', () => {
-  it.each(['foundry-sentinel', 'nox-vine', 'surveyor', 'maintenance-drone'])(
+  it.each(['foundry-sentinel', 'nox-vine', 'tracked-hauler', 'surveyor', 'maintenance-drone'])(
     'moves the selected %s with its shared controls and collider', async ref => {
       const placement = createGlobalCharacterPlacement(ref, 'guard')
       const definition = getGlobalCharacter(ref).entity
@@ -23,6 +23,7 @@ describe('shared guards in a new world', () => {
       const entity = world.entities[0]!
       const files: Record<string, string> = {
         'global-foundry-sentinel': 'foundry-sentinel', 'global-nox-vine': 'nox-vine',
+        'global-tracked-hauler': 'tracked-hauler',
         'global-surveyor': 'surveyor', 'global-maintenance-drone': 'maintenance-drone',
       }
       const resolver = { loadModel: async (id: string, loader: GLTFLoader) => loader.parseAsync(

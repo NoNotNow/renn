@@ -11,7 +11,7 @@ describe('model spin motion', () => {
     }
     for (const id of ['foundry-maintenance-drone-west', 'foundry-maintenance-drone-east']) {
       expect(world.entities.find(entity => entity.id === id)).toMatchObject({
-        model: 'robot-hover-drone', bodyType: 'kinematic',
+        model: 'global-maintenance-drone', bodyType: 'kinematic',
       })
     }
   })
