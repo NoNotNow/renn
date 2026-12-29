@@ -9,6 +9,7 @@ import {
 } from '@/editor/transformGizmoController'
 import { installGameInputFocusRelease } from '@/input/rawInput'
 import { routeAvatarKeyDown } from '@/runtime/avatarKeyboardIntent'
+import { applySceneViewportSize, resolveSceneViewportSize } from '@/runtime/sceneViewportSize'
 import {
   setVariableOverlayDisplayEntityId,
   getVariableOverlaySlots,
@@ -302,12 +303,12 @@ export function installSceneRuntimeResizeHandling(ctx: SceneRuntimeResizeContext
     const cam = ctx.getCam()
     const rend = ctx.getRend()
     if (!ctx.container || !cam || !rend) return
-    const w = Math.max(ctx.container.clientWidth || 1, 1)
-    const h = Math.max(ctx.container.clientHeight || 1, 1)
-    cam.aspect = w / h
-    cam.updateProjectionMatrix()
-    rend.setSize(w, h)
-    ctx.handles.css2dRendererRef.current?.setSize(w, h)
+    const size = resolveSceneViewportSize(ctx.container, 'resize')
+    applySceneViewportSize(size, {
+      camera: cam,
+      renderer: rend,
+      css2d: ctx.handles.css2dRendererRef.current ?? undefined,
+    })
   }
   ctx.handles.resizeHandlerRef.current = onResize
   window.addEventListener('resize', onResize)

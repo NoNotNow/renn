@@ -29,6 +29,7 @@ import { setTransformerHudFn, setTransformerSnackbarFn } from '@/transformers/cu
 import { VariableOverlayController } from '@/runtime/variableOverlayController'
 import { CoordinateOverlayController } from '@/runtime/coordinateOverlayController'
 import { AvatarSession } from '@/runtime/avatarSession'
+import { applySceneViewportSize, resolveSceneViewportSize } from '@/runtime/sceneViewportSize'
 import type {
   SceneRuntimeHandleBag,
   SceneRuntimeHostCallbacks,
@@ -250,8 +251,7 @@ export async function executeSceneRuntimeLoadPath(
     warmUp: { scene: loadedScene, camera: cam },
   })
   const rend = created.renderer
-  const w = Math.max(config.container.clientWidth || 800, 1)
-  const h = Math.max(config.container.clientHeight || 600, 1)
+  const viewportSize = resolveSceneViewportSize(config.container, 'initial')
   if (isStale()) {
     disposeSceneRenderer(rend)
     if (rend.domElement.parentNode === config.container) {
@@ -270,7 +270,7 @@ export async function executeSceneRuntimeLoadPath(
   if (isStale()) return null
 
   const css2d = new CSS2DRenderer()
-  css2d.setSize(w, h)
+  applySceneViewportSize(viewportSize, { css2d })
   css2d.domElement.style.position = 'absolute'
   css2d.domElement.style.left = '0'
   css2d.domElement.style.top = '0'
@@ -291,8 +291,7 @@ export async function executeSceneRuntimeLoadPath(
 
   const sceneUserData = getSceneUserData(loadedScene)
   if (sceneUserData.directionalLight) sceneUserData.directionalLight.castShadow = config.shadowsEnabled
-  cam.aspect = w / h
-  cam.updateProjectionMatrix()
+  applySceneViewportSize(viewportSize, { camera: cam })
 
   return {
     cam,

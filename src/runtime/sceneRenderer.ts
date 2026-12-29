@@ -38,6 +38,7 @@
 import * as THREE from 'three'
 import type { WebGPURenderer } from 'three/webgpu'
 import { disposeRearViewSurface } from '@/runtime/rearViewSurface'
+import { resolveSceneViewportSize } from '@/runtime/sceneViewportSize'
 import {
   resolvedLogarithmicDepthBuffer,
   resolvedMeshletPipeline,
@@ -368,15 +369,10 @@ export interface CreateSceneRendererOptions {
   detectSupport?: () => Promise<WebGpuSupport>
 }
 
-/** Fallback sizes, matching the values the pre-abstraction renderer setup used. */
-const FALLBACK_WIDTH = 800
-const FALLBACK_HEIGHT = 600
-
 function applyRendererSizing(renderer: SceneRenderer, options: CreateSceneRendererOptions): void {
-  const w = Math.max(options.container.clientWidth || FALLBACK_WIDTH, 1)
-  const h = Math.max(options.container.clientHeight || FALLBACK_HEIGHT, 1)
+  const { width, height } = resolveSceneViewportSize(options.container, 'initial')
   renderer.setPixelRatio(options.pixelRatio ?? resolvedPixelRatio(options.settings))
-  renderer.setSize(w, h)
+  renderer.setSize(width, height)
 }
 
 function applyShadowSetup(renderer: SceneRenderer, shadowsEnabled: boolean): void {

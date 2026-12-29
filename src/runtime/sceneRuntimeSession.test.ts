@@ -1191,3 +1191,40 @@ describe('createSceneRuntimeSessionStub', () => {
     expect(host.setSceneBootstrapPending).toHaveBeenCalledTimes(2)
   })
 })
+
+it('sizes an initially hidden scene and removes its resize listener on disposal', async () => {
+  const disconnect = vi.fn()
+  const observe = vi.fn()
+  vi.stubGlobal('ResizeObserver', class {
+    observe = observe
+    disconnect = disconnect
+    unobserve() {}
+  })
+  const loadWorld = vi.fn(async () => ({
+    scene: new THREE.Scene(), entities: [], world: minimalWorld,
+    assetResolver: { dispose: vi.fn() }, warnings: [],
+  })) as unknown as SceneRuntimeRuntimeDeps['loadWorld']
+  const { session, host, handles, container } = createOwnershipSession(createSessionTestDeps(loadWorld))
+  const removeListener = vi.spyOn(window, 'removeEventListener')
+  try {
+    session.start()
+    await vi.waitFor(() => expect(observe).toHaveBeenCalledWith(container))
+    const camera = vi.mocked(host.setCamera).mock.calls.find(([value]) => value !== null)?.[0]
+    expect(camera?.aspect).toBeCloseTo(800 / 600)
+    expect(handles.css2dRendererRef.current?.domElement.style.width).toBe('800px')
+    expect(handles.css2dRendererRef.current?.domElement.style.height).toBe('600px')
+    const resizeHandler = handles.resizeHandlerRef.current
+    expect(resizeHandler).toBeTypeOf('function')
+    window.dispatchEvent(new Event('resize'))
+    expect(camera?.aspect).toBe(1)
+    expect(handles.css2dRendererRef.current?.domElement.style.width).toBe('1px')
+    session.dispose()
+    expect(disconnect).toHaveBeenCalledOnce()
+    expect(removeListener).toHaveBeenCalledWith('resize', resizeHandler)
+    expect(handles.resizeHandlerRef.current).toBeNull()
+  } finally {
+    session.dispose()
+    removeListener.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
