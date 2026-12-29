@@ -32,6 +32,8 @@ Scripting lets users run JavaScript in the play runtime. Scripts are **event-bou
 
 **Pose APIs and current entity**
 
+**Interaction key**: `ctx.isInteractionDown()` reports whether E is held during play. Compare with the previous frame to act once per press. Text entry and window focus loss are handled by the runtime.
+
 - **`getPosition(id?)`, `setPosition(id?, x, y, z)`, `getRotation(id?)`, `setRotation(id?, x, y, z)`**: When `id` is omitted, the **current entity** (the entity this script is attached to) is used. Example: `ctx.getPosition()` is equivalent to `ctx.getPosition(ctx.entity.id)`.
 - **`ctx.entity`**: In addition to `id`, `name`, `position`, `rotation`, etc. (from the world data), the script-facing entity exposes **`getPosition()`**, **`getRotation()`**, **`getUpVector()`**, **`getForwardVector()`**, **`resetRotation()`**, **`addVectorToPosition(x, y, z, resetVelocity?)`**, **`setColor(r, g, b)`**, **`getColor()`**, **`applyForce(x, y, z)`**, **`applyImpulse(x, y, z)`**, **`detect`** (e.g. `ctx.entity.detect.isUpright()`), and **`touching`** — all bound to the current entity (no id param). Use these when you want the live pose or orientation without passing an id.
 

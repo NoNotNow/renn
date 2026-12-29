@@ -14,6 +14,8 @@ For self-driving / headless sim vs browser parity: default to headless tests + d
 
 ## Standing guardrails
 
+- **Keine Abkürzungen zulasten anderer Spiele.** Änderungen müssen bestehende Spiele und ihre Standardwerte erhalten. Neue Verhaltensweisen bei Bedarf ausdrücklich pro Spiel oder Fahrzeug aktivieren. Echte, rückwärtskompatible Verbesserungen sind erlaubt. Auswirkungen mit Regressionstests prüfen.
+
 - **Stage selectively; never `git add -A`.** Stage exactly the files your change owns. Pre-existing dirty files (training-data churn, `AGENTS.md` itself, `src/components/workspace/TransformerPipelineHorizontal.tsx`, `tsconfig.tsbuildinfo`, `.idea/`) belong to a finished run's end state — leave them alone unless the user says otherwise.
 - **Start long training runs under `caffeinate -is`.** This Mac sleeps after 1 min idle (`pmset: sleep 1`); an unguarded run freezes whenever the machine is idle.
 - **Keep a human-readable status for AFK runs** at `test-results/<topic>/STATUS.md`: phase, gen/target, PIDs, and how to check on the run.
