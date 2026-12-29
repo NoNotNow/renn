@@ -40,6 +40,7 @@ Browser and MCP loaders fetch `world.json` and hydrate blobs from `exampleWorlds
 | World | Folder | Notes |
 |-------|--------|--------|
 | `hunt` | [`public/exampleWorlds/hunt/`](../public/exampleWorlds/hunt/) | Includes GLB assets |
+| `terrace_village` | [`public/exampleWorlds/terrace_village/`](../public/exampleWorlds/terrace_village/) | On-foot village parkour with rooftop running jumps, a side ledge route, and a high lookout. W/S move, A/D turn, Up jumps or climbs, Down crouches, Shift walks. Regenerate with `node scripts/generate-terrace-village.mjs`. |
 | `world1` | [`public/exampleWorlds/world1/`](../public/exampleWorlds/world1/) | General example |
 | `hunt_repair2` | [`public/exampleWorlds/hunt_repair2/`](../public/exampleWorlds/hunt_repair2/) | Large repair/hunt scene (660+ entities); exported via agent disk import |
 | `self_drive_av` | [`public/exampleWorlds/self_drive_av/`](../public/exampleWorlds/self_drive_av/) | Parkour course driven by the industry-style **AV stack** (nested pipes: sense / plan / control / safety, Hybrid-A* manoeuvre planner). See [feature-av-stack.md](./feature-av-stack.md). Regenerate: `npx tsx tools/renn-mcp/export-self-drive-av-example-world.ts` |
