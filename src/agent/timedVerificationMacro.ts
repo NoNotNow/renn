@@ -141,15 +141,18 @@ function macroSamplesToProbes(samples: TimedMacroSampleProbe[]): AgentObservatio
   }))
 }
 
-export function buildTimedMacroInputScript(
+/**
+ * Compile the stable input order once for lookup, segment boundaries, and events.
+ * Steps before the delay still affect the first active input and appear in events.
+ */
+export function compileTimedMacroSchedule(
   macroStartSimTime: number,
   config: TimedVerificationMacroConfig,
-): LogicVerificationInputScript {
+) {
   const startDelay = config.startDelaySimSec ?? 0
   const sorted = [...(config.steps ?? [])].sort((a, b) => a.atSimTime - b.atSimTime)
   const holdDelay = config.holdInputDuringDelay ?? {}
-
-  return (ctx) => {
+  const inputScript: LogicVerificationInputScript = (ctx) => {
     const macroT = ctx.simTime - macroStartSimTime
     if (macroT < startDelay - 1e-9) {
       return buildScriptedRawInput(holdDelay)
@@ -164,28 +167,40 @@ export function buildTimedMacroInputScript(
     }
     return buildScriptedRawInput(keys)
   }
+
+  return {
+    inputScript,
+    boundaryStepIndices(dt: number, totalSteps: number): number[] {
+      const boundaries = new Set<number>([0, totalSteps])
+      for (const step of sorted) {
+        const targetSim = macroStartSimTime + step.atSimTime
+        const macroLocal = step.atSimTime
+        if (macroLocal < startDelay - 1e-9 || macroLocal > startDelay + config.durationSimSec + 1e-9) {
+          continue
+        }
+        const stepIndex = Math.ceil((targetSim - macroStartSimTime) / dt)
+        if (stepIndex >= 0 && stepIndex <= totalSteps) {
+          boundaries.add(stepIndex)
+        }
+      }
+      return [...boundaries].sort((a, b) => a - b)
+    },
+    inputChangeEvents(): TimedMacroEvent[] {
+      return sorted.map((step) => ({
+        simTime: macroStartSimTime + step.atSimTime,
+        kind: 'inputChange',
+        atSimTime: step.atSimTime,
+        inputKeys: step.inputKeys ?? {},
+      }))
+    },
+  }
 }
 
-function collectInputBoundaryStepIndices(
-  dt: number,
-  totalSteps: number,
+export function buildTimedMacroInputScript(
   macroStartSimTime: number,
   config: TimedVerificationMacroConfig,
-): number[] {
-  const startDelay = config.startDelaySimSec ?? 0
-  const boundaries = new Set<number>([0, totalSteps])
-  for (const step of config.steps ?? []) {
-    const targetSim = macroStartSimTime + step.atSimTime
-    const macroLocal = step.atSimTime
-    if (macroLocal < startDelay - 1e-9 || macroLocal > startDelay + config.durationSimSec + 1e-9) {
-      continue
-    }
-    const stepIndex = Math.ceil((targetSim - macroStartSimTime) / dt)
-    if (stepIndex >= 0 && stepIndex <= totalSteps) {
-      boundaries.add(stepIndex)
-    }
-  }
-  return [...boundaries].sort((a, b) => a - b)
+): LogicVerificationInputScript {
+  return compileTimedMacroSchedule(macroStartSimTime, config).inputScript
 }
 
 function checkMacroCancellation(signal?: AbortSignal): void {
@@ -237,10 +252,11 @@ export async function executeTimedVerificationMacro(
     { simTime: macroStartSimTime, kind: 'macroStart', macroStartSimTime },
   ]
 
-  const inputScript = buildTimedMacroInputScript(macroStartSimTime, config)
+  const schedule = compileTimedMacroSchedule(macroStartSimTime, config)
+  const { inputScript } = schedule
 
   if (pauseMs > 0 && totalSteps > 0) {
-    const boundaries = collectInputBoundaryStepIndices(dt, totalSteps, macroStartSimTime, config)
+    const boundaries = schedule.boundaryStepIndices(dt, totalSteps)
     let prev = 0
     for (const boundary of boundaries) {
       const chunk = boundary - prev
@@ -264,14 +280,7 @@ export async function executeTimedVerificationMacro(
     checkMacroCancellation(signal)
   }
 
-  for (const step of [...(config.steps ?? [])].sort((a, b) => a.atSimTime - b.atSimTime)) {
-    events.push({
-      simTime: macroStartSimTime + step.atSimTime,
-      kind: 'inputChange',
-      atSimTime: step.atSimTime,
-      inputKeys: step.inputKeys ?? {},
-    })
-  }
+  events.push(...schedule.inputChangeEvents())
 
   const obs = await runner.getObservation()
   checkMacroCancellation(signal)
