@@ -298,8 +298,8 @@ function editableFields(report: GameTesterReport): GameTesterReportFields {
     ...(steps !== undefined && { steps }), ...(priority !== undefined && { priority }), ...(frequency !== undefined && { frequency }), ...(tags !== undefined && { tags: [...tags] }) }
 }
 
-function validateSnapshot(value: unknown, capture: GameTesterReportArchiveCapture, world: RennWorld): GameTesterSnapshot {
-  const result = validateCaptureSnapshot(value, capture, gameTesterWorldHash(world))
+function validateSnapshot(value: unknown, capture: GameTesterReportArchiveCapture, worldHash: string): GameTesterSnapshot {
+  const result = validateCaptureSnapshot(value, capture, worldHash)
   switch (result.error) {
     case 'entity': return invalid('invalid snapshot entity pose')
     case 'socketGrabs': return invalid('invalid snapshot socket grabs')
@@ -357,17 +357,18 @@ export async function readGameTesterReportArchive(blob: Blob): Promise<ReadGameT
     }
   }
   const rootDiagnostics = validateDiagnostics(await readJson(manifest.diagnosticsPath))
-  const worlds = new Map<string, RennWorld>()
+  // This cache lives only for this read and is bounded by the validated manifest.
+  const worlds = new Map<string, { world: RennWorld; hash: string }>()
   const assets = new Map<string, Blob>()
   const readCapture = async (entry: GameTesterReportArchiveCapture): Promise<GameTesterReportCapture> => {
-    let world = worlds.get(entry.worldPath)
-    if (!world) {
+    let cached = worlds.get(entry.worldPath)
+    if (!cached) {
       const loaded = await readJson(entry.worldPath)
       validateWorldDocument(loaded)
-      world = loaded
-      worlds.set(entry.worldPath, world)
+      cached = { world: loaded, hash: gameTesterWorldHash(loaded) }
+      worlds.set(entry.worldPath, cached)
     }
-    const snapshot = validateSnapshot(await readJson(entry.snapshotPath), entry, world)
+    const snapshot = validateSnapshot(await readJson(entry.snapshotPath), entry, cached.hash)
     const camera = await readJson(entry.cameraPath)
     if (JSON.stringify(camera) !== JSON.stringify(snapshot.camera)) invalid('camera file differs from snapshot')
     const diagnostics = validateDiagnostics(await readJson(entry.diagnosticsPath))
@@ -391,7 +392,7 @@ export async function readGameTesterReportArchive(blob: Blob): Promise<ReadGameT
       captureAssets.set(asset.id, blob.slice(0, blob.size, asset.mimeType))
     }
     return { id: entry.id, reportId: report.id, capturedAt: entry.capturedAt, tick: entry.tick,
-      payload: { world: structuredClone(world), assets: captureAssets, snapshot }, diagnostics, screenshot, ...(hud !== undefined && { hud }) }
+      payload: { world: structuredClone(cached.world), assets: captureAssets, snapshot }, diagnostics, screenshot, ...(hud !== undefined && { hud }) }
   }
   const captures: GameTesterReportCapture[] = []
   for (const entry of manifest.captures) captures.push(await readCapture(entry))

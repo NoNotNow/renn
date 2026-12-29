@@ -3,10 +3,12 @@ import 'fake-indexeddb/auto'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { RennWorld } from '@/types/world'
 import { readGameTesterReportZip } from '@/agent/gameTesterReportExportServer'
 import { validateWorldDocument } from '@/schema/validate'
+import * as worldValidation from '@/schema/validate'
+import * as snapshotTools from '../snapshot'
 import { gameTesterWorldHash } from '../snapshot'
 import { collectGameTesterDiagnostics } from './diagnostics'
 import {
@@ -118,6 +120,42 @@ async function expectBothReadersToReject(zip: JSZip, message?: string) {
 }
 
 describe('game tester report archive', () => {
+  it('parses, validates and fingerprints each distinct world path once per import', async () => {
+    const { zip, manifest } = await pairedArchive(false)
+    const paths = [...new Set([...manifest.captures, ...manifest.retests!].map(entry => entry.worldPath))]
+    expect(paths).toEqual(['world.json', 'worlds/002.json'])
+    const worldTexts = await Promise.all(paths.map(path => zip.file(path)!.async('string')))
+    const blob = await blobFromZip(zip)
+    const parse = vi.spyOn(JSON, 'parse')
+    const validate = vi.spyOn(worldValidation, 'validateWorldDocument')
+    const fingerprint = vi.spyOn(snapshotTools, 'gameTesterWorldHash')
+    try {
+      const imported = await readGameTesterReportArchive(blob)
+      expect(imported.captures).toHaveLength(3)
+      expect(imported.retests).toHaveLength(1)
+      for (const worldText of worldTexts) expect(parse.mock.calls.filter(([text]) => text === worldText)).toHaveLength(1)
+      expect(validate).toHaveBeenCalledTimes(2)
+      expect(fingerprint).toHaveBeenCalledTimes(2)
+      await readGameTesterReportArchive(blob)
+      expect(validate).toHaveBeenCalledTimes(4)
+      expect(fingerprint).toHaveBeenCalledTimes(4)
+    } finally {
+      parse.mockRestore()
+      validate.mockRestore()
+      fingerprint.mockRestore()
+    }
+  })
+
+  it('rejects a later capture with a mismatched fingerprint for a cached world', async () => {
+    const { zip, manifest } = await pairedArchive(false)
+    const entry = manifest.captures[2]!
+    expect(entry.worldPath).toBe(manifest.captures[0]!.worldPath)
+    const snapshot = JSON.parse(await zip.file(entry.snapshotPath)!.async('string'))
+    entry.worldHash = snapshot.worldHash = 'fnv1a32:00000000'
+    replaceManifestFile(zip, manifest, entry.snapshotPath, new TextEncoder().encode(JSON.stringify(snapshot)))
+    saveManifest(zip, manifest)
+    await expectBothReadersToReject(zip)
+  })
 
   it.each([
     ['short position', { position: [1, 2] }],

@@ -194,15 +194,22 @@ export function validateGameTesterReportFiles(files: Map<string, Buffer>): Manif
     }
     const readJson = (name: string, label: string) => parseJson(files.get(name), label)
     readJson(manifest.reportPath, 'report')
-    readJson(manifest.worldPath, 'world')
+    const rootWorld = readJson(manifest.worldPath, 'world')
     readJson(manifest.diagnosticsPath, 'diagnostics')
+    // The validated manifest bounds the number of paths, and this cache is discarded after the read.
+    const worldHashes = new Map<string, string>()
     for (const capture of [...manifest.captures, ...(manifest.retests ?? [])]) {
-      const world = readJson(capture.worldPath, 'capture world')
-      try { validateWorldDocument(world) } catch { throw new Error('Invalid report world') }
+      let worldHash = worldHashes.get(capture.worldPath)
+      if (!worldHash) {
+        const world = capture.worldPath === manifest.worldPath ? rootWorld : readJson(capture.worldPath, 'capture world')
+        try { validateWorldDocument(world) } catch { throw new Error('Invalid report world') }
+        worldHash = gameTesterWorldHash(world)
+        worldHashes.set(capture.worldPath, worldHash)
+      }
       readJson(capture.diagnosticsPath, 'capture diagnostics')
       const snapshot = readJson(capture.snapshotPath, 'capture snapshot')
       const camera = readJson(capture.cameraPath, 'capture camera')
-      const result = validateCaptureSnapshot(snapshot, capture, gameTesterWorldHash(world))
+      const result = validateCaptureSnapshot(snapshot, capture, worldHash)
       if (result.error === 'camera' || result.error === 'object') throw new Error('Invalid report camera snapshot')
       if (result.error) throw new Error('Invalid report snapshot')
       const validatedSnapshot = result.snapshot

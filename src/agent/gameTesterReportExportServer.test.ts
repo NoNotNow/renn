@@ -11,10 +11,12 @@ import { loadAgentVerificationCarWorld } from './fixtures/agentVerificationCarWo
 import { captureGameTesterHeadless } from '@/gameTester/headless/gameTesterHeadless'
 import { buildGameTesterReportArchive } from '@/gameTester/reports/archive'
 import { collectGameTesterDiagnostics } from '@/gameTester/reports/diagnostics'
+import * as worldValidation from '@/schema/validate'
+import * as snapshotTools from '@/gameTester/snapshot'
 import { LogicVerificationMcpSession } from './logicVerificationMcpSession'
 import {
   GAME_TESTER_RESULT_FILE, gameTesterReportFolderName, gameTesterReportRoot, handleGameTesterReportExport,
-  loadGameTesterReportDirectory, readGameTesterReportResults, readGameTesterReportZip, writeGameTesterReport,
+  loadGameTesterReportDirectory, readGameTesterReportResults, readGameTesterReportZip, validateGameTesterReportFiles, writeGameTesterReport,
 } from './gameTesterReportExportServer'
 
 const hash = (data: Buffer) => createHash('sha256').update(data).digest('hex')
@@ -77,6 +79,40 @@ afterEach(async () => {
 })
 
 describe('local report handoff', () => {
+  it('validates and fingerprints each distinct world path once per file validation', async () => {
+    const host = await LogicVerificationHost.create({ world: loadAgentVerificationCarWorld() })
+    try {
+      const snapshot = captureGameTesterHeadless(host, { worldId: 'test' })
+      const world = host.getWorld()
+      const changed = structuredClone(world)
+      changed.world.gravity = [1, -9.81, 0]
+      const diagnostics = collectGameTesterDiagnostics({ worldId: 'test', worldHash: snapshot.worldHash })
+      const report = { id: 'report', type: 'bug' as const, description: 'test', status: 'open' as const,
+        createdAt: snapshot.capturedAt, updatedAt: snapshot.capturedAt, worldId: 'test', worldHash: snapshot.worldHash,
+        buildId: null, captureIds: ['first', 'second', 'third'] }
+      const captures = [world, changed, world].map((document, index) => ({
+        id: report.captureIds[index]!, reportId: report.id, tick: snapshot.simulation.tick,
+        capturedAt: snapshot.capturedAt, diagnostics, screenshot: null,
+        payload: { world: document, snapshot: { ...snapshot, worldHash: snapshotTools.gameTesterWorldHash(document) }, assets: new Map<string, Blob>() },
+      }))
+      const { blob } = await buildGameTesterReportArchive(report, captures)
+      const files = readGameTesterReportZip(Buffer.from(await blob.arrayBuffer()))
+      const validate = vi.spyOn(worldValidation, 'validateWorldDocument')
+      const fingerprint = vi.spyOn(snapshotTools, 'gameTesterWorldHash')
+      try {
+        const manifest = validateGameTesterReportFiles(files)
+        expect(manifest.captures.map(entry => entry.worldPath)).toEqual(['world.json', 'worlds/002.json', 'world.json'])
+        expect(validate).toHaveBeenCalledTimes(2)
+        expect(fingerprint).toHaveBeenCalledTimes(2)
+        validateGameTesterReportFiles(files)
+        expect(validate).toHaveBeenCalledTimes(4)
+        expect(fingerprint).toHaveBeenCalledTimes(4)
+      } finally {
+        validate.mockRestore()
+        fingerprint.mockRestore()
+      }
+    } finally { host.dispose() }
+  })
   it('defaults to the project test-results folder and honours the override', () => {
     expect(gameTesterReportRoot()).toBe(root)
     delete process.env.RENN_GAME_TESTER_REPORT_DIR
