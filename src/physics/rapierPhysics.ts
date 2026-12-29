@@ -19,6 +19,7 @@ import { characterAngularVelocity } from './characterAngularMotion'
 import { CharacterMantle, type CharacterMantleMotion } from './characterMantle'
 import { resolveCollisionGroups } from './collisionGroups'
 import { isSocketGrabSnapshot, type SocketGrabQuaternion, type SocketGrabSnapshot } from './socketGrabSnapshot'
+import { createRapierContactSample, sampleRapierContacts } from './rapierContactSampling'
 
 export { isSocketGrabSnapshot, type SocketGrabQuaternion, type SocketGrabSnapshot } from './socketGrabSnapshot'
 
@@ -151,6 +152,7 @@ export class PhysicsWorld {
    * (each triggering FinalizationRegistry register/unregister overhead).
    */
   private readonly touchingCache: Map<string, { touching: boolean; touchingSide?: boolean; supported?: boolean; supportVelocity?: [number, number, number]; groundVelocity?: [number, number, number] }> = new Map()
+  private readonly contactSample = createRapierContactSample()
   /** Entity ids that need touching cache rebuilt each step (set by caller). */
   private readonly touchingCacheEntityIds: Set<string> = new Set()
   /** Bodies disabled via distance-culling sleep (Rapier `setEnabled(false)`). */
@@ -1033,65 +1035,27 @@ export class PhysicsWorld {
         continue
       }
 
-      let touching = false
-      let side = false
-      let supported = false
-      let sx = 0, sy = 0, sz = 0, n = 0
-      let gx = 0, gy = 0, gz = 0, gn = 0
-
-      this.world.contactPairsWith(collider, (other) => {
-        const otherEntityId = this.colliderHandleToEntityId.get(other.handle)
-        if (!otherEntityId || otherEntityId === entityId) return
-        this.world.contactPair(collider, other, (manifold, flipped) => {
-          const contacts = manifold.numContacts()
-          const normalY = contacts > 0 ? manifold.normal().y : 0
-          if (contacts > 0 && Math.abs(normalY) < 0.5) side = true
-          // The manifold normal points from the first collider toward the
-          // second. A supporting surface is below this body, including slopes.
-          const groundContact = contacts > 0 && normalY * (flipped ? -1 : 1) <= -0.65
-          if (groundContact) supported = true
-          const ns = manifold.numSolverContacts()
-          if (ns > 0) {
-            touching = true
-            const otherBody = other.parent()
-            if (otherBody) {
-              for (let i = 0; i < ns; i++) {
-                const p = manifold.solverContactPoint(i)
-                const v = otherBody.velocityAtPoint(p)
-                sx += v.x; sy += v.y; sz += v.z
-                n++
-                if (groundContact) { gx += v.x; gy += v.y; gz += v.z; gn++ }
-              }
-            }
-          } else if (manifold.numContacts() > 0) {
-            touching = true
-            const otherBody = other.parent()
-            if (otherBody) {
-              const v = otherBody.linvel()
-              sx += v.x; sy += v.y; sz += v.z
-              n++
-              if (groundContact) { gx += v.x; gy += v.y; gz += v.z; gn++ }
-            }
-          }
-        })
-      })
+      const sample = this.contactSample
+      sampleRapierContacts(this.world, collider, entityId, this.colliderHandleToEntityId, 'cache', sample)
 
       let entry = this.touchingCache.get(entityId)
       if (!entry) {
         entry = { touching: false }
         this.touchingCache.set(entityId, entry)
       }
-      entry.touching = touching
-      entry.touchingSide = side
-      entry.supported = supported
-      entry.groundVelocity = gn > 0 ? [gx / gn, gy / gn, gz / gn] : undefined
+      entry.touching = sample.touching
+      entry.touchingSide = sample.side
+      entry.supported = sample.supported
+      const gn = sample.groundVelocityCount
+      entry.groundVelocity = gn > 0 ? [sample.groundVelocityX / gn, sample.groundVelocityY / gn, sample.groundVelocityZ / gn] : undefined
+      const n = sample.velocityCount
       if (n > 0) {
         if (!entry.supportVelocity) {
-          entry.supportVelocity = [sx / n, sy / n, sz / n]
+          entry.supportVelocity = [sample.velocityX / n, sample.velocityY / n, sample.velocityZ / n]
         } else {
-          entry.supportVelocity[0] = sx / n
-          entry.supportVelocity[1] = sy / n
-          entry.supportVelocity[2] = sz / n
+          entry.supportVelocity[0] = sample.velocityX / n
+          entry.supportVelocity[1] = sample.velocityY / n
+          entry.supportVelocity[2] = sample.velocityZ / n
         }
       } else {
         entry.supportVelocity = undefined
@@ -1173,37 +1137,10 @@ export class PhysicsWorld {
   getAverageSupportVelocity(entityId: string): [number, number, number] | undefined {
     const collider = this.colliderMap.get(entityId)
     if (!collider) return undefined
-    let sx = 0
-    let sy = 0
-    let sz = 0
-    let n = 0
-    this.world.contactPairsWith(collider, (other) => {
-      const otherEntityId = this.colliderHandleToEntityId.get(other.handle)
-      if (!otherEntityId || otherEntityId === entityId) return
-      const otherBody = other.parent()
-      if (!otherBody) return
-      this.world.contactPair(collider, other, (manifold, _flipped) => {
-        const ns = manifold.numSolverContacts()
-        if (ns > 0) {
-          for (let i = 0; i < ns; i++) {
-            const p = manifold.solverContactPoint(i)
-            const v = otherBody.velocityAtPoint(p)
-            sx += v.x
-            sy += v.y
-            sz += v.z
-            n++
-          }
-        } else if (manifold.numContacts() > 0) {
-          const v = otherBody.linvel()
-          sx += v.x
-          sy += v.y
-          sz += v.z
-          n++
-        }
-      })
-    })
-    if (n === 0) return undefined
-    return [sx / n, sy / n, sz / n]
+    const sample = this.contactSample
+    sampleRapierContacts(this.world, collider, entityId, this.colliderHandleToEntityId, 'average', sample)
+    if (sample.velocityCount === 0) return undefined
+    return [sample.velocityX / sample.velocityCount, sample.velocityY / sample.velocityCount, sample.velocityZ / sample.velocityCount]
   }
 
   /**
