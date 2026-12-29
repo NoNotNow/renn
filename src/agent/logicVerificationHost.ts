@@ -15,7 +15,21 @@ import { loadWorld, type LoadedEntity } from '@/loader/loadWorld'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { prepareWorldForLogicVerification } from '@/agent/prepareWorldForLogicVerification'
 import { DEFAULT_LOGIC_VERIFICATION_DT } from '@/agent/logicVerificationDefaults'
-import type { RawInput, RawKeyboardState } from '@/types/transformer'
+import type { RawInput } from '@/types/transformer'
+import {
+  buildScriptedRawInput,
+  selectLogicVerificationInput,
+  consumeRestoredLogicVerificationWheel,
+  restoreLogicVerificationInput,
+  type LogicVerificationInputState,
+  type LogicVerificationInputScript,
+  type LogicVerificationStepContext,
+} from '@/agent/logicVerificationInput'
+export {
+  buildScriptedRawInput,
+  type LogicVerificationInputScript,
+  type LogicVerificationStepContext,
+} from '@/agent/logicVerificationInput'
 import {
   AgentObservationSession,
   type AgentObservationProbe,
@@ -32,34 +46,6 @@ import { GameTesterHeadlessScripts } from '@/gameTester/headless/scriptAdapter'
 import type { SnapshotScripts } from '@/gameTester/snapshot'
 
 export { DEFAULT_LOGIC_VERIFICATION_DT }
-
-const EMPTY_KEYS: RawKeyboardState = {
-  w: false,
-  a: false,
-  s: false,
-  d: false,
-  space: false,
-  shift: false,
-  arrowUp: false,
-  arrowDown: false,
-  arrowLeft: false,
-  arrowRight: false,
-}
-
-export function buildScriptedRawInput(keys: Partial<RawKeyboardState>): RawInput {
-  return {
-    keys: { ...EMPTY_KEYS, ...keys },
-    wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 },
-  }
-}
-
-export interface LogicVerificationStepContext {
-  stepIndex: number
-  simTime: number
-  dt: number
-}
-
-export type LogicVerificationInputScript = (ctx: LogicVerificationStepContext) => RawInput
 
 export interface LogicVerificationHostConfig {
   world: RennWorld
@@ -170,14 +156,13 @@ export class LogicVerificationHost {
   private world: RennWorld
   private readonly dt: number
   private readonly wind: Vec3 | undefined
-  private readonly inputState: { raw: RawInput }
+  private readonly inputState: LogicVerificationInputState
   private readonly controlledEntityIdRef: { current: string | null } | undefined
   private readonly observationSession: AgentObservationSession
   private readonly ownsPhysics: boolean
   private readonly assetResolver: DisposableAssetResolver | null
   private stepCount = 0
   private simTime = 0
-  private restoredInput: RawInput | undefined
   private gameTesterScripts: GameTesterHeadlessScripts | null = null
 
   private constructor(
@@ -186,7 +171,7 @@ export class LogicVerificationHost {
     entities: LoadedEntity[],
     world: RennWorld,
     dt: number,
-    inputState: { raw: RawInput },
+    inputState: LogicVerificationInputState,
     observationSession: AgentObservationSession,
     controlledEntityIdRef: { current: string | null } | undefined,
     wind?: Vec3,
@@ -347,17 +332,12 @@ export class LogicVerificationHost {
         simTime: this.simTime,
         dt: this.dt,
       }
-      if (inputScript) this.restoredInput = undefined
-      this.inputState.raw = inputScript
-        ? inputScript(ctx)
-        : this.restoredInput ?? buildScriptedRawInput({})
+      selectLogicVerificationInput(this.inputState, ctx, inputScript)
       bindScriptedInput()
       this.registry.executeTransformers(this.dt, this.wind)
       this.physicsWorld.step(this.dt)
       this.registry.syncFromPhysics(this.dt)
-      if (this.restoredInput) {
-        this.restoredInput = { ...this.restoredInput, wheel: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 } }
-      }
+      consumeRestoredLogicVerificationWheel(this.inputState)
       this.stepCount += 1
       this.simTime += this.dt
       this.gameTesterScripts?.step(this.dt)
@@ -425,8 +405,7 @@ export class LogicVerificationHost {
     this.stepCount = tick
     this.simTime = time
     if (input) {
-      this.restoredInput = structuredClone(input)
-      this.inputState.raw = this.restoredInput
+      restoreLogicVerificationInput(this.inputState, input)
     }
   }
 
