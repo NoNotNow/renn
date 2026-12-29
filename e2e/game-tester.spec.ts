@@ -114,6 +114,7 @@ test.describe('Game Tester vehicle saves', () => {
     const checkpoint = page.getByRole('button', { name: /Spielstand auswählen: Checkpoint/ })
     await expect(checkpoint).toBeVisible({ timeout: 30_000 })
     await checkpoint.click()
+    await page.getByRole('checkbox', { name: 'Pausiert laden' }).check()
     await page.getByRole('button', { name: 'Spielstand laden: Checkpoint' }).click()
     await expect(page.getByText('Geladen: Checkpoint (pausiert).', { exact: true })).toBeVisible({ timeout: 70_000 })
     await expect(page.getByRole('button', { name: 'Spiel fortsetzen' })).toBeVisible()

@@ -31,6 +31,8 @@ import type { HudPatch } from '@/scripts/gameApi'
 import { ScriptRunner } from '@/scripts/scriptRunner'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
+import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
+import { buildIfCurrent, SceneEntityBuildOwnership } from '@/runtime/sceneEntityBuildOwnership'
 import { tryEnqueueDebugForce, type ActiveDebugForce } from '@/runtime/debugForces'
 import { setNdcFromPointerEvent } from '@/utils/pointerNdc'
 import {
@@ -312,6 +314,9 @@ function SceneViewInner({
   const sceneRootRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<THREE.Scene | null>(null)
+  const runtimeSceneRef = useRef<THREE.Scene | null>(null)
+  const entityBuildOwnership = useMemo(() => new SceneEntityBuildOwnership<RenderItemRegistry>(), [])
+  const sceneEditWorldRef = useRef<RennWorld | null>(null)
   const [camera, setCamera] = useState<THREE.PerspectiveCamera | null>(null)
   const [renderer, setRenderer] = useState<SceneRenderer | null>(null)
   /** Which backend was built and why; `null` until the runtime reports it. */
@@ -717,32 +722,32 @@ function SceneViewInner({
   }, [playMode, perfPickMode, scene, camera, renderer])
 
   const syncWorldEntities = useCallback(async (prev: RennWorld, next: RennWorld) => {
-    const sceneObj = scene
+    const sceneObj = runtimeSceneRef.current
     const registry = registryRef.current
     if (!sceneObj || !registry) {
       gameTesterSceneReadiness.invalidate()
       return
     }
+    sceneEditWorldRef.current = next
 
     if (worldPipeRegistryChanged(prev, next)) {
       registry.setWorldPipeRegistry(next.transformers ?? {}, next.transformerPipes ?? {})
     }
 
     const { removedIds, added, updated } = diffEntityWorld(prev, next)
+    // Reserve every build before yielding. A later edit can supersede an
+    // entity even while an earlier entity in this batch is still loading.
+    const pendingUpdates = new Set(updated.filter(({ next: entity }) => entityBuildOwnership.has(entity.id, registry)).map(({ next: entity }) => entity.id))
+    const builds = [
+      ...added,
+      ...updated.filter(({ next: entity }) => pendingUpdates.has(entity.id)).map(({ next: entity }) => entity),
+    ].map(entity => ({ entity, request: entityBuildOwnership.begin(entity.id, registry) }))
 
     for (const id of removedIds) {
+      entityBuildOwnership.invalidate(id)
       registry.removeEntity(id, sceneObj)
       scriptRunnerRef.current?.removeEntity(id)
       entitiesRef.current = entitiesRef.current.filter((entry) => entry.entity.id !== id)
-    }
-
-    for (const entity of added) {
-      const loaded = await buildLoadedEntity(entity, assetResolverRef.current)
-      sceneObj.add(loaded.mesh)
-      registry.addLoadedEntity(entity, loaded.mesh, next.scripts)
-      scriptRunnerRef.current?.addEntity(entity, next)
-      scriptRunnerRef.current?.runOnSpawn(entity.id)
-      entitiesRef.current.push(loaded)
     }
 
     const entitySceneOps = {
@@ -766,6 +771,8 @@ function SceneViewInner({
     }
 
     for (const { prev: prevEntity, next: nextEntity } of updated) {
+      // The mesh does not exist yet. Its replacement build uses the latest entity.
+      if (pendingUpdates.has(nextEntity.id)) continue
       syncEntityDocumentToScene(entitySceneOps, next, prevEntity, nextEntity)
       const idx = entitiesRef.current.findIndex((e) => e.entity.id === nextEntity.id)
       if (idx >= 0) {
@@ -777,15 +784,42 @@ function SceneViewInner({
 
     registry.syncAllShapeWireframeOverlays(next.entities)
 
-    const structural =
-      worldPipeRegistryChanged(prev, next) || removedIds.length > 0 || added.length > 0
+    const structural = worldPipeRegistryChanged(prev, next) || removedIds.length > 0
     if (structural) {
       setRegistryEpoch((n) => n + 1)
     }
     if (structural || updated.length > 0) {
       readoptLogicVerificationAttachHost()
     }
-  }, [scene, gameTesterSceneReadiness])
+
+    const getOwner = () => runtimeSceneRef.current === sceneObj ? registryRef.current : null
+    let published = false
+    try {
+      for (const { entity, request } of builds) {
+        await buildIfCurrent(entityBuildOwnership, request, getOwner,
+          () => buildLoadedEntity(entity, assetResolverRef.current),
+          loaded => {
+            const currentWorld = sceneEditWorldRef.current ?? next
+            sceneObj.add(loaded.mesh)
+            registry.addLoadedEntity(entity, loaded.mesh, currentWorld.scripts)
+            scriptRunnerRef.current?.addEntity(entity, currentWorld)
+            scriptRunnerRef.current?.runOnSpawn(entity.id)
+            entitiesRef.current.push(loaded)
+            published = true
+          },
+          loaded => disposeMeshHierarchy(loaded.mesh),
+        )
+      }
+    } finally {
+      // A failed build also releases reservations for the unstarted tail.
+      for (const { request } of builds) entityBuildOwnership.finish(request)
+      if (published && getOwner() === registry) {
+        registry.syncAllShapeWireframeOverlays((sceneEditWorldRef.current ?? next).entities)
+        setRegistryEpoch(n => n + 1)
+        readoptLogicVerificationAttachHost()
+      }
+    }
+  }, [entityBuildOwnership, gameTesterSceneReadiness])
 
   const syncWorldEntitiesRef = useRef(syncWorldEntities)
   syncWorldEntitiesRef.current = (prev, next) => gameTesterSceneReadiness.track(() => syncWorldEntities(prev, next))
@@ -1073,7 +1107,14 @@ function SceneViewInner({
     }
     return {
       setSceneBootstrapPending,
-      setScene,
+      setScene: next => {
+        if (runtimeSceneRef.current !== next) {
+          entityBuildOwnership.clear()
+          sceneEditWorldRef.current = null
+          runtimeSceneRef.current = next
+        }
+        setScene(next)
+      },
       setCamera,
       // Render diagnostics read draw calls per pass (`RenderStats.drawCalls` / `rearViewDrawCalls`), so
       // the renderer stops resetting `info.render` on its own; `runSceneFrame` resets it before each
@@ -1098,7 +1139,7 @@ function SceneViewInner({
       setHudDrive,
       resetHud,
     }
-  }, [])
+  }, [entityBuildOwnership])
 
   useLogicVerificationBrowserAttach({
     enabled: import.meta.env.DEV,
