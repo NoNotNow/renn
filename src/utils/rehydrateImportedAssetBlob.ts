@@ -1,5 +1,6 @@
 import type { AssetRef } from '@/types/world'
 import { inferAssetExtension } from '@/utils/assetExport'
+import { assetMimeForExtension } from './assetFormats'
 import { VideoManager, isVideoAssetPath } from '@/utils/videoManager'
 
 async function readBlobSliceAsArrayBuffer(blob: Blob, start: number, end: number): Promise<ArrayBuffer> {
@@ -38,55 +39,28 @@ export function resolveImportMimeType(
     current !== 'application/octet-stream' &&
     !current.startsWith('text/')
 
+  const inferred = assetMimeForExtension(ext.slice(1))
+  if (ref?.type === 'audio') {
+    if (looksBinaryButTyped && current.startsWith('audio/')) return undefined
+    if (ext === '.mp4') return 'audio/mp4'
+    if (ext === '.webm') return 'audio/webm'
+    return inferred?.startsWith('audio/') ? inferred : 'audio/mpeg'
+  }
   if (ref?.type === 'video' || isVideoAssetPath(path)) {
     if (looksBinaryButTyped && current.startsWith('video/')) return undefined
-    if (ext === '.webm') return 'video/webm'
-    if (ext === '.mov' || ext === '.qt') return 'video/quicktime'
-    if (ext === '.ogv') return 'video/ogg'
-    return 'video/mp4'
+    return inferred?.startsWith('video/') ? inferred : 'video/mp4'
   }
   if (ref?.type === 'texture' || ref?.type === 'cubeTexture') {
     if (looksBinaryButTyped && current.startsWith('image/')) return undefined
-    if (ext === '.png') return 'image/png'
-    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg'
-    if (ext === '.webp') return 'image/webp'
-    if (ext === '.gif') return 'image/gif'
-    if (ext === '.bmp') return 'image/bmp'
-    return 'image/png'
-  }
-  if (ref?.type === 'audio') {
-    if (looksBinaryButTyped && current.startsWith('audio/')) return undefined
-    if (ext === '.wav') return 'audio/wav'
-    if (ext === '.ogg') return 'audio/ogg'
-    if (ext === '.m4a') return 'audio/mp4'
-    if (ext === '.aac') return 'audio/aac'
-    if (ext === '.flac') return 'audio/flac'
-    return 'audio/mpeg'
+    return inferred?.startsWith('image/') ? inferred : 'image/png'
   }
   if (ref?.type === 'model') {
-    if (ext === '.gltf') return 'model/gltf+json'
-    if (ext === '.glb') return 'model/gltf-binary'
+    if (inferred?.startsWith('model/')) return inferred
     if (looksBinaryButTyped && (current.includes('gltf') || current === 'model/gltf-binary')) return undefined
     return 'model/gltf-binary'
   }
-  // No ref (or minimal ref): infer from zip path only
-  if (isVideoAssetPath(path)) {
-    if (ext === '.webm') return 'video/webm'
-    if (ext === '.mov') return 'video/quicktime'
-    return 'video/mp4'
-  }
-  if (['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'].includes(ext)) {
-    if (ext === '.png') return 'image/png'
-    if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg'
-    if (ext === '.webp') return 'image/webp'
-    if (ext === '.gif') return 'image/gif'
-    if (ext === '.bmp') return 'image/bmp'
-  }
-  if (ext === '.glb') return 'model/gltf-binary'
-  if (ext === '.gltf') return 'model/gltf+json'
-  if (['.mp3', '.mpeg'].includes(ext)) return 'audio/mpeg'
-  if (ext === '.wav') return 'audio/wav'
-  return undefined
+  return inferred
+
 }
 
 export async function rehydrateImportedAssetBlob(
@@ -114,6 +88,10 @@ export async function synthesizeAssetRefForExport(assetId: string, blob: Blob): 
     const ext = inferAssetExtension(blob)
     return { type: 'video', path: `assets/${assetId}.${ext}` }
   }
+  if (blob.type.startsWith('audio/')) {
+    const ext = inferAssetExtension(blob)
+    return { type: 'audio', path: `assets/${assetId}.${ext}` }
+  }
   const head = new Uint8Array(await readBlobSliceAsArrayBuffer(blob, 0, 12))
   if (head.length >= 8 && head[4] === 0x66 && head[5] === 0x74 && head[6] === 0x79 && head[7] === 0x70) {
     return { type: 'video', path: `assets/${assetId}.mp4` }
@@ -121,10 +99,6 @@ export async function synthesizeAssetRefForExport(assetId: string, blob: Blob): 
   if (blob.type.startsWith('image/')) {
     const ext = inferAssetExtension(blob)
     return { type: 'texture', path: `assets/${assetId}.${ext}` }
-  }
-  if (blob.type.startsWith('audio/')) {
-    const ext = inferAssetExtension(blob)
-    return { type: 'audio', path: `assets/${assetId}.${ext}` }
   }
   const ext = inferAssetExtension(blob)
   return { type: 'model', path: `assets/${assetId}.${ext}` }

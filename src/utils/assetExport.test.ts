@@ -26,6 +26,14 @@ describe('inferAssetExtension', () => {
     expect(inferAssetExtension(octet)).toBe('glb')
   })
 
+  it.each([
+    ['audio/mpeg', 'mp3'], ['audio/wav', 'wav'], ['audio/ogg', 'ogg'],
+    ['audio/mp4', 'm4a'], ['audio/aac', 'aac'], ['audio/flac', 'flac'],
+    ['video/mp4', 'mp4'], ['video/webm', 'webm'], ['video/quicktime', 'mov'], ['video/ogg', 'ogv'],
+  ])('infers %s as %s', (mime, extension) => {
+    expect(inferAssetExtension(new Blob([], { type: mime }))).toBe(extension)
+  })
+
   it('returns bin for unknown types', () => {
     expect(inferAssetExtension(unknownBlob)).toBe('bin')
   })
@@ -34,6 +42,10 @@ describe('inferAssetExtension', () => {
 describe('resolveAssetFilename', () => {
   it('uses basename from world asset path when available', () => {
     expect(resolveAssetFilename('hero', pngBlob, { path: 'assets/hero.png' })).toBe('hero.png')
+  })
+
+  it('preserves the original reference path even when its extension differs from the blob MIME', () => {
+    expect(resolveAssetFilename('clip', new Blob([], { type: 'video/webm' }), { path: 'assets/clips/original.mp4' })).toBe('clips/original.mp4')
   })
 
   it('falls back to id.ext when no path', () => {

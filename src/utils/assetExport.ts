@@ -3,10 +3,13 @@
  * Used by AssetPanel (per-row download, bulk download), full project ZIP export, and persistence export.
  */
 import type { AssetRef } from '@/types/world'
+import { assetExtensionForMime } from './assetFormats'
 
 /** Infer a file extension from a Blob's MIME type. */
 export function inferAssetExtension(blob: Blob): string {
   const mime = blob instanceof Blob ? blob.type : ''
+  const known = assetExtensionForMime(mime)
+  if (known) return known
   if (mime.includes('png') || mime.includes('jpeg') || mime.includes('jpg') || mime.includes('gif') || mime.includes('webp') || mime.includes('bmp')) {
     // Prefer exact PNG, fallback to extension derived from mime
     if (mime.includes('png')) return 'png'

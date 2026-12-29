@@ -13,6 +13,16 @@ describe('resolveImportMimeType', () => {
     ).toBe('video/mp4')
   })
 
+  it('uses the existing reference path over the zip entry path', () => {
+    const blob = new Blob([], { type: 'application/octet-stream' })
+    expect(resolveImportMimeType(blob, { type: 'audio', path: 'assets/clip.wav' }, 'assets/clip.mp3')).toBe('audio/wav')
+  })
+
+  it('uses the explicit audio type for an MP4 container', () => {
+    const blob = new Blob([], { type: 'application/octet-stream' })
+    expect(resolveImportMimeType(blob, { type: 'audio', path: 'assets/clip.mp4' }, 'assets/clip.mp4')).toBe('audio/mp4')
+  })
+
   it('leaves correctly typed video blobs unchanged', () => {
     const blob = new Blob([], { type: 'video/mp4' })
     expect(resolveImportMimeType(blob, { type: 'video', path: 'assets/a.mp4' }, 'assets/a.mp4')).toBeUndefined()
@@ -38,6 +48,26 @@ describe('rehydrateImportedAssetBlob', () => {
 })
 
 describe('synthesizeAssetRefForExport', () => {
+  it.each([
+    ['audio/mpeg', 'mp3', 'audio'], ['audio/wav', 'wav', 'audio'], ['audio/ogg', 'ogg', 'audio'],
+    ['audio/mp4', 'm4a', 'audio'], ['audio/aac', 'aac', 'audio'], ['audio/flac', 'flac', 'audio'],
+    ['video/mp4', 'mp4', 'video'], ['video/webm', 'webm', 'video'], ['video/quicktime', 'mov', 'video'], ['video/ogg', 'ogv', 'video'],
+  ])('round-trips an orphan %s asset through its synthesized reference', async (mime, extension, type) => {
+    const source = new Blob([new Uint8Array([1, 2, 3])], { type: mime })
+    const ref = await synthesizeAssetRefForExport('orphan', source)
+    expect(ref).toEqual({ type, path: `assets/orphan.${extension}` })
+    const raw = source.slice(0, source.size, 'application/octet-stream')
+    const restored = await rehydrateImportedAssetBlob(raw, ref, ref.path!)
+    expect(restored.type).toBe(mime)
+    expect(restored.size).toBe(source.size)
+    expect(resolveImportMimeType(raw, undefined, ref.path!)).toBe(mime)
+  })
+
+  it('preserves the legacy model fallback for octet-stream payloads', async () => {
+    const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'application/octet-stream' })
+    expect(await synthesizeAssetRefForExport('legacy', blob)).toEqual({ type: 'model', path: 'assets/legacy.glb' })
+  })
+
   it('detects MP4 by ftyp header when MIME is missing', async () => {
     const buf = new Uint8Array(12)
     buf[4] = 0x66
