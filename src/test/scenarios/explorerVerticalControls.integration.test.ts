@@ -87,4 +87,27 @@ describe('shipped explorer vertical controls', () => {
       expect(physics.getCharacterMotionState(id)!.verticalVelocity).toBeGreaterThan(4)
     } finally { physics.dispose() }
   })
+
+  it('carries running speed through a jump and lands without repeating while Up is held', async () => {
+    const { physics, raw, tick, id } = await setup()
+    try {
+      const body = physics.getBody(id)!
+      raw.keys.w = true
+      for (let i = 0; i < 45; i++) tick()
+      const start = body.translation()
+      const before = { y: start.y, z: start.z }
+      raw.keys.arrowUp = true
+      let peak = before.y, airborneFrames = 0
+      for (let i = 0; i < 75; i++) {
+        tick()
+        peak = Math.max(peak, body.translation().y)
+        if (physics.getCharacterMotionState(id)?.airborne) airborneFrames++
+      }
+      expect(peak - before.y).toBeGreaterThan(1)
+      expect(airborneFrames).toBeGreaterThan(40)
+      expect(before.z - body.translation().z).toBeGreaterThan(5)
+      expect(body.translation().y).toBeCloseTo(before.y, 1)
+      expect(physics.getCharacterMotionState(id)?.grounded).toBe(true)
+    } finally { physics.dispose() }
+  })
 })

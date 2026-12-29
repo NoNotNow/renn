@@ -16,14 +16,46 @@ function makeExplorer(enabled = true) {
   hips.position.y = 0.86
   const spine = bone('spine', 'spine')
   bone('chest', 'chest')
-  bone('left', 'leftUpperArm'); bone('right', 'rightUpperArm')
+  const leftArm = bone('left', 'leftUpperArm'), rightArm = bone('right', 'rightUpperArm')
   const thigh = bone('Explorer_L_Thigh')
   bone('Explorer_L_Shin'); bone('Explorer_L_Foot')
-  bone('Explorer_R_Thigh'); bone('Explorer_R_Shin'); bone('Explorer_R_Foot')
-  return { hips, spine, thigh, motion: ExplorerVerticalMotion.create(root) }
+  const rightThigh = bone('Explorer_R_Thigh'); bone('Explorer_R_Shin'); bone('Explorer_R_Foot')
+  return { hips, spine, thigh, rightThigh, leftArm, rightArm, motion: ExplorerVerticalMotion.create(root) }
 }
 
 describe('explorer vertical posture', () => {
+  it('keeps the forward leg in front and swings its opposite arm forward', () => {
+    const { thigh, rightThigh, leftArm, rightArm, motion } = makeExplorer()
+    thigh.rotation.x = 0.3
+    rightThigh.rotation.x = -0.5
+    for (let i = 0; i < 12; i++) {
+      motion!.restoreBase(); motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: true, verticalSpeed: 3, forwardSpeed: 5 }, 1 / 60)
+    }
+    expect(rightThigh.rotation.x).toBeLessThan(-0.7)
+    expect(thigh.rotation.x).toBeGreaterThan(0.35)
+    expect(leftArm.rotation.x).toBeLessThan(-0.6)
+    expect(rightArm.rotation.x).toBeGreaterThan(0.4)
+  })
+
+  it('uses an asymmetric running leap and absorbs the landing before returning to gait', () => {
+    const { hips, thigh, rightThigh, motion } = makeExplorer()
+    const frame = (airborne: boolean, verticalSpeed: number) => {
+      motion!.restoreBase(); motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne, verticalSpeed, forwardSpeed: 5 }, 1 / 60)
+    }
+    for (let i = 0; i < 10; i++) frame(true, 4)
+    expect(Math.abs(thigh.quaternion.x - rightThigh.quaternion.x)).toBeGreaterThan(0.35)
+    for (let i = 0; i < 45; i++) frame(true, -4)
+    const landingHeight = hips.position.y
+    let lowest = landingHeight
+    for (let i = 0; i < 15; i++) { frame(false, 0); lowest = Math.min(lowest, hips.position.y) }
+    expect(lowest).toBeLessThan(0.84)
+    for (let i = 0; i < 60; i++) frame(false, 0)
+    expect(hips.position.y).toBeCloseTo(0.86, 3)
+    expect(thigh.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(0.01)
+  })
+
   it('lowers the pelvis and bends the legs for a crouch, then restores the authored pose', () => {
     const { hips, spine, thigh, motion } = makeExplorer()
     for (let i = 0; i < 90; i++) {

@@ -206,6 +206,14 @@ ledge. Ordinary steps and descents use autostep, ground snapping and gravity.
 The configured `climbHeight` limits the higher automatic steps. Controllers
 without `automaticClimb` retain the existing Up-to-climb behavior.
 Hand-grip climbing is outside the current implementation.
+
+During a running jump, the controller retains horizontal travel and applies
+the configured vertical launch speed and gravity. The explorer chooses the
+leading leg from its takeoff pose. The airborne animation extends the trailing
+foot, brings the leading knee forward and swings the arms in opposition.
+The pose changes during descent and blends into a short landing compression
+before returning to the distance-driven gait. A held Up key does not repeat
+the jump. Walking and stationary jumps retain their existing posture.
 Moving support targets follow the support's physics transform. Reach limits can
 still prevent exact contact, especially at running speeds.
 
