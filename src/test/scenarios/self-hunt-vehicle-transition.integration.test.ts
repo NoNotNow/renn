@@ -13,6 +13,9 @@ import { ScriptRunner } from '@/scripts/scriptRunner'
 import { createTransformerChain } from '@/transformers/transformerRegistry'
 import type { EntityWorldPoseGetter, RawInput } from '@/types/transformer'
 import type { Entity, RennWorld } from '@/types/world'
+import { captureBrowserSnapshot, restoreBrowserSnapshot } from '@/gameTester/runtime/browserState'
+import type { GameTesterSnapshot } from '@/gameTester/snapshot'
+import type { SceneRuntimeHandleBag } from '@/runtime/sceneRuntimeSession'
 
 const directory = 'public/exampleWorlds/self_hunt_rebuild'
 const EXPLORER = 'explorer-player'
@@ -43,6 +46,8 @@ interface Harness {
   carPose: () => { position: [number, number, number]; yaw: number }
   scriptState: () => Record<string, unknown>
   rebuildCarChain: () => Promise<void>
+  saveGame: () => GameTesterSnapshot
+  loadGame: (snapshot: GameTesterSnapshot) => void
   dispose: () => void
 }
 
@@ -110,10 +115,19 @@ async function createHarness(): Promise<Harness> {
     (id) => registry.getForwardVector(id),
     () => physics, () => registry, entities, { current: 0 }, undefined, undefined, session,
   )
-  const runner = new ScriptRunner(world, api, () => null, loaded)
+  const runner = new ScriptRunner(world, api, () => null, loaded, true)
+  const handles = {
+    registryRef: { current: registry }, physicsRef: { current: physics }, worldRef: { current: world },
+    rawKeyboardRef: { current: raw.keys }, rawWheelRef: { current: raw.wheel }, touchDriveRef: { current: null },
+    timeRef: { current: 0 }, gameTesterTickRef: { current: 0 },
+    avatarSessionRef: { current: session }, scriptRunnerRef: { current: runner },
+    cameraCtrlRef: { current: null }, activeDebugForcesRef: { current: [] },
+  } as unknown as SceneRuntimeHandleBag
 
   const frame = (count = 1) => {
     for (let i = 0; i < count; i++) {
+      handles.timeRef.current += DT
+      handles.gameTesterTickRef!.current++
       registry.executeTransformers(DT)
       physics.step(DT)
       registry.syncFromPhysics(DT)
@@ -209,10 +223,65 @@ async function createHarness(): Promise<Harness> {
     entities, physics, registry, session, api, runner, raw, frame, keyDown, keyUp,
     pressInteraction, standUp, boardAtDoor, leaveCar, explorerItem, explorerDistance,
     carPose, scriptState, rebuildCarChain, dispose,
+    saveGame: () => captureBrowserSnapshot(handles, null, 'self_hunt_rebuild', world)!,
+    loadGame: snapshot => {
+      const result = restoreBrowserSnapshot(handles, null, structuredClone(snapshot))
+      expect(result.ok, result.warnings.join('; ')).toBe(true)
+    },
   }
 }
 
 describe('self hunt vehicle transition', () => {
+  it('restores a driven car and lets the explorer move with keys and arrows after exiting', async () => {
+    const original = await createHarness()
+    const restored = await createHarness()
+    try {
+      original.standUp()
+      original.boardAtDoor()
+      expect(original.session.getCurrentAvatarId()).toBe(CAR)
+      original.keyDown('w')
+      original.frame(90)
+      original.keyUp('w')
+      original.frame(600)
+      const saved = original.saveGame()
+      expect(saved.simulation.activeAvatarId).toBe(CAR)
+      restored.loadGame(saved)
+      expect(restored.session.getCurrentAvatarId()).toBe(CAR)
+      restored.leaveCar()
+      expect(restored.session.getCurrentAvatarId()).toBe(EXPLORER)
+      expect(restored.explorerItem()!.characterAnimation?.isGetUpLocked).toBe(false)
+
+      for (const key of ['w', 's', 'arrowLeft', 'arrowRight'] as const) {
+        const start: [number, number, number] = [...restored.api.getPosition(EXPLORER)!]
+        restored.keyDown(key)
+        restored.frame(40)
+        restored.keyUp(key)
+        expect(restored.explorerDistance(start), key).toBeGreaterThan(0.3)
+      }
+      for (const key of ['a', 'd'] as const) {
+        const start = restored.api.getForwardVector(EXPLORER)!
+        restored.keyDown(key)
+        restored.frame(40)
+        restored.keyUp(key)
+        const end = restored.api.getForwardVector(EXPLORER)!
+        expect(Math.hypot(end[0] - start[0], end[2] - start[2]), key).toBeGreaterThan(0.1)
+      }
+      const startY = restored.api.getPosition(EXPLORER)![1]
+      restored.keyDown('arrowUp')
+      let peakY = startY
+      for (let i = 0; i < 90; i++) {
+        restored.frame()
+        peakY = Math.max(peakY, restored.api.getPosition(EXPLORER)![1])
+      }
+      restored.keyUp('arrowUp')
+      expect(peakY - startY).toBeGreaterThan(0.2)
+      restored.keyDown('arrowDown')
+      restored.frame(15)
+      expect(restored.physics.getCharacterMotionState(EXPLORER)?.crouch).toBe(1)
+      restored.keyUp('arrowDown')
+    } finally { original.dispose(); restored.dispose() }
+  }, 120_000)
+
   it('leaves the astronaut free to walk forward after exiting the parked car', async () => {
     const harness = await createHarness()
     try {

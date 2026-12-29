@@ -4,6 +4,19 @@ import type { AvatarFocusSnapshot, CameraMode, RennWorld, Vec3 } from '@/types/w
 
 export const GAME_TESTER_SNAPSHOT_VERSION = 1
 export type SnapshotQuaternion = [number, number, number, number]
+export interface SnapshotCharacterGetUp {
+  phase: 'waiting' | 'playing' | 'done'
+  time: number
+  weight: number
+}
+
+export function isSnapshotCharacterGetUp(value: unknown): value is SnapshotCharacterGetUp {
+  if (!value || typeof value !== 'object') return false
+  const state = value as Partial<SnapshotCharacterGetUp>
+  return (state.phase === 'waiting' || state.phase === 'playing' || state.phase === 'done') &&
+    typeof state.time === 'number' && Number.isFinite(state.time) && state.time >= 0 &&
+    typeof state.weight === 'number' && Number.isFinite(state.weight) && state.weight >= 0 && state.weight <= 1
+}
 export interface GameTesterCameraSnapshot {
   /** World-space position and orientation. */
   position: Vec3
@@ -29,6 +42,7 @@ export interface SnapshotEntity {
   sleeping?: boolean
   vehicleTransitionLocked?: boolean
   colliderSensor?: boolean
+  characterGetUp?: SnapshotCharacterGetUp
 }
 export interface SnapshotScripts {
   timers: { entityId: string; scriptId: string; elapsed: number }[]

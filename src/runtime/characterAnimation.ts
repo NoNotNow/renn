@@ -8,6 +8,7 @@ import { ExplorerFootPlant, type FootGroundQuery } from './explorerFootPlant'
 import { ExplorerBodyMotion } from './explorerBodyMotion'
 import { ExplorerVerticalMotion } from './explorerVerticalMotion'
 import type { CharacterMotionState } from '@/physics/rapierPhysics'
+import type { SnapshotCharacterGetUp } from '@/gameTester/snapshot'
 
 type CharacterClips = { root: THREE.Object3D; clips: readonly THREE.AnimationClip[] }
 export type VehicleClip = 'EnterVehicle' | 'SeatedDrive' | 'ExitVehicle'
@@ -33,6 +34,7 @@ export class CharacterAnimation {
   private readonly idle?: THREE.AnimationAction
   private readonly getUp?: THREE.AnimationAction
   private getUpState: 'waiting' | 'playing' | 'done' = 'done'
+  private suspendedGetUp: SnapshotCharacterGetUp | null = null
   private readonly previous: THREE.Vector3
   private readonly walkReferenceSpeed: number
   private readonly braking: CharacterBraking | null
@@ -196,6 +198,7 @@ export class CharacterAnimation {
     this.attention?.restoreBase()
     this.braking?.restoreBase()
     if (this.vehicleActive !== action) {
+      if (!this.vehicleActive) this.suspendedGetUp = this.captureGetUpState()
       this.vehicleActive?.stop()
       this.walk?.stop()
       this.run?.stop()
@@ -228,15 +231,68 @@ export class CharacterAnimation {
     this.run?.play()
     this.fastRun?.play()
     this.idle?.play()
+    const suspended = this.suspendedGetUp
+    this.suspendedGetUp = null
+    if (suspended) this.restoreGetUpState(suspended)
   }
 
   get hasAttention(): boolean { return this.attention !== null }
 
   /** Hold the opening pose until the player requests the get-up animation. */
   requestGetUp(): boolean {
-    if (!this.getUp || this.getUpState !== 'waiting') return false
+    if (!this.getUp || this.vehicleActive || this.getUpState !== 'waiting') return false
     this.getUpState = 'playing'
-    this.getUp.paused = false
+    // Vehicle poses stop the action. Unpausing alone cannot restart a stopped action.
+    this.getUp.reset().setEffectiveWeight(1).play()
+    this.walk?.setEffectiveWeight(0)
+    this.run?.setEffectiveWeight(0)
+    this.fastRun?.setEffectiveWeight(0)
+    this.idle?.setEffectiveWeight(0)
+    return true
+  }
+
+  /** Capture the get-up action independently of the entity's physics pose. */
+  captureGetUpState(): SnapshotCharacterGetUp | null {
+    if (!this.getUp) return null
+    if (this.vehicleActive) return this.suspendedGetUp && { ...this.suspendedGetUp }
+    return {
+      phase: this.getUpState,
+      time: this.getUp.isScheduled() ? this.getUp.time : 0,
+      weight: this.getUp.isScheduled() ? this.getUp.getEffectiveWeight() : 0,
+    }
+  }
+
+  /** Restore a saved get-up phase, or stand upright for older saves without one. */
+  restoreGetUpState(saved?: SnapshotCharacterGetUp): boolean {
+    if (!this.getUp) return saved === undefined
+    const state = saved ?? { phase: 'done', time: 0, weight: 0 }
+    this.getUpState = state.phase
+    if (this.vehicleActive) {
+      this.suspendedGetUp = { ...state }
+      return true
+    }
+    this.footPlant?.clear()
+    this.verticalMotion?.reset()
+    this.bodyMotion?.restoreBase()
+    this.bodyMotion?.reset()
+    this.attention?.restoreBase()
+    this.braking?.restoreBase()
+    this.restoreContacts()
+    const weight = state.phase === 'done' ? state.weight : 1
+    if (weight > 0) {
+      this.getUp.reset().setEffectiveWeight(weight).play()
+      this.getUp.time = Math.min(state.time, this.getUp.getClip().duration)
+      this.getUp.paused = state.phase !== 'playing'
+    } else {
+      this.getUp.stop().setEffectiveWeight(0)
+    }
+    this.walk?.play().setEffectiveWeight(this.idle ? 0 : 1 - weight)
+    this.run?.play().setEffectiveWeight(0)
+    this.fastRun?.play().setEffectiveWeight(0)
+    this.idle?.play().setEffectiveWeight(1 - weight)
+    this.mixer.update(0)
+    this.braking?.captureBase()
+    this.attention?.captureBase()
     return true
   }
 
