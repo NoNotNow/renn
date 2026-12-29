@@ -48,6 +48,7 @@ import {
 import type { CullingCamera } from '@/utils/screenSpaceCulling'
 import type { RenderStats } from '@/runtime/renderStats'
 import { applyVisualBase, stripVisualBase } from '@/utils/visualBaseQuaternion'
+import { ModelGrabPolicy } from './modelGrabPolicy'
 import {
   getTransformerTraceTargetEntityId,
   isAgentObservationTraceEntity,
@@ -164,10 +165,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
   private readonly _tfActions: Record<string, number> = {}
   private readonly _tfEnvironment: EnvironmentState = {}
   private readonly _tfInput: TransformInput
-  private readonly _grabPoint = new THREE.Vector3()
-  private readonly _grabSocketWorld = new THREE.Vector3()
-  private readonly _grabRootPosition = new THREE.Vector3()
-  private readonly _grabRootRotation = new THREE.Quaternion()
+  private readonly modelGrabPolicy = new ModelGrabPolicy()
   private readonly _grabRequests: {
     item: RenderItem
     grab: TransformInput['modelGrab']
@@ -598,49 +596,6 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
 
   get(id: string): RenderItem | undefined {
     return this.items.get(id)
-  }
-
-  private applyModelGrab(item: RenderItem, request: TransformInput['modelGrab'], release: TransformInput['modelThrow']): void {
-    const physics = this.physicsWorld
-    if (!physics) return
-    if (release && physics.getGrabbedEntityId(item.entity.id) === release.targetId) {
-      physics.throwGrab(item.entity.id, release.targetId, release.velocity)
-      return
-    }
-    if (!request) {
-      if (physics.getGrabbedEntityId(item.entity.id)) physics.updateGrab(item.entity.id)
-      return
-    }
-    const socket = item.mesh.getObjectByName(request.socketName)
-    if (!socket) {
-      physics.updateGrab(item.entity.id)
-      return
-    }
-    socket.getWorldPosition(this._grabSocketWorld)
-    item.mesh.getWorldPosition(this._grabRootPosition)
-    item.mesh.getWorldQuaternion(this._grabRootRotation)
-    stripVisualBase(this._grabRootRotation, item.mesh, this._grabRootRotation)
-    // Physics anchors are in unscaled body coordinates (meters). Subtracting
-    // the displayed root also cancels render interpolation while retaining all
-    // authored model scale, offsets and rotations in the socket hierarchy.
-    this._grabPoint.copy(this._grabSocketWorld).sub(this._grabRootPosition).applyQuaternion(this._grabRootRotation.invert())
-    if (request.minForwardDistance !== undefined) {
-      this._grabPoint.z = Math.min(this._grabPoint.z, -request.minForwardDistance)
-    }
-    // The nearest search excludes held bodies. Keep this owner's existing
-    // target while the socket request remains active.
-    const targetId = request.targetId ?? (request.nearest
-      ? physics.getGrabbedEntityId(item.entity.id) ??
-        physics.nearestFreeDynamicBodyId(item.entity.id, this._grabSocketWorld, request.reach)
-      : undefined)
-    if (!targetId) return
-    physics.updateGrab(item.entity.id, {
-      targetId,
-      localPoint: this._grabPoint,
-      reach: request.reach,
-      preserveContact: request.preserveContact,
-      allowKinematic: request.allowKinematic,
-    })
   }
 
   /**
@@ -1426,7 +1381,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
     // Resolve interactions after all chains. The released body's authored launch
     // velocity cannot otherwise be overwritten by a later drive transformer.
-    for (const { item, grab, release } of this._grabRequests) this.applyModelGrab(item, grab, release)
+    for (const { item, grab, release } of this._grabRequests) this.modelGrabPolicy.apply(this.physicsWorld, item, grab, release)
   }
 
   /** Rebuild the small actor list only when registry membership or rig settings change. */
