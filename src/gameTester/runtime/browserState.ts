@@ -6,6 +6,7 @@ import { captureGameTesterTransformerState, restoreGameTesterTransformerState } 
 import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from './entityState'
 import { applyGameTesterCamera, captureGameTesterCamera, type GameTesterViewport } from './cameraState'
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
+import { DEFAULT_FREE_FLY_KEYS } from '@/types/camera'
 
 const unsupported = [
   'Custom script globals and non-serializable inventory or mission state',
@@ -26,6 +27,7 @@ export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
   const grabs = captureSnapshotGrabs(handles.physicsRef.current)
   const transformers = captureGameTesterTransformerState(registry, entities.map(entity => entity.id))
   const scripts = handles.scriptRunnerRef.current?.captureGameTesterState() ?? null
+  const cameraCtrl = handles.cameraCtrlRef.current
   return {
     version: GAME_TESTER_SNAPSHOT_VERSION, worldId: worldId ?? null,
     worldHash: gameTesterWorldHash(sourceWorld ?? handles.worldRef.current), buildId: buildId(), capturedAt: new Date().toISOString(),
@@ -38,7 +40,8 @@ export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
       scripts,
       input: keyboard && wheel ? { keys: { ...keyboard }, wheel: { ...wheel }, ...(touch ? { touch: { ...touch } } : {}) } : undefined,
     },
-    camera: cam ? captureGameTesterCamera(cam, handles.cameraCtrlRef.current?.captureAvatarFocusState() ?? null, viewport) : null,
+    camera: cam ? captureGameTesterCamera(cam, cameraCtrl?.captureAvatarFocusState() ?? null, viewport,
+      cameraCtrl?.captureGameTesterSmoothedFollowTarget()) : null,
     diagnostics: { unsupported: [...unsupported, ...transformers.unsupported, ...(scripts?.unsupported ?? [])] },
   }
 }
@@ -46,11 +49,10 @@ export function captureBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: Pers
 /** Restore only the perspective, leaving simulation and saved data untouched. */
 export function restoreBrowserCamera(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, saved: GameTesterCameraSnapshot): boolean {
   if (!cam || !applyGameTesterCamera(cam, saved)) return false
-  if (saved.focus) {
-    handles.cameraCtrlRef.current?.applyAvatarFocusState(saved.focus)
-    // Applying a focus preset can reposition the camera. The captured world pose wins.
-    return applyGameTesterCamera(cam, saved)
-  }
+  // The saved world pose is authoritative. The tester-specific reset seeds
+  // controller state without applying a preset or starting a vehicle blend.
+  handles.cameraCtrlRef.current?.restoreGameTesterCameraFocus(saved.focus ?? null, saved.smoothedFollowTarget)
+  if (handles.freeFlyKeysRef?.current) Object.assign(handles.freeFlyKeysRef.current, DEFAULT_FREE_FLY_KEYS)
   return true
 }
 

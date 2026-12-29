@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { AvatarFocusSnapshot, CameraConfig, CameraControl } from '@/types/world'
+import type { AvatarFocusSnapshot, CameraConfig, CameraControl, Vec3 } from '@/types/world'
 import { DEFAULT_FREE_FLY_KEYS, type FreeFlyKeys } from '@/types/camera'
 import { GameplayOrbit, ORBIT_SENSITIVITY } from './gameplayOrbit'
 
@@ -560,6 +560,48 @@ export class CameraController {
   /** Session snapshot for avatar switching: config + orbit + live FOV. */
   captureAvatarFocusState(): AvatarFocusSnapshot {
     return this.orbit.capture()
+  }
+
+  /** Capture the actual lagged pivot, which can differ from the live entity position. */
+  captureGameTesterSmoothedFollowTarget(): Vec3 | undefined {
+    if (this.config.control !== 'follow' || !this.config.target) return undefined
+    return this.currentTarget.toArray()
+  }
+
+  /** Seed the controller from an already applied Game Tester camera pose. */
+  restoreGameTesterCameraFocus(state: AvatarFocusSnapshot | null, smoothedFollowTarget?: Vec3): void {
+    // Restoring a saved view must not blend from a previous vehicle shot or
+    // carry free-fly velocity into the first frame after the restore.
+    this.vehicleShot = null
+    this.vehicleShotRecent = 0
+    this.cameraBlendTime = 0
+    this.resetFreeFlySmoothing()
+    this.freeFlyKeys = { ...DEFAULT_FREE_FLY_KEYS }
+    this.editNavOrbitPixelDx = this.editNavOrbitPixelDy = 0
+    this.editNavZoomDelta = this.editNavZoomLog = 0
+    if (state) this.orbit.restore(state)
+
+    if (smoothedFollowTarget) this.currentTarget.fromArray(smoothedFollowTarget)
+    else {
+      const target = this.config.target ? this.getEntityPosition(this.config.target) : null
+      this.camera.getWorldPosition(this.currentTarget)
+      if (target) this.currentTarget.copy(target)
+    }
+    this.camera.getWorldDirection(this.forward)
+    const horizontal = Math.hypot(this.forward.x, this.forward.z)
+    if (horizontal > 1e-10) {
+      this.followLookYaw = Math.atan2(-this.forward.x, -this.forward.z)
+      this.freeFlyStableRight.crossVectors(this.freeFlyWorldUp, this.forward).normalize()
+    } else {
+      // At the pole the forward vector has no heading. The camera's right
+      // axis retains the saved yaw for the next follow or free-fly frame.
+      this.camera.getWorldQuaternion(this.lookYawQuaternion)
+      this.right.copy(this.localRight).applyQuaternion(this.lookYawQuaternion)
+      this.followLookYaw = Math.atan2(-this.right.z, this.right.x)
+      this.freeFlyStableRight.copy(this.right).negate().normalize()
+    }
+    this.cameraBlendPosition.copy(this.camera.position)
+    this.cameraBlendRotation.copy(this.camera.quaternion)
   }
 
   /**

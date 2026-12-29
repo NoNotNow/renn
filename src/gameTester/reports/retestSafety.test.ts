@@ -74,6 +74,7 @@ describe('full retest safety verification', () => {
     ['null projection', { projection: null }],
     ['reversed planes', { projection: { type: 'perspective', near: 5, far: 4, zoom: 1 } }],
     ['invalid zoom', { projection: { type: 'perspective', near: .1, far: 100, zoom: 0 } }],
+    ['malformed follow smoothing', { smoothedFollowTarget: [0, 1] }],
   ])('blocks a capture with %s', async (_label, patch) => {
     const result = await check(payload => { Object.assign(payload.snapshot.camera!, patch) })
     expect(result).toMatchObject({ status: 'blocked', ok: false, reasons: expect.arrayContaining([expect.stringContaining('Kameraperspektive')]) })

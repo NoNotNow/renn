@@ -28,6 +28,7 @@ function direction(value: unknown, length: number): boolean {
 export function isGameTesterCameraSnapshot(value: unknown): value is GameTesterCameraSnapshot {
   if (!record(value) || !tuple(value.position, 3) || !direction(value.quaternion, 4) || !direction(value.up, 3) ||
     !finite(value.fov) || value.fov <= 0 || value.fov >= 180 || !finite(value.aspect) || value.aspect <= 0) return false
+  if (value.smoothedFollowTarget !== undefined && !tuple(value.smoothedFollowTarget, 3)) return false
 
   const projection = value.projection
   if (projection !== undefined && (!record(projection) || projection.type !== 'perspective' ||

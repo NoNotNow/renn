@@ -27,16 +27,16 @@ describe('game tester camera', () => {
     expect(saved.viewport).toEqual({ width: 1280, height: 720, pixelRatio: 2 })
   })
 
-  it('rejects invalid cameras and reapplies world pose after a focus preset', () => {
+  it('rejects invalid cameras and restores focus through the tester-specific path', () => {
     const camera = new PerspectiveCamera()
     camera.position.set(2, 3, 4)
     const focus = { control: 'follow' as const, mode: 'thirdPerson' as const, target: 'actor', orbitYaw: 0, orbitPitch: 0, orbitDistance: 4 }
     const saved = captureGameTesterCamera(camera, focus)
-    const applyAvatarFocusState = vi.fn(() => camera.position.set(99, 99, 99))
-    const handles = { cameraCtrlRef: { current: { applyAvatarFocusState } } } as unknown as SceneRuntimeHandleBag
+    const restoreGameTesterCameraFocus = vi.fn()
+    const handles = { cameraCtrlRef: { current: { restoreGameTesterCameraFocus } } } as unknown as SceneRuntimeHandleBag
     expect(restoreBrowserCamera(handles, camera, saved)).toBe(true)
     expect(camera.position.toArray()).toEqual([2, 3, 4])
-    expect(applyAvatarFocusState).toHaveBeenCalledWith(focus)
+    expect(restoreGameTesterCameraFocus).toHaveBeenCalledWith(focus, undefined)
     expect(restoreBrowserCamera(handles, camera, { ...saved, fov: NaN })).toBe(false)
   })
 })
@@ -65,12 +65,14 @@ describe('camera snapshot validation', () => {
     ['invalid focus', { focus: { control: 'follow', mode: 'thirdPerson', target: 'actor', orbitYaw: 0, orbitPitch: 0 } }],
     ['invalid angles', { angles: { degrees: [0, 0], order: 'YXZ', space: 'world' } }],
     ['invalid viewport', { viewport: { width: 1280, height: 720, pixelRatio: 0 } }],
+    ['malformed follow smoothing', { smoothedFollowTarget: [0, 1] }],
+    ['non-finite follow smoothing', { smoothedFollowTarget: [0, NaN, 0] }],
   ])('rejects %s without changing the camera or focus', (_label, patch) => {
     const camera = new PerspectiveCamera(45, 2, .5, 500)
     camera.position.set(7, 8, 9)
     const focus = { control: 'follow' as const, mode: 'thirdPerson' as const, target: 'actor', orbitYaw: 0, orbitPitch: 0, orbitDistance: 4 }
     const applyAvatarFocusState = vi.fn()
-    const handles = { cameraCtrlRef: { current: { applyAvatarFocusState } } } as unknown as SceneRuntimeHandleBag
+    const handles = { cameraCtrlRef: { current: { restoreGameTesterCameraFocus: applyAvatarFocusState } } } as unknown as SceneRuntimeHandleBag
     const saved = { ...valid, focus, ...patch } as unknown as GameTesterCameraSnapshot
     const before = captureGameTesterCamera(camera, null)
     expect(restoreBrowserCamera(handles, camera, saved)).toBe(false)

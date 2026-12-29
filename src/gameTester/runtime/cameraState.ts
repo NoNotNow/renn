@@ -1,12 +1,12 @@
 import { Euler, Quaternion, Vector3, type PerspectiveCamera } from 'three'
-import type { AvatarFocusSnapshot } from '@/types/world'
+import type { AvatarFocusSnapshot, Vec3 } from '@/types/world'
 import type { GameTesterCameraSnapshot } from '../snapshot'
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
 
 export type GameTesterViewport = NonNullable<GameTesterCameraSnapshot['viewport']>
 
 export function captureGameTesterCamera(
-  camera: PerspectiveCamera, focus: AvatarFocusSnapshot | null, viewport?: GameTesterViewport,
+  camera: PerspectiveCamera, focus: AvatarFocusSnapshot | null, viewport?: GameTesterViewport, smoothedFollowTarget?: Vec3,
 ): GameTesterCameraSnapshot {
   const position = camera.getWorldPosition(new Vector3())
   const quaternion = camera.getWorldQuaternion(new Quaternion())
@@ -19,6 +19,7 @@ export function captureGameTesterCamera(
     projection: { type: 'perspective', near: camera.near, far: camera.far, zoom: camera.zoom },
     mode: focus?.mode ?? null, targetId: focus?.target || null,
     ...(viewport ? { viewport: { ...viewport } } : {}),
+    ...(smoothedFollowTarget ? { smoothedFollowTarget: [...smoothedFollowTarget] } : {}),
   }
 }
 

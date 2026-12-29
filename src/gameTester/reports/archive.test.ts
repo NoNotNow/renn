@@ -128,6 +128,7 @@ describe('game tester report archive', () => {
     ['null projection', { projection: null }],
     ['invalid near', { projection: { type: 'perspective', near: 0, far: 100, zoom: 1 } }],
     ['invalid zoom', { projection: { type: 'perspective', near: .1, far: 100, zoom: 0 } }],
+    ['malformed follow smoothing', { smoothedFollowTarget: [0, 1] }],
   ])('rejects %s in both archive readers even with matching checksums and camera files', async (_label, patch) => {
     const zip = await zipFromArchive()
     const manifest = JSON.parse(await zip.file('manifest.json')!.async('string')) as GameTesterReportArchiveManifest
@@ -144,9 +145,11 @@ describe('game tester report archive', () => {
   it('imports both legacy and projected camera snapshots', async () => {
     const { report, captures } = fixture()
     captures[0]!.payload.snapshot.camera!.projection = { type: 'perspective', near: .1, far: 2000, zoom: 1.5 }
+    captures[0]!.payload.snapshot.camera!.smoothedFollowTarget = [2, 3, 4]
     const { blob } = await buildGameTesterReportArchive(report, captures, [], { includeAssets: false })
     const imported = await readGameTesterReportArchive(blob)
     expect(imported.captures[0]!.payload.snapshot.camera?.projection).toEqual({ type: 'perspective', near: .1, far: 2000, zoom: 1.5 })
+    expect(imported.captures[0]!.payload.snapshot.camera?.smoothedFollowTarget).toEqual([2, 3, 4])
     expect(imported.captures[1]!.payload.snapshot.camera?.projection).toBeUndefined()
     const bytes = Buffer.from(await blob.arrayBuffer())
     expect(() => readGameTesterReportZip(bytes)).not.toThrow()

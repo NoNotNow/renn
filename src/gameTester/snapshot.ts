@@ -49,6 +49,8 @@ export interface GameTesterCameraSnapshot {
   fov: number
   aspect: number
   focus: AvatarFocusSnapshot | null
+  /** Smoothed world-space follow pivot at capture time. Older saves omit it. */
+  smoothedFollowTarget?: Vec3
   /** Euler angles in degrees, using the listed Three.js intrinsic rotation order. */
   angles?: { degrees: Vec3; order: 'XYZ' | 'YZX' | 'ZXY' | 'XZY' | 'YXZ' | 'ZYX'; space: 'world' }
   projection?: { type: 'perspective'; near: number; far: number; zoom: number }
