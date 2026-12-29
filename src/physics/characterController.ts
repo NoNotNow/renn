@@ -17,6 +17,8 @@ export interface CharacterVerticalMotionSettings {
   climbHeight?: number
   /** Step onto reachable ledges during movement; Up remains a jump. */
   automaticClimb?: boolean
+  /** Maximum height for a hand-assisted mantle on Up. Disabled by default. */
+  mantleHeight?: number
   crouchHeightRatio?: number
   crouchRate?: number
 }

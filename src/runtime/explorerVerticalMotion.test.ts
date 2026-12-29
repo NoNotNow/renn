@@ -101,4 +101,51 @@ describe('explorer vertical posture', () => {
   it('leaves untagged rigs unchanged', () => {
     expect(makeExplorer(false).motion).toBeNull()
   })
+
+  it('reaches for the ledge with both hands, lifts a knee, and restores the pose', () => {
+    const root = new THREE.Group()
+    root.userData.characterRig = { explorerGait: true, forwardAxis: '+Z' }
+    const bone = (name: string, parent: THREE.Object3D, x: number, y: number, role?: string) => {
+      const node = new THREE.Bone()
+      node.name = name
+      node.position.set(x, y, 0)
+      if (role) node.userData.characterRole = role
+      parent.add(node)
+      return node
+    }
+    const hips = bone('Explorer_Hips', root, 0, 0.86)
+    const spine = bone('spine', hips, 0, 0.18, 'spine')
+    const chest = bone('chest', spine, 0, 0.23, 'chest')
+    const hands: THREE.Object3D[] = [], thighs: THREE.Object3D[] = []
+    for (const [index, side] of ['L', 'R'].entries()) {
+      const sign = index === 0 ? 1 : -1
+      const upper = bone(`Explorer_${side}_Arm`, chest, sign * 0.2, 0.12, index === 0 ? 'leftUpperArm' : 'rightUpperArm')
+      const fore = bone(`Explorer_${side}_Forearm`, upper, 0, -0.3)
+      bone(`Explorer_${side}_ElbowSleeve`, upper, 0, -0.3)
+      hands.push(bone(`Explorer_${side}_Hand`, fore, 0, -0.25))
+      const thigh = bone(`Explorer_${side}_Thigh`, hips, sign * 0.1, 0)
+      thighs.push(thigh)
+      const shin = bone(`Explorer_${side}_Shin`, thigh, 0, -0.4)
+      bone(`Explorer_${side}_Foot`, shin, 0, -0.4)
+    }
+    const motion = ExplorerVerticalMotion.create(root)!
+    const frame = (progress?: number) => {
+      motion.restoreBase(); motion.captureBase()
+      motion.advance({ crouch: 0, airborne: true, verticalSpeed: 0,
+        mantle: progress === undefined ? undefined : { progress, height: 1.2, handTarget: { x: 0, y: 1, z: 0.4 } } }, 1 / 60)
+    }
+    frame(0.35)
+    for (const [index, hand] of hands.entries()) {
+      const position = hand.getWorldPosition(new THREE.Vector3())
+      expect(position.x).toBeCloseTo(index === 0 ? 0.128 : -0.128, 2)
+      expect(position.z).toBeCloseTo(0.4, 2)
+    }
+    frame(0.65)
+    expect(Math.abs(thighs[0]!.quaternion.x - thighs[1]!.quaternion.x)).toBeGreaterThan(0.3)
+    motion.reset()
+    for (const thigh of thighs) expect(thigh.quaternion.angleTo(new THREE.Quaternion())).toBeLessThan(1e-7)
+    const hand = hands[0]!.getWorldPosition(new THREE.Vector3())
+    expect(hand.x).toBeCloseTo(0.2)
+    expect(hand.z).toBeCloseTo(0)
+  })
 })

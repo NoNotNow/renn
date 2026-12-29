@@ -75,17 +75,19 @@ describe('shipped explorer vertical controls', () => {
     } finally { physics.dispose() }
   })
 
-  it('jumps while running toward a ledge when Up is pressed', async () => {
+  it('mantles a ledge while running when Up is pressed', async () => {
     const { physics, raw, tick, id } = await setup(true)
     try {
       const body = physics.getBody(id)!
       raw.keys.w = true
       for (let i = 0; i < 90 && body.translation().z > -0.25; i++) tick()
-      const start = body.translation().y
       raw.keys.arrowUp = true
       tick()
-      expect(body.translation().y).toBeGreaterThan(start + 0.04)
-      expect(physics.getCharacterMotionState(id)!.verticalVelocity).toBeGreaterThan(4)
+      expect(physics.getCharacterMotionState(id)!.mantle).toBeDefined()
+      for (let i = 0; i < 90 && physics.getCharacterMotionState(id)!.mantle; i++) tick()
+      expect(physics.getCharacterMotionState(id)!.mantle).toBeUndefined()
+      expect(body.translation().y).toBeGreaterThan(1.55)
+      expect(body.translation().z).toBeLessThan(-0.9)
     } finally { physics.dispose() }
   })
 
