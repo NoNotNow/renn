@@ -9,13 +9,13 @@ const mesh = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMa
 const box = (id: string, position: [number, number, number], size: [number, number, number]): Entity => ({
   id, bodyType: 'static', position, shape: { type: 'box', width: size[0], height: size[1], depth: size[2] },
 })
-function setup(height = 1.2, mantleHeight = 1.65, depth = 2, armLengthRatio?: number) {
+function setup(height = 1.2, mantleHeight = 1.65, depth = 2, armLengthRatio?: number, jumpSpeed = 5) {
   const world = new PhysicsWorld([0, -9.81, 0])
   world.addEntity(box('floor', [0, -0.5, 0], [20, 1, 20]), mesh())
   world.addEntity(box('ledge', [0, height / 2, -1 - depth / 2], [4, height, depth]), mesh())
   world.addEntity({ id: 'actor', bodyType: 'kinematic', position: [0, 0.94, -0.45],
     shape: { type: 'capsule', radius: 0.28, height: 1.85 }, characterController: {
-      maxStepHeight: 0.45, verticalMotion: { jumpSpeed: 5, climbHeight: 0.85, automaticClimb: true,
+      maxStepHeight: 0.45, verticalMotion: { jumpSpeed, climbHeight: 0.85, automaticClimb: true,
         ...(armLengthRatio === undefined ? { mantleHeight } : { ledgeGrab: { shoulderHeightRatio: 0.7784, armLengthRatio } }) },
     } }, mesh())
   for (let i = 0; i < 10; i++) world.step(dt)
@@ -112,6 +112,19 @@ describe('hand-assisted character mantle', () => {
 })
 
 describe('airborne ledge grabs', () => {
+  it('catches a lip crossed between physics samples during a fast jump', () => {
+    const world = setup(8.5, 0, 3, 0.2791, 25)
+    try {
+      for (let i = 0; i < 7; i++) tick(world, false, 1.8)
+      world.setCharacterMotion('actor', { jump: true, crouch: false })
+      world.step(0.2)
+      expect(world.getCharacterMotionState('actor')!.mantle).toBeUndefined()
+      world.setCharacterMotion('actor', { jump: false, crouch: false })
+      world.step(0.2)
+      expect(world.getCharacterMotionState('actor')!.mantle?.phase).toBeDefined()
+    } finally { world.dispose() }
+  })
+
   it('jumps to a higher ledge, hangs automatically and pulls up', () => {
     const world = setup(2.4, 0, 3, 0.2791)
     try {

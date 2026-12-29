@@ -1204,6 +1204,20 @@ export class PhysicsWorld {
         const forwardX = -2 * (q.x * q.z + q.w * q.y), forwardZ = -(1 - 2 * (q.x * q.x + q.y * q.y))
         if (delta.x * forwardX + delta.z * forwardZ >= -0.005) {
           character.ledgeGrab = findCharacterLedgeGrab(this.world, body, collider, rig, character.stepHeight) ?? undefined
+          if (!character.ledgeGrab && character.grabArmed && !character.grounded) {
+            // Sweep the reach window over this jump step. A fast jump can pass
+            // a reachable lip between two fixed physics samples.
+            const shape = collider.shape
+            const height = shape instanceof RAPIER.Capsule ? 2 * (shape.halfHeight + shape.radius)
+              : shape instanceof RAPIER.Cuboid ? 2 * shape.halfExtents.y : 0
+            const stride = Math.max(0.04, height * rig.armLengthRatio * 0.3)
+            const samples = Math.min(24, Math.ceil(Math.hypot(delta.x, delta.y, delta.z) / stride))
+            for (let i = 1; i <= samples && !character.ledgeGrab; i++) {
+              const t = i / samples
+              character.ledgeGrab = findCharacterLedgeGrab(this.world, body, collider, rig, character.stepHeight,
+                { x: delta.x * t, y: delta.y * t, z: delta.z * t }) ?? undefined
+            }
+          }
         }
       }
       if (character.ledgeGrab) {

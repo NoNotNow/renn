@@ -26,6 +26,7 @@ export const LEDGE_HANG_SECONDS = 0.32
 /** Find a lip inside the standing rig's shoulder-to-wrist reach. */
 export function findCharacterLedgeGrab(
   world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, rig: LedgeGrabRig, stepHeight: number,
+  probeOffset: RAPIER.Vector = { x: 0, y: 0, z: 0 },
 ): LedgeGrabState | null {
   const shape = collider.shape
   if (!(shape instanceof RAPIER.Capsule) && !(shape instanceof RAPIER.Cuboid)) return null
@@ -36,7 +37,11 @@ export function findCharacterLedgeGrab(
   if (!(half > 0 && rig.shoulderHeightRatio > 0 && rig.shoulderHeightRatio <= 1 &&
     rig.armLengthRatio > 0 && rig.armLengthRatio <= 1)) return null
   const shoulder = 2 * half * rig.shoulderHeightRatio, arm = 2 * half * rig.armLengthRatio
-  const p = body.translation(), c = collider.translation(), bottom = c.y - half
+  const p = body.translation(), current = collider.translation()
+  // Probe at a point along the jump while keeping the actual catch path rooted
+  // at the current pose. This catches lips crossed between physics steps.
+  const c = { x: current.x + probeOffset.x, y: current.y + probeOffset.y, z: current.z + probeOffset.z }
+  const bottom = c.y - half
   const fx = -2 * (r.x * r.z + r.w * r.y), fz = -(1 - 2 * (r.x * r.x + r.y * r.y))
   const length = Math.hypot(fx, fz)
   if (length < 0.9) return null
@@ -74,8 +79,8 @@ export function findCharacterLedgeGrab(
     const hangDistance = radius + 0.025
     const verticalReach = Math.sqrt(Math.max(0, arm * arm - (hangDistance + 0.06) ** 2 - lateral ** 2)) * 0.92
     const hangCenter = { x: wall.x - x * hangDistance, y: topY - shoulder - verticalReach + half, z: wall.z - z * hangDistance }
-    const hang = { x: p.x + hangCenter.x - c.x, y: p.y + hangCenter.y - c.y, z: p.z + hangCenter.z - c.z }
-    const end = { x: p.x + landingX - c.x, y: p.y + topY + half + 0.025 - c.y, z: p.z + landingZ - c.z }
+    const hang = { x: p.x + hangCenter.x - current.x, y: p.y + hangCenter.y - current.y, z: p.z + hangCenter.z - current.z }
+    const end = { x: p.x + landingX - current.x, y: p.y + topY + half + 0.025 - current.y, z: p.z + landingZ - current.z }
     const climb: MantleState = {
       start: hang, end, height, elapsed: 0, duration: Math.max(0.65, Math.min(1.15, 0.55 + (end.y - hang.y) * 0.32)),
       support: top.collider.handle, handTarget, approachFraction: 0,
@@ -83,10 +88,10 @@ export function findCharacterLedgeGrab(
     // Validate the catch, lift and transfer with the standing collider.
     const clear = (origin: RAPIER.Vector, delta: RAPIER.Vector) => !world.castShape(origin, q, delta, shape, 0, 1, false,
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, groups, collider, body)
-    const hangCenterWorld = { x: c.x + hang.x - p.x, y: c.y + hang.y - p.y, z: c.z + hang.z - p.z }
+    const hangCenterWorld = { x: current.x + hang.x - p.x, y: current.y + hang.y - p.y, z: current.z + hang.z - p.z }
     const lift = end.y - hang.y
     const raised = { x: hangCenterWorld.x, y: hangCenterWorld.y + lift, z: hangCenterWorld.z }
-    if (!clear(c, { x: hang.x - p.x, y: hang.y - p.y, z: hang.z - p.z }) ||
+    if (!clear(current, { x: hang.x - p.x, y: hang.y - p.y, z: hang.z - p.z }) ||
       !clear(hangCenterWorld, { x: 0, y: lift, z: 0 }) ||
       !clear(raised, { x: end.x - hang.x, y: 0, z: end.z - hang.z })) continue
     return { phase: 'catch', elapsed: 0, start: { x: p.x, y: p.y, z: p.z }, hang, climb }
