@@ -401,4 +401,51 @@ describe('useGameTesterSession', () => {
       vi.useRealTimers()
     }
   })
+
+  it('rejects a fatal bootstrap, remounts paused, and ignores its callback during a retry', async () => {
+    const { result, onPausedChange, applyDocument } = renderSession()
+    let first!: Promise<unknown>
+    await act(async () => {
+      first = result.current.restore(savedPayload, false).catch((error: Error) => error)
+    })
+    const staleCallback = result.current.onSceneRestored
+    const generation = result.current.generation
+    await act(async () => {
+      staleCallback({ ok: false, fatal: true, warnings: ['Physics initialization failed'] })
+      expect(await first).toEqual(expect.objectContaining({ message: expect.stringContaining('pausiert neu geladen') }))
+    })
+    expect(result.current.restoring).toBe(false)
+    expect(result.current.snapshot).toBeNull()
+    expect(result.current.generation).toBeGreaterThan(generation)
+    expect(result.current.paused).toBe(true)
+    expect(onPausedChange).toHaveBeenLastCalledWith(true)
+    expect(applyDocument).toHaveBeenCalledOnce()
+
+    let retry!: ReturnType<typeof result.current.restore>
+    await act(async () => { retry = result.current.restore(savedPayload, false) })
+    act(() => staleCallback({ ok: false, fatal: true, warnings: ['Late failure'] }))
+    expect(result.current.restoring).toBe(true)
+    expect(result.current.snapshot).toBe(savedSnapshot)
+    await act(async () => {
+      result.current.onSceneRestored({ ok: true, warnings: [] })
+      await expect(retry).resolves.toEqual({ ok: true, warnings: [] })
+    })
+    expect(result.current.paused).toBe(false)
+    expect(result.current.restoring).toBe(false)
+  })
+
+  it('finishes a partially applied restore with warnings and the requested pause state', async () => {
+    const { result, onPausedChange } = renderSession()
+    let restore!: ReturnType<typeof result.current.restore>
+    await act(async () => { restore = result.current.restore(savedPayload, false) })
+    const generation = result.current.generation
+    await act(async () => {
+      result.current.onSceneRestored({ ok: false, warnings: ['Missing entity'] })
+      await expect(restore).resolves.toEqual({ ok: true, warnings: ['Missing entity'] })
+    })
+    expect(result.current.generation).toBe(generation)
+    expect(result.current.snapshot).toBeNull()
+    expect(result.current.restoring).toBe(false)
+    expect(onPausedChange).toHaveBeenLastCalledWith(false)
+  })
 })

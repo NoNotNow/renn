@@ -107,7 +107,12 @@ export interface GameTesterSavePayload {
   assets: Map<string, Blob>
   snapshot: GameTesterSnapshot
 }
-export interface GameTesterRestoreResult { ok: boolean; warnings: string[] }
+export interface GameTesterRestoreResult {
+  ok: boolean
+  /** The scene could not apply the snapshot and must be reloaded before play resumes. */
+  fatal?: true
+  warnings: string[]
+}
 
 /** Canonical JSON representation, independent of object key insertion order. */
 export function gameTesterCanonicalWorldJson(world: RennWorld): string {

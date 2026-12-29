@@ -369,7 +369,7 @@ export function createSceneRuntimeSession(
       const reportRestore = (result: GameTesterRestoreResult): void => {
         if (!config.gameTesterRestore || restoreReported || !isActiveGeneration()) return
         restoreReported = true
-        if (result.ok && handles.gameTesterRestoringRef) handles.gameTesterRestoringRef.current = false
+        if (!result.fatal && handles.gameTesterRestoringRef) handles.gameTesterRestoringRef.current = false
         config.onGameTesterRestored?.(result)
       }
       const reportError = (err: unknown): void => {
@@ -381,7 +381,7 @@ export function createSceneRuntimeSession(
         host.setWorldLoadError(msg)
         if (!isActiveGeneration()) return
         host.setSceneBootstrapPending(false)
-        reportRestore({ ok: false, warnings: [msg] })
+        reportRestore({ ok: false, fatal: true, warnings: [msg] })
       }
 
       deps.loadWorld(config.world, () => handles.assetsRef.current).then(async (loadResult) => {

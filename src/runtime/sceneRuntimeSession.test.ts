@@ -24,6 +24,7 @@ import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { restoreInitialPosesIntoRegistry } from '@/runtime/restoreInitialPoses'
 import { DEFAULT_GRAVITY, type RennWorld } from '@/types/world'
 import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash } from '@/gameTester/snapshot'
+import * as browserState from '@/gameTester/runtime/browserState'
 
 vi.mock('three', async (importOriginal) => {
   const actual = await importOriginal<typeof import('three')>()
@@ -548,6 +549,108 @@ function createSessionTestDeps(
     ),
   }
 }
+
+function createRestoreSnapshot(): import('@/gameTester/snapshot').GameTesterSnapshot {
+  return {
+    version: GAME_TESTER_SNAPSHOT_VERSION, worldHash: gameTesterWorldHash(minimalWorld), worldId: null,
+    capturedAt: new Date().toISOString(), buildId: null,
+    simulation: { tick: 20, time: 1 / 3, entities: [], activeAvatarId: null, scripts: null },
+    camera: null, diagnostics: { unsupported: [] },
+  }
+}
+
+describe('Game Tester bootstrap restore ownership', () => {
+  it('reports a fatal physics bootstrap failure and keeps the simulation locked', async () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    handles.gameTesterRestoringRef = { current: false }
+    const deps = createSessionTestDeps(vi.fn(async () => ({
+      scene: new THREE.Scene(), entities: [], world: minimalWorld, assetResolver: null, warnings: [],
+    })) as never)
+    deps.importRapierPhysics = vi.fn().mockRejectedValue(new Error('Physics initialization failed'))
+    const onGameTesterRestored = vi.fn()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const session = createSceneRuntimeSession({
+      world: minimalWorld, restartKey: 'fatal', host, handles, container: document.createElement('div'),
+      runPhysics: true, runScripts: false, shadowsEnabled: false,
+      gameTesterRestore: createRestoreSnapshot(), onGameTesterRestored,
+    }, deps)
+    try {
+      session.start()
+      await vi.waitFor(() => expect(onGameTesterRestored).toHaveBeenCalledOnce())
+      expect(onGameTesterRestored).toHaveBeenCalledWith({ ok: false, fatal: true, warnings: ['Physics initialization failed'] })
+      expect(handles.gameTesterRestoringRef.current).toBe(true)
+      expect(host.setWorldLoadError).toHaveBeenCalledWith('Physics initialization failed')
+    } finally { session.dispose(); log.mockRestore() }
+  })
+
+  it('unlocks the simulation after a partially applied restore', async () => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    handles.gameTesterRestoringRef = { current: false }
+    vi.mocked(RenderItemRegistry.create).mockReturnValueOnce({
+      waitForTransformerInitialization: () => Promise.resolve(), clear: vi.fn(),
+    } as never)
+    const partial = { ok: false, warnings: ['Missing entity'] }
+    const restore = vi.spyOn(browserState, 'restoreBrowserSnapshot').mockReturnValue(partial)
+    const deps = createSessionTestDeps(vi.fn(async () => ({
+      scene: new THREE.Scene(), entities: [], world: minimalWorld, assetResolver: null, warnings: [],
+    })) as never)
+    const onGameTesterRestored = vi.fn()
+    const session = createSceneRuntimeSession({
+      world: minimalWorld, restartKey: 'partial', host, handles, container: document.createElement('div'),
+      runPhysics: false, runScripts: false, shadowsEnabled: false,
+      gameTesterRestore: createRestoreSnapshot(), onGameTesterRestored,
+    }, deps)
+    try {
+      session.start()
+      expect(handles.gameTesterRestoringRef.current).toBe(true)
+      await vi.waitFor(() => expect(onGameTesterRestored).toHaveBeenCalledWith(partial))
+      expect(handles.gameTesterRestoringRef.current).toBe(false)
+      expect(restore).toHaveBeenCalledOnce()
+    } finally { session.dispose(); restore.mockRestore() }
+  })
+
+  it.each(['resolve', 'reject'] as const)('ignores a stale transformer %s after a new scene starts', async (settle) => {
+    const host = createHostSpy()
+    const handles = createMinimalHandleBag()
+    handles.gameTesterRestoringRef = { current: false }
+    let resolveOld!: () => void
+    let rejectOld!: (error: Error) => void
+    let resolveNew!: () => void
+    const oldReady = new Promise<void>((resolve, reject) => { resolveOld = resolve; rejectOld = reject })
+    const newReady = new Promise<void>(resolve => { resolveNew = resolve })
+    const oldRegistry = { waitForTransformerInitialization: () => oldReady, clear: vi.fn() }
+    const newRegistry = { waitForTransformerInitialization: () => newReady, clear: vi.fn() }
+    vi.mocked(RenderItemRegistry.create).mockReturnValueOnce(oldRegistry as never).mockReturnValueOnce(newRegistry as never)
+    const restore = vi.spyOn(browserState, 'restoreBrowserSnapshot').mockReturnValue({ ok: true, warnings: [] })
+    const deps = createSessionTestDeps(vi.fn(async () => ({
+      scene: new THREE.Scene(), entities: [], world: minimalWorld, assetResolver: null, warnings: [],
+    })) as never)
+    const onGameTesterRestored = vi.fn()
+    const session = createSceneRuntimeSession({
+      world: minimalWorld, restartKey: 'restart', host, handles, container: document.createElement('div'),
+      runPhysics: false, runScripts: false, shadowsEnabled: false,
+      gameTesterRestore: createRestoreSnapshot(), onGameTesterRestored,
+    }, deps)
+    try {
+      session.start()
+      await vi.waitFor(() => expect(handles.registryRef.current).toBe(oldRegistry))
+      session.start()
+      await vi.waitFor(() => expect(handles.registryRef.current).toBe(newRegistry))
+      if (settle === 'resolve') resolveOld()
+      else rejectOld(new Error('Stale failure'))
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(onGameTesterRestored).not.toHaveBeenCalled()
+      expect(restore).not.toHaveBeenCalled()
+      expect(handles.gameTesterRestoringRef.current).toBe(true)
+      resolveNew()
+      await vi.waitFor(() => expect(onGameTesterRestored).toHaveBeenCalledOnce())
+      expect(handles.gameTesterRestoringRef.current).toBe(false)
+    } finally { session.dispose(); restore.mockRestore() }
+  })
+})
 
 describe('createSceneRuntimeSession load path', () => {
   beforeEach(() => {

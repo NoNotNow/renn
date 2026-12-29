@@ -1,7 +1,7 @@
 import { resolveSimulationSettings, type RennWorld } from '@/types/world'
 import type { PerspectiveCamera } from 'three'
 import type { SceneRuntimeHandleBag } from '@/runtime/sceneRuntimeSession'
-import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, type GameTesterCameraSnapshot, type GameTesterRestoreResult, type GameTesterSnapshot } from '../snapshot'
+import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash, isSnapshotSocketGrabs, type GameTesterCameraSnapshot, type GameTesterRestoreResult, type GameTesterSnapshot } from '../snapshot'
 import { captureGameTesterTransformerState, restoreGameTesterTransformerState } from './transformerState'
 import { captureSnapshotEntities, captureSnapshotGrabs, restoreSnapshotEntities } from './entityState'
 import { applyGameTesterCamera, captureGameTesterCamera, type GameTesterViewport } from './cameraState'
@@ -54,13 +54,54 @@ export function restoreBrowserCamera(handles: SceneRuntimeHandleBag, cam: Perspe
   return true
 }
 
+function finiteTuple(value: unknown, length: number): value is number[] {
+  return Array.isArray(value) && value.length === length && Array.from(value).every(Number.isFinite)
+}
+
+function validSnapshotEntities(entities: unknown): entities is GameTesterSnapshot['simulation']['entities'] {
+  if (!Array.isArray(entities)) return false
+  const ids = new Set<string>()
+  for (const entity of entities) {
+    if (!entity || typeof entity.id !== 'string' || !entity.id || ids.has(entity.id) ||
+      !finiteTuple(entity.position, 3) || !finiteTuple(entity.quaternion, 4) || !finiteTuple(entity.scale, 3) ||
+      (entity.linearVelocity !== null && !finiteTuple(entity.linearVelocity, 3)) ||
+      (entity.angularVelocity !== null && !finiteTuple(entity.angularVelocity, 3))) return false
+    const squaredLength = entity.quaternion.reduce((sum: number, value: number) => sum + value * value, 0)
+    if (!Number.isFinite(squaredLength) || squaredLength < 1e-16) return false
+    ids.add(entity.id)
+  }
+  return true
+}
+
 export function restoreBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, snapshot: GameTesterSnapshot, _sourceWorld?: RennWorld): GameTesterRestoreResult {
   const registry = handles.registryRef.current
-  if (!registry) return { ok: false, warnings: ['Runtime is still initializing'] }
-  // Reject malformed camera data before changing poses, scripts or controller state.
-  if (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera)) {
-    return { ok: false, warnings: ['Invalid camera snapshot'] }
+  if (!registry) return { ok: false, fatal: true, warnings: ['Runtime is still initializing'] }
+  // Reject an unusable snapshot before changing poses, scripts or camera state.
+  if (!snapshot || snapshot.version !== GAME_TESTER_SNAPSHOT_VERSION || !snapshot.simulation ||
+    !Number.isSafeInteger(snapshot.simulation.tick) || snapshot.simulation.tick < 0 ||
+    !Number.isFinite(snapshot.simulation.time) || snapshot.simulation.time < 0 ||
+    !validSnapshotEntities(snapshot.simulation.entities) ||
+    !snapshot.diagnostics || !Array.isArray(snapshot.diagnostics.unsupported) ||
+    snapshot.diagnostics.unsupported.some(warning => typeof warning !== 'string')) {
+    return { ok: false, fatal: true, warnings: ['Invalid game tester snapshot'] }
   }
+  if (snapshot.camera !== null && !isGameTesterCameraSnapshot(snapshot.camera)) {
+    return { ok: false, fatal: true, warnings: ['Invalid camera snapshot'] }
+  }
+  if (snapshot.camera && !cam) return { ok: false, fatal: true, warnings: ['Camera runtime unavailable'] }
+  if (snapshot.simulation.grabs !== undefined &&
+    !isSnapshotSocketGrabs(snapshot.simulation.grabs, new Set(snapshot.simulation.entities.map(entity => entity.id)))) {
+    return { ok: false, fatal: true, warnings: ['Invalid socket grab state'] }
+  }
+  try {
+    return applyBrowserSnapshot(handles, cam, snapshot, registry)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    return { ok: false, fatal: true, warnings: [`Could not apply game tester snapshot: ${message}`] }
+  }
+}
+
+function applyBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCamera | null, snapshot: GameTesterSnapshot, registry: NonNullable<SceneRuntimeHandleBag['registryRef']['current']>): GameTesterRestoreResult {
   const warnings = [...snapshot.diagnostics.unsupported]
   if (snapshot.buildId !== buildId()) warnings.push('Snapshot build differs from current build')
   if (!snapshot.buildId) warnings.push('Build identity unavailable')

@@ -108,14 +108,18 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
     })
     void physicsSetup.catch(reportRestoreError)
   } else {
-    const registry = RenderItemRegistry.create(
-      entities,
-      null,
-      rawInputGetter,
-      controlledEntityIdRef,
-      loadedWorld.transformers,
-      loadedWorld.transformerPipes,
-    )
-    applyRegistryIfActive(registry)
+    try {
+      const registry = RenderItemRegistry.create(
+        entities,
+        null,
+        rawInputGetter,
+        controlledEntityIdRef,
+        loadedWorld.transformers,
+        loadedWorld.transformerPipes,
+      )
+      applyRegistryIfActive(registry)
+    } catch (error) {
+      reportRestoreError(error)
+    }
   }
 }

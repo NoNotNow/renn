@@ -1094,6 +1094,7 @@ export default function Builder() {
               }
             >
               <SceneView
+                key={tester.generation}
                 ref={sceneViewRef}
                 world={world}
                 cameraConfig={sceneCameraConfig}

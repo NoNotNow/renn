@@ -12,6 +12,7 @@ import { collectGameTesterDiagnostics } from '@/gameTester/reports/diagnostics'
 import { gameTesterScreenshotThumbnail } from '@/gameTester/saves/thumbnail'
 import { GAME_TESTER_SPEED_DEFAULT, type GameTesterSpeedFactor } from '@/runtime/sceneFrameLoop'
 import { resolveHudVisibility } from '@/runtime/hudVisibility'
+import { gameTesterMessage } from '@/gameTester/german'
 import type { RennWorld } from '@/types/world'
 
 /** A world document plus the assets it references — the unit a restore swaps in. */
@@ -227,11 +228,17 @@ export function useGameTesterSession({
   const onSceneRestored = useCallback((result: GameTesterRestoreResult) => {
     const pending = pendingRestore.current
     if (!pending || pending.generation !== restored?.generation || !releaseRestore(pending)) return
+    if (result.fatal) {
+      resetFailedRestore()
+      const detail = result.warnings[0] ? ` ${gameTesterMessage(result.warnings[0])}` : ''
+      pending.reject(new Error(`Das Spiel konnte den Spielstand nicht laden. Die Welt wurde pausiert neu geladen.${detail}`))
+      return
+    }
     setRestoring(false)
     onPausedChange(pending.paused)
     setRestored((previous) => (previous ? { ...previous, snapshot: null } : previous))
     pending.resolve({ ...result, ok: true })
-  }, [onPausedChange, releaseRestore, restored?.generation])
+  }, [onPausedChange, releaseRestore, resetFailedRestore, restored?.generation])
 
   const step = useCallback(() => sceneRef.current?.stepGameTesterTick() ?? false, [sceneRef])
   const getRestoreGeneration = useCallback(() => generationRef.current, [])

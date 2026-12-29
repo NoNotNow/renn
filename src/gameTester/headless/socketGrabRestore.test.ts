@@ -162,9 +162,10 @@ describe('Game Tester socket grab restoration', () => {
         const invalid = structuredClone(snapshot)
         invalid.simulation.grabs = grabs
         const browser = restoreBrowserSnapshot(browserHandles(host), null, invalid)
-        expect(browser.ok).toBe(false)
+        expect(browser).toMatchObject({ ok: false, fatal: true })
         expect(browser.warnings).toContain('Invalid socket grab state')
-        expect(host.getLiveSceneConfig().physicsWorld.getGrabbedEntityId('owner')).toBeUndefined()
+        expect(host.getLiveSceneConfig().physicsWorld.getGrabbedEntityId('owner')).toBe('target')
+        expect(host.getLiveSceneConfig().physicsWorld.captureGameTesterGrabs()).toEqual([grab])
         const headless = await restoreGameTesterHeadless({ world: host.getWorld(), assets: new Map(), snapshot: invalid })
         expect(headless.ok).toBe(false)
         expect(headless.host).toBeNull()
