@@ -18,7 +18,7 @@ const rot=(x,y,z)=>Q().setFromEuler(new T.Euler(x,y,z))
 const colors = {
   ivory:0xe9d5b2, cream:0xf6e2bd, seam:0xbda07b, orange:0xbf6d49, orangeDark:0x965039,
   skin:0x975338, skinLight:0xab684b, skinShade:0x653724, ear:0x82432f, lips:0x773d32,
-  hair:0x271b19, hairLight:0x402c25, beard:0x392620, white:0xf8e8d1, iris:0x63442d, pupil:0x171113,
+  hair:0x271b19, hairLight:0x402c25, beard:0x392620, white:0xf8e8d1, iris:0x563b2a, pupil:0x171113,
   leather:0x51332c, leatherLight:0x704638, pack:0xa38456, packLight:0xc0a074,
   dark:0x33302d, charcoal:0x4a4741, sole:0x241e1b, metal:0x96948a, blue:0x567b99,
   glove:0x88754e, gloveEdge:0x6e5a3c, glovePad:0x555044, gloveThread:0xa48e64, fingerSkin:0x80462f,
@@ -26,6 +26,12 @@ const colors = {
 colors.beardFade=0xffffff
 colors.faceTint=0xffffff
 colors.lowerLip=0x985442
+colors.sclera=0xeee0ce
+colors.irisRim=0x412e23
+colors.irisGold=0x725138
+colors.browHair=0x34231e
+colors.templeHair=0x55473e
+colors.templeLight=0x87796d
 const mats=Object.fromEntries(Object.entries(colors).map(([k,color])=>[k,new T.MeshStandardMaterial({color,roughness:k==='metal'?.5:.84,metalness:k==='metal'?.4:0})]))
 mats.beardFade.vertexColors=true
 mats.beardFade.side=T.DoubleSide
@@ -46,6 +52,8 @@ const chest=bone('Chest',spine,[0,1.27,0])
 const neck=bone('Neck',chest,[0,1.48,0])
 const head=bone('Head',neck,[0,1.545,0])
 const headDrop=.025
+const headShapeMatrix=new T.Matrix4().makeScale(.92,1.07,1)
+headShapeMatrix.setPosition(0,1.545*(1-1.07),0)
 bones[spine].userData.characterRole='spine'
 bones[chest].userData.characterRole='chest'
 bones[neck].userData.characterRole='neck'
@@ -55,7 +63,7 @@ const shoulderInset=y=>.023*T.MathUtils.smoothstep(y,1.00,1.37)
 for(const s of [-1,1]){
   const side=s===1?'left':'right', n=s===1?'L':'R'
   const center=[s*.036,1.675,.0655]
-  const pivot=[center[0],center[1]-headDrop,center[2]]
+  const pivot=V(center[0],center[1]-headDrop,center[2]).applyMatrix4(headShapeMatrix).toArray()
   const eye=bone(n+'_Eye',head,pivot), upper=bone(n+'_UpperLid',head,pivot), lower=bone(n+'_LowerLid',head,pivot)
   bones[eye].userData.characterRole=side+'Eye'
   bones[upper].userData={characterRole:side+'UpperLid',blinkClosedAngle:.53}
@@ -78,12 +86,14 @@ for(const s of [-1,1]){
 scene.updateMatrixWorld(true)
 let deformArm=0
 function add(k,b,g,p=V(0,0,0),q=Q(),scale=V(1,1,1)){
+  let shapeHead=false
   if(typeof b==='number'){
     let ancestor=b
     while(ancestor!==head && ancestor!=null)ancestor=bones[ancestor].parent?.isBone?bones.indexOf(bones[ancestor].parent):null
-    if(ancestor===head)p=p.clone().add(V(0,-headDrop,0))
+    if(ancestor===head){p=p.clone().add(V(0,-headDrop,0));shapeHead=true}
   }
   g.applyMatrix4(new T.Matrix4().compose(p,q,scale))
+  if(shapeHead)g.applyMatrix4(headShapeMatrix)
   if(deformArm){
     const pos=g.attributes.position
     for(let i=0;i<pos.count;i++)pos.setX(i,pos.getX(i)-deformArm*shoulderInset(pos.getY(i)))
@@ -473,29 +483,38 @@ for(const s of [-1,1]){
 // Spherical eyelid skin patches pivot at the eyeball centre. The upper and lower
 // lids rotate in opposite directions to cover its front hemisphere during a blink.
 function lidShell(id,center,lower,upper){
-  const vertices=[], indices=[], segments=26, rows=8
+  const vertices=[], indices=[],tints=[],segments=40,rows=12
   const p=(lon,lat)=>[center[0]+.0255*Math.cos(lat)*Math.sin(lon),center[1]+.026*Math.sin(lat),center[2]+.026*Math.cos(lat)*Math.cos(lon)]
-  const arch=lon=>Math.pow(Math.max(0,Math.cos(lon)),.7)
-  const edge=(angle,lon)=>angle*arch(lon)
+  const arch=lon=>Math.pow(Math.max(0,Math.cos(lon)),1.15)
+    *(1-.10*Math.sign(center[0])*Math.sin(lon))
+  // A gently raised outer corner gives the resting eyes a friendly expression.
+  const edge=(angle,lon)=>{
+    const outward=Math.sign(center[0])*Math.sin(lon)
+    const smile=angle<0?.035*Math.max(0,outward)*Math.cos(lon):0
+    return angle*arch(lon)+.075*outward+smile
+  }
   const upperLid=lower>0
   for(let i=0;i<=rows;i++)for(let j=0;j<=segments;j++){
     const lon=-Math.PI/2+Math.PI*j/segments
     const a=upperLid?edge(lower,lon):lower, b=upperLid?upper:edge(upper,lon)
     const lat=a+(b-a)*i/rows
-    vertices.push(...p(lon,lat))
+    const point=p(lon,lat)
+    vertices.push(...point)
+    tints.push(...faceColorAt(point[0],point[1],1).toArray())
     if(i<rows&&j<segments){const n=i*(segments+1)+j;indices.push(n,n+1,n+segments+1,n+1,n+segments+2,n+segments+1)}
   }
   const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  geom.setIndex(indices);geom.computeVertexNormals();add('skin',id,geom)
+  geom.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+  geom.setIndex(indices);geom.computeVertexNormals();add('faceTint',id,geom)
   const margin=upperLid?lower:upper
-  line(upperLid?'skinShade':'skin',id,Array.from({length:15},(_,j)=>{
-    const lon=-1.38+2.76*j/14;return p(lon,edge(margin,lon))
-  }),upperLid?.0013:.0009,16)
+  if(upperLid)strand('skinShade',id,Array.from({length:15},(_,j)=>{
+    const lon=-1.04+2.08*j/14;return p(lon,edge(margin,lon))
+  }),.00065,16)
 }
 // Continuous facial surface. Facial planes, nose and lips share the same skin mesh.
 loft('skin',neck,[[0,1.436,-.006,.058,.054],[0,1.51,-.008,.046,.043],[0,1.582,.007,.063,.06]])
 const headRows=[
-  [0,1.53,.031,.039,.034],[0,1.548,.028,.064,.053],
+  [0,1.53,.031,.047,.034],[0,1.548,.028,.068,.053],
   [0,1.575,.019,.079,.068],[0,1.604,.010,.082,.080],
   [0,1.639,.003,.091,.090],[0,1.672,.001,.091,.091],
   [0,1.708,-.004,.088,.088],[0,1.751,-.010,.081,.079],
@@ -512,6 +531,8 @@ function facialPlanes(v){
     +.008*gaussian(Math.abs(x)-.057,y-1.649,.026,.016)
     -.005*gaussian(Math.abs(x)-.066,y-1.610,.023,.021)
     +.006*gaussian(x,y-1.602,.038,.023)
+    +.0025*gaussian(Math.abs(x)-.038,y-1.612,.014,.012)
+    -.0015*gaussian(Math.abs(x)-(.032+(1.615-y)*.48),y-1.613,.0045,.012)
     +.009*gaussian(x,y-1.559,.041,.018)
     +.022*gaussian(x,y-1.672,.0115,.036)
     +.024*gaussian(x,y-1.641,.022,.015)
@@ -521,16 +542,16 @@ function facialPlanes(v){
   sculptEyeSockets(v)
 }
 function sculptEyeSockets(v){
-  const dx=Math.abs(v.x)-.036,dy=v.y-1.675
+  const dx=Math.abs(v.x)-.036,dy=v.y-1.675-.075*dx-.0007*T.MathUtils.smoothstep(dx,0,.020)
   const r=Math.hypot(dx/.0255,dy/.026)
-  const influence=1-T.MathUtils.smoothstep(r,.78,1.24)
+  const influence=1-T.MathUtils.smoothstep(r,.70,1.42)
   if(influence===0)return
   const shellZ=.0655+.026*Math.sqrt(Math.max(0,1-r*r))
   const arch=Math.max(.12,1-(dx/.021)**2)
-  const opening=Math.exp(-Math.pow(dx/.0205,6)-Math.pow(dy/((dy>0?.010:.0083)*arch),4))
+  const opening=Math.exp(-Math.pow(dx/.0205,6)-Math.pow(dy/((dy>0?.0098:.0088)*arch),4))
   const offset=shellZ+.0018-v.z
-  const rise=.5*(offset+Math.sqrt(offset*offset+.000001))
-  v.z+=influence*(rise-.0125*opening)
+  const rise=.5*(offset+Math.sqrt(offset*offset+.000009))
+  v.z+=influence*(rise-.0128*opening)
 }
 function headPoint(t,a,offset=0){
   const p=headCurve.getPoint(t),d=headDims.getPoint(t)
@@ -566,19 +587,29 @@ function surface(k,b,nu,nv,point,color=null){
 }
 const baseSkin=new T.Color(colors.skin),warmSkin=new T.Color(0xa8593e),shadeSkin=new T.Color(0x743c2b)
 const lightSkin=new T.Color(colors.skinLight)
-function facialTint(u,v){
-  const a=(u-.5)*Math.PI*2,p=headPoint(v,a),x=p.x,y=p.y
-  const front=Math.max(0,Math.cos(a))
+// Concentrate samples around the eyes and nose for smooth lid openings.
+function faceSample(u,v){
+  const longitude=(u-.5)*Math.PI*2
+  const a=longitude-.65*Math.sin(longitude)
+  const t=v-.65*Math.sin(2*Math.PI*v)/(2*Math.PI)
+  return {a,p:headPoint(t,a)}
+}
+function faceColorAt(x,y,front){
   const warmth=front*(.38*gaussian(Math.abs(x)-.054,y-1.647,.027,.018)
     +.30*gaussian(x,y-1.639,.024,.016))
-  const shadow=front*(.24*gaussian(Math.abs(x)-.038,y-1.690,.027,.009)
-    +.14*gaussian(Math.abs(x)-.037,y-1.660,.025,.006)
+  const shadow=front*(.20*gaussian(Math.abs(x)-.038,y-1.690,.027,.009)
+    +.06*gaussian(Math.abs(x)-.037,y-1.660,.025,.006)
+    +.13*gaussian(Math.abs(x)-.032,y-1.602,.005,.006)
     +.28*gaussian(Math.abs(x)-.019,y-1.648,.007,.022)
     +.30*gaussian(x,y-1.627,.026,.005))
   const highlight=front*(.30*gaussian(x,y-1.672,.008,.031)+.38*gaussian(x,y-1.642,.012,.008))
   return baseSkin.clone().lerp(warmSkin,warmth).lerp(shadeSkin,shadow).lerp(lightSkin,highlight)
 }
-surface('faceTint',head,160,100,(u,v)=>headPoint(v,(u-.5)*Math.PI*2),facialTint)
+function facialTint(u,v){
+  const {a,p}=faceSample(u,v)
+  return faceColorAt(p.x,p.y,Math.max(0,Math.cos(a)))
+}
+surface('faceTint',head,224,140,(u,v)=>faceSample(u,v).p,facialTint)
 for(const s of [-1,1]){
   orb('skinShade',head,[s*.091,1.65,-.005],[.016,.031,.018],rot(0,s*.14,-s*.16))
   orb('skin',head,[s*.096,1.651,.002],[.015,.027,.015],rot(0,s*.14,-s*.16))
@@ -587,25 +618,44 @@ for(const s of [-1,1]){
     [s*.106,1.635,.014],[s*.100,1.634,.014]],.0025,18)
   strand('skinShade',head,[[s*.104,1.665,.018],[s*.107,1.654,.019],[s*.103,1.645,.019]],.0018,12)
   const {center,eye,upper,lower}=face[s]
-  orb('white',eye,center,[.0235,.021,.021])
-  orb('iris',eye,[center[0],center[1]+.0007,center[2]+.018],[.0115,.0115,.004])
-  orb('pupil',eye,[center[0],center[1]+.0007,center[2]+.022],[.0048,.0055,.002])
-  orb('white',eye,[center[0]-.0025,center[1]+.0037,center[2]+.024],[.0018,.0018,.001])
-  lidShell(upper,center,.38,1.56)
-  lidShell(lower,center,-1.56,-.29)
+  orb('sclera',eye,center,[.0235,.021,.021])
+  orb('iris',eye,[center[0],center[1]+.0012,center[2]+.018],[.0115,.0115,.004])
+  add('irisRim',eye,new T.TorusGeometry(.0105,.00055,8,36),
+    V(center[0],center[1]+.0012,center[2]+.0197))
+  const flecks=[]
+  for(let j=0;j<28;j++){
+    const a=2*Math.PI*(j+.16*Math.sin(j*7))/28
+    for(const [r,angle] of [[.0056,a],[.0092,a-.022],[.0092,a+.022]]){
+      const z=center[2]+.018+.004*Math.sqrt(1-(r/.0115)**2)+.00012
+      flecks.push(center[0]+r*Math.cos(angle),center[1]+.0012+r*Math.sin(angle),z)
+    }
+  }
+  const irisDetail=new T.BufferGeometry()
+  irisDetail.setAttribute('position',new T.Float32BufferAttribute(flecks,3))
+  irisDetail.computeVertexNormals()
+  add('irisGold',eye,irisDetail)
+  orb('pupil',eye,[center[0],center[1]+.0012,center[2]+.022],[.0061,.0065,.002])
+  orb('white',eye,[center[0]-.0025,center[1]+.0042,center[2]+.024],[.0018,.0018,.001])
+  lidShell(upper,center,.36,1.56)
+  lidShell(lower,center,-1.56,-.31)
   // Broad inner brows rise toward the bridge and taper toward the temples.
   const browPoint=(u,v)=>{
     const t=s>0?u:1-u,x=.0125+.0585*t
-    const mid=1.708-.010*t+.0025*Math.sin(Math.PI*t)
-    const half=(.0070*(1-.72*t**2))*(.82+.18*Math.sin(Math.PI*t))
+    const mid=1.7065+.0004*t+.0032*Math.sin(Math.PI*t)+s*.0007*Math.sin(Math.PI*t)
+    const roundStart=Math.sqrt(Math.max(.04,1-(1-T.MathUtils.smoothstep(t,0,.10))**2))
+    const half=(.0063*(1-.75*t**2))*(.90+.10*Math.sin(Math.PI*t))*roundStart
     return faceAtXY(s*x,mid+(2*v-1)*half,.0012+.0022*Math.sin(Math.PI*v)).toArray()
   }
-  surface('hair',head,40,8,(u,v)=>V(...browPoint(u,v)))
-  for(let j=0;j<20;j++){
-    const u=(j+.5)/20
+  surface('beardFade',head,48,10,(u,v)=>V(...browPoint(u,v)),(u,v)=>{
+    const edge=Math.max(T.MathUtils.smoothstep(Math.abs(2*v-1),.72,1)*.52,
+      (1-T.MathUtils.smoothstep(s>0?u:1-u,0,.07))*.48)
+    return new T.Color(colors.hair).lerp(baseSkin,edge)
+  })
+  for(let j=0;j<16;j++){
+    const u=(j+.5)/16
     const p=browPoint(u,.22),q=browPoint(T.MathUtils.clamp(u+s*.027,0,1),.79)
     p[2]+=.0004;q[2]+=.0004
-    strand('hairLight',head,[p,q],.00055,5)
+    strand('browHair',head,[p,q],.00045,5)
   }
   // Nostrils sit on the underside of the sculpted alar wings.
   const nostril=Array.from({length:5},(_,i)=>{
@@ -617,9 +667,10 @@ for(const s of [-1,1]){
 // Beard follows the jaw surface, leaving the cheeks and mouth exposed.
 const beardTop=a=>1.579+.094*T.MathUtils.smoothstep(Math.abs(a),.28,1.36)
   +.0011*Math.sin(29*a)+.0007*Math.sin(53*a)
+const beardBottom=a=>1.536+.010*(a/1.675)**2
 const beardColor=new T.Color(colors.beard),skinColor=new T.Color(colors.skin)
 surface('beardFade',head,144,42,(u,v)=>{
-  const a=(u-.5)*2*(1.70-.40*(1-v)**1.6),top=beardTop(a),bottom=1.536+.015*Math.abs(a)/1.675
+  const a=(u-.5)*2*(1.70-.40*(1-v)**1.6),top=beardTop(a),bottom=beardBottom(a)
   return headAtY(bottom+(top-bottom)*v,a,.0022+.003*Math.sin(v*Math.PI))
 },(u,v)=>{
   const fade=Math.max(T.MathUtils.smoothstep(v,.92,1),T.MathUtils.smoothstep(Math.abs(2*u-1),.96,1))
@@ -627,7 +678,7 @@ surface('beardFade',head,144,42,(u,v)=>{
 })
 // Wrap the beard beneath the chin toward the neck.
 surface('beardFade',head,100,12,(u,v)=>{
-  const a=(2*u-1)*1.30,y=1.536+.015*Math.abs(a)/1.675
+  const a=(2*u-1)*1.30,y=beardBottom(a)
   const outer=headAtY(y,a,.0022)
   const inner=V(.044*Math.sin(a),1.551,.002+.043*Math.cos(a))
   const p=outer.lerp(inner,v)
@@ -638,39 +689,50 @@ surface('beardFade',head,100,12,(u,v)=>{
 for(let j=0;j<440;j++){
   const v=.12+.84*randomFace(j+802)
   const a=(2*randomFace(j+1)-1)*(1.66-.40*(1-v)**1.6),top=beardTop(a)
-  const bottom=1.536+.015*Math.abs(a)/1.675
+  const bottom=beardBottom(a)
   const y=bottom+(top-bottom)*v
   const length=.004+.005*randomFace(j+1603)
-  const endBottom=1.536+.015*Math.abs(a*.98)/1.675
+  const endBottom=beardBottom(a*.98)
   const p=headAtY(y,a,.0047),q=headAtY(Math.max(endBottom+.001,y-length),a*.98,.0049)
   strand(j%5===0?'hairLight':'beard',head,[p.toArray(),q.toArray()],.00065,5)
 }
 function randomFace(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
 // A closed, gently smiling mouth with a fuller lower lip.
-const mouthY=u=>1.5995+.0035*(2*u-1)**2
+const mouthY=u=>1.5995+.0050*(2*u-1)**2+.00015*Math.sin(2*Math.PI*u)
 for(const upper of [true,false]){
-  surface(upper?'lips':'lowerLip',head,40,10,(u,v)=>{
+  surface('faceTint',head,40,10,(u,v)=>{
     const x=(u-.5)*.064,arch=Math.sin(Math.PI*u),w=upper?v:1-v
-    const cupid=upper?1-.27*Math.exp(-(((u-.5)/.105)**2)):1
+    const cupid=upper?1-.15*Math.exp(-(((u-.5)/.105)**2)):1
     const y=mouthY(u)+(upper?1:-1)*w*arch*(upper?.0065:.008)*cupid
-    return faceAtXY(x,y,.0028+arch*Math.sin(w*Math.PI)*.003)
+    return faceAtXY(x,y,.0018+arch*Math.sin(w*Math.PI)*.0028)
+  },(u,v)=>{
+    const w=upper?v:1-v
+    const fade=Math.max(T.MathUtils.smoothstep(w,.55,1),
+      1-T.MathUtils.smoothstep(Math.sin(Math.PI*u),0,.30))
+    return new T.Color(upper?colors.lips:colors.lowerLip).lerp(baseSkin,fade)
   })
 }
 const mouthLine=Array.from({length:17},(_,j)=>{
   const u=j/16
-  return faceAtXY((u-.5)*.064,mouthY(u),.0035).toArray()
+  return faceAtXY((u-.5)*.064,mouthY(u),.0025).toArray()
 })
-strand('skinShade',head,mouthLine,.00125,20)
+strand('skinShade',head,mouthLine,.0009,20)
 // The moustache follows the upper lip and curves down into the beard.
 function moustachePoint(u,v){
-  const x=(2*u-1)*.052,t=Math.abs(x)/.052
-  const mid=1.617-.019*T.MathUtils.smoothstep(t,.52,1)
-  const half=.0068*(1-.48*t**5)
+  const x=(2*u-1)*.043,t=Math.abs(x)/.043
+  const mid=1.617+.0016*Math.sin(Math.PI*t)-.003*T.MathUtils.smoothstep(t,.80,1)
+  const half=.0063*(1-.32*t**5)
   return faceAtXY(x,mid+(2*v-1)*half,.0028+.002*Math.sin(Math.PI*v))
 }
 surface('beardFade',head,72,12,moustachePoint,(u,v)=>
-  beardColor.clone().lerp(skinColor,.45*Math.pow(Math.abs(2*v-1),5)))
+  beardColor.clone().lerp(skinColor,Math.max(.45*Math.pow(Math.abs(2*v-1),5),
+    .35*T.MathUtils.smoothstep(Math.abs(2*u-1),.93,1))))
 for(const s of [-1,1]){
+  // Soft, narrow growth connects the moustache to the cheek beard.
+  surface('beardFade',head,12,16,(u,v)=>{
+    const x=s*(.047-.007*v)+(2*u-1)*(.0038-.001*v)
+    return faceAtXY(x,1.600+.016*v,.0028+.0012*Math.sin(Math.PI*u))
+  },(u,v)=>beardColor.clone().lerp(skinColor,.62*Math.pow(Math.abs(2*u-1),4)))
   for(let j=0;j<36;j++){
     const t=(j+.5)/36,u=.5+s*.48*t
     const p=moustachePoint(u,.86),q=moustachePoint(T.MathUtils.clamp(u+s*.018,0,1),.15)
@@ -683,47 +745,109 @@ surface('beardFade',head,20,12,(u,v)=>{
   const y=1.574+.017*v,half=.003+.007*Math.sin(Math.PI*v*.72)
   return faceAtXY((2*u-1)*half,y,.0028+.0015*Math.sin(Math.PI*u))
 },(u,v)=>beardColor.clone().lerp(skinColor,Math.max(.45*T.MathUtils.smoothstep(v,.82,1),.35*Math.abs(2*u-1)**6)))
-// Fitted scalp with an irregular natural hairline, and swept, overlapping curls.
+// A swept quiff over closely cropped temples.
 function hairline(a){
   const front=(Math.cos(a)+1)/2
-  return 1.618+.122*Math.pow(front,.80)+.003*Math.sin(5*a)+.002*Math.sin(11*a)
+  const temple=.025*Math.exp(-(((Math.abs(a)-1.60)/.62)**2))
+  return 1.618+.122*Math.pow(front,.80)+.025*(1-front)**2+.010*front**4-temple
+    +.003*Math.sin(5*a)+.002*Math.sin(11*a)
 }
 function scalpPoint(y,a,extra=0){
   const y0=hairline(a),v=T.MathUtils.clamp((y-y0)/(1.800-y0),0,1)
-  const wave=.0018*Math.sin(13*a+v*19)*Math.sin(7*a-v*11)
-  const p=headAtY(y,a,.003+.006*Math.sin(Math.PI*v)+wave+extra)
-  p.y+=.008*Math.sin(Math.PI*v/2)
+  const p=headAtY(y,a,.003+.005*Math.sin(Math.PI*v)+extra)
+  p.y+=.006*Math.sin(Math.PI*v/2)
   return p
 }
-surface('hair',head,120,48,(u,v)=>{
+const templeGrey=new T.Color(0x75675e),hairBase=new T.Color(colors.hair)
+surface('beardFade',head,160,64,(u,v)=>{
   const a=(u-.5)*Math.PI*2,y=hairline(a)+(1.800-hairline(a))*v
   return scalpPoint(y,a)
+},(u,v)=>{
+  const a=(u-.5)*Math.PI*2,y=hairline(a)+(1.800-hairline(a))*v
+  const side=T.MathUtils.smoothstep(Math.abs(a),.97,1.35)*(1-T.MathUtils.smoothstep(Math.abs(a),1.90,2.40))
+  const crop=side*(1-T.MathUtils.smoothstep(y,1.710,1.735))
+  return hairBase.clone().lerp(templeGrey,crop*.85)
+    .lerp(skinColor,(1-T.MathUtils.smoothstep(v,0,.025))*.35)
 })
-// Irregular, overlapping curls vary in size and direction across the scalp.
-const randomUnit=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
-for(let row=0;row<8;row++){
-  const count=30
-  for(let i=0;i<count;i++){
-    const seed=row*count+i,a=-Math.PI+2*Math.PI*(i+.48*(row%2)+.55*(randomUnit(seed+1)-.5))/count
-    const y0=hairline(a),y=y0+.006+(row+.60*(randomUnit(seed+2)-.5))*(1.798-y0-.010)/7
-    const phase=randomUnit(seed+3)*Math.PI*2, size=.70+.55*randomUnit(seed+4)
-    const points=[]
-    for(let j=0;j<=10;j++){
-      const t=j/10,phi=phase+1.55*Math.PI*t,rr=size*(1-.55*t)
-      const aa=a+.15*rr*Math.cos(phi)+.035*t
-      const yy=Math.min(1.798,Math.max(hairline(aa)-.001,y+.009*rr*Math.sin(phi)))
-      points.push(scalpPoint(yy,aa,.0008+.0025*Math.sin(Math.PI*t)).toArray())
-    }
-    strand(seed%9===0?'hairLight':'hair',head,points,.0035*size,10)
-    if(seed%5===0)strand('hairLight',head,points.map(([x,y,z])=>[x,y+.0015,z]),.0009,8)
+// Elliptical tapered locks follow each curved sweep, with a few fine ridges.
+function hairLock(points,width,thickness,detail){
+  const curve=new T.CatmullRomCurve3(points.map(p=>V(...p)))
+  function lockPoint(t,angle){
+    const c=curve.getPoint(t),tangent=curve.getTangent(t).normalize()
+    const normal=c.clone().sub(V(0,1.685,-.01))
+    normal.addScaledVector(tangent,-normal.dot(tangent)).normalize()
+    const side=normal.clone().cross(tangent).normalize()
+    const taper=Math.max(.018,Math.pow(Math.sin(Math.PI*(.12+.88*t)),.65))
+    return c.addScaledVector(side,width*taper*Math.sin(angle))
+      .addScaledVector(normal,thickness*taper*Math.cos(angle))
+  }
+  surface('hair',head,22,12,(u,v)=>lockPoint(u,2*Math.PI*v))
+  for(let j=0;j<detail;j++){
+    const angle=(j-(detail-1)/2)*.49
+    const ridge=Array.from({length:15},(_,i)=>lockPoint(.05+.89*i/14,angle).toArray())
+    strand('hairLight',head,ridge,.00085,16)
   }
 }
-const crown=[]
-for(let j=0;j<=32;j++){
-  const t=j/32,a=4*Math.PI*t,r=.013*(1-t)
-  crown.push([r*Math.cos(a),1.807+.002*t,-.010+r*Math.sin(a)])
+// Broad front locks sweep upward and back, breaking the skyline.
+for(let j=0;j<7;j++){
+  const a=-.98+1.96*j/6
+  const root=scalpPoint(hairline(a)+.002+(j===0||j===6?.006:0),a,.001)
+  const x=root.x,peak=.009*Math.sin(j*1.7)
+  hairLock([
+    root.toArray(),
+    [x+.003,1.764+peak*.25,.080*Math.cos(a)],
+    [x-.019,1.785+peak,.067*Math.cos(a)],
+    [x-.050,1.801+peak,.038*Math.cos(a)]
+  ],j===0||j===6?.019:.025,.009,j%2===0?2:1)
 }
-strand('hair',head,crown,.003,32)
+// A loose curl falls forward over the hairline.
+hairLock([[.006,1.752,.082],[-.010,1.767,.087],[-.027,1.759,.091],
+  [-.030,1.740,.088]],.009,.005,1)
+// Fill the crown behind the front sweep with staggered, shorter locks.
+for(let j=0;j<12;j++){
+  const a=-Math.PI+2*Math.PI*j/12
+  const p=scalpPoint(1.765+.006*Math.cos(j*2),a,.001)
+  const q=scalpPoint(1.791,a-.17,.003)
+  const r=V(.028*Math.sin(a)-.012,1.805+.004*Math.cos(j*1.7),.025*Math.cos(a)-.012)
+  const end=V(r.x-.018,r.y-.004,r.z-.027)
+  hairLock([p.toArray(),q.toArray(),r.toArray(),end.toArray()],.017,.009,1)
+}
+// Overlapping side and crown locks continue the sweep toward the back.
+for(const s of [-1,1]){
+  for(let j=0;j<11;j++){
+    const a=s*(1.0+1.98*j/10),y=1.754+.011*Math.sin(j*1.9)
+    const p=scalpPoint(y,a,.002)
+    const q=scalpPoint(Math.min(1.794,y+.025),a+s*.16,.004)
+    const r=scalpPoint(1.790,a+s*.34,.006)
+    const end=scalpPoint(1.776,a+s*.51,.002)
+    hairLock([p.toArray(),q.toArray(),r.toArray(),end.toArray()],.015,.008,1)
+  }
+}
+for(let j=0;j<14;j++){
+  const a=2.15+1.98*j/13,y=1.706+.012*Math.sin(j*1.6)
+  const points=[scalpPoint(y,a,.0005),scalpPoint(y+.019,a-.05,.0015),
+    scalpPoint(y+.038,a-.13,.002),scalpPoint(y+.045,a-.22,.001)]
+  hairLock(points.map(p=>p.toArray()),.012,.0035,0)
+}
+// Two diagonal shaved lines follow the cropped temples.
+for(const s of [-1,1]){
+  for(let j=0;j<110;j++){
+    const a=s*(1.12+.92*randomFace(j+2500)),bottom=hairline(a)+.002
+    const y=bottom+(1.732-bottom)*randomFace(j+2800)
+    if(y<bottom||y>1.732)continue
+    const p=scalpPoint(y,a,.0008),q=scalpPoint(y+.003,a+s*.022,.0008)
+    strand(j%4===0?'templeLight':'templeHair',head,[p.toArray(),q.toArray()],.00038,4)
+  }
+  for(let stripe=0;stripe<2;stripe++){
+    const pts=Array.from({length:13},(_,i)=>{
+      const t=i/12,a=s*(1.15+.76*t),y=Math.max(hairline(a)+.002,1.691+stripe*.009+.014*t)
+      const p=scalpPoint(y,a,.001)
+      p.x+=s*.001
+      return p.toArray()
+    })
+    strand('hair',head,pts,.0017,16)
+  }
+}
 const skeleton=new T.Skeleton(bones)
 for(const [k,gs] of Object.entries(parts)){
   if(!gs.length)continue
