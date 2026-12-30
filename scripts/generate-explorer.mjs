@@ -152,21 +152,50 @@ const torso=blend(spine,chest,1.10,1.35)
 function jacketFolds(v){
   const a=Math.atan2(v.x,v.z),r=Math.hypot(v.x,v.z)||1
   let d=0
-  for(const [y,slope,amp,width] of [[.985,.024,.007,.012],[1.047,-.034,.006,.014],[1.105,.05,.004,.018],[1.26,-.04,.003,.022]]){
+  for(const [y,slope,amp,width] of [[.985,.024,.0045,.014],[1.047,-.034,.004,.016],[1.105,.05,.003,.018],[1.26,-.04,.002,.022]]){
     const t=(v.y-y-slope*Math.sin(a))/width
     d+=amp*(Math.exp(-t*t)-.45*Math.exp(-((t-1.6)**2)))*(.25+.75*Math.abs(Math.sin(a)))
   }
   v.x+=d*v.x/r;v.z+=d*v.z/r
 }
-loft(t=>t>.685?'orange':'ivory',torso,[[0,.91,0,.135,.083],[0,.96,0,.196,.117],[0,1.03,.005,.173,.11],[0,1.16,.007,.183,.118],[0,1.30,0,.215,.122],[0,1.39,-.006,.197,.107],[0,1.46,0,.087,.072]],48,8,jacketFolds)
+const torsoRows=[[0,.91,0,.135,.083],[0,.96,0,.202,.117],[0,1.03,.005,.192,.11],[0,1.16,.007,.199,.118],[0,1.30,0,.215,.122],[0,1.39,-.006,.197,.107],[0,1.46,0,.087,.072]]
+loft(t=>t>.685?'orange':'ivory',torso,torsoRows,48,8,jacketFolds)
+const torsoCurve=new T.CatmullRomCurve3(torsoRows.map(([x,y,z])=>V(x,y,z)))
+const torsoDims=new T.CatmullRomCurve3(torsoRows.map(([, , ,w,d],i)=>V(w,d,i)))
+// Sample the front of the jacket for the pockets, zipper and straps.
+function jacketFront(x,y){
+  let lo=0,hi=1
+  for(let i=0;i<18;i++){
+    const mid=(lo+hi)/2
+    if(torsoCurve.getPoint(mid).y<y)lo=mid;else hi=mid
+  }
+  const t=(lo+hi)/2,p=torsoCurve.getPoint(t),d=torsoDims.getPoint(t)
+  const v=V(x,y,p.z+d.y*Math.sqrt(Math.max(0,1-(x/d.x)**2)))
+  jacketFolds(v)
+  return v.z
+}
+function jacketPanel(material,x,y,w,h,lift){
+  const vertices=[],indices=[],n=64,rings=8
+  for(let r=0;r<=rings+1;r++)for(let j=0;j<n;j++){
+    const a=2*Math.PI*j/n,c=Math.cos(a),s=Math.sin(a),t=r<=rings?Math.max(.0001,r/rings):1
+    const xx=x+w*t*Math.sign(c)*Math.abs(c)**.35,yy=y+h*t*Math.sign(s)*Math.abs(s)**.35
+    const z=jacketFront(xx,yy)+(r>rings?-.001:lift+.002*(1-t*t))
+    vertices.push(xx,yy,z)
+    if(r>0){const p=(r-1)*n+j,q=(r-1)*n+(j+1)%n,k=r*n+j,l=r*n+(j+1)%n;indices.push(p,k,q,q,k,l)}
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setIndex(indices);g.computeVertexNormals();add(material,torso,g)
+}
 // Orange shoulder yoke, split by central ivory zipper.
 for(const s of [-1,1]){
-  box('cream',chest,[s*.092,1.255,.121],[.105,.098,.019],.01,rot(-.04,s*.07,0))
-  box('seam',chest,[s*.092,1.247,.120],[.114,.105,.012],.012)
-  box('ivory',chest,[s*.092,1.292,.13],[.119,.043,.021],.007,rot(0,0,-s*.04))
-  orb('metal',chest,[s*.092,1.283,.146],[.006,.006,.003])
-  line('seam',chest,[[s*.035,1.23,.128],[s*.036,1.20,.12],[s*.06,1.195,.12],[s*.135,1.20,.11]],.002)
-  line('orange',torso,[[s*.13,1.16,.105],[s*.139,1.10,.113],[s*.16,1.05,.08]],.012)
+  jacketPanel('seam',s*.092,1.248,.058,.053,.002)
+  jacketPanel('cream',s*.092,1.251,.054,.049,.004)
+  jacketPanel('ivory',s*.092,1.292,.059,.021,.009)
+  orb('metal',torso,[s*.092,1.283,jacketFront(s*.092,1.283)+.014],[.006,.006,.003])
+  surface('orangeDark',torso,8,32,(u,v)=>{
+    const y=1.045+.125*v, x=s*(.158-.017*v)+(u-.5)*.022
+    return V(x,y,jacketFront(x,y)+.0018)
+  })
   line('seam',torso,[[s*.05,1.08,.12],[s*.086,1.055,.115],[s*.135,1.045,.105]],.003)
   // Broad folded lapels with a narrow sewn edge.
   lapel(chest,[[s*.012,1.368,.131],[s*.046,1.415,.112],[s*.079,1.457,.074],[s*.088,1.488,.016],[s*.078,1.492,-.059]],s)
@@ -185,8 +214,8 @@ function lapel(b,pts,s){
   }
   if(s<0)for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]]
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  g.setIndex(indices);g.computeVertexNormals();add('cream',b,g)
-  strand('seam',b,pts,.0018,28)
+  g.setIndex(indices);g.computeVertexNormals();add('ivory',b,g)
+  strand('seam',b,pts,.0012,28)
 }
 // Inner facing closes the opening between the jacket and the neck.
 surface('orangeDark',chest,72,8,(u,v)=>{
@@ -207,8 +236,8 @@ function surfaceCollar(){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   g.setIndex(indices);g.computeVertexNormals();add('ivory',chest,g)
 }
-line('seam',torso,[[0,.952,.111],[0,1.08,.123],[0,1.22,.13],[0,1.39,.118]],.004)
-for(let i=0;i<27;i++)box('metal',torso,[0,.975+i*.014,.126],[.01,.003,.003],.001)
+line('seam',torso,Array.from({length:24},(_,i)=>{const y=.952+i*.019;return [0,y,jacketFront(0,y)+.002]}),.0035,48)
+for(let i=0;i<27;i++){const y=.975+i*.014;box('metal',torso,[0,y,jacketFront(0,y)+.004],[.008,.0025,.0025],.001)}
 box('metal',chest,[.004,1.397,.127],[.012,.025,.01],.003)
 box('blue',chest,[-.10,1.355,.129],[.055,.017,.007],.003)
 orb('cream',chest,[.148,1.392,.119],[.025,.025,.009])
@@ -276,26 +305,33 @@ for(const s of [-1,1]){
     if(v.y>=1.13)return blend(elbow,arm,1.137,1.203)(v)
     return blend(fore,elbow,1.068,1.123)(v)
   }
+  const sleeveFolds=v=>{
+    const cx=s*(.315+(1.13-v.y)*.25),cz=.008+(1.13-v.y)*.15
+    const dx=v.x-cx,dz=v.z-cz,a=Math.atan2(dx,dz),r=Math.hypot(dx,dz)||1
+    let fold=0
+    for(const [y,tilt,amp,width] of [[1.155,.017,.0025,.014],[1.108,-.019,.0035,.012],[1.075,.016,.004,.011],[1.040,-.009,.0025,.010]]){
+      const t=(v.y-y-tilt*s*Math.sin(a))/width
+      fold+=amp*(Math.exp(-t*t)-.45*Math.exp(-((t-1.6)**2)))*(.45+.55*Math.cos(a)**2)
+    }
+    v.x+=fold*dx/r;v.z+=fold*dz/r
+  }
   loft(t=>t<.43?'orange':'ivory',sleeve,[
     [s*.135,1.429,-.003,.009,.025],[s*.163,1.418,-.003,.052,.066],
-    [s*.195,1.392,0,.074,.078],[s*.226,1.356,0,.079,.082],
-    [s*.266,1.30,0,.082,.080],[s*.29,1.213,.004,.072,.072],
-    [s*.306,1.165,.007,.063,.065],[s*.315,1.13,.008,.069,.069],
-    [s*.323,1.099,.015,.065,.067],[s*.333,1.073,.021,.062,.060],
-    [s*.342,1.05,.023,.067,.065],[s*.35,1.025,.023,.056,.055]
-  ],32,4)
-  // Soft compression folds are part of the continuous sleeve and use the exact same weights.
-  for(const [y,x,z] of [[1.155,.308,.064],[1.113,.321,.078],[1.090,.329,.074]]){
-    line('seam',sleeve,[[s*x-.041,y+.007,z-.016],[s*x,y-.006,z],[s*x+.041,y+.006,z-.016]],.0024,14)
-  }
-  box('orangeDark',arm,[s*.285,1.284,.071],[.062,.085,.028],.01,rot(0,s*.27,s*.38))
-  box('cream',arm,[s*.291,1.287,.089],[.051,.063,.013],.008,rot(0,s*.27,s*.38))
+    [s*.195,1.392,0,.074,.078],[s*.226,1.356,0,.080,.082],
+    [s*.266,1.30,0,.084,.081],[s*.29,1.213,.004,.076,.074],
+    [s*.306,1.165,.007,.069,.068],[s*.315,1.13,.008,.073,.071],
+    [s*.323,1.099,.015,.071,.069],[s*.333,1.073,.021,.068,.064],
+    [s*.342,1.05,.023,.073,.069],[s*.35,1.025,.023,.066,.062]
+  ],40,8,sleeveFolds)
+  box('orangeDark',arm,[s*.285,1.284,.073],[.062,.085,.015],.007,rot(0,s*.27,s*.38))
+  box('cream',arm,[s*.289,1.287,.081],[.051,.063,.007],.005,rot(0,s*.27,s*.38))
   loft('dark',elbow,[[s*.319,1.080,-.046,.018,.009],[s*.319,1.10,-.052,.043,.013],
     [s*.315,1.14,-.053,.046,.014],[s*.31,1.16,-.05,.024,.009]],24,4)
-  for(let i=0;i<3;i++){
-    const y=1.03+i*.028,x=s*(.35-i*.012)
-    line(i===0?'seam':'cream',sleeve,[[x-.048,y+.008,.052],[x,y,.085],[x+.048,y+.008,.052]],.006)
-  }
+  loft('seam',sleeve,[[s*.347,1.035,.023,.069,.065],[s*.35,1.025,.023,.066,.062]],40,4)
+  surface('seam',sleeve,40,4,(u,v)=>{
+    const a=-2*Math.PI*u,scale=1-.28*v
+    return V(s*.35+.066*Math.cos(a)*scale,1.025-.001*Math.sin(Math.PI*v),.023-.062*Math.sin(a)*scale)
+  })
   loft('skin',fore,[[s*.347,1.045,.023,.051,.05],[s*.361,.992,.032,.041,.041],[s*.375,.94,.045,.029,.03]])
   // Soft, flared glove cuff over the wrist.
   const cuffFolds=v=>{
@@ -400,9 +436,31 @@ for(const s of [-1,1]){
   }
   line('leatherLight',chest,coil,.003,64)
   line('leather',chest,[[s*.116,1.34,-.23],[s*.116,1.43,-.278],[s*.116,1.49,-.208],[s*.116,1.43,-.141],[s*.116,1.37,-.168]],.012,18)
-  line('leather',chest,[[s*.143,1.34,-.15],[s*.162,1.43,-.053],[s*.16,1.396,.101],[s*.16,1.30,.129],[s*.142,1.15,.122],[s*.17,1.05,.03]],.020,26)
-  box('metal',chest,[s*.163,1.245,.145],[.036,.039,.012],.006)
-  box('leather',chest,[s*.163,1.245,.154],[.021,.025,.009],.004)
+  const strapCurve=new T.CatmullRomCurve3([
+    V(s*.143,1.34,-.15),V(s*.162,1.449,-.053),V(s*.16,1.455,.012),
+    V(s*.16,1.422,.087),V(s*.16,1.375,.091),V(s*.16,1.30,jacketFront(s*.16,1.30)+.009),
+    V(s*.15,1.23,jacketFront(s*.15,1.23)+.013),
+    V(s*.142,1.15,jacketFront(s*.142,1.15)+.009),
+    V(s*.17,1.05,jacketFront(s*.17,1.05)+.006),V(s*.18,1.045,.025)])
+  const strapPos=[],strapIdx=[],edges=[[],[]],steps=64,sides=16
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,p=strapCurve.getPoint(t),axis=strapCurve.getTangent(t).normalize()
+    const width=V(1,0,0).addScaledVector(axis,-axis.x).normalize()
+    const depth=V().crossVectors(width,axis).normalize()
+    for(let j=0;j<sides;j++){
+      const a=2*Math.PI*j/sides
+      strapPos.push(...p.clone().addScaledVector(width,.020*Math.cos(a)).addScaledVector(depth,.006*Math.sin(a)).toArray())
+      if(i<steps){const n=i*sides+j,m=i*sides+(j+1)%sides;strapIdx.push(n,n+sides,m,m,n+sides,m+sides)}
+    }
+    for(let e=0;e<2;e++)edges[e].push(p.clone().addScaledVector(width,(e?1:-1)*.016).addScaledVector(depth,-.004).toArray())
+  }
+  const strap=new T.BufferGeometry()
+  strap.setAttribute('position',new T.Float32BufferAttribute(strapPos,3))
+  strap.setIndex(strapIdx);strap.computeVertexNormals();add('leather',torso,strap)
+  for(const edge of edges)strand('leatherLight',torso,edge,.0011,64)
+  const buckleZ=jacketFront(s*.154,1.245)+.023
+  box('metal',torso,[s*.154,1.245,buckleZ],[.038,.036,.009],.005)
+  box('leather',torso,[s*.154,1.245,buckleZ+.005],[.024,.023,.007],.003)
   box('pack',spine,[s*.17,1.11,-.21],[.07,.15,.13],.017)
   box('packLight',spine,[s*.18,1.169,-.22],[.07,.044,.124],.01)
   box('leather',chest,[s*.071,1.20,-.313],[.018,.205,.013],.003)
