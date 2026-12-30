@@ -177,4 +177,36 @@ describe('Foundry surveyor quadruped gait', () => {
     const after = [0, 1, 2, 3].map(sole)
     expect(Math.min(...before.map((p, i) => p.distanceTo(after[i]!)))).toBeLessThan(.01)
   })
+  it('keeps stance contacts stable and settles promptly after a turning stop', async () => {
+    const { root, motion, sole, ground, floor } = await surveyor()
+    const plant = (motion as unknown as { footPlant: { legs: { swing: unknown }[] } }).footPlant
+    let previous = [0, 1, 2, 3].map(sole)
+    let wasSwing = plant.legs.map(l => !!l.swing)
+    let maxSlide = 0, slideSum = 0, maxAirAfterStop = 0
+    for (let frame = 0; frame < 360; frame++) {
+      const t = frame / 60
+      const speed = t < 1 ? 4.55 * t : t < 2 ? 4.55 : t < 3 ? 4.55 * (3 - t) : 0
+      const turn = t < .5 ? 0 : t < 1.5 ? .8 * (t - .5) : t < 2 ? .8 : t < 3 ? .8 * (3 - t) : 0
+      root.rotation.y += turn / 60
+      root.position.x -= Math.sin(root.rotation.y) * speed / 60
+      root.position.z -= Math.cos(root.rotation.y) * speed / 60
+      motion.advance(root.position, 1 / 60, ground)
+      const now = [0, 1, 2, 3].map(sole)
+      const swinging = plant.legs.map(l => !!l.swing)
+      for (let i = 0; i < 4; i++) {
+        if (!swinging[i] && !wasSwing[i]) {
+          const slide = now[i]!.distanceTo(previous[i]!)
+          maxSlide = Math.max(maxSlide, slide)
+          slideSum += slide
+        }
+        if (t > 4.8) maxAirAfterStop = Math.max(maxAirAfterStop, Math.abs(now[i]!.y - floor))
+      }
+      previous = now
+      wasSwing = swinging
+    }
+    expect(maxSlide).toBeLessThan(.12)
+    expect(slideSum).toBeLessThan(2.3)
+    expect(maxAirAfterStop).toBeLessThan(.025)
+  })
+
 })

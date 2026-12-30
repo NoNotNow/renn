@@ -14,7 +14,7 @@ type Leg = {
   sole: THREE.Vector3; nominal: THREE.Vector3; rotation: THREE.Quaternion
   hipRest: THREE.Quaternion; kneeRest: THREE.Quaternion
   pole: THREE.Vector3; touchdown: number; contact: Contact | null
-  swing: { from: Contact; to: Contact; elapsed: number; duration: number } | null
+  swing: { from: Contact; to: Contact; elapsed: number; duration: number; lift: number } | null
 }
 type Config = {
   stride: number; lift: number; maxDrop: number
@@ -35,6 +35,9 @@ export class QuadrupedFootPlant {
   private drop = 0
   private moving = false
   private stoppedTime = 0
+  private readonly velocityEstimate = new THREE.Vector3()
+  private yawEstimate = 0
+  private readonly lean = new THREE.Vector2()
   private base: Pose[] = []
   private targets: Contact[] | null = null
   private readonly lastPose = new Map<THREE.Object3D, Pose>()
@@ -126,6 +129,9 @@ export class QuadrupedFootPlant {
     this.phase = this.strength = this.drop = 0
     this.moving = false
     this.stoppedTime = 0
+    this.velocityEstimate.set(0, 0, 0)
+    this.yawEstimate = 0
+    this.lean.set(0, 0)
     this.lastPose.clear()
     this.stepStart.clear()
     this.stepDt = 0
@@ -154,16 +160,30 @@ export class QuadrupedFootPlant {
     const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(rotation)
     const yaw = Math.atan2(forward.x, forward.z)
     const delta = this.previous ? position.clone().sub(this.previous) : new THREE.Vector3()
-    const turn = this.previous ? Math.atan2(Math.sin(yaw - this.previousYaw), Math.cos(yaw - this.previousYaw)) : 0
+    let turn = this.previous ? Math.atan2(Math.sin(yaw - this.previousYaw), Math.cos(yaw - this.previousYaw)) : 0
     if (this.previous && (delta.length() > Math.max(2, scale * 1.5) || dt > .25 || Math.abs(turn) > Math.PI / 2)) {
       this.reset()
       delta.set(0, 0, 0)
+      turn = 0
     }
     this.previous = position.clone()
     this.previousYaw = yaw
     delta.y = 0
     const velocity = delta.divideScalar(dt)
     const yawRate = turn / dt
+    // Landing predictions use a filtered velocity so small changes in the
+    // controller's speed do not abruptly redirect an airborne foot.
+    const predictionBlend = 1 - Math.exp(-12 * dt)
+    this.velocityEstimate.lerp(velocity, predictionBlend)
+    this.yawEstimate += (yawRate - this.yawEstimate) * predictionBlend
+    // Bank into a turn and shift gently with acceleration. Filter the
+    // response so releasing a key cannot snap the chassis upright.
+    const localVelocity = velocity.clone().applyQuaternion(rotation.clone().invert())
+    const forwardSpeed = localVelocity.z / scale
+    const pitchTarget = THREE.MathUtils.clamp((forwardSpeed - this.velocityEstimate.clone()
+      .applyQuaternion(rotation.clone().invert()).z / scale) * .10, -.035, .035)
+    const bankTarget = THREE.MathUtils.clamp(-this.yawEstimate * forwardSpeed * .035, -.04, .04)
+    this.lean.lerp(new THREE.Vector2(pitchTarget, bankTarget), 1 - Math.exp(-7 * dt))
     const speed = Math.max(velocity.length(), Math.abs(yawRate) * scale * .85)
     this.strength += (THREE.MathUtils.clamp(speed / (scale * .35), 0, 1) - this.strength) * (1 - Math.exp(-10 * dt))
     const stride = this.config.stride * scale
@@ -192,6 +212,28 @@ export class QuadrupedFootPlant {
         if (leg.swing.elapsed >= leg.swing.duration) {
           leg.contact = leg.swing.to
           leg.swing = null
+        } else if (this.moving) {
+          const remaining = leg.swing.duration - leg.swing.elapsed
+          const progress = leg.swing.elapsed / leg.swing.duration
+          // Replan early in swing and leave the touchdown fixed near the
+          // ground. This also handles changes of turn direction.
+          if (progress < .7) {
+            const lead = Math.min(.7, remaining + .15)
+            const yawLead = new THREE.Quaternion().setFromAxisAngle(up,
+              THREE.MathUtils.clamp(this.yawEstimate * lead, -.5, .5))
+            const origin = this.body.getWorldPosition(new THREE.Vector3())
+            const predicted = nominal.clone().sub(origin).applyQuaternion(yawLead).add(origin)
+              .addScaledVector(this.velocityEstimate, lead)
+            const landing = this.surface(predicted, yawLead.clone().multiply(footRotation), query)
+            const old = this.resolve(leg.swing.to)
+            if (landing && old) {
+              const blend = 1 - Math.exp(-8 * dt)
+              const point = old.point.clone().lerp(landing.point, blend)
+              const rotation = old.rotation.clone().slerp(landing.rotation, blend)
+              const updated = this.surface(point, rotation, query)
+              if (updated) leg.swing.to = updated
+            }
+          }
         }
       }
       // Allow more time in the air so the joints can respect their speed
@@ -200,17 +242,22 @@ export class QuadrupedFootPlant {
       const crossed = Math.floor(this.phase - boundary) > Math.floor(previousPhase - boundary)
       if (!leg.swing && crossed && this.moving && leg.contact) {
         const duration = THREE.MathUtils.clamp(.40 * stride / speed, .18, .65)
-        const lead = duration + .30 * stride / speed
-        const yawLead = new THREE.Quaternion().setFromAxisAngle(up, THREE.MathUtils.clamp(yawRate * lead, -.65, .65))
+        const lead = Math.min(.7, duration + .30 * stride / speed)
+        const yawLead = new THREE.Quaternion().setFromAxisAngle(up, THREE.MathUtils.clamp(this.yawEstimate * lead, -.5, .5))
         const origin = this.body.getWorldPosition(new THREE.Vector3())
-        const predicted = nominal.clone().sub(origin).applyQuaternion(yawLead).add(origin).addScaledVector(velocity, lead)
+        const predicted = nominal.clone().sub(origin).applyQuaternion(yawLead).add(origin).addScaledVector(this.velocityEstimate, lead)
         const landing = this.surface(predicted, yawLead.clone().multiply(footRotation), query)
-        if (landing) leg.swing = { from: leg.contact, to: landing, elapsed: 0, duration }
+        if (landing) {
+          const from = this.resolve(leg.contact)!
+          const lift = Math.min(this.config.lift * scale,
+            Math.max(.10 * scale, from.point.distanceTo(landing.point) * .35))
+          leg.swing = { from: leg.contact, to: landing, elapsed: 0, duration, lift }
+        }
       }
     }
     // Finish any airborne foot, then take one settling step at a time.
     // Contacts otherwise remain behind the body indefinitely after braking.
-    if (!this.moving && this.stoppedTime > .12 && !this.legs.some(leg => leg.swing)) {
+    if (!this.moving && this.stoppedTime > .06 && !this.legs.some(leg => leg.swing)) {
       let candidate: { leg: Leg; landing: Contact; error: number } | null = null
       for (const leg of this.legs) {
         const contact = this.resolve(leg.contact)
@@ -223,7 +270,8 @@ export class QuadrupedFootPlant {
       if (candidate) {
         const { leg, landing, error } = candidate
         leg.swing = { from: leg.contact!, to: landing, elapsed: 0,
-          duration: THREE.MathUtils.clamp(.28 + error * .35, .35, .7) }
+          duration: THREE.MathUtils.clamp(.20 + error * .16, .24, .38),
+          lift: Math.min(this.config.lift * scale, leg.contact!.point.distanceTo(landing.point) * .35) }
       }
     }
     const targets: Contact[] = []
@@ -235,7 +283,7 @@ export class QuadrupedFootPlant {
       const ease = t * t * (3 - 2 * t)
       const lift = Math.sin(Math.PI * t) ** 2
       targets.push({
-        point: a.point.clone().lerp(b.point, ease).addScaledVector(up, this.config.lift * scale * lift),
+        point: a.point.clone().lerp(b.point, ease).addScaledVector(up, leg.swing.lift * lift),
         rotation: a.rotation.clone().slerp(b.rotation, ease),
       })
     }
@@ -277,7 +325,7 @@ export class QuadrupedFootPlant {
     // Keep the chassis pivot near its authored centre, with a restrained weight transfer.
     const sway = Math.sin(this.phase * Math.PI * 2) * this.strength
     this.body.quaternion.copy(this.restRotation).multiply(new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(.012 * Math.sin(this.phase * Math.PI * 4) * this.strength, 0, .018 * sway)))
+      new THREE.Euler(.012 * Math.sin(this.phase * Math.PI * 4) * this.strength + this.lean.x, 0, .018 * sway + this.lean.y)))
     this.limitNode(this.body, false)
     this.body.updateWorldMatrix(true, true)
     const ankles = this.legs.map((leg, i) => targets[i]!.point.clone().sub(
@@ -341,6 +389,40 @@ export class QuadrupedFootPlant {
       leg.hip.updateWorldMatrix(false, true)
       this.limitNode(leg.knee)
       leg.knee.updateWorldMatrix(false, false)
+      // Independent rate limits can leave a planted ankle far from its
+      // contact. Spend any remaining joint travel on reducing that error.
+      // Every correction is bounded by the same physics-step allowance.
+      const ankleError = () => leg.foot.getWorldPosition(new THREE.Vector3()).distanceToSquared(ankles[i]!)
+      for (let iteration = 0; iteration < 3; iteration++) {
+        if (ankleError() < (scale * .0001) ** 2) break
+        let improved = false
+        for (const joint of [leg.knee, leg.hip]) {
+          const before = joint.quaternion.clone()
+          const error = ankleError()
+          const origin = joint.getWorldPosition(new THREE.Vector3())
+          const current = leg.foot.getWorldPosition(new THREE.Vector3()).sub(origin).normalize()
+          const wanted = ankles[i]!.clone().sub(origin).normalize()
+          if (current.lengthSq() < 1e-12 || wanted.lengthSq() < 1e-12) continue
+          let correction: THREE.Quaternion
+          if (joint === leg.knee) {
+            // The knee is a hinge. Keep corrections in its bend plane.
+            const a = current.clone().addScaledVector(targetNormal, -current.dot(targetNormal)).normalize()
+            const b = wanted.clone().addScaledVector(targetNormal, -wanted.dot(targetNormal)).normalize()
+            const angle = Math.atan2(targetNormal.dot(a.clone().cross(b)), a.dot(b))
+            correction = new THREE.Quaternion().setFromAxisAngle(targetNormal, angle)
+          } else correction = new THREE.Quaternion().setFromUnitVectors(current, wanted)
+          const world = correction.multiply(joint.getWorldQuaternion(new THREE.Quaternion()))
+          if (joint.parent) world.premultiply(joint.parent.getWorldQuaternion(new THREE.Quaternion()).invert())
+          joint.quaternion.copy(world)
+          this.limitNode(joint)
+          joint.updateWorldMatrix(false, true)
+          if (ankleError() >= error) {
+            joint.quaternion.copy(before)
+            joint.updateWorldMatrix(false, true)
+          } else improved = true
+        }
+        if (!improved) break
+      }
       const rotation = targets[i]!.rotation.clone()
       if (leg.foot.parent) rotation.premultiply(leg.foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert())
       leg.foot.quaternion.copy(rotation)
