@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type MutableRefObject } from 'react'
-import type { RawKeyboardState } from '@/types/transformer'
+import type { MobileKeyboardState } from '@/types/transformer'
 import type { RennWorld } from '@/types/world'
 import {
-  getMobileKeyboardLayout, keysForStick, setMobileDirection, type MobileKeyGroup,
+  getMobileKeyboardLayout, strengthsForStick, setMobileDirection, MOBILE_PAD_TRAVEL, type MobileKeyGroup,
 } from '@/input/mobileKeyboard'
 
 const padStyle: CSSProperties = {
@@ -43,7 +43,7 @@ function useTouchInputAvailable(): boolean {
 
 function DirectionPad({ group, keysRef, onActivity }: {
   group: MobileKeyGroup
-  keysRef: MutableRefObject<RawKeyboardState>
+  keysRef: MutableRefObject<MobileKeyboardState>
   onActivity: () => void
 }) {
   const pointer = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -77,13 +77,14 @@ function DirectionPad({ group, keysRef, onActivity }: {
     if (!start || start.id !== event.pointerId) return
     const dx = event.clientX - start.x
     const dy = event.clientY - start.y
-    const next = keysForStick(group, dx, dy)
+    const next = strengthsForStick(group, dx, dy)
+    const strengths = keysRef.current.strengths
     const wasActive = group === 'wasd'
-      ? keysRef.current.w || keysRef.current.a || keysRef.current.s || keysRef.current.d
-      : keysRef.current.arrowUp || keysRef.current.arrowDown || keysRef.current.arrowLeft || keysRef.current.arrowRight
+      ? strengths?.w || strengths?.a || strengths?.s || strengths?.d
+      : strengths?.arrowUp || strengths?.arrowDown || strengths?.arrowLeft || strengths?.arrowRight
     if (!wasActive && Object.values(next).some(Boolean)) onActivity()
     setMobileDirection(keysRef.current, group, next)
-    const scale = Math.min(1, 19 / (Math.hypot(dx, dy) || 1))
+    const scale = Math.min(1, MOBILE_PAD_TRAVEL / (Math.hypot(dx, dy) || 1))
     setOffset({ x: dx * scale, y: dy * scale })
   }
   const end = (event: PointerEvent<HTMLDivElement>) => {
@@ -128,7 +129,7 @@ function DirectionPad({ group, keysRef, onActivity }: {
 
 function ActionButton({ action, keysRef, onActivity, onHold }: {
   action: 'space' | 'shift' | 'interact'
-  keysRef: MutableRefObject<RawKeyboardState>
+  keysRef: MutableRefObject<MobileKeyboardState>
   onActivity: () => void
   onHold?: (down: boolean) => void
 }) {
@@ -184,7 +185,7 @@ function ActionButton({ action, keysRef, onActivity, onHold }: {
 export function MobileKeyboardControls({ world, avatarId, keysRef, onActivity, onInteract, onCycleAvatar, avatarCount }: {
   world: RennWorld
   avatarId: string | null
-  keysRef: MutableRefObject<RawKeyboardState>
+  keysRef: MutableRefObject<MobileKeyboardState>
   onActivity: () => void
   onInteract: (down: boolean) => void
   onCycleAvatar: () => void

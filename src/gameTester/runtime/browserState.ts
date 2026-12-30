@@ -9,6 +9,8 @@ import { applyGameTesterCamera, captureGameTesterCamera, type GameTesterViewport
 import { isGameTesterCameraSnapshot } from '../cameraSnapshotValidation'
 import { getGameTesterSnapshotCoreError } from '../snapshotValidation'
 import { DEFAULT_FREE_FLY_KEYS } from '@/types/camera'
+import { emptyKeyboardState } from '@/input/keyboardState'
+import type { MobileKeyboardState } from '@/types/transformer'
 
 const unsupported = [
   'Custom script globals and non-serializable inventory or mission state',
@@ -106,8 +108,11 @@ function applyBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCa
   }
   const keyboard = handles.rawKeyboardRef.current
   if (keyboard) for (const key of Object.keys(keyboard) as (keyof typeof keyboard)[]) keyboard[key] = false
-  const mobileKeys = handles.mobileKeysRef?.current
-  if (mobileKeys) for (const key of Object.keys(mobileKeys) as (keyof typeof mobileKeys)[]) mobileKeys[key] = false
+  const mobileKeys: MobileKeyboardState | null | undefined = handles.mobileKeysRef?.current
+  if (mobileKeys) {
+    Object.assign(mobileKeys, emptyKeyboardState())
+    delete mobileKeys.strengths
+  }
   const wheel = handles.rawWheelRef.current
   if (wheel) for (const key of Object.keys(wheel) as (keyof typeof wheel)[]) wheel[key] = 0
   if (handles.touchDriveRef?.current) handles.touchDriveRef.current = { steer: 0, drive: 0 }

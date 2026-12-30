@@ -8,7 +8,12 @@
 import type {
   RawInput,
   InputMapping,
+  RawKeyboardState,
 } from '@/types/transformer'
+
+const KEYBOARD_KEYS: (keyof RawKeyboardState)[] = [
+  'w', 'a', 's', 'd', 'space', 'shift', 'arrowUp', 'arrowDown', 'arrowLeft', 'arrowRight',
+]
 
 /**
  * Normalize wheel delta to -1..1 range.
@@ -29,6 +34,7 @@ export function applyInputMappingInto(
   mapping: InputMapping,
   out: Record<string, number>,
   clearOut: boolean,
+  analogActions?: Record<string, number>,
 ): void {
   if (clearOut) {
     for (const k of Object.keys(out)) {
@@ -36,39 +42,33 @@ export function applyInputMappingInto(
     }
   }
 
-  // Keyboard mappings
+  // Touch pads use the same configured key mappings as a keyboard, with proportional values.
   if (mapping.keyboard) {
-    const kbSensitivity = mapping.sensitivity?.keyboard ?? 1.0
-
-    if (mapping.keyboard.w && rawInput.keys.w) {
-      out[mapping.keyboard.w] = kbSensitivity
+    const sensitivity = mapping.sensitivity?.keyboard ?? 1
+    const strengths = rawInput.keyStrengths
+    const strongest = strengths ? new Map<string, { strength: number; analog: boolean }>() : null
+    for (const key of KEYBOARD_KEYS) {
+      const action = mapping.keyboard[key]
+      if (!action) continue
+      const analog = strengths?.[key] !== undefined
+      const strength = strengths?.[key] ?? (rawInput.keys[key] ? 1 : 0)
+      if (strength <= 0) continue
+      if (strongest) {
+        const previous = strongest.get(action)
+        if (!previous || strength > previous.strength || (strength === previous.strength && !analog)) {
+          strongest.set(action, { strength, analog })
+        }
+      } else {
+        out[action] = sensitivity
+        if (analogActions) delete analogActions[action]
+      }
     }
-    if (mapping.keyboard.a && rawInput.keys.a) {
-      out[mapping.keyboard.a] = kbSensitivity
-    }
-    if (mapping.keyboard.s && rawInput.keys.s) {
-      out[mapping.keyboard.s] = kbSensitivity
-    }
-    if (mapping.keyboard.d && rawInput.keys.d) {
-      out[mapping.keyboard.d] = kbSensitivity
-    }
-    if (mapping.keyboard.space && rawInput.keys.space) {
-      out[mapping.keyboard.space] = kbSensitivity
-    }
-    if (mapping.keyboard.shift && rawInput.keys.shift) {
-      out[mapping.keyboard.shift] = kbSensitivity
-    }
-    if (mapping.keyboard.arrowUp && rawInput.keys.arrowUp) {
-      out[mapping.keyboard.arrowUp] = kbSensitivity
-    }
-    if (mapping.keyboard.arrowDown && rawInput.keys.arrowDown) {
-      out[mapping.keyboard.arrowDown] = kbSensitivity
-    }
-    if (mapping.keyboard.arrowLeft && rawInput.keys.arrowLeft) {
-      out[mapping.keyboard.arrowLeft] = kbSensitivity
-    }
-    if (mapping.keyboard.arrowRight && rawInput.keys.arrowRight) {
-      out[mapping.keyboard.arrowRight] = kbSensitivity
+    if (strongest) {
+      for (const [action, { strength, analog }] of strongest) {
+        out[action] = strength * sensitivity
+        if (analog && analogActions) analogActions[action] = strength
+        else if (analogActions) delete analogActions[action]
+      }
     }
   }
 
@@ -79,11 +79,13 @@ export function applyInputMappingInto(
     if (mapping.wheel.horizontal && rawInput.wheel.deltaX !== 0) {
       const actionName = mapping.wheel.horizontal
       out[actionName] = normalizeWheelDelta(rawInput.wheel.deltaX, wheelSensitivity)
+      if (analogActions) delete analogActions[actionName]
     }
 
     if (mapping.wheel.vertical && rawInput.wheel.deltaY !== 0) {
       const actionName = mapping.wheel.vertical
       out[actionName] = normalizeWheelDelta(rawInput.wheel.deltaY, wheelSensitivity)
+      if (analogActions) delete analogActions[actionName]
     }
   }
 
@@ -103,10 +105,12 @@ export function applyInputMappingInto(
     const forwardAction = mapping.keyboard?.w
     if (forwardAction && touch.drive > 0) {
       out[forwardAction] = touch.drive
+      if (analogActions) delete analogActions[forwardAction]
     }
     const backwardAction = mapping.keyboard?.s
     if (backwardAction && touch.drive < 0) {
       out[backwardAction] = -touch.drive
+      if (analogActions) delete analogActions[backwardAction]
     }
   }
 }

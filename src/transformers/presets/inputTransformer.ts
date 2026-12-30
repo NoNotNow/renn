@@ -78,6 +78,7 @@ export class InputTransformer extends BaseTransformer {
     const gate = this.controlledEntityIdRef
     if (gate !== null && gate.current !== null && input.entityId !== gate.current) {
       clearActionRecord(input.actions)
+      input.analogActions = undefined
       return EMPTY_TRANSFORM_OUTPUT
     }
 
@@ -85,11 +86,13 @@ export class InputTransformer extends BaseTransformer {
     const rawInput = this.rawInputGetter()
     if (!rawInput) {
       clearActionRecord(input.actions)
+      input.analogActions = undefined
       return EMPTY_TRANSFORM_OUTPUT
     }
 
     // `executeTransformers` cleared `input.actions` before the chain; write mapped keys only.
-    applyInputMappingInto(rawInput, this.mapping, input.actions, false)
+    if (rawInput.keyStrengths) input.analogActions ??= {}
+    applyInputMappingInto(rawInput, this.mapping, input.actions, false, input.analogActions)
 
     // InputTransformer doesn't produce forces - it only fills actions
     return EMPTY_TRANSFORM_OUTPUT

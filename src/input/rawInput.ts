@@ -10,6 +10,7 @@ import type {
   RawDriveTouchState,
   RawInput,
   RawKeyboardState,
+  MobileKeyboardState,
   RawWheelState,
 } from '@/types/transformer'
 import { WheelClassifier, getWheelBehavior, normalizeWheelDeltaPx } from '@/input/wheelGesture'
@@ -275,7 +276,7 @@ export function getRawInputSnapshot(
   keyboard: RefObject<RawKeyboardState>,
   wheel: RefObject<RawWheelState>,
   touch?: RawDriveTouchState | null,
-  virtualKeys?: RawKeyboardState | null,
+  virtualKeys?: MobileKeyboardState | null,
 ): RawInput {
   const keys = keyboard.current ?? DEFAULT_KEYBOARD_STATE
   const wheelState = wheel.current ?? DEFAULT_WHEEL_STATE
@@ -289,6 +290,13 @@ export function getRawInputSnapshot(
       pinchDelta: wheelState.pinchDelta,
       mouseWheelDelta: wheelState.mouseWheelDelta,
     },
+  }
+  if (virtualKeys?.strengths) {
+    const strengths = { ...virtualKeys.strengths }
+    for (const key of Object.keys(strengths) as (keyof RawKeyboardState)[]) {
+      if (keys[key]) delete strengths[key]
+    }
+    if (Object.keys(strengths).length) snapshot.keyStrengths = strengths
   }
   if (touch) {
     snapshot.touch = { ...touch }

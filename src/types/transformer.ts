@@ -33,6 +33,13 @@ export interface RawKeyboardState {
   arrowRight: boolean
 }
 
+/** Touch pad strengths for the corresponding virtual keys, from 0 to 1. */
+export type KeyStrengths = Partial<Record<keyof RawKeyboardState, number>>
+
+export interface MobileKeyboardState extends RawKeyboardState {
+  strengths?: KeyStrengths
+}
+
 /** Accumulated wheel deltas from trackpad / mouse. */
 export interface RawWheelState {
   deltaX: number
@@ -47,6 +54,8 @@ export interface RawWheelState {
 export interface RawInput {
   keys: RawKeyboardState
   wheel: RawWheelState
+  /** Virtual key strengths. Physical keys take precedence over these values. */
+  keyStrengths?: KeyStrengths
   /** Captured character look yaw in radians per simulation second. */
   lookYaw?: number
   /** Held state from the HUD steering-wheel touch strip (drag steering / throttle). */
@@ -70,6 +79,7 @@ export interface RawDriveTouchState {
  */
 export function hasTrackedKeyboardActivity(raw: RawInput | null | undefined): boolean {
   if (!raw) return false
+  if (raw.keyStrengths && Object.values(raw.keyStrengths).some((value) => value > 0)) return true
   const t = raw.touch
   if (t && (t.steer !== 0 || t.drive !== 0)) return true
   const k = raw.keys
@@ -174,6 +184,8 @@ export interface TransformTarget {
 export interface TransformInput {
   /** Semantic actions with their current value (0–1 or -1–1). */
   actions: Record<string, number>
+  /** Normalized pad strengths for actions currently supplied by touch. */
+  analogActions?: Record<string, number>
 
   /** Current physical state of the entity. */
   position: Vec3

@@ -177,6 +177,7 @@ export class TransformerChain {
     traceSteps?: TransformerTraceStep[],
   ): TransformOutput {
     this.ensureSorted()
+    input.analogActions = undefined
 
     let lastColor: Vec3 | undefined
     let lastAddRotation: Rotation | null | undefined

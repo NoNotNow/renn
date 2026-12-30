@@ -1,4 +1,4 @@
-import type { RawKeyboardState, TransformerConfig } from '@/types/transformer'
+import type { KeyStrengths, MobileKeyboardState, TransformerConfig } from '@/types/transformer'
 import type { RennWorld } from '@/types/world'
 import { CHARACTER_PRESET } from '@/input/inputPresets'
 import { resolveEntityStageRuntime } from '@/utils/pipeStageResolve'
@@ -36,23 +36,37 @@ export function getMobileKeyboardLayout(world: RennWorld, avatarId: string | nul
   return keyboardLayoutForConfigs(configs)
 }
 
-/** A drag from the touch-down point selects one of eight directions. */
-export function keysForStick(group: MobileKeyGroup, dx: number, dy: number): Partial<RawKeyboardState> {
+export const MOBILE_PAD_TRAVEL = 19
+const MOBILE_PAD_DEAD_ZONE = 4
+const DIGITAL_PAD_TRAVEL = 9
+
+/** Radial pad displacement maps continuously to directional strengths. */
+export function strengthsForStick(group: MobileKeyGroup, dx: number, dy: number): KeyStrengths {
   const [up, left, down, right] = group === 'wasd'
     ? ['w', 'a', 's', 'd'] as const
     : ['arrowUp', 'arrowLeft', 'arrowDown', 'arrowRight'] as const
   const distance = Math.hypot(dx, dy)
-  if (distance < 9) return {}
-  const horizontal = Math.abs(dx) >= distance * 0.3826834324
-  const vertical = Math.abs(dy) >= distance * 0.3826834324
+  if (distance <= MOBILE_PAD_DEAD_ZONE) return {}
+  const magnitude = Math.min(1, (distance - MOBILE_PAD_DEAD_ZONE) / (MOBILE_PAD_TRAVEL - MOBILE_PAD_DEAD_ZONE))
+  const x = dx / distance * magnitude
+  const y = dy / distance * magnitude
   return {
-    [left]: horizontal && dx < 0,
-    [right]: horizontal && dx > 0,
-    [up]: vertical && dy < 0,
-    [down]: vertical && dy > 0,
+    ...(x < 0 ? { [left]: -x } : x > 0 ? { [right]: x } : {}),
+    ...(y < 0 ? { [up]: -y } : y > 0 ? { [down]: y } : {}),
   }
 }
 
-export function setMobileDirection(state: RawKeyboardState, group: MobileKeyGroup, keys: Partial<RawKeyboardState>): void {
-  for (const key of group === 'wasd' ? WASD_KEYS : ARROW_KEYS) state[key] = Boolean(keys[key])
+export function setMobileDirection(state: MobileKeyboardState, group: MobileKeyGroup, strengths: KeyStrengths): void {
+  const values = state.strengths ??= {}
+  const keys = group === 'wasd' ? WASD_KEYS : ARROW_KEYS
+  const magnitude = Math.hypot(...keys.map((key) => strengths[key] ?? 0))
+  const digitalActive = magnitude >= (DIGITAL_PAD_TRAVEL - MOBILE_PAD_DEAD_ZONE) / (MOBILE_PAD_TRAVEL - MOBILE_PAD_DEAD_ZONE)
+  for (const key of keys) {
+    const value = strengths[key] ?? 0
+    // Free-camera keyboard navigation retains its eight-direction threshold.
+    state[key] = digitalActive && value >= magnitude * 0.3826834324
+    if (value > 0) values[key] = value
+    else delete values[key]
+  }
+  if (!Object.keys(values).length) delete state.strengths
 }

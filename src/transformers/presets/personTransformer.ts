@@ -78,7 +78,12 @@ export class PersonTransformer extends BaseTransformer {
       (targetSpeed < 0 && forwardSpeed > targetSpeed)
     if (!shouldApply) return undefined
 
-    return scaleVec3(forwardVector, force * Math.sign(moveInput))
+    const analogForward = input.analogActions?.forward
+    const analogBackward = input.analogActions?.backward
+    const forceScale = analogForward || analogBackward
+      ? (analogForward ?? (forward ? 1 : 0)) - (analogBackward ?? (backward ? 1 : 0))
+      : Math.sign(moveInput)
+    return scaleVec3(forwardVector, force * forceScale)
   }
 
   private getTorque(input: TransformInput, upVector: Vec3, deltaTime: number): Vec3 | undefined {

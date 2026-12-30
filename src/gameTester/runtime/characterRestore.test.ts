@@ -6,8 +6,27 @@ import { registerCharacterClips } from '@/runtime/characterAnimation'
 import type { SceneRuntimeHandleBag } from '@/runtime/sceneRuntimeSession'
 import type { RennWorld } from '@/types/world'
 import { captureBrowserSnapshot, restoreBrowserSnapshot } from './browserState'
+import { emptyKeyboardState } from '@/input/keyboardState'
+import { setMobileDirection } from '@/input/mobileKeyboard'
 
 beforeAll(async () => { await initRapier() })
+
+it('releases proportional touch input when restoring a browser snapshot', async () => {
+  const runtime = await createExplorer()
+  try {
+    const mobile = emptyKeyboardState()
+    runtime.handles.mobileKeysRef = { current: mobile }
+    setMobileDirection(mobile, 'wasd', { w: 0.5 })
+    const snapshot = captureBrowserSnapshot(runtime.handles, null)!
+    expect(restoreBrowserSnapshot(runtime.handles, null, snapshot).ok).toBe(true)
+    expect(mobile).toEqual(emptyKeyboardState())
+    setMobileDirection(mobile, 'wasd', { d: 0.5 })
+    expect((mobile as import('@/types/transformer').MobileKeyboardState).strengths?.d).toBe(0.5)
+  } finally {
+    runtime.registry.clear()
+    runtime.physics.dispose()
+  }
+})
 
 async function createExplorer() {
   const world: RennWorld = {

@@ -216,9 +216,11 @@ export class CarTransformer2 extends BaseTransformer {
 
   private calculateWheelAngle(input: TransformInput): void {
     const steering_angle=this.getAction(input, 'steering_angle')
-    if(steering_angle){
-      //approach wheel angle
-      let targetAngle=clamp(steering_angle, -1, 1);
+    const analogSteering = input.analogActions?.steer_left || input.analogActions?.steer_right
+    if(steering_angle || analogSteering){
+      // Touch steering holds a target angle proportional to pad displacement.
+      const target = steering_angle || (this.getAction(input, 'steer_left') - this.getAction(input, 'steer_right'))
+      let targetAngle=clamp(target, -1, 1);
       const angleDiff=targetAngle-this.wheelAngle;
       const maxChange=this.params.steeringSpeed;
         if(Math.abs(angleDiff)>maxChange){

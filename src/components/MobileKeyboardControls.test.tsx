@@ -34,6 +34,24 @@ afterEach(() => {
 })
 
 describe('mobile keyboard controls', () => {
+  it('scales mapped actions with pad distance and releases them on cancel', () => {
+    const keysRef = { current: emptyKeyboardState() }
+    const physical = { current: emptyKeyboardState() }
+    render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
+    const pad = screen.getByTestId('mobile-pad-wasd')
+    const actions = () => applyInputMapping(getRawInputSnapshot(physical, wheel(), null, keysRef.current),
+      world.transformers!.input1!.inputMapping!)
+    fireEvent.pointerDown(pad, pointer(1, 100, 100))
+    fireEvent.pointerMove(pad, pointer(1, 100, 110))
+    const gentle = actions().back!
+    expect(gentle).toBeGreaterThan(0)
+    expect(gentle).toBeLessThan(1)
+    fireEvent.pointerMove(pad, pointer(1, 100, 130))
+    expect(actions().back).toBe(1)
+    fireEvent.pointerCancel(pad, pointer(1, 100, 130))
+    expect(actions().back).toBeUndefined()
+  })
+
   it('uses the active avatar’s enabled input mappings to choose controls', () => {
     expect(getMobileKeyboardLayout(world, 'one')).toEqual({ wasd: true, arrows: true, space: true, shift: false })
     expect(getMobileKeyboardLayout(world, 'two')).toEqual({ wasd: false, arrows: true, space: false, shift: true })
@@ -55,8 +73,10 @@ describe('mobile keyboard controls', () => {
     fireEvent.pointerMove(arrows, pointer(2, 200, 125))
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Space' }), pointer(3, 250, 100))
     const snapshot = () => getRawInputSnapshot(physical, wheel(), null, keysRef.current)
-    expect(applyInputMapping(snapshot(), world.transformers!.input1!.inputMapping!))
-      .toEqual({ forward: 1, left: 1, right: 1, lower: 1, jump: 1 })
+    const mapped = applyInputMapping(snapshot(), world.transformers!.input1!.inputMapping!)
+    expect(mapped.forward).toBeCloseTo(0.7071, 4)
+    expect(mapped.left).toBeCloseTo(0.7071, 4)
+    expect(mapped).toMatchObject({ right: 1, lower: 1, jump: 1 })
     fireEvent.pointerUp(wasd, pointer(1, 80, 80))
     expect(applyInputMapping(snapshot(), world.transformers!.input1!.inputMapping!))
       .toEqual({ right: 1, lower: 1, jump: 1 })

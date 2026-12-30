@@ -13,7 +13,7 @@ import type {
   ResolvedDistanceCullingSettings,
 } from '@/types/world'
 import { DEFAULT_DISTANCE_CULLING, resolveDistanceCullingSettings } from '@/types/world'
-import type { RawDriveTouchState, RawInput, RawKeyboardState, RawWheelState } from '@/types/transformer'
+import type { MobileKeyboardState, RawDriveTouchState, RawInput, RawKeyboardState, RawWheelState } from '@/types/transformer'
 import { wheelZoomLog } from '@/input/wheelZoom'
 import type { FreeFlyKeys } from '@/types/camera'
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
@@ -158,13 +158,15 @@ export function advanceGameTesterSingleStep(input: {
 export function sceneCameraCancelPressed(
   keyboard: RefObject<RawKeyboardState> | undefined,
   touchDrive?: RefObject<RawDriveTouchState | null>,
-  mobileKeys?: RefObject<RawKeyboardState>,
+  mobileKeys?: RefObject<MobileKeyboardState>,
 ): boolean {
   const keys = keyboard?.current
   const active = (k: RawKeyboardState | null | undefined) => Boolean(k && (
     k.w || k.a || k.s || k.d || k.space || k.shift || k.arrowUp || k.arrowDown || k.arrowLeft || k.arrowRight
   ))
   if (active(keys) || active(mobileKeys?.current)) return true
+  const strengths = mobileKeys?.current?.strengths
+  if (strengths && Object.values(strengths).some((value) => value > 0)) return true
   const touch = touchDrive?.current
   return Boolean(touch && (touch.drive !== 0 || touch.steer !== 0))
 }
