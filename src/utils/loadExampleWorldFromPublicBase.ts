@@ -4,6 +4,7 @@
 
 import type { RennWorld } from '@/types/world'
 import { fetchWorldAsset, isHtmlContentType } from '@/utils/fetchWorldAsset'
+import { isAssetHash } from '@/utils/cachedWorldAsset'
 import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
 
 export type LoadedExampleWorldFromPublic = {
@@ -64,9 +65,26 @@ async function fetchAssetBlob(
   relPath: string,
   ref: import('@/types/world').AssetRef | undefined,
   signal?: AbortSignal,
+  contentHash?: string,
 ): Promise<Blob | null> {
   const url = `${assetRoot}${relPath.split('/').map(encodeURIComponent).join('/')}`
-  return fetchWorldAsset(url, ref, relPath, signal)
+  return fetchWorldAsset(url, ref, relPath, signal, contentHash)
+}
+
+async function loadAssetHashes(assetRoot: string, signal?: AbortSignal): Promise<Record<string, string>> {
+  // Dev servers serve the source tree, where build manifests do not exist.
+  if (!import.meta.env.PROD) return {}
+  try {
+    const buildTag = typeof __BUILD_SHA__ === 'string' ? `?v=${encodeURIComponent(__BUILD_SHA__)}` : ''
+    const response = await fetch(`${assetRoot}asset-hashes.json${buildTag}`, { cache: 'no-cache', signal })
+    if (!response.ok || isHtmlContentType(response.headers.get('content-type'))) return {}
+    const data: unknown = await response.json()
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return {}
+    return Object.fromEntries(Object.entries(data).filter(([, hash]) => isAssetHash(hash)))
+  } catch (error) {
+    if (signal?.aborted) throw error
+    return {}
+  }
 }
 
 async function loadExampleWorldAssetsFromPublicRoot(
@@ -79,11 +97,12 @@ async function loadExampleWorldAssetsFromPublicRoot(
   const worldAssets = world.assets ?? {}
 
   const entries = Object.entries(worldAssets)
+  const hashes = entries.length ? await loadAssetHashes(assetRoot, signal) : {}
   let loaded = 0
   if (entries.length) onProgress?.({ phase: 'assets', loaded, total: entries.length })
   for (const [assetId, ref] of entries) {
     const relPath = ref.path ?? `assets/${assetId}.bin`
-    const blob = await fetchAssetBlob(assetRoot, relPath, ref, signal)
+    const blob = await fetchAssetBlob(assetRoot, relPath, ref, signal, hashes[relPath])
     if (blob) assets.set(assetId, blob)
     onProgress?.({ phase: 'assets', loaded: ++loaded, total: entries.length })
   }

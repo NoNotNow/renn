@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/generate-example-asset-hashes.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -16,7 +16,7 @@
     "test:build-fixtures": "tsx e2e/helpers/buildGiraffeFixture.ts",
     "test:e2e": "playwright test",
     "generate:glossary-keys": "node scripts/generateGlossaryKeys.mjs",
-    "deploy": "vite build && cp dist/index.html dist/404.html && npx gh-pages -d dist",
+    "deploy": "vite build && node scripts/generate-example-asset-hashes.mjs && cp dist/index.html dist/404.html && npx gh-pages -d dist",
     "agent:setup-check": "tsx tools/renn-mcp/agent-setup-check.ts",
     "agent:cli": "tsx tools/renn-mcp/agent-cli.ts",
     "agent:recipe-headless": "tsx tools/renn-mcp/agent-cli.ts recipe headless",

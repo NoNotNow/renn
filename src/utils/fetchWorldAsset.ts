@@ -1,5 +1,6 @@
 import type { AssetRef } from '@/types/world'
 import { rehydrateImportedAssetBlob } from './rehydrateImportedAssetBlob'
+import { fetchCachedWorldAsset, WorldAssetIntegrityError } from './cachedWorldAsset'
 
 export function isHtmlContentType(contentType: string | null): boolean {
   const lower = contentType?.toLowerCase().split(';')[0].trim()
@@ -12,10 +13,11 @@ export async function fetchWorldAsset(
   ref: AssetRef | undefined,
   relativePath: string,
   signal?: AbortSignal,
+  contentHash?: string,
 ): Promise<Blob | null> {
   try {
     signal?.throwIfAborted()
-    const response = await fetch(url, { signal })
+    const response = await fetchCachedWorldAsset(url, contentHash, signal)
     signal?.throwIfAborted()
     if (!response.ok) return null
     if (isHtmlContentType(response.headers.get('content-type'))) {
@@ -34,6 +36,7 @@ export async function fetchWorldAsset(
   } catch (error) {
     if (signal?.aborted) throw signal.reason
     if (error instanceof Error && error.name === 'AbortError') throw error
+    if (error instanceof WorldAssetIntegrityError) throw error
     return null
   }
 }
