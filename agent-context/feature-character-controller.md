@@ -116,7 +116,9 @@ The explorer GLB is generated locally by `scripts/generate-explorer.mjs`.
 Clavicles, upper arms, forearms, wrists, and elbow sleeve helpers have independent
 bones. Forearms bend about a fixed anatomical hinge axis. Each sleeve helper
 rotates by half the elbow angle to retain volume at the fold. Elbow flex is about
-approximately 12–25° idle, 9–49° walking, and 60–110° running. Shoulder swing
+approximately 12–25° idle, 9–49° walking, and 63–100° running in local hinge
+rotation. Running uses a slightly smaller forward shoulder swing and a lower
+peak elbow bend to keep the hands from rising too high. Shoulder swing
 opposes the legs. Elbow flexion peaks after the forward shoulder swing, and
 wrist motion follows with a slight phase delay. The sleeve helper follows half
 the elbow angle. `src/test/scenarios/explorer-animation.test.ts` checks the

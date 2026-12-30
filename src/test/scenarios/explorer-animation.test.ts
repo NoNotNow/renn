@@ -33,7 +33,7 @@ describe('exported explorer locomotion', () => {
       expect(thigh[(peak + 1) % count]).toBeLessThan(thigh[(peak + count - 1) % count])
     })
   }
-  for (const [clip, minExcursion] of [['Walk', 0.60], ['Run', 0.75]] as const) {
+  for (const [clip, minExcursion] of [['Walk', 0.60], ['Run', 0.60], ['RunFast', 0.60]] as const) {
     for (const side of ['L', 'R']) {
       it(`${clip} articulates the ${side} elbow throughout the cycle`, () => {
         const forearm = rotations(clip, `Explorer_${side}_Forearm`)
@@ -41,6 +41,8 @@ describe('exported explorer locomotion', () => {
         const identity = new Quaternion()
         const flex = forearm.map(q => q.angleTo(identity))
         expect(Math.max(...flex) - Math.min(...flex)).toBeGreaterThan(minExcursion)
+        // Keep the running hand below an exaggerated peak bend.
+        if (clip !== 'Walk') expect(Math.max(...flex)).toBeLessThan(1.76)
         for (let i = 0; i < flex.length; i++) {
           const expected = new Quaternion().slerp(forearm[i], 0.5)
           expect(sleeve[i].angleTo(expected)).toBeLessThan(0.001)

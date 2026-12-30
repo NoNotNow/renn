@@ -621,11 +621,11 @@ function animate(name,duration,kind){
     angular(toe,p=>[running?sampleFootRoll((p+phase)/(2*Math.PI),runStance).toe:0,0,0])
     const swing=p=>Math.sin(p+phase)
     const delayed=p=>Math.sin(p+phase-.48)
-    const flex=p=>kind==='idle'?.28+(s===1?.13:0)+.035*delayed(p):kind==='walk'?.50+.35*delayed(p):1.48+.43*delayed(p)
+    const flex=p=>kind==='idle'?.28+(s===1?.13:0)+.035*delayed(p):kind==='walk'?.50+.35*delayed(p):1.42+.32*delayed(p)
     angular(clavicle,p=>[kind==='idle'?.012*Math.sin(p+phase):-(kind==='walk'?.035:.065)*swing(p),s*.022*swing(p),s*(kind==='idle'?.018:.025)*Math.cos(p+phase)])
     // The thighs and arm swing oppose each other, with elbow flex delayed for follow-through.
     angular(arm,p=>[
-      kind==='idle'?-.035+s*.055+.025*swing(p):-(kind==='walk'?.50:.74)*swing(p)+(running?-.18:0),
+      kind==='idle'?-.035+s*.055+.025*swing(p):-(kind==='walk'?.50:.70)*swing(p)+(running?-.14:0),
       s*(kind==='idle'?.035:kind==='walk'?.05:.07),
       -s*(kind==='idle'?.15:kind==='walk'?.13:.10)
     ])
