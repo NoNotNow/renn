@@ -1,6 +1,7 @@
 /** Original stylized expedition character, generated locally. Y-up, +Z forward. */
 import * as T from 'three'
 import { vehicleClips } from './explorer-vehicle-clips.mjs'
+import { createExplorerPalmGeometry } from './explorer-palm.mjs'
 import { sampleKneeFlex } from './explorer-gait-reference.mjs'
 import { sampleFootRoll, heelPivot, toePivot } from '../src/runtime/explorerFootRoll.mjs'
 import { sampleRunKneeFlex } from './explorer-run-knee-reference.mjs'
@@ -297,7 +298,7 @@ for(const s of [-1,1]){
   loft('skin',fore,[[s*.347,1.045,.023,.051,.05],[s*.361,.992,.032,.041,.041],[s*.375,.94,.045,.029,.03]])
   loft('leatherLight',fore,[[s*.365,.975,.035,.042,.044],[s*.375,.942,.045,.044,.04],[s*.378,.93,.045,.036,.034]])
   box('packLight',fore,[s*.369,.953,.076],[.072,.026,.014],.006,rot(0,0,-s*.18))
-  orb('skin',hand,[s*.387,.905,.047],[.043,.061,.031],rot(0,0,s*.21))
+  add('skin',hand,createExplorerPalmGeometry(),V(s*.387,.905,.047),rot(0,0,s*.21),V(.043,.061,.031))
   orb('pack',hand,[s*.392,.913,.065],[.042,.042,.024],rot(0,0,s*.21))
   box('dark',hand,[s*.393,.921,.086],[.057,.042,.012],.009,rot(0,0,s*.22))
   for(let j=0;j<4;j++){
