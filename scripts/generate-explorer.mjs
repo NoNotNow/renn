@@ -488,11 +488,11 @@ function lidShell(id,center,lower,upper){
   const p=(lon,lat)=>[center[0]+.0255*Math.cos(lat)*Math.sin(lon),center[1]+.026*Math.sin(lat),center[2]+.026*Math.cos(lat)*Math.cos(lon)]
   const arch=lon=>Math.pow(Math.max(0,Math.cos(lon)),1.15)
     *(1-.10*Math.sign(center[0])*Math.sin(lon))
-  // A gently raised outer corner gives the resting eyes a friendly expression.
+  // The upper lid slopes outward while the lower lid lifts toward the cheek.
   const edge=(angle,lon)=>{
     const outward=Math.sign(center[0])*Math.sin(lon)
     const smile=angle<0?.080*Math.max(0,outward)*Math.cos(lon):0
-    return angle*arch(lon)+.075*outward+smile
+    return angle*arch(lon)-.035*outward+smile
   }
   const upperLid=lower>0
   for(let i=0;i<=rows;i++)for(let j=0;j<=segments;j++){
@@ -545,13 +545,13 @@ function facialPlanes(v){
   sculptEyeSockets(v)
 }
 function sculptEyeSockets(v){
-  const dx=Math.abs(v.x)-.036,dy=v.y-1.675-.075*dx-.0007*T.MathUtils.smoothstep(dx,0,.020)
+  const dx=Math.abs(v.x)-.036,dy=v.y-1.675+.035*dx-.0007*T.MathUtils.smoothstep(dx,0,.020)
   const r=Math.hypot(dx/.0255,dy/.026)
   const influence=1-T.MathUtils.smoothstep(r,.70,1.42)
   if(influence===0)return
   const shellZ=eyeDepth+.026*Math.sqrt(Math.max(0,1-r*r))
-  const arch=Math.max(.12,1-(dx/.021)**2)
-  const opening=Math.exp(-Math.pow(dx/.0205,6)-Math.pow(Math.abs(dy/((dy>0?.0081:.0068)*arch)),3.2))
+  const arch=Math.max(.12,1-(dx/.022)**2)
+  const opening=Math.exp(-Math.pow(dx/.022,8)-Math.pow(Math.abs(dy/((dy>0?.0102:.0087)*arch)),3.2))
   const offset=shellZ+.0018-v.z
   const rise=.5*(offset+Math.sqrt(offset*offset+.000009))
   v.z+=influence*(rise-.0128*opening)
@@ -588,7 +588,7 @@ function surface(k,b,nu,nv,point,color=null){
   if(color)g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   g.setIndex(indices);g.computeVertexNormals();add(k,b,g)
 }
-const baseSkin=new T.Color(colors.skin),warmSkin=new T.Color(0xa8593e),shadeSkin=new T.Color(0x743c2b)
+const baseSkin=new T.Color(colors.skin),warmSkin=new T.Color(0xa8593e),shadeSkin=new T.Color(0x58241e)
 const lightSkin=new T.Color(colors.skinLight)
 // Concentrate samples around the eyes and nose for smooth lid openings.
 function faceSample(u,v){
@@ -600,14 +600,14 @@ function faceSample(u,v){
 function faceColorAt(x,y,front){
   const warmth=front*(.38*gaussian(Math.abs(x)-.054,y-1.647,.027,.018)
     +.30*gaussian(x,y-1.639,.024,.016))
-  const browUnderside=1.697-.15*(Math.abs(x)-.036)
-  const shadow=front*(.55*gaussian(Math.abs(x)-.038,y-browUnderside,.030,.009)
+  const browUnderside=1.6945-.24*(Math.abs(x)-.036)
+  const shadow=front*(.72*gaussian(Math.abs(x)-.038,y-browUnderside,.030,.009)
     +.15*gaussian(Math.abs(x)-.038,y-1.690,.027,.009)
-    +.06*gaussian(Math.abs(x)-.037,y-1.660,.025,.006)
+    +.21*gaussian(Math.abs(x)-.037,y-1.660,.025,.006)
     +.13*gaussian(Math.abs(x)-.032,y-1.602,.005,.006)
-    +.28*gaussian(Math.abs(x)-.019,y-1.648,.007,.022)
-    +.30*gaussian(x,y-1.627,.026,.005))
-  const highlight=front*(.30*gaussian(x,y-1.672,.008,.031)+.38*gaussian(x,y-1.642,.012,.008))
+    +.46*gaussian(Math.abs(x)-.017,y-1.656,.006,.026)
+    +.80*gaussian(x,y-1.625-.006*(x/.023)**2,.024,.0045))
+  const highlight=front*(.48*gaussian(x,y-1.672,.007,.031)+.72*gaussian(x,y-1.642,.011,.006))
   return baseSkin.clone().lerp(warmSkin,warmth).lerp(shadeSkin,shadow).lerp(lightSkin,highlight)
 }
 function facialTint(u,v){
@@ -624,31 +624,33 @@ for(const s of [-1,1]){
   strand('skinShade',head,[[s*.104,1.665,.018],[s*.107,1.654,.019],[s*.103,1.645,.019]],.0018,12)
   const {center,eye,upper,lower}=face[s]
   orb('sclera',eye,center,[.0235,.021,.021])
-  orb('iris',eye,[center[0],center[1]+.0012,center[2]+.018],[.0124,.0124,.004])
-  add('irisRim',eye,new T.TorusGeometry(.0114,.00045,8,36),
-    V(center[0],center[1]+.0012,center[2]+.0197))
+  const irisX=center[0]+s*.0024
+  const irisY=center[1]+.0044,irisRadius=.0103
+  orb('iris',eye,[irisX,irisY,center[2]+.019],[irisRadius,irisRadius,.004])
+  add('irisRim',eye,new T.TorusGeometry(.0092,.00035,8,36),
+    V(irisX,irisY,center[2]+.0208))
   const flecks=[]
   for(let j=0;j<28;j++){
     const a=2*Math.PI*(j+.16*Math.sin(j*7))/28
-    for(const [r,angle] of [[.0056,a],[.0092,a-.022],[.0092,a+.022]]){
-      const z=center[2]+.018+.004*Math.sqrt(1-(r/.0124)**2)+.00012
-      flecks.push(center[0]+r*Math.cos(angle),center[1]+.0012+r*Math.sin(angle),z)
+    for(const [r,angle] of [[.0043,a],[.0069,a-.022],[.0069,a+.022]]){
+      const z=center[2]+.019+.004*Math.sqrt(1-(r/irisRadius)**2)+.00012
+      flecks.push(irisX+r*Math.cos(angle),irisY+r*Math.sin(angle),z)
     }
   }
   const irisDetail=new T.BufferGeometry()
   irisDetail.setAttribute('position',new T.Float32BufferAttribute(flecks,3))
   irisDetail.computeVertexNormals()
   add('irisGold',eye,irisDetail)
-  orb('pupil',eye,[center[0],center[1]+.0012,center[2]+.022],[.0071,.0073,.002])
-  orb('white',eye,[center[0]-.0025,center[1]+.0042,center[2]+.024],[.0018,.0018,.001])
-  lidShell(upper,center,.29,1.56)
-  lidShell(lower,center,-1.56,-.22)
+  orb('pupil',eye,[irisX,irisY,center[2]+.022],[.0065,.0063,.002])
+  orb('white',eye,[irisX-.0022,irisY+.0027,center[2]+.024],[.0015,.0015,.001])
+  lidShell(upper,center,.33,1.56)
+  lidShell(lower,center,-1.56,-.30)
   // Broad inner brows rise toward the bridge and taper toward the temples.
   const browPoint=(u,v)=>{
     const t=s>0?u:1-u,x=.0125+.0585*t
-    const mid=1.7085-.0105*t+.0028*Math.sin(Math.PI*t)+s*.0005*Math.sin(Math.PI*t)
+    const mid=1.705-.0145*t+.0028*Math.sin(Math.PI*t)+s*.0005*Math.sin(Math.PI*t)
     const roundStart=Math.sqrt(Math.max(.16,1-(1-T.MathUtils.smoothstep(t,0,.06))**2))
-    const half=(.0068*(1-.42*t**2))*(.90+.10*Math.sin(Math.PI*t))*roundStart
+    const half=(.0078*(1-.52*t**2))*(.90+.10*Math.sin(Math.PI*t))*roundStart
       *Math.sqrt(Math.max(.012,1-T.MathUtils.smoothstep(t,.92,1)))
     return faceAtXY(s*x,mid+(2*v-1)*half,.0012+.0022*Math.sin(Math.PI*v)).toArray()
   }
@@ -666,9 +668,9 @@ for(const s of [-1,1]){
   // Nostrils sit on the underside of the sculpted alar wings.
   const nostril=Array.from({length:5},(_,i)=>{
     const t=i/4
-    return faceAtXY(s*(.012+.013*t),1.630-.0018*Math.sin(Math.PI*t),.0014).toArray()
+    return faceAtXY(s*(.007+.017*t),1.626+.005*t+.0013*Math.sin(Math.PI*t),.0014).toArray()
   })
-  strand('skinShade',head,nostril,.0021,10)
+  strand('beard',head,nostril,.00145,10)
 }
 // Beard follows the jaw surface, leaving the cheeks and mouth exposed.
 const beardTop=a=>1.579+.094*T.MathUtils.smoothstep(Math.abs(a),.17,1.24)
@@ -703,14 +705,14 @@ for(let j=0;j<440;j++){
   strand(j%5===0?'hairLight':'beard',head,[p.toArray(),q.toArray()],.00065,5)
 }
 function randomFace(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)}
-// A closed, gently smiling mouth with a fuller lower lip.
-const mouthY=u=>1.600+.0067*Math.pow(Math.abs(2*u-1),2.4)+.00015*Math.sin(2*Math.PI*u)
+// A broad, closed smile tucked close beneath the moustache.
+const mouthY=u=>1.607+.0055*Math.pow(Math.abs(2*u-1),2.2)+.00015*Math.sin(2*Math.PI*u)
 for(const upper of [true,false]){
   surface('faceTint',head,40,10,(u,v)=>{
-    const x=(u-.5)*.070,arch=Math.sin(Math.PI*u),w=upper?v:1-v
+    const x=(u-.5)*.080,arch=Math.sin(Math.PI*u),w=upper?v:1-v
     const cupid=upper?1-.15*Math.exp(-(((u-.5)/.105)**2)):1
-    const y=mouthY(u)+(upper?1:-1)*w*arch*(upper?.0048:.0058)*cupid
-    return faceAtXY(x,y,.0018+arch*Math.sin(w*Math.PI)*.0019)
+    const y=mouthY(u)+(upper?1:-1)*w*arch*(upper?.0032:.0038)*cupid
+    return faceAtXY(x,y,.0015+arch*Math.sin(w*Math.PI)*.0008)
   },(u,v)=>{
     const w=upper?v:1-v
     const fade=Math.max(T.MathUtils.smoothstep(w,.55,1),
@@ -720,21 +722,21 @@ for(const upper of [true,false]){
 }
 const mouthLine=Array.from({length:17},(_,j)=>{
   const u=j/16
-  return faceAtXY((u-.5)*.070,mouthY(u),.0025).toArray()
+  return faceAtXY((u-.5)*.080,mouthY(u),.0026).toArray()
 })
-strand('skinShade',head,mouthLine,.0009,20)
+strand('hair',head,mouthLine,.00115,24)
 // The moustache follows the upper lip and blends into the cheek beard.
 function moustachePoint(u,v){
-  const x=(2*u-1)*.052,t=Math.abs(x)/.052
-  const mid=1.617+.0024*Math.sin(Math.PI*t)-.0065*T.MathUtils.smoothstep(t,.68,1)
-  const half=.0057*(1-.65*t**4)*(1-.13*Math.exp(-((t/.075)**2)))
+  const x=(2*u-1)*.064,t=Math.abs(x)/.064
+  const mid=1.619+.0018*Math.sin(Math.PI*t)-.017*T.MathUtils.smoothstep(t,.62,1)
+  const half=.0066*(1-.18*t**4)*(1-.13*Math.exp(-((t/.075)**2)))
     *(1+.045*Math.sin(x*1250)+.025*Math.sin(x*2110))
   const blend=T.MathUtils.smoothstep(t,.82,1)
-  return faceAtXY(x,mid+(2*v-1)*half,.0028+.002*Math.sin(Math.PI*v)-.0025*blend)
+  return faceAtXY(x,mid+(2*v-1)*half,.0028+.002*Math.sin(Math.PI*v)-.0007*blend)
 }
 surface('beardFade',head,72,12,moustachePoint,(u,v)=>
-  beardColor.clone().lerp(skinColor,Math.max(.45*Math.pow(Math.abs(2*v-1),5),
-    .35*T.MathUtils.smoothstep(Math.abs(2*u-1),.93,1))))
+  beardColor.clone().lerp(skinColor,.45*Math.pow(Math.abs(2*v-1),5)
+    *(1-.8*T.MathUtils.smoothstep(Math.abs(2*u-1),.72,1))))
 for(const s of [-1,1]){
   // Fine strands follow the moustache toward the cheek beard.
   for(let j=0;j<36;j++){
@@ -746,7 +748,8 @@ for(const s of [-1,1]){
 }
 // Small tapered patch below the lower lip.
 surface('beardFade',head,20,12,(u,v)=>{
-  const y=1.567+.024*v,half=.003+.007*Math.sin(Math.PI*v*.72)
+  const y=1.572+.025*v,half=(.005+.007*Math.sin(v*1.6))
+    *(1-.20*T.MathUtils.smoothstep(v,.85,1))
   return faceAtXY((2*u-1)*half,y,.0028+.0015*Math.sin(Math.PI*u))
 },(u,v)=>beardColor.clone().lerp(skinColor,Math.max(.45*T.MathUtils.smoothstep(v,.82,1),.35*Math.abs(2*u-1)**6)))
 // A swept quiff over closely cropped temples.
