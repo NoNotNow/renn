@@ -1,7 +1,5 @@
-import type { CSSProperties, RefObject } from 'react'
+import type { CSSProperties } from 'react'
 import { memo, useEffect, useId, useRef, useState } from 'react'
-import type { RawDriveTouchState } from '@/types/transformer'
-import { useTouchDriveStrip } from '@/input/touchDriveInput'
 import {
   REAR_VIEW_BEZEL_PX,
   type RearViewPaneRect,
@@ -20,8 +18,6 @@ export interface GameHudProps {
   speedMs: number
   /** Car2 wheel angle −1…1; visual rotation scales this. */
   wheelAngle: number
-  /** When set, dragging the wheel strip writes analog touch axes into it. */
-  touchDriveRef?: RefObject<RawDriveTouchState>
 }
 
 const cardBase: CSSProperties = {
@@ -373,14 +369,10 @@ function RearViewMirrorFrame() {
  * Play-mode overlay: score (green), damage (red); tach bottom-left, wheel bottom-center (lower 40% clipped),
  * rear-view mirror top-center.
  */
-function SteeringWheelStrip({ wheelAngle, touchDriveRef }: Pick<GameHudProps, 'wheelAngle' | 'touchDriveRef'>) {
-  const wheelStripRef = useRef<HTMLDivElement | null>(null)
-  useTouchDriveStrip(wheelStripRef, touchDriveRef)
+function SteeringWheelStrip({ wheelAngle }: Pick<GameHudProps, 'wheelAngle'>) {
   return (
     <div
-      ref={wheelStripRef}
       aria-hidden
-      onContextMenu={(event) => event.preventDefault()}
       style={{
         position: 'absolute',
         left: '50%',
@@ -390,11 +382,7 @@ function SteeringWheelStrip({ wheelAngle, touchDriveRef }: Pick<GameHudProps, 'w
         minWidth: 0,
         transform: 'translateX(-50%)',
         overflow: 'hidden',
-        pointerEvents: 'auto',
-        touchAction: 'none',
-        WebkitTouchCallout: 'none',
-        userSelect: 'none',
-        WebkitUserSelect: 'none',
+        pointerEvents: 'none',
         filter: 'drop-shadow(0 10px 18px rgba(0,0,0,0.35))',
       }}
     >
@@ -403,7 +391,7 @@ function SteeringWheelStrip({ wheelAngle, touchDriveRef }: Pick<GameHudProps, 'w
   )
 }
 
-export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngle, touchDriveRef, visibility = DEFAULT_HUD_VISIBILITY }: GameHudProps) {
+export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngle, visibility = DEFAULT_HUD_VISIBILITY }: GameHudProps) {
   return (
     <>
       <style>
@@ -534,7 +522,7 @@ export const GameHud = memo(function GameHud({ score, damage, speedMs, wheelAngl
             </div>
           </div>
         </div>}
-        {visibility.steeringWheel && <SteeringWheelStrip wheelAngle={wheelAngle} touchDriveRef={touchDriveRef} />}
+        {visibility.steeringWheel && <SteeringWheelStrip wheelAngle={wheelAngle} />}
       </div>}
     </>
   )

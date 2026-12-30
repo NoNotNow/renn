@@ -139,6 +139,7 @@ export interface SceneRuntimeHandleBag {
   runPhysicsRef: MutableRefObject<boolean>
   runScriptsRef: MutableRefObject<boolean>
   rawKeyboardRef: RefObject<RawKeyboardState>
+  mobileKeysRef?: MutableRefObject<RawKeyboardState>
   rawWheelRef: RefObject<RawWheelState>
   /** Optional: HUD steering-wheel touch axes (null/ref-with-null when the HUD is hidden). */
   touchDriveRef?: MutableRefObject<RawDriveTouchState | null>

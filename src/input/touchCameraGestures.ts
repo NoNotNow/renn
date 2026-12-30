@@ -4,10 +4,8 @@
  * Touch vocabulary (deliberately matches the MacBook trackpad, where one finger is the
  * cursor and two fingers orbit — mouse and pen pointers are always ignored):
  *
- * - 2-finger drag  → orbit: feeds the same per-frame pixel deltas the middle-mouse drag
- *   hook (`useRawMouseDrag`) accumulates, so the frame loop's `gizmoDragging` gating and
- *   `setOrbitDelta` plumbing apply unchanged. The gesture mode (drag vs pinch) is decided
- *   once per two-finger touch and latched — see the recognizer docs below.
+ * - 2-finger drag  → pan: sends screen-space deltas to the camera. The gesture mode
+ *   (drag vs pinch) is decided once per two-finger touch and latched.
  * - 2-finger pinch → zoom: feeds pinch pixels into the raw wheel `pinchDelta` accumulator
  *   (the same field trackpad pinch uses); the frame loop maps them through `wheelZoomLog`.
  * - 1-finger drag does nothing (reserved for future touch selection on the canvas).
@@ -17,7 +15,6 @@
  *   via the in-app registry (texture paint strokes, `pointerClaims.ts`) are skipped too —
  *   `hasPointerCapture` is deliberately NOT consulted: the browser gives every touch
  *   pointer implicit capture at pointerdown, so it would reject every canvas finger.
- * - 2-finger pan is not implemented (CameraController has no pan primitive).
  *
  * Gestures never `setPointerCapture`, so gizmo handles and texture paint keep their own
  * capture.
@@ -33,6 +30,7 @@ import {
   tdRawTouch,
   tdRecognizer,
   tdRecognizerFrame,
+  tdPanWrite,
   tdSinkWrite,
   tdWindowPointer,
 } from '@/input/touchDiagnostics'
@@ -224,6 +222,8 @@ export interface TouchCameraGestureSinks {
   orbitDragRef: RefObject<RawMouseDragState | null>
   /** Pinch pixels accumulate into `pinchDelta` (same field the trackpad pinch uses). */
   wheelRef: RefObject<RawWheelState | null>
+  /** Pan the camera in the screen plane. When absent, drag feeds the orbit ref. */
+  onPan?: (dx: number, dy: number) => void
   /** When set, gestures are suppressed while this returns true (gizmo drag owns the canvas). */
   isBlocked?: () => boolean
 }
@@ -276,12 +276,19 @@ export function useTouchCameraGestures(
       if (frame.kind === 'none') return
       gestureFrames++
       tdRecognizerFrame(frame)
-      if (frame.kind === 'orbit' && current.orbitDragRef.current) {
-        current.orbitDragRef.current.deltaX += frame.orbitX
-        current.orbitDragRef.current.deltaY += frame.orbitY
-        tdSinkWrite('orbit', frame.orbitX, frame.orbitY, true)
+      if (frame.kind === 'orbit' && (current.onPan || current.orbitDragRef.current)) {
+        if (current.onPan) {
+          current.onPan(frame.orbitX / 2, frame.orbitY / 2)
+          tdPanWrite(frame.orbitX / 2, frame.orbitY / 2)
+        }
+        else if (current.orbitDragRef.current) {
+          current.orbitDragRef.current.deltaX += frame.orbitX
+          current.orbitDragRef.current.deltaY += frame.orbitY
+          tdSinkWrite('orbit', frame.orbitX, frame.orbitY, true)
+        }
       } else if (frame.kind === 'pinch' && current.wheelRef.current) {
-        current.wheelRef.current.pinchDelta += frame.pinchPx
+        // Spreading fingers zooms in; positive wheel delta zooms out.
+        current.wheelRef.current.pinchDelta -= frame.pinchPx
         tdSinkWrite('pinch', frame.pinchPx, 0, true)
       } else {
         tdSinkWrite(frame.kind, 0, 0, false)
@@ -291,9 +298,7 @@ export function useTouchCameraGestures(
     const onPointerDown = (e: PointerEvent): void => {
       if (e.pointerType !== 'touch') return
       let skip: string | null = null
-      if (sinksRef.current.isBlocked?.()) {
-        skip = 'gizmo-dragging'
-      } else if (pointerIsClaimed(e)) {
+      if (pointerIsClaimed(e)) {
         skip = 'pointer-claimed (paint stroke)'
       } else {
         const { target } = e

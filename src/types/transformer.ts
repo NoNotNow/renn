@@ -73,7 +73,7 @@ export function hasTrackedKeyboardActivity(raw: RawInput | null | undefined): bo
   const t = raw.touch
   if (t && (t.steer !== 0 || t.drive !== 0)) return true
   const k = raw.keys
-  return k.w || k.a || k.s || k.d || k.space || k.shift
+  return k.w || k.a || k.s || k.d || k.space || k.shift || k.arrowUp || k.arrowDown || k.arrowLeft || k.arrowRight
 }
 
 // ---------------------------------------------------------------------------

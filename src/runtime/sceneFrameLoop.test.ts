@@ -262,6 +262,24 @@ describe('runSceneFrame — time advance', () => {
 })
 
 describe('runSceneFrame — wheel orbit gating', () => {
+  it('consumes pinch for a free camera without consuming gameplay wheel input', () => {
+    const wheel = makeWheel({ deltaX: 5, mouseWheelDelta: 7, pinchDelta: -12 })
+    const zoomByLog = vi.fn()
+    const ctrl = {
+      getConfig: () => ({ control: 'free', mode: 'follow' }),
+      setForceFreeFlyNavigation: () => {},
+      setFreeFlyInput: () => {},
+      zoomByLog,
+      setEditNavigationOrbitPivot: () => {},
+      update: () => {},
+    } as unknown as CameraController
+    runSceneFrame(makeBaseInput({ cameraCtrlRef: { current: ctrl }, rawWheelRef: { current: wheel } }))
+    expect(zoomByLog).toHaveBeenCalledWith(wheelZoomLog(0, -12))
+    expect(wheel.pinchDelta).toBe(0)
+    expect(wheel.deltaX).toBe(5)
+    expect(wheel.mouseWheelDelta).toBe(7)
+  })
+
   it('zeroes orbitWheelRef when neither edit-nav nor follow-control', () => {
     const wheel = makeWheel({ deltaX: 5, deltaY: 6, mouseWheelDelta: 7 })
     const input = makeBaseInput({

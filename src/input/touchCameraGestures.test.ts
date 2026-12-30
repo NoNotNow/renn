@@ -143,6 +143,26 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
     expect(sinks.wheelRef.current.pinchDelta).toBe(0)
   })
 
+  it('two-finger drag pans at midpoint speed when a pan handler is supplied', () => {
+    const containerRef = makeContainerRef()
+    const sinks = makeSinks()
+    const onPan = vi.fn()
+    renderHook(() => useTouchCameraGestures(containerRef, { ...sinks, onPan }))
+
+    act(() => {
+      fireTouch(containerRef.current, 'pointerdown', 1, 100, 100)
+      fireTouch(containerRef.current, 'pointerdown', 2, 200, 100)
+      fireTouch(window, 'pointermove', 1, 120, 110)
+      fireTouch(window, 'pointermove', 2, 220, 110)
+      fireTouch(window, 'pointermove', 1, 140, 120)
+      fireTouch(window, 'pointermove', 2, 240, 120)
+    })
+
+    expect(onPan.mock.calls).toEqual([[10, 5], [10, 5], [10, 5]])
+    expect(sinks.orbitDragRef.current.deltaX).toBe(0)
+    expect(sinks.wheelRef.current.pinchDelta).toBe(0)
+  })
+
   it('one-finger touch drag feeds nothing (1-finger orbit removed)', () => {
     const containerRef = makeContainerRef()
     const sinks = makeSinks()
@@ -188,8 +208,8 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       fireTouch(window, 'pointermove', 2, 270, 100)
     })
 
-    // Static-anchor decision frame feeds the cumulative +50; then −10 and +20 net 60.
-    expect(sinks.wheelRef.current.pinchDelta).toBe(60)
+    // Spreading fingers is a negative wheel delta (zoom in).
+    expect(sinks.wheelRef.current.pinchDelta).toBe(-60)
     expect(sinks.orbitDragRef.current.deltaX).toBe(0)
   })
 
@@ -228,7 +248,7 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
     // The cancel leaves a lone finger (inert); the trailing move of finger 2 feeds nothing.
     // (Its pre-cancel move decided the pinch and fed the cumulative +50.)
     expect(sinks.orbitDragRef.current.deltaX).toBe(0)
-    expect(sinks.wheelRef.current.pinchDelta).toBe(50)
+    expect(sinks.wheelRef.current.pinchDelta).toBe(-50)
   })
 
   it('implicit browser pointer capture (every real touch pointerdown) must NOT skip the pointer', () => {

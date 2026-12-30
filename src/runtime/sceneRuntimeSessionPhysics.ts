@@ -62,7 +62,7 @@ export function runSceneRuntimePhysicsAndRegistry(ctx: SceneRuntimePhysicsRegist
     if (canApplySceneRuntimeRegistryGeneration(cancelled, handles.effectIdRef, currentEffectId)) ctx.onRegistryError?.(error)
   }
 
-  const rawInputGetter = () => getRawInputSnapshot(handles.rawKeyboardRef, handles.rawWheelRef)
+  const rawInputGetter = () => getRawInputSnapshot(handles.rawKeyboardRef, handles.rawWheelRef, handles.touchDriveRef?.current, handles.mobileKeysRef?.current)
 
   const createAndApplyRegistry = (physics: Parameters<typeof RenderItemRegistry.create>[1]): void => {
     const registry = RenderItemRegistry.create(

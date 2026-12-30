@@ -12,7 +12,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: /touch-camera-mobile\.spec\.ts/,
+  testMatch: /(?:touch-camera-mobile|mobile-keyboard)\.spec\.ts/,
   fullyParallel: true,
   reporter: 'line',
   use: {

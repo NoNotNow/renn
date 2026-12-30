@@ -94,6 +94,7 @@ Track status here when consolidating. Update this table whenever a row is fixed 
 
 | Item                                            | Status             | Notes                                                                                                                                                                             |
 | ----------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mobile game input | **Done** | Direction pads and action buttons share the virtual keyboard state. The HUD steering wheel is display-only, so touch input has one owner even when the HUD is visible. |
 | Spieltester-Vorschaubilder | **Offen (niedrig)** | Spielstände und Berichte zeigen kleine Bildvorschauen aus unterschiedlichen Speicherformaten. Beide verwenden den vorhandenen Floating Drawer. Bei einem dritten Verbraucher eine gemeinsame Vorschau prüfen. |
 | Project loading progress | **Done** | Example World menu downloads reuse `Modal` and the shared `IndeterminateLoadingBar`, which also supports determinate progress. |
 | Mobile Builder menu | **Done** | `MobileBuilderMenu` reuses `Modal` and the desktop `MenuItemConfig` actions for touch navigation. |

@@ -2,15 +2,13 @@ import { isKeyboardEventInEditableContext } from '@/input/rawInput'
 import type { AvatarSession } from '@/runtime/avatarSession'
 import type { SceneRuntimeHandleBag } from './sceneRuntimeSession'
 
-/** Route key-down input to the current avatar or the editor's selected character. */
-export function routeAvatarKeyDown(
-  e: KeyboardEvent,
+/** Request the same character recovery used by a fresh game key press. */
+export function requestCharacterWakeUpForInput(
   avatarSession: AvatarSession | null,
   handles: SceneRuntimeHandleBag,
 ): void {
   const registry = handles.registryRef?.current
-  if (registry && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
-    !isKeyboardEventInEditableContext(e)) {
+  if (registry) {
     if (handles.playModeRef.current) {
       const avatarId = avatarSession?.getCurrentAvatarId()
       if (avatarId) registry.requestCharacterGetUp(avatarId)
@@ -21,6 +19,17 @@ export function routeAvatarKeyDown(
       const targetId = selectedId && registry.get(selectedId)?.characterAnimation ? selectedId : fallbackId
       if (targetId) registry.requestCharacterGetUp(targetId, true)
     }
+  }
+}
+
+/** Route key-down input to the current avatar or the editor's selected character. */
+export function routeAvatarKeyDown(
+  e: KeyboardEvent,
+  avatarSession: AvatarSession | null,
+  handles: SceneRuntimeHandleBag,
+): void {
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !isKeyboardEventInEditableContext(e)) {
+    requestCharacterWakeUpForInput(avatarSession, handles)
   }
   if (!avatarSession) return
   if (e.code === 'KeyE' && !isKeyboardEventInEditableContext(e)) {

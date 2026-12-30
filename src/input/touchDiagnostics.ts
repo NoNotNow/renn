@@ -213,6 +213,11 @@ export function tdRecognizerFrame(frame: { kind: string; orbitX: number; orbitY:
 }
 
 /** Sink writes: what the gesture gave to the camera drag/wheel refs. */
+export function tdPanWrite(dx: number, dy: number): void {
+  const s = tds()
+  if (s.log('sink:pan', 500)) out(`sink pan += ${Math.round(dx)},${Math.round(dy)} refs=present`)
+}
+
 export function tdSinkWrite(kind: 'orbit' | 'pinch', dxOrPx: number, dy: number, sinksPresent: boolean): void {
   const s = tds()
   if (kind === 'orbit') {

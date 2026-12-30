@@ -21,6 +21,7 @@ export interface AvatarSessionOptions {
  */
 export class AvatarSession {
   private interactionDown = false
+  private touchInteractionDown = false
   private readonly lastFocusByEntityId = new Map<string, AvatarFocusSnapshot>()
   private entities: Entity[]
   private worldCamera: CameraConfig | undefined
@@ -58,8 +59,12 @@ export class AvatarSession {
     this.interactionDown = down
   }
 
+  setTouchInteractionDown(down: boolean): void {
+    this.touchInteractionDown = down
+  }
+
   isInteractionDown(): boolean {
-    return this.interactionDown
+    return this.interactionDown || this.touchInteractionDown
   }
 
   setVehicleShot(position: Vector3, target: Vector3, weight: number): void {

@@ -436,6 +436,7 @@ export function installBuilderPickAndGizmo(
 
   const onSelectPointerDown = (e: PointerEvent): void => {
     if (e.button === 1) return
+    if (e.pointerType === 'touch' && multiTouchCamera) return
     if (controls.dragging) return
 
     setNdcFromEvent(e)
@@ -482,6 +483,39 @@ export function installBuilderPickAndGizmo(
 
   const disposePreventCtrlContextMenu = attachPreventCanvasCtrlClickContextMenu(p.domElement)
 
+  // A second canvas finger belongs to camera navigation. TransformControls otherwise
+  // starts a drag when either finger lands on a handle, blocking the camera gesture.
+  const canvasTouches = new Set<number>()
+  let multiTouchCamera = false
+  let enabledBeforeMultiTouch = true
+  let disposed = false
+  const onTouchPointerDown = (e: PointerEvent): void => {
+    if (e.pointerType !== 'touch') return
+    canvasTouches.add(e.pointerId)
+    if (canvasTouches.size < 2) return
+    if (!multiTouchCamera) enabledBeforeMultiTouch = controls.enabled
+    multiTouchCamera = true
+    controls.enabled = false
+    if (controls.dragging) controls.pointerUp(null)
+  }
+  const onTouchPointerEnd = (e: PointerEvent): void => {
+    if (e.pointerType !== 'touch' || !canvasTouches.delete(e.pointerId) || canvasTouches.size > 0) return
+    if (!multiTouchCamera) return
+    multiTouchCamera = false
+    // Drop TransformControls' temporary move listener after the captured event finishes.
+    queueMicrotask(() => {
+      if (disposed || canvasTouches.size > 0) return
+      controls.disconnect()
+      controls.connect(p.domElement)
+      controls.enabled = enabledBeforeMultiTouch
+    })
+  }
+  p.domElement.addEventListener('pointerdown', onTouchPointerDown, true)
+  p.domElement.addEventListener('pointerup', onTouchPointerEnd, true)
+  p.domElement.addEventListener('pointercancel', onTouchPointerEnd, true)
+  window.addEventListener('pointerup', onTouchPointerEnd, true)
+  window.addEventListener('pointercancel', onTouchPointerEnd, true)
+
   p.domElement.addEventListener('pointerdown', onSelectPointerDown)
   p.domElement.addEventListener('pointermove', onPaintPointerMove)
   p.domElement.addEventListener('pointerup', onPaintPointerEnd)
@@ -490,7 +524,13 @@ export function installBuilderPickAndGizmo(
   syncAttach()
 
   const dispose = (): void => {
+    disposed = true
     disposePreventCtrlContextMenu()
+    p.domElement.removeEventListener('pointerdown', onTouchPointerDown, true)
+    p.domElement.removeEventListener('pointerup', onTouchPointerEnd, true)
+    p.domElement.removeEventListener('pointercancel', onTouchPointerEnd, true)
+    window.removeEventListener('pointerup', onTouchPointerEnd, true)
+    window.removeEventListener('pointercancel', onTouchPointerEnd, true)
     paintStroke?.dispose()
     p.domElement.removeEventListener('pointermove', onPaintPointerMove)
     p.domElement.removeEventListener('pointerup', onPaintPointerEnd)

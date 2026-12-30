@@ -193,6 +193,7 @@ export function GameWorldMap({ entities, readPose, readEntityPosition, reserveTo
   const options = safeOptions(storedOptions)
   const [storedPosition, setStoredPosition] = useLocalStorageState<Point | null>(POSITION_KEY, null)
   const [optionsOpen, setOptionsOpen] = useState(false)
+  const [mobileExpanded, setMobileExpanded] = useState(false)
   const [open, setOpen] = useState(false)
   const [follow, setFollow] = useState(true)
   const [fullCenter, setFullCenter] = useState<[number, number]>([0, 0])
@@ -300,7 +301,12 @@ export function GameWorldMap({ entities, readPose, readEntityPosition, reserveTo
   const openFullMap = useCallback(() => { setFollow(true); setScale(2); setOpen(true) }, [])
   const closeFullMap = useCallback(() => setOpen(false), [])
   return <>
-    <div ref={panelRef} className="game-hub-map" style={{
+    <button type="button" className="game-hub-map-mobile-toggle"
+      style={{ top: reserveTopRight ? 'max(64px, calc(env(safe-area-inset-top, 0px) + 56px))' : undefined }}
+      aria-label="Show mini-map" aria-expanded={mobileExpanded} onClick={() => setMobileExpanded(true)}>
+      Map
+    </button>
+    <div ref={panelRef} className={`game-hub-map${mobileExpanded ? '' : ' game-hub-map-mobile-collapsed'}`} style={{
       width, ...(position ? { left: position.x, top: position.y } : { right: 12, top: reserveTopRight ? 64 : 12 }),
       ...(reserveTopRight && !validStored && !dragPosition && !overlapsMirror ? {
         top: 'max(64px, calc(env(safe-area-inset-top, 0px) + 56px))',
@@ -320,6 +326,8 @@ export function GameWorldMap({ entities, readPose, readEntityPosition, reserveTo
         <button type="button" title="Map options" aria-label="Map options" aria-expanded={optionsOpen}
           onClick={() => setOptionsOpen(v => !v)}>⚙</button>
         <button type="button" title="Expand world map" aria-label="Expand world map" onClick={openFullMap}>⛶</button>
+        <button type="button" className="game-hub-map-mobile-collapse" aria-label="Hide mini-map"
+          onClick={() => { setMobileExpanded(false); setOptionsOpen(false) }}>×</button>
       </div>
       <MapDrawing features={liveFeatures} labels={labels} pose={pose} center={options.world ? overviewCenter : playerCenter}
         scale={options.world ? fitMapScale(bounds, 256, 164) : 256 / options.range} width={256} height={164} compact headingUp={!options.world && options.headingUp} showLabels={options.labels} />

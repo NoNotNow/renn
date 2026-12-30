@@ -13,6 +13,7 @@ import type {
   RawWheelState,
 } from '@/types/transformer'
 import { WheelClassifier, getWheelBehavior, normalizeWheelDeltaPx } from '@/input/wheelGesture'
+import { mergeKeyboardStates } from '@/input/keyboardState'
 
 const DEFAULT_KEYBOARD_STATE: RawKeyboardState = {
   w: false,
@@ -274,13 +275,14 @@ export function getRawInputSnapshot(
   keyboard: RefObject<RawKeyboardState>,
   wheel: RefObject<RawWheelState>,
   touch?: RawDriveTouchState | null,
+  virtualKeys?: RawKeyboardState | null,
 ): RawInput {
   const keys = keyboard.current ?? DEFAULT_KEYBOARD_STATE
   const wheelState = wheel.current ?? DEFAULT_WHEEL_STATE
 
   // Read and reset wheel deltas
   const snapshot: RawInput = {
-    keys: { ...keys },
+    keys: virtualKeys ? mergeKeyboardStates(keys, virtualKeys) : { ...keys },
     wheel: {
       deltaX: wheelState.deltaX,
       deltaY: wheelState.deltaY,

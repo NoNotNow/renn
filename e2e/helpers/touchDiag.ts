@@ -24,7 +24,7 @@ export function collectTouchDiag(page: Page): string[] {
 }
 
 /** Asserts the recognizer actually accepted the gesture (not just that pixels changed). */
-export function expectGestureAccepted(diag: string[], kind: 'orbit' | 'pinch'): void {
+export function expectGestureAccepted(diag: string[], kind: 'pan' | 'pinch'): void {
   expect(
     diag.some((l) => l.includes('→ recognizer')),
     `no canvas touch pointerdown reached the recognizer; diag: ${diag.join(' | ')}`,
@@ -34,7 +34,7 @@ export function expectGestureAccepted(diag: string[], kind: 'orbit' | 'pinch'): 
     `no two-finger decision; diag: ${diag.join(' | ')}`,
   ).toBe(true)
   expect(
-    diag.some((l) => l.includes(`emitting kind=${kind}`)),
+    diag.some((l) => kind === 'pan' ? l.includes('sink pan +=') : l.includes('emitting kind=pinch')),
     `no ${kind} frames emitted; diag: ${diag.join(' | ')}`,
   ).toBe(true)
   // `pointer-captured-elsewhere` is the round-3 bug string (gone with the fix);

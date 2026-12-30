@@ -106,11 +106,14 @@ function applyBrowserSnapshot(handles: SceneRuntimeHandleBag, cam: PerspectiveCa
   }
   const keyboard = handles.rawKeyboardRef.current
   if (keyboard) for (const key of Object.keys(keyboard) as (keyof typeof keyboard)[]) keyboard[key] = false
+  const mobileKeys = handles.mobileKeysRef?.current
+  if (mobileKeys) for (const key of Object.keys(mobileKeys) as (keyof typeof mobileKeys)[]) mobileKeys[key] = false
   const wheel = handles.rawWheelRef.current
   if (wheel) for (const key of Object.keys(wheel) as (keyof typeof wheel)[]) wheel[key] = 0
   if (handles.touchDriveRef?.current) handles.touchDriveRef.current = { steer: 0, drive: 0 }
   const restoredAvatar = avatar as SceneRuntimeHandleBag['avatarSessionRef']['current']
   restoredAvatar?.setInteractionDown(false)
+  restoredAvatar?.setTouchInteractionDown(false)
   handles.activeDebugForcesRef.current = []
   return { ok: entitiesComplete && errors.length === 0, warnings: [...errors, ...warnings] }
 }

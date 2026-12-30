@@ -157,9 +157,13 @@ export function advanceGameTesterSingleStep(input: {
 export function sceneCameraCancelPressed(
   keyboard: RefObject<RawKeyboardState> | undefined,
   touchDrive?: RefObject<RawDriveTouchState | null>,
+  mobileKeys?: RefObject<RawKeyboardState>,
 ): boolean {
   const keys = keyboard?.current
-  if (keys && (keys.w || keys.a || keys.s || keys.d || keys.space || keys.shift)) return true
+  const active = (k: RawKeyboardState | null | undefined) => Boolean(k && (
+    k.w || k.a || k.s || k.d || k.space || k.shift || k.arrowUp || k.arrowDown || k.arrowLeft || k.arrowRight
+  ))
+  if (active(keys) || active(mobileKeys?.current)) return true
   const touch = touchDrive?.current
   return Boolean(touch && (touch.drive !== 0 || touch.steer !== 0))
 }
@@ -314,6 +318,7 @@ export interface SceneFrameLoopInputs {
   activeDebugForcesRef: MutableRefObject<ActiveDebugForce[]>
   registryRef: MutableRefObject<SimulationFramePort | null>
   rawKeyboardRef: RefObject<RawKeyboardState>
+  mobileKeysRef?: RefObject<RawKeyboardState>
   /** Optional: held HUD steering-wheel touch axes; null/absent = no touch drive. */
   touchDriveRef?: RefObject<RawDriveTouchState | null>
   worldRef: MutableRefObject<RennWorld>
@@ -385,6 +390,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     activeDebugForcesRef,
     registryRef,
     rawKeyboardRef,
+    mobileKeysRef,
     touchDriveRef,
     worldRef,
     scriptRunnerRef,
@@ -473,6 +479,13 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     rw.deltaY = 0
     rw.pinchDelta = 0
     rw.mouseWheelDelta = 0
+  } else if (rawWheelRef.current) {
+    // Free cameras and fixed view presets have no follow orbit, but pinch still dollies the view.
+    const rw = rawWheelRef.current
+    orbitWheelRef.current.deltaX = 0
+    orbitWheelRef.current.deltaY = 0
+    orbitWheelRef.current.zoomLog = wheelZoomLog(0, rw.pinchDelta ?? 0)
+    rw.pinchDelta = 0
   } else {
     orbitWheelRef.current.deltaX = 0
     orbitWheelRef.current.deltaY = 0
@@ -491,7 +504,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
 
       if (!editNav) {
         if (registryRef.current) {
-          const rawInput: RawInput = getRawInputSnapshot(rawKeyboardRef, rawWheelRef, touchDriveRef?.current ?? null)
+          const rawInput: RawInput = getRawInputSnapshot(rawKeyboardRef, rawWheelRef, touchDriveRef?.current ?? null, mobileKeysRef?.current)
           if (characterPointer?.pointerLocked && dt > 0) {
             // Consume once even when several fixed steps run in one render frame.
             rawInput.lookYaw = (characterPointer.lookYawDelta ?? 0) / dt
@@ -617,7 +630,7 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   // pass, so the cinematic view drives what gets drawn. It has to sit outside the controller
   // block: a scene without a camera controller still has a camera to hand over.
   if (effects && cam && !isCancelled() && !input.preserveCamera) {
-    effects.applyCamera(cam, { cancelPressed: sceneCameraCancelPressed(rawKeyboardRef, touchDriveRef) })
+    effects.applyCamera(cam, { cancelPressed: sceneCameraCancelPressed(rawKeyboardRef, touchDriveRef, mobileKeysRef) })
   }
   if (cam && !isCancelled()) registryRef.current?.updateCharacterAttention?.(cam)
   if (timing) {

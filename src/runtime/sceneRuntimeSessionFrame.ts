@@ -180,6 +180,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
         activeDebugForcesRef: handles.activeDebugForcesRef,
         registryRef: handles.registryRef,
         rawKeyboardRef: handles.rawKeyboardRef,
+        mobileKeysRef: handles.mobileKeysRef,
         touchDriveRef: handles.touchDriveRef,
         worldRef: handles.worldRef,
         scriptRunnerRef: handles.scriptRunnerRef,

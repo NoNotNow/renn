@@ -7,7 +7,7 @@
  *    full-height side drawers (240 px + 300 px) overlap and cover the canvas completely,
  *    which made every canvas gesture dead while the wheel strip kept working (verified:
  *    640/640 sampled canvas points hit sidebar UI before the drawer-default fix).
- * 2. The gesture pipeline itself (recognizer → orbit/pinch sinks → camera pixels) against
+ * 2. The gesture pipeline itself (recognizer → pan/pinch sinks → camera pixels) against
  *    the real `vite build` artifact via CDP multitouch (Input.dispatchTouchEvent — synthetic
  *    dispatched PointerEvents would bypass the gesture-cancellation behaviour this checks).
  *    Recognition is asserted through the app's `[touch]` diagnostic lines (helpers/
@@ -120,7 +120,7 @@ test('fresh phone session keeps the scene canvas touchable (drawer default)', as
   ).toBeGreaterThanOrEqual(0.9)
 })
 
-test('two-finger drag orbits the camera (production build, phone layout, drawer-closed)', async ({ page, browserName }) => {
+test('two-finger drag pans the camera (production build, phone layout, drawer-closed)', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'CDP multitouch is Chromium-only')
   await openPhoneWorld(page, {
     builderShowGameHud: true,
@@ -157,7 +157,7 @@ test('two-finger drag orbits the camera (production build, phone layout, drawer-
   expect(probe.cancel, 'pointercancel: browser took over the gesture').toBe(0)
   expect(probe.moveIds.length, 'per-finger move pointers did not stream').toBeGreaterThanOrEqual(2)
   expect(probe.containerDown, 'touch pointerdown never reached the scene container').toBeGreaterThanOrEqual(2)
-  expectGestureAccepted(diag, 'orbit')
+  expectGestureAccepted(diag, 'pan')
 
   const after = await page.locator('canvas').first().screenshot()
   expect(after.equals(before), 'camera did not react to the two-finger drag').toBe(false)

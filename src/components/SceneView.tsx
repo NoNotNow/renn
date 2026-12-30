@@ -63,7 +63,7 @@ import {
 import { useRawMouseDrag } from '@/input/rawMouseDrag'
 import { useCharacterPointerInput } from '@/input/characterPointerInput'
 import { useTouchCameraGestures } from '@/input/touchCameraGestures'
-import type { RawDriveTouchState, TransformerConfig, TransformerDef, TransformerPipe } from '@/types/transformer'
+import type { TransformerConfig, TransformerDef, TransformerPipe } from '@/types/transformer'
 import {
   BUILDER_SCENE_CANVAS_HOST_ATTR,
   SUPPRESS_ESCAPE_SCENE_FOCUS_ATTR,
@@ -79,6 +79,8 @@ import { VariableOverlayController } from '@/runtime/variableOverlayController'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
 import { CoordinateOverlayController } from '@/runtime/coordinateOverlayController'
 import { GameHud } from '@/components/GameHud'
+import { MobileKeyboardControls } from '@/components/MobileKeyboardControls'
+import { emptyKeyboardState } from '@/input/keyboardState'
 import { DEFAULT_HUD_VISIBILITY, type HudVisibility } from '@/runtime/hudVisibility'
 import { GameWorldMap } from '@/components/GameWorldMap'
 import type { MapPose } from '@/utils/worldMap'
@@ -86,6 +88,8 @@ import { FrameStatsOverlay } from '@/components/FrameStatsOverlay'
 import { WarningSnackbar } from '@/components/WarningSnackbar'
 import IndeterminateLoadingBar from '@/components/IndeterminateLoadingBar'
 import { AvatarSession } from '@/runtime/avatarSession'
+import { requestCharacterWakeUpForInput } from '@/runtime/avatarKeyboardIntent'
+import { getAvatarRosterEntityIds } from '@/utils/avatarUtils'
 import {
   buildSceneRuntimeRestartKey,
   createDefaultSceneRuntimeRuntimeDeps,
@@ -371,10 +375,9 @@ function SceneViewInner({
   const resizeHandlerRef = useRef<(() => void) | null>(null)
 
   const freeFlyKeysRef = useKeyboardInput()
+  const mobileKeysRef = useRef(emptyKeyboardState())
   const rawKeyboardRef = useRawKeyboardInput()
   const rawWheelRef = useRawWheelInput(containerRef)
-  /** HUD steering-wheel touch axes; written by GameHud's touch strip, read per frame. */
-  const touchDriveRef = useRef<RawDriveTouchState>({ steer: 0, drive: 0 })
   const rawMouseDragRef = useRawMouseDrag(containerRef)
   const orbitWheelRef = useRef({ deltaX: 0, deltaY: 0, zoomLog: 0 })
   const lastEditorPoseWriteTimeRef = useRef(0)
@@ -465,11 +468,11 @@ function SceneViewInner({
   /** HUD rear-view mirror camera; lazily created by the frame loop on the first HUD frame. */
   const rearViewCameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const gizmoDraggingRef = useRef(false)
-  // Touch camera gestures (1-finger orbit, 2-finger pinch zoom) feed the same refs the
-  // middle-mouse drag / trackpad pinch use; gizmo drags keep precedence.
+  // Two-finger drag pans the camera; pinch zooms. Gizmo drags keep precedence.
   useTouchCameraGestures(containerRef, {
     orbitDragRef: rawMouseDragRef,
     wheelRef: rawWheelRef,
+    onPan: (dx, dy) => cameraCtrlRef.current?.panByPixels(dx, dy, containerRef.current?.clientHeight || 600),
     isBlocked: () => gizmoDraggingRef.current,
   })
   const disposePickGizmoRef = useRef<(() => void) | null>(null)
@@ -478,6 +481,7 @@ function SceneViewInner({
   const gizmoModeRef = useRef<BuilderGizmoMode>('translate')
   const onSelectEntityRef = useRef(onSelectEntity)
   const onEntityPoseCommitRef = useRef(onEntityPoseCommit)
+  const [currentAvatarId, setCurrentAvatarId] = useState<string | null>(null)
   const onCurrentAvatarChangeRef = useRef(onCurrentAvatarChange)
   const onTexturePaintStrokeEndRef = useRef(onTexturePaintStrokeEnd)
   onTexturePaintStrokeEndRef.current = onTexturePaintStrokeEnd
@@ -556,7 +560,10 @@ function SceneViewInner({
   })
 
   useEffect(() => {
-    onCurrentAvatarChangeRef.current = onCurrentAvatarChange
+    onCurrentAvatarChangeRef.current = (id) => {
+      setCurrentAvatarId(id)
+      onCurrentAvatarChange?.(id)
+    }
   }, [onCurrentAvatarChange])
 
   selectedEntityIdsRef.current = selectedEntityIds
@@ -992,8 +999,8 @@ function SceneViewInner({
       runPhysicsRef,
       runScriptsRef,
       rawKeyboardRef,
+      mobileKeysRef,
       rawWheelRef,
-      touchDriveRef,
       timeRef,
       gameTesterTickRef,
       gameTesterNextTransformerFrameRef,
@@ -1057,8 +1064,8 @@ function SceneViewInner({
       runPhysicsRef,
       runScriptsRef,
       rawKeyboardRef,
+      mobileKeysRef,
       rawWheelRef,
-      touchDriveRef,
       timeRef,
       gameTesterTickRef,
       gameTesterNextTransformerFrameRef,
@@ -1097,6 +1104,17 @@ function SceneViewInner({
       coordinateOverlayDisplayVidRef,
     ],
   )
+
+  const handleMobileActivity = useCallback(() => {
+    requestCharacterWakeUpForInput(avatarSessionRef.current, sceneRuntimeHandles)
+  }, [sceneRuntimeHandles])
+  const handleMobileInteract = useCallback((down: boolean) => {
+    avatarSessionRef.current?.setTouchInteractionDown(down)
+  }, [])
+  const handleMobileCycleAvatar = useCallback(() => {
+    avatarSessionRef.current?.cycleAvatar(1)
+  }, [])
+  const avatarCount = useMemo(() => getAvatarRosterEntityIds(world.entities).length, [world.entities])
 
   const sceneRuntimeDeps = useMemo(() => createDefaultSceneRuntimeRuntimeDeps(), [])
 
@@ -1361,10 +1379,16 @@ function SceneViewInner({
       )}
       {showGameHud ? (
         <>
-          <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} touchDriveRef={touchDriveRef} visibility={hudVisibility} />
+          <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} visibility={hudVisibility} />
           {hudVisibility.minimap && <GameWorldMap entities={world.entities} readPose={readMapPose} readEntityPosition={readMapEntityPosition} reserveTopRight={performanceModeAvailable} />}
         </>
       ) : null}
+      <MobileKeyboardControls
+        key={currentAvatarId ?? 'all'} world={world} avatarId={currentAvatarId}
+        enabled={runPhysics && !editNavigationMode} keysRef={mobileKeysRef}
+        onActivity={handleMobileActivity} onInteract={handleMobileInteract}
+        onCycleAvatar={handleMobileCycleAvatar} avatarCount={avatarCount}
+      />
       {showFrameStatsOverlay ? (
         <FrameStatsOverlay
           frameTimingRef={frameTimingRef}

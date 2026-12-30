@@ -24,6 +24,19 @@ function makeCameraMock() {
 }
 
 describe('AvatarSession', () => {
+  it('keeps touch interaction held independently of the physical key', () => {
+    const session = new AvatarSession({
+      entities: [], worldCamera: undefined,
+      getCameraController: () => null, controlledEntityIdRef: { current: null },
+    })
+    session.setInteractionDown(true)
+    session.setTouchInteractionDown(true)
+    session.setInteractionDown(false)
+    expect(session.isInteractionDown()).toBe(true)
+    session.setTouchInteractionDown(false)
+    expect(session.isInteractionDown()).toBe(false)
+  })
+
   it('picks initial avatar from camera target when in roster', () => {
     const ref = { current: null as string | null }
     const cam = makeCameraMock()

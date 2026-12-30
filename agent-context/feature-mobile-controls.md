@@ -1,0 +1,11 @@
+# Mobile controls
+
+On touch devices, the scene displays controls for the active avatar's enabled input mappings. Worlds without an active avatar use the mappings on their entities. WASD and arrow keys each have a separate directional pad when mapped. Space and Shift have individual buttons when mapped. Playable avatars also expose an Interact button, and worlds with multiple avatars show a Next button for switching control.
+
+Drag a pad from the touch-down point to hold a direction or diagonal. Release, cancel, window blur, and leaving play release the virtual keys. Physical keyboard keys remain independent. Touch activity also requests character recovery, matching a fresh keyboard press. The controls feed the same input mapping as physical keys and do not depend on the Game HUD. The steering wheel in the HUD remains a visual indicator.
+
+Two fingers on the scene pan the camera or zoom by pinching. Fingers that start on a control are excluded from camera gestures. Mouse and trackpad input retain their existing behavior.
+
+On screens up to 760 px wide, the mini-map starts collapsed behind the Map button so it leaves the scene available for touch gestures. Open it for navigation and close it to restore that space. Desktop displays the mini-map by default.
+
+The implementation lives in `MobileKeyboardControls.tsx`, `mobileKeyboard.ts`, and `touchCameraGestures.ts`. Keyboard mapping and gesture regression tests cover the input paths.
