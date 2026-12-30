@@ -11,7 +11,7 @@ function isMobilePointer(): boolean {
 /** This preference belongs to the device and never changes the world document. */
 export function useMobilePerformance() {
   const [mobile, setMobile] = useState(isMobilePointer)
-  const [preference, setPreference] = useLocalStorageState('rennMobilePerformance', true)
+  const [storedPreference, setPreference] = useLocalStorageState<boolean | null>('rennMobilePerformance', null)
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return
     const query = window.matchMedia(COARSE_POINTER_QUERY)
@@ -20,5 +20,5 @@ export function useMobilePerformance() {
     query.addEventListener('change', update)
     return () => query.removeEventListener('change', update)
   }, [])
-  return { mobile, preference: preference === true, setPreference }
+  return { mobile, preference: storedPreference === null ? mobile : storedPreference === true, setPreference }
 }

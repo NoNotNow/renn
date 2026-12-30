@@ -382,12 +382,12 @@ function SceneViewInner({
   const activeDebugForcesRef = useRef<ActiveDebugForce[]>([])
 
   const [playFrameStatsDismissed, setPlayFrameStatsDismissed] = useState(false)
-  const mobilePerformance = useMobilePerformance()
-  const mobileModeAvailable = mobilePerformance.mobile && (playMode || showGameHud)
-  const mobileModeEnabled = mobileModeAvailable && mobilePerformance.preference
-  const mobilePerformanceRef = useRef(mobileModeEnabled)
-  mobilePerformanceRef.current = mobileModeEnabled
-  const { shadowsEnabled, pixelRatio } = resolveMobileRenderSettings(world.world, mobileModeEnabled)
+  const performance = useMobilePerformance()
+  const performanceModeAvailable = playMode || showGameHud
+  const performanceModeEnabled = performanceModeAvailable && performance.preference
+  const mobilePerformanceRef = useRef(performanceModeEnabled)
+  mobilePerformanceRef.current = performanceModeEnabled
+  const { shadowsEnabled, pixelRatio } = resolveMobileRenderSettings(world.world, performanceModeEnabled)
   const prevShowFrameStatsRef = useRef(world.world.showFrameStats === true)
 
   useEffect(() => {
@@ -1246,14 +1246,14 @@ function SceneViewInner({
   }, [pixelRatio, renderer])
 
   useEffect(() => {
-    if (scene) setMobileTextureQuality(scene, mobileModeEnabled)
-  }, [scene, mobileModeEnabled])
+    if (scene) setMobileTextureQuality(scene, performanceModeEnabled)
+  }, [scene, performanceModeEnabled])
 
   useEffect(() => {
-    if (scene) void setMobileVisualGeometry(scene, mobileModeEnabled).catch((error: unknown) => {
+    if (scene) void setMobileVisualGeometry(scene, performanceModeEnabled).catch((error: unknown) => {
       console.warn('Unable to apply mobile visual geometry:', error)
     })
-  }, [scene, mobileModeEnabled])
+  }, [scene, performanceModeEnabled])
 
   // No plane-based orthographic box here any more: the per-frame fit
   // (`syncDirectionalLightShadowFocusToCamera`, run from `runSceneFrame` before every render) is the
@@ -1335,13 +1335,13 @@ function SceneViewInner({
           Frame stats
         </button>
       )}
-      {mobileModeAvailable && (
+      {performanceModeAvailable && (
         <button
           type="button"
-          aria-label="Mobile performance mode"
-          aria-pressed={mobileModeEnabled}
-          title="Mobile performance mode reduces resolution and disables shadows"
-          onClick={() => mobilePerformance.setPreference(!mobilePerformance.preference)}
+          aria-label="Performance mode"
+          aria-pressed={performanceModeEnabled}
+          title="Performance mode reduces resolution and disables shadows"
+          onClick={() => performance.setPreference(!performance.preference)}
           style={{
             position: 'absolute', top: 'max(8px, env(safe-area-inset-top))',
             right: 12, zIndex: 115,
@@ -1354,7 +1354,7 @@ function SceneViewInner({
         >
           <span
             aria-hidden
-            style={{ width: 7, height: 7, borderRadius: '50%', background: mobileModeEnabled ? theme.status.enabled : theme.text.muted }}
+            style={{ width: 7, height: 7, borderRadius: '50%', background: performanceModeEnabled ? theme.status.enabled : theme.text.muted }}
           />
           Performance
         </button>
@@ -1362,7 +1362,7 @@ function SceneViewInner({
       {showGameHud ? (
         <>
           <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} touchDriveRef={touchDriveRef} visibility={hudVisibility} />
-          {hudVisibility.minimap && <GameWorldMap entities={world.entities} readPose={readMapPose} readEntityPosition={readMapEntityPosition} reserveMobileTopRight={mobileModeAvailable} />}
+          {hudVisibility.minimap && <GameWorldMap entities={world.entities} readPose={readMapPose} readEntityPosition={readMapEntityPosition} reserveTopRight={performanceModeAvailable} />}
         </>
       ) : null}
       {showFrameStatsOverlay ? (

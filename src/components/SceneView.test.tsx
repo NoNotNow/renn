@@ -35,6 +35,7 @@ vi.mock('three', async (importOriginal) => {
   class MockWebGLRenderer {
     domElement = document.createElement('canvas')
     shadowMap = { enabled: true, type: 0 }
+    info = { autoReset: true, render: { calls: 0, triangles: 0 }, reset() {} }
     setSize() {}
     setPixelRatio() {}
     dispose() {}
@@ -350,10 +351,31 @@ describe('SceneView', () => {
     await waitFor(() => {
       expect(document.querySelector('[data-testid="scene-bootstrap-loading"]')).not.toBeInTheDocument()
     })
-    const toggle = getByRole('button', { name: 'Mobile performance mode' })
+    const toggle = getByRole('button', { name: 'Performance mode' })
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    expect(loadWorldMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers performance mode on laptops with a fine pointer without enabling it by default', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false, addEventListener: () => {}, removeEventListener: () => {},
+    }))
+    const storage = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => storage.set(key, value),
+    })
+    const { getByRole } = render(<SceneView world={minimalWorld} runPhysics={false} runScripts={false} playMode />)
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="scene-bootstrap-loading"]')).not.toBeInTheDocument()
+    })
+    const toggle = getByRole('button', { name: 'Performance mode' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(storage.get('rennMobilePerformance')).toBe('true')
     expect(loadWorldMock).toHaveBeenCalledTimes(1)
   })
 
