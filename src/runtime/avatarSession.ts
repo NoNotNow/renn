@@ -14,10 +14,12 @@ export interface AvatarSessionOptions {
   getCameraController: () => CameraController | null
   controlledEntityIdRef: { current: string | null }
   onCurrentAvatarChange?: (entityId: string | null) => void
+  /** Keep the editor camera unchanged when the simulation is stopped. */
+  applyInitialFocus?: boolean
 }
 
 /**
- * Play-mode avatar roster, session camera memory per entity, and input target ref.
+ * Avatar roster, session camera memory per entity, and input target ref.
  */
 export class AvatarSession {
   private interactionDown = false
@@ -43,7 +45,7 @@ export class AvatarSession {
       return
     }
     this.controlledEntityIdRef.current = initial
-    this.applyFocusForEntity(initial, false)
+    if (options.applyInitialFocus !== false) this.applyFocusForEntity(initial, false)
     this.onCurrentAvatarChange?.(initial)
   }
 

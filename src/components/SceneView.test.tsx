@@ -119,6 +119,31 @@ describe('SceneView', () => {
     vi.unstubAllGlobals()
   })
 
+  it('keeps mobile controls available while switching edit, play and paused navigation', async () => {
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints')
+    Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 2 })
+    const world = {
+      ...minimalWorld,
+      entities: [{ ...minimalWorld.entities[0], transformers: ['input'] }],
+      transformers: { input: { type: 'input', inputMapping: { keyboard: { w: 'forward', arrowUp: 'lift' } } } },
+    } as unknown as RennWorld
+    try {
+      const { getByTestId, rerender, unmount } = render(
+        <SceneView world={world} runPhysics={false} runScripts={false} editNavigationMode />,
+      )
+      expect(getByTestId('mobile-pad-wasd')).toBeInTheDocument()
+      expect(getByTestId('mobile-pad-arrows')).toBeInTheDocument()
+      rerender(<SceneView world={world} runPhysics runScripts playMode />)
+      expect(getByTestId('mobile-pad-wasd')).toBeInTheDocument()
+      rerender(<SceneView world={world} runPhysics runScripts editNavigationMode />)
+      expect(getByTestId('mobile-pad-arrows')).toBeInTheDocument()
+      unmount()
+    } finally {
+      if (descriptor) Object.defineProperty(navigator, 'maxTouchPoints', descriptor)
+      else Reflect.deleteProperty(navigator, 'maxTouchPoints')
+    }
+  })
+
   it('hides scene bootstrap overlay after loadWorld completes', async () => {
     render(<SceneView world={minimalWorld} runPhysics={false} runScripts={false} />)
     const container = document.querySelector('div[style*="width: 100%"]')

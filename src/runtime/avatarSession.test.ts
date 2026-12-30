@@ -24,6 +24,25 @@ function makeCameraMock() {
 }
 
 describe('AvatarSession', () => {
+  it('keeps the editor camera on creation while allowing avatar controls', () => {
+    const ref = { current: null as string | null }
+    const cam = makeCameraMock()
+    const session = new AvatarSession({
+      entities: [{ id: 'a', avatar: {} }, { id: 'b', avatar: {} }],
+      worldCamera: { mode: 'follow', target: 'a', control: 'follow' },
+      getCameraController: () => cam as unknown as CameraController,
+      controlledEntityIdRef: ref,
+      applyInitialFocus: false,
+    })
+    expect(ref.current).toBe('a')
+    expect(cam.applyAvatarFocusState).not.toHaveBeenCalled()
+    session.setTouchInteractionDown(true)
+    expect(session.isInteractionDown()).toBe(true)
+    session.cycleAvatar(1)
+    expect(ref.current).toBe('b')
+    expect(cam.applyAvatarFocusState).toHaveBeenCalledWith(expect.objectContaining({ target: 'b' }))
+  })
+
   it('keeps touch interaction held independently of the physical key', () => {
     const session = new AvatarSession({
       entities: [], worldCamera: undefined,

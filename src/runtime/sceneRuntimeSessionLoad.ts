@@ -157,20 +157,16 @@ export async function executeSceneRuntimeLoadPath(
   cameraCtrl.resetFreeFlySmoothing()
   handles.cameraCtrlRef.current = cameraCtrl
 
-  let controlledEntityIdRef: { current: string | null } | undefined
-  let avatarSession: AvatarSession | null = null
-  if (config.runScripts && config.runPhysics) {
-    const ref: { current: string | null } = { current: null }
-    controlledEntityIdRef = ref
-    avatarSession = new AvatarSession({
-      entities: loadedWorld.entities,
-      worldCamera: (config.cameraConfig ?? loadedWorld.world.camera) as CameraConfig | undefined,
-      getCameraController: () => cameraCtrl,
-      controlledEntityIdRef: ref,
-      onCurrentAvatarChange: (id) => handles.onCurrentAvatarChangeRef.current?.(id),
-    })
-    handles.avatarSessionRef.current = avatarSession
-  }
+  const controlledEntityIdRef: { current: string | null } = { current: null }
+  const avatarSession = new AvatarSession({
+    entities: loadedWorld.entities,
+    worldCamera: (config.cameraConfig ?? loadedWorld.world.camera) as CameraConfig | undefined,
+    getCameraController: () => cameraCtrl,
+    controlledEntityIdRef,
+    applyInitialFocus: config.runScripts && config.runPhysics,
+    onCurrentAvatarChange: (id) => handles.onCurrentAvatarChangeRef.current?.(id),
+  })
+  handles.avatarSessionRef.current = avatarSession
 
   const getPhysicsWorld = () => handles.physicsRef.current
   const onScriptSnackbar = (message: string, durationSeconds: number) => {

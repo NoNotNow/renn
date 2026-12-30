@@ -1383,7 +1383,7 @@ function SceneViewInner({
       ) : null}
       <MobileKeyboardControls
         key={currentAvatarId ?? 'all'} world={world} avatarId={currentAvatarId}
-        enabled={runPhysics && !editNavigationMode} keysRef={mobileKeysRef}
+        keysRef={mobileKeysRef}
         onActivity={handleMobileActivity} onInteract={handleMobileInteract}
         onCycleAvatar={handleMobileCycleAvatar} avatarCount={avatarCount}
       />

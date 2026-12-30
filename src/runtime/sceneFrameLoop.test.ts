@@ -29,6 +29,7 @@ import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import type { ScriptRunner } from '@/scripts/scriptRunner'
 import type { CameraController } from '@/camera/cameraController'
+import { DEFAULT_FREE_FLY_KEYS } from '@/types/camera'
 import { resolveRearViewPaneRect } from '@/runtime/rearViewMirror'
 
 function makeWorld(distanceCulling?: false | { maxDistance?: number }): RennWorld {
@@ -258,6 +259,43 @@ describe('runSceneFrame — time advance', () => {
     })
     runSceneFrame(input)
     expect(applyInterpolatedVisualPoses).not.toHaveBeenCalled()
+  })
+})
+
+describe('mobile camera keyboard input', () => {
+  it.each([
+    { editNavigation: true, runPhysics: false },
+    { editNavigation: true, runPhysics: true },
+    { editNavigation: false, runPhysics: false },
+    { editNavigation: false, runPhysics: true },
+  ])('merges virtual and physical keys for free navigation in $editNavigation / $runPhysics', ({ editNavigation, runPhysics }) => {
+    const setFreeFlyInput = vi.fn()
+    const ctrl = {
+      getConfig: () => ({ control: 'free', mode: 'follow' }),
+      setForceFreeFlyNavigation: () => {},
+      setFreeFlyInput,
+      setOrbitDelta: () => {},
+      zoomByLog: () => {},
+      setEditNavigationOrbitPivot: () => {},
+      update: () => {},
+    } as unknown as CameraController
+    const physical = { ...DEFAULT_FREE_FLY_KEYS, d: true, alt: true }
+    const mobile = makeKeyboard()
+    mobile.w = true
+    mobile.arrowUp = true
+    const input = makeBaseInput({
+      cameraCtrlRef: { current: ctrl },
+      editNavigationModeRef: { current: editNavigation },
+      runPhysics,
+      freeFlyKeysRef: { current: physical },
+      mobileKeysRef: { current: mobile },
+    })
+    runSceneFrame(input)
+    expect(setFreeFlyInput).toHaveBeenLastCalledWith(expect.objectContaining({ w: true, d: true, arrowUp: true, alt: true }))
+    mobile.w = false
+    mobile.arrowUp = false
+    runSceneFrame(input)
+    expect(setFreeFlyInput).toHaveBeenLastCalledWith(expect.objectContaining({ w: false, d: true, arrowUp: false, alt: true }))
   })
 })
 

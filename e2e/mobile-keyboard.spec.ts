@@ -54,3 +54,31 @@ test('mobile pads follow the active avatar and support simultaneous touches', as
   await expect(wasd).toHaveCount(0)
   await expect(arrows).toBeVisible()
 })
+
+test('mobile controls remain available in Builder edit navigation', async ({ page, browserName }) => {
+  await page.addInitScript(() => localStorage.setItem('builderEditNavigationMode', 'true'))
+  await page.goto('/renn/?example=av_neural_crowd')
+  const editStatus = page.getByRole('status', { name: 'Edit-Modus aktiv' })
+  const pad = page.getByTestId('mobile-pad-wasd')
+  await expect(editStatus).toBeVisible()
+  await expect(pad).toBeVisible({ timeout: 30_000 })
+  if (browserName === 'chromium') {
+    const box = await pad.boundingBox()
+    expect(box).toBeTruthy()
+    const x = box!.x + box!.width / 2, y = box!.y + box!.height / 2
+    const knob = pad.locator('span').last()
+    const restingTransform = await knob.evaluate((el) => getComputedStyle(el).transform)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 0 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 20, id: 0 }] })
+    await expect.poll(() => knob.evaluate((el) => getComputedStyle(el).transform)).not.toBe(restingTransform)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
+  }
+  await page.keyboard.press('Control+e')
+  await expect(editStatus).toHaveCount(0)
+  await expect(pad).toBeVisible()
+  await page.keyboard.press('Control+e')
+  await expect(editStatus).toBeVisible()
+  await expect(pad).toBeVisible()
+})

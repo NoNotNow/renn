@@ -23,6 +23,7 @@ import { dispatchScriptCollisions } from '@/scripts/dispatchScriptCollisions'
 import type { CameraController } from '@/camera/cameraController'
 import { applyCameraFov } from '@/camera/fov'
 import { getRawInputSnapshot } from '@/input/rawInput'
+import { mergeKeyboardStates } from '@/input/keyboardState'
 import type { RawMouseDragState } from '@/input/rawMouseDrag'
 import { addCharacterLook, type CharacterPointerState } from '@/input/characterPointerInput'
 import { averageUnlockedSelectionWorldPosition } from '@/editor/transformGizmoController'
@@ -563,7 +564,10 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
     const useFreeFlyKeys =
       (ctrl.getConfig().control ?? 'free') === 'free' || editNavigationModeRef.current
     if (useFreeFlyKeys && freeFlyKeysRef.current) {
-      ctrl.setFreeFlyInput(freeFlyKeysRef.current)
+      const keys = freeFlyKeysRef.current
+      const mobile = mobileKeysRef?.current
+      // The shared keyboard merge expects a space key. Free-fly has no space binding.
+      ctrl.setFreeFlyInput(mobile ? { ...keys, ...mergeKeyboardStates({ ...keys, space: false }, mobile) } : keys)
     }
     const drag = rawMouseDragRef.current
     const orbitWheel = orbitWheelRef.current

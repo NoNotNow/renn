@@ -181,10 +181,9 @@ function ActionButton({ action, keysRef, onActivity, onHold }: {
   )
 }
 
-export function MobileKeyboardControls({ world, avatarId, enabled, keysRef, onActivity, onInteract, onCycleAvatar, avatarCount }: {
+export function MobileKeyboardControls({ world, avatarId, keysRef, onActivity, onInteract, onCycleAvatar, avatarCount }: {
   world: RennWorld
   avatarId: string | null
-  enabled: boolean
   keysRef: MutableRefObject<RawKeyboardState>
   onActivity: () => void
   onInteract: (down: boolean) => void
@@ -192,9 +191,9 @@ export function MobileKeyboardControls({ world, avatarId, enabled, keysRef, onAc
   avatarCount: number
 }) {
   const touchAvailable = useTouchInputAvailable()
-  const layout = useMemo(() => enabled && touchAvailable ? getMobileKeyboardLayout(world, avatarId) : null,
-    [enabled, touchAvailable, world, avatarId])
-  if (!enabled || !touchAvailable || !layout) return null
+  const layout = useMemo(() => touchAvailable ? getMobileKeyboardLayout(world, avatarId) : null,
+    [touchAvailable, world, avatarId])
+  if (!layout) return null
   const hasActions = layout.space || layout.shift || Boolean(avatarId) || avatarCount > 1
   if (!layout.wasd && !layout.arrows && !hasActions) return null
   return (

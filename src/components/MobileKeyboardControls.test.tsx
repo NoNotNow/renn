@@ -46,7 +46,7 @@ describe('mobile keyboard controls', () => {
     const keysRef = { current: emptyKeyboardState() }
     const physical = { current: emptyKeyboardState() }
     physical.current.d = true
-    render(<MobileKeyboardControls world={world} avatarId="one" enabled keysRef={keysRef} {...callbacks} />)
+    render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
     const wasd = screen.getByTestId('mobile-pad-wasd')
     const arrows = screen.getByTestId('mobile-pad-arrows')
     fireEvent.pointerDown(wasd, pointer(1, 100, 100))
@@ -71,7 +71,7 @@ describe('mobile keyboard controls', () => {
     const onInteract = vi.fn()
     const onCycleAvatar = vi.fn()
     const keysRef = { current: emptyKeyboardState() }
-    render(<MobileKeyboardControls world={world} avatarId="one" enabled keysRef={keysRef}
+    render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef}
       onActivity={onActivity} onInteract={onInteract} onCycleAvatar={onCycleAvatar} avatarCount={2} />)
     const interact = screen.getByRole('button', { name: 'Interact' })
     fireEvent.pointerDown(interact, pointer(1, 100, 100))
@@ -89,15 +89,15 @@ describe('mobile keyboard controls', () => {
 
   it('releases held keys when controls are removed or the active avatar changes', () => {
     const keysRef = { current: emptyKeyboardState() }
-    const { rerender } = render(<MobileKeyboardControls key="one" world={world} avatarId="one" enabled keysRef={keysRef} {...callbacks} />)
+    const { rerender, unmount } = render(<MobileKeyboardControls key="one" world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
     const pad = screen.getByTestId('mobile-pad-wasd')
     fireEvent.pointerDown(pad, pointer(1, 100, 100))
     fireEvent.pointerMove(pad, pointer(1, 100, 120))
     expect(keysRef.current.s).toBe(true)
-    rerender(<MobileKeyboardControls key="two" world={world} avatarId="two" enabled keysRef={keysRef} {...callbacks} />)
+    rerender(<MobileKeyboardControls key="two" world={world} avatarId="two" keysRef={keysRef} {...callbacks} />)
     expect(keysRef.current).toEqual(emptyKeyboardState())
     expect(screen.queryByTestId('mobile-pad-wasd')).toBeNull()
-    rerender(<MobileKeyboardControls world={world} avatarId="two" enabled={false} keysRef={keysRef} {...callbacks} />)
+    unmount()
     expect(screen.queryByTestId('mobile-keyboard-controls')).toBeNull()
   })
 })
