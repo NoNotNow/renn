@@ -526,14 +526,19 @@ const headDims=new T.CatmullRomCurve3(headRows.map(([, , ,w,d],i)=>V(w,d,i)))
 const gaussian=(x,y,sx,sy)=>Math.exp(-((x/sx)**2+(y/sy)**2))
 // A softened trapezoid gives the nose a broad ridge and sloping side planes.
 function noseRidge(x,y){
-  const width=.0105+.0045*(1-T.MathUtils.smoothstep(y,1.644,1.690))
+  const width=.0125+.0035*(1-T.MathUtils.smoothstep(y,1.644,1.690))
   const side=T.MathUtils.smoothstep(Math.abs(x)/width,.20,1.65)
-  return .022*(1-side)*Math.exp(-(((y-1.672)/.034)**2))
+  // A nearly straight slope from the glabella to the tip, with soft ends.
+  const t=T.MathUtils.clamp((1.716-y)/.060,0,1)
+  const slope=.72*t+.28*t*t*(3-2*t)
+  const base=T.MathUtils.smoothstep(y,1.615,1.638)
+  const projection=.024-.006*(1-T.MathUtils.smoothstep(y,1.654,1.712))
+  return projection*(1-side)*slope*base
 }
 function noseTip(x,y){
-  const across=Math.exp(-((x/.0205)**4))
-  const vertical=Math.exp(-(((y-1.641)/(y<1.641?.010:.015))**2))
-  return .025*across*vertical
+  const across=Math.exp(-Math.pow(Math.abs(x)/.0205,2.6))
+  const vertical=Math.exp(-(((y-1.639)/(y<1.639?.012:.019))**2))
+  return .0165*across*vertical
 }
 // Cheekbone planes and the shallow folds beside the muzzle stay below the lids.
 function cheekFacet(x,y){
