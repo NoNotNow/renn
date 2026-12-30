@@ -437,9 +437,12 @@ export class CharacterAnimation {
         THREE.MathUtils.smoothstep(Math.abs(lateralSpeed) / Math.max(0.01, Math.abs(forwardSpeed)), 0.85, 1.5) *
         THREE.MathUtils.lerp(0.65, 1, THREE.MathUtils.smoothstep(Math.abs(lateralSpeed), 0.9, 2.52))
       this.verticalMotion?.advance({ crouch: posture?.crouch ?? 0, airborne: posture?.airborne ?? false,
-        verticalSpeed: posture?.verticalVelocity ?? 0, lateral, forwardSpeed, mantle: posture?.mantle }, Math.min(dt, 0.25))
+        verticalSpeed: posture?.verticalVelocity ?? 0, lateral, forwardSpeed, mantle: posture?.mantle,
+        sitting: posture?.sitting, ladderPhase: posture?.ladderPhase, fallHeight: posture?.fallHeight }, Math.min(dt, 0.25))
     }
-    if (this.footPlant && groundQuery && this.getUpState === 'done') {
+    if (posture?.sitting || Number.isFinite(posture?.ladderPhase) || posture?.mantle) {
+      this.footPlant?.clear()
+    } else if (this.footPlant && groundQuery && this.getUpState === 'done') {
       this.footPlant.advanceAndApply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, Math.min(dt, 0.25), posture ?? undefined,
         THREE.MathUtils.lerp(0.6, THREE.MathUtils.lerp(explorerGaitProfile.runStanceFraction,
           explorerGaitProfile.fastRunStanceFraction, this.gaitFastBlend), this.gaitRunBlend), this.gaitRunBlend)

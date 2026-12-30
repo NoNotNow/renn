@@ -292,3 +292,25 @@ Small movements use the standing footprint and short, distance-dependent
 adjustments. Swing height scales with the requested foot displacement. A
 short input responds on the first frame and removes the remaining acceleration
 when released, keeping the resulting travel bounded.
+
+## Precision traversal
+
+Choose **Explorer (parkour)** or open **File → Example Worlds → sky_steps**.
+The regular Explorer keeps its original controls. The variant enables
+`characterController.verticalMotion.traversal` alongside the existing
+`ledgeGrab` rig. Reachable lips are measured from solid collision geometry.
+
+- W/S move, A/D turn, Shift walks. Up jumps forward from rest. In a run,
+  tap Up within 0.18 seconds of a drop to delay takeoff to the lip.
+- Jump toward the first wall. Once caught, release movement to hang, use W/S
+  to swing, tap Up again to pull up, or hold Down to slide along the wall.
+- Run across the amber-edged gap. Face the ladder and use W to ascend,
+  S to descend. The far staircase can be traversed in either direction.
+- Space toggles sitting on the ground. Landings flex the knees according
+  to the vertical distance from the apex to the resolved landing point.
+
+For a ladder use a static, unrotated box with `ladder: true` and
+`colliderSensor: true`. Match its top to the exit platform and place it
+about 0.2 m in front of the +Z face. Visible rails and rungs are separate
+non-colliding decoration. Regenerate the course with
+`node scripts/generate-sky-steps.mjs`.

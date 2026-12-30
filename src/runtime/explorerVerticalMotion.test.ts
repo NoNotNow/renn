@@ -18,12 +18,121 @@ function makeExplorer(enabled = true) {
   bone('chest', 'chest')
   const leftArm = bone('left', 'leftUpperArm'), rightArm = bone('right', 'rightUpperArm')
   const thigh = bone('Explorer_L_Thigh')
-  bone('Explorer_L_Shin'); bone('Explorer_L_Foot')
+  const shin = bone('Explorer_L_Shin'); bone('Explorer_L_Foot')
   const rightThigh = bone('Explorer_R_Thigh'); bone('Explorer_R_Shin'); bone('Explorer_R_Foot')
-  return { hips, spine, thigh, rightThigh, leftArm, rightArm, motion: ExplorerVerticalMotion.create(root) }
+  return { hips, spine, thigh, shin, rightThigh, leftArm, rightArm, motion: ExplorerVerticalMotion.create(root) }
 }
 
 describe('explorer vertical posture', () => {
+  it('swings the hanging body in either direction and clears the swing on release', () => {
+    const { spine, thigh, motion } = makeExplorer()
+    const frame = (swing?: number) => {
+      motion!.restoreBase(); motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: true, verticalSpeed: 0,
+        mantle: swing === undefined ? undefined : { progress: 0.5, height: 1.2, phase: 'hang', swing } }, 1 / 60)
+    }
+    frame(0.6)
+    const forward = spine.rotation.x, leg = thigh.rotation.x
+    frame(-0.6)
+    expect(forward).toBeGreaterThan(spine.rotation.x + 0.5)
+    expect(leg).toBeGreaterThan(thigh.rotation.x + 0.5)
+    for (let i = 0; i < 60; i++) frame()
+    expect(thigh.rotation.x).toBeCloseTo(-0.34, 3)
+  })
+  it('absorbs a higher fall more deeply even without a running leap', () => {
+    const landing = (height: number) => {
+      const { hips, thigh, shin, motion } = makeExplorer()
+      motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: true, verticalSpeed: -4 }, 1 / 60)
+      for (let i = 0; i < 6; i++) {
+        motion!.restoreBase(); motion!.captureBase()
+        motion!.advance({ crouch: 0, airborne: false, verticalSpeed: 0, fallHeight: height }, 1 / 60)
+      }
+      return { hip: hips.position.y, thigh: thigh.rotation.x, knee: shin.rotation.x }
+    }
+    const low = landing(0.3), high = landing(2)
+    expect(high.hip).toBeLessThan(low.hip)
+    expect(high.thigh).toBeLessThan(low.thigh)
+    expect(high.knee).toBeGreaterThan(low.knee)
+  })
+
+  it('does not turn ladder dismount into a landing', () => {
+    const { hips, motion } = makeExplorer()
+    for (let i = 0; i < 10; i++) {
+      motion!.restoreBase(); motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: true, verticalSpeed: -8, ladderPhase: i }, 1 / 60)
+    }
+    for (let i = 0; i < 6; i++) {
+      motion!.restoreBase(); motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: false, verticalSpeed: 0, fallHeight: 2 }, 1 / 60)
+    }
+    expect(hips.position.y).toBeCloseTo(0.86)
+  })
+  it('alternates opposite arms and legs while climbing a ladder', () => {
+    const { thigh, rightThigh, leftArm, rightArm, motion } = makeExplorer()
+    const frame = (phase: number) => {
+      motion!.restoreBase(); motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: false, verticalSpeed: 0, ladderPhase: phase }, 1 / 60)
+    }
+    for (let i = 0; i < 60; i++) frame(Math.PI / 2)
+    expect(thigh.rotation.x).toBeLessThan(-0.3)
+    expect(rightThigh.rotation.x).toBeGreaterThan(0.1)
+    expect(leftArm.rotation.x).toBeGreaterThan(rightArm.rotation.x)
+    for (let i = 0; i < 60; i++) frame(-Math.PI / 2)
+    expect(thigh.rotation.x).toBeGreaterThan(0.1)
+    expect(rightThigh.rotation.x).toBeLessThan(-0.3)
+    expect(leftArm.rotation.x).toBeLessThan(rightArm.rotation.x)
+  })
+  it('sits with bent knees and restores standing posture when released', () => {
+    const { thigh, motion, hips } = makeExplorer()
+    for (let i = 0; i < 60; i++) {
+      motion!.restoreBase(); motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: false, verticalSpeed: 0, sitting: true }, 1 / 60)
+    }
+    expect(thigh.rotation.x).toBeLessThan(-1.3)
+    expect(hips.position.y).toBeCloseTo(0.20, 3)
+    for (let i = 0; i < 60; i++) {
+      motion!.restoreBase(); motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: false, verticalSpeed: 0 }, 1 / 60)
+    }
+    expect(thigh.rotation.x).toBeCloseTo(0, 3)
+  })
+
+  it('places seated feet forward at ground level', () => {
+    const root = new THREE.Group()
+    root.userData.characterRig = { explorerGait: true, forwardAxis: '+Z' }
+    const bone = (name: string, parent: THREE.Object3D, x: number, y: number, z: number, role?: string) => {
+      const node = new THREE.Bone()
+      node.name = name; node.position.set(x, y, z)
+      if (role) node.userData.characterRole = role
+      parent.add(node)
+      return node
+    }
+    const hips = bone('Explorer_Hips', root, 0, 0.86, 0)
+    const spine = bone('spine', hips, 0, 0.18, 0, 'spine')
+    const chest = bone('chest', spine, 0, 0.23, 0, 'chest')
+    bone('left', chest, 0.2, 0.12, 0, 'leftUpperArm')
+    bone('right', chest, -0.2, 0.12, 0, 'rightUpperArm')
+    const feet = ['L', 'R'].map((side, index) => {
+      const sign = index === 0 ? 1 : -1
+      const thigh = bone(`Explorer_${side}_Thigh`, hips, sign * 0.105, 0.015, 0)
+      const shin = bone(`Explorer_${side}_Shin`, thigh, sign * 0.01, -0.405, 0.026)
+      return bone(`Explorer_${side}_Foot`, shin, sign * 0.015, -0.34, -0.026)
+    })
+    const motion = ExplorerVerticalMotion.create(root)!
+    let previous = hips.position.y
+    for (let i = 0; i < 60; i++) {
+      motion.restoreBase(); motion.captureBase()
+      motion.advance({ crouch: 0, airborne: false, verticalSpeed: 0, sitting: true }, 1 / 60)
+      expect(Math.abs(hips.position.y - previous)).toBeLessThan(0.14)
+      previous = hips.position.y
+    }
+    for (const foot of feet) {
+      const sole = foot.localToWorld(new THREE.Vector3(0, -0.13, 0.042))
+      expect(Math.abs(sole.y)).toBeLessThan(0.02)
+      expect(sole.z).toBeGreaterThan(0.5)
+    }
+  })
   it('keeps the forward leg in front and swings its opposite arm forward', () => {
     const { thigh, rightThigh, leftArm, rightArm, motion } = makeExplorer()
     thigh.rotation.x = 0.3

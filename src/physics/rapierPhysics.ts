@@ -12,6 +12,7 @@ import { suspensionValue } from './vehicleSuspensionSettings'
 import { stepRaycastVehicle, type RaycastVehicleState } from './raycastVehicleStep'
 import { CharacterController } from './characterController'
 import type { CharacterControllerSettings } from './characterController'
+import { resetTraversal } from './characterTraversal'
 import { stepCharacterMovement, type CharacterControllerMotionSnapshot, type CharacterMotionInput, type CharacterState } from './characterMovement'
 import { CharacterPosture } from './characterPosture'
 import { characterAngularVelocity } from './characterAngularMotion'
@@ -30,6 +31,9 @@ export type CharacterMotionState = {
   airborne: boolean
   crouch: number
   verticalVelocity: number
+  sitting?: boolean
+  ladderPhase?: number
+  fallHeight?: number
   mantle?: CharacterMantleMotion
 }
 
@@ -119,6 +123,7 @@ export class PhysicsWorld {
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
   /** Extra colliders that follow model nodes (see {@link Entity.modelColliders}). */
   private readonly modelColliderMap: Map<string, RAPIER.Collider[]> = new Map()
+  private readonly ladders: { id: string; x: number; y: number; z: number; width: number; height: number }[] = []
   private readonly characters = new Map<string, CharacterState>()
   private readonly characterControllers = new Map<string, { controller: CharacterController; users: number }>()
   /** Rapier updates its query broad phase during step, after collider edits. */
@@ -171,6 +176,13 @@ export class PhysicsWorld {
     const bodyType = entity.bodyType ?? 'static'
     const position = entity.position ?? [0, 0, 0]
     const rotation = entity.rotation ?? DEFAULT_ROTATION
+
+    if (entity.ladder && entity.colliderSensor && entity.colliderEnabled !== false &&
+      bodyType === 'static' && entity.shape?.type === 'box' && rotation.every(angle => angle === 0)) {
+      const [x, y, z] = position
+      this.ladders.push({ id: entity.id, x, y, z, width: entity.shape.width * (entity.scale?.[0] ?? 1),
+        height: entity.shape.height * (entity.scale?.[1] ?? 1) })
+    }
 
     // Create rigid body description
     let rigidBodyDesc: RAPIER.RigidBodyDesc
@@ -338,6 +350,7 @@ export class PhysicsWorld {
           : undefined,
         velocity: { x: 0, y: 0, z: 0 }, angularVelocity: { x: 0, y: 0, z: 0 }, grounded: false,
         verticalMotion,
+        ladders: verticalMotion?.traversal ? this.ladders : undefined,
         mantle: verticalMotion ? new CharacterMantle(verticalMotion, entity.characterController?.maxStepHeight ?? 0.3) : undefined,
         posture: verticalMotion ? CharacterPosture.create(collider,
           Number.isFinite(verticalMotion.crouchHeightRatio) ? verticalMotion.crouchHeightRatio! : 0.6) ?? undefined : undefined,
@@ -348,7 +361,7 @@ export class PhysicsWorld {
   /** Input lasts one physics step; an absent command releases both controls. */
   setCharacterMotion(id: string, input: CharacterMotionInput): void {
     const character = this.characters.get(id)
-    if (character?.verticalMotion) character.motion = { jump: input.jump === true, crouch: input.crouch === true }
+    if (character?.verticalMotion) character.motion = { jump: input.jump === true, crouch: input.crouch === true, sit: input.sit === true }
   }
 
   getCharacterMotionState(id: string): CharacterMotionState | null {
@@ -360,6 +373,9 @@ export class PhysicsWorld {
       airborne: !character.grounded,
       crouch: character.posture?.crouch ?? 0,
       verticalVelocity: character.velocity.y,
+      ...(character.verticalMotion.traversal ? {
+        sitting: character.sitting, ladderPhase: character.ladderPhase, fallHeight: character.fallHeight,
+      } : {}),
       ...(mantle ? { mantle } : {}),
     }
   }
@@ -544,6 +560,7 @@ export class PhysicsWorld {
     character.motion = undefined
     character.pendingJumpTime = undefined
     character.mantle?.reset()
+    if (character.verticalMotion?.traversal) resetTraversal(character)
   }
 
   /** Attach a body to a moving socket. Kinematic targets require explicit opt-in. */
@@ -637,6 +654,7 @@ export class PhysicsWorld {
       character.jumpHeld = false
       character.pendingJumpTime = undefined
       character.mantle?.reset()
+      if (character.verticalMotion?.traversal) resetTraversal(character)
     }
     this.syncCachedTransformFromBody(grab.targetId, target, true)
   }
@@ -672,6 +690,8 @@ export class PhysicsWorld {
   removeEntity(entityId: string): void {
     this.characterQueriesReady = false
     this.punchQueryDirty.delete(entityId)
+    const ladder = this.ladders.findIndex(entry => entry.id === entityId)
+    if (ladder >= 0) this.ladders.splice(ladder, 1)
     const character = this.characters.get(entityId)
     if (character) {
       const shared = this.characterControllers.get(character.key)
@@ -1181,6 +1201,7 @@ export class PhysicsWorld {
       if (this.culledForDistance.has(id) || this.isGrabbed(id)) {
         character.jumpHeld = false
         character.mantle?.reset()
+        if (character.verticalMotion?.traversal) resetTraversal(character)
         continue
       }
       const body = this.bodyMap.get(id)
@@ -1652,6 +1673,7 @@ export class PhysicsWorld {
     for (const shared of this.characterControllers.values()) shared.controller.dispose()
     this.characterControllers.clear()
     this.characters.clear()
+    this.ladders.length = 0
     this.grabs.clear()
     for (const vehicle of this.vehicles.values()) this.world.removeVehicleController(vehicle.controller)
     this.vehicles.clear()

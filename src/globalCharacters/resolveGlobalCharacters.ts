@@ -1,12 +1,12 @@
-import { EXPLORER, EXPLORER_FAST } from '@/globalCharacters/explorer'
+import { EXPLORER, EXPLORER_FAST, EXPLORER_TRAVERSAL } from '@/globalCharacters/explorer'
 import { GLOBAL_GUARD_ASSETS, GUARD_CHARACTERS, GUARD_CHARACTER_NAMES, type GlobalCharacterDefinition } from './guards'
 import type { Entity, RennWorld } from '@/types/world'
 
 export type CharacterDefinition = GlobalCharacterDefinition
-const GLOBAL_CHARACTERS: Record<string, CharacterDefinition> = { explorer: EXPLORER, 'explorer-fast': EXPLORER_FAST, ...GUARD_CHARACTERS }
+const GLOBAL_CHARACTERS: Record<string, CharacterDefinition> = { explorer: EXPLORER, 'explorer-fast': EXPLORER_FAST, 'explorer-traversal': EXPLORER_TRAVERSAL, ...GUARD_CHARACTERS }
 
 export const GLOBAL_CHARACTER_NAMES: Record<string, string> = {
-  explorer: 'Explorer', 'explorer-fast': 'Explorer (fast)', ...GUARD_CHARACTER_NAMES,
+  explorer: 'Explorer', 'explorer-fast': 'Explorer (fast)', 'explorer-traversal': 'Explorer (parkour)', ...GUARD_CHARACTER_NAMES,
 }
 
 export function createGlobalCharacterPlacement(ref: string, id: string): Entity {

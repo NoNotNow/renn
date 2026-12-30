@@ -651,6 +651,8 @@ export interface Entity {
   collisionGroups?: import('@/physics/collisionGroups').CollisionGroups
   /** Trigger collider that reports overlaps without blocking movement. */
   colliderSensor?: boolean
+  /** Static, upright box sensor climbable from its +Z side. */
+  ladder?: boolean
   /** Set false to hide the visual while retaining physics. Defaults to true. */
   visible?: boolean
   position?: Vec3

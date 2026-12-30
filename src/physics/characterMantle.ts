@@ -18,6 +18,8 @@ type LedgeGrabState = {
   start: RAPIER.Vector
   hang: RAPIER.Vector
   climb: MantleState
+  swing?: number
+  swingVelocity?: number
 }
 
 type LedgeGrabRig = { shoulderHeightRatio: number; armLengthRatio: number }
@@ -241,6 +243,8 @@ export type CharacterMantleMotion = {
   height: number
   handTarget: RAPIER.Vector
   phase?: LedgeGrabState['phase']
+  /** Signed pendulum angle in radians while holding an opt-in traversal ledge. */
+  swing?: number
 }
 
 type MantleStepInput = {
@@ -270,7 +274,8 @@ export class CharacterMantle {
     const grab = this.grab
     if (grab) return { phase: grab.phase,
       progress: Math.min(1, grab.elapsed / ledgePhaseDuration(grab)),
-      height: grab.climb.height, handTarget: grab.climb.handTarget }
+      height: grab.climb.height, handTarget: grab.climb.handTarget,
+      ...(grab.swing === undefined ? {} : { swing: grab.swing }) }
     const mantle = this.direct
     if (mantle) return { progress: Math.min(1, mantle.elapsed / mantle.duration),
       height: mantle.height, handTarget: mantle.handTarget }
@@ -334,7 +339,7 @@ export class CharacterMantle {
     }
     // Refresh only the nearby reach window in flight. This also discovers
     // opposite ledges that were outside the takeoff search or appeared later.
-    if (rig && this.searchActive && !grounded && !this.grab &&
+    if (rig && (this.searchActive || vertical.traversal === true) && !grounded && !this.grab &&
       !crouch && crouchAmount < 0.1) {
       const q = body.rotation()
       const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
@@ -351,12 +356,46 @@ export class CharacterMantle {
     if (this.grab) {
       const grab = this.grab
       const toward = controlDelta.x * (grab.climb.end.x - grab.hang.x) + controlDelta.z * (grab.climb.end.z - grab.hang.z)
-      if (crouch || toward < -0.005 || !world.colliders.contains(grab.climb.support)) {
+      const traversalHang = vertical.traversal === true && grab.phase === 'hang'
+      if (crouch || (!traversalHang && toward < -0.005) || !world.colliders.contains(grab.climb.support)) {
         this.grab = undefined
         this.clearSearch()
         grounded = false
         aborted = true
       } else {
+        if (traversalHang) {
+          if (jumpPressed) {
+            // Return to the neutral hang pose before transferring weight over the lip.
+            grab.climb.start = { ...body.translation() }
+            grab.climb.approachFraction = 0
+            grab.phase = 'climb'
+            grab.elapsed = 0
+          } else {
+            const dx = grab.climb.end.x - grab.hang.x, dz = grab.climb.end.z - grab.hang.z
+            const length = Math.hypot(dx, dz) || 1
+            const fx = dx / length, fz = dz / length
+            const inputSpeed = (controlDelta.x * fx + controlDelta.z * fz) / Math.max(dt, 1e-6)
+            const angle = grab.swing ?? 0
+            const speed = (grab.swingVelocity ?? 0) +
+              (-Math.max(-3, Math.min(3, inputSpeed)) * 6 - 7 * angle - 3 * (grab.swingVelocity ?? 0)) * dt
+            grab.swingVelocity = speed
+            grab.swing = Math.max(-0.65, Math.min(0.65, angle + speed * dt))
+            const anchor = grab.climb.handTarget
+            const u = (grab.hang.x - anchor.x) * fx + (grab.hang.z - anchor.z) * fz
+            const v = grab.hang.y - anchor.y
+            const rotatedU = u * Math.cos(grab.swing) + v * Math.sin(grab.swing)
+            const rotatedV = -u * Math.sin(grab.swing) + v * Math.cos(grab.swing)
+            const next = {
+              x: grab.hang.x + fx * (rotatedU - u),
+              y: anchor.y + rotatedV,
+              z: grab.hang.z + fz * (rotatedU - u),
+            }
+            if (mantleStepClear(world, body, collider, next)) return { position: next, grounded: false }
+            grab.swing = 0
+            grab.swingVelocity = 0
+            return { position: { ...body.translation() }, grounded: false }
+          }
+        }
         const duration = ledgePhaseDuration(grab)
         grab.elapsed = Math.min(duration, grab.elapsed + dt)
         const t = grab.elapsed / duration
@@ -369,7 +408,8 @@ export class CharacterMantle {
         if (mantleStepClear(world, body, collider, next)) {
           grounded = false
           if (t >= 1) {
-            if (grab.phase === 'catch') { grab.phase = 'hang'; grab.elapsed = 0 }
+            if (grab.phase === 'catch') { grab.phase = 'hang'; grab.elapsed = 0
+              if (vertical.traversal === true) { grab.swing = 0; grab.swingVelocity = 0 } }
             else if (grab.phase === 'hang') { grab.phase = 'climb'; grab.elapsed = 0 }
             else { this.grab = undefined; this.clearSearch(); grounded = true }
           }
@@ -379,6 +419,23 @@ export class CharacterMantle {
         this.clearSearch()
         grounded = false
         aborted = true
+      }
+    }
+    // Holding down against a wall brakes the fall. The sweep still respects
+    // floors and other obstacles, and releasing down restores normal gravity.
+    if (vertical.traversal === true && !grounded && crouch && !jumpPressed && !this.grab) {
+      const shape = collider.shape
+      const radius = shape instanceof RAPIER.Capsule ? shape.radius
+        : shape instanceof RAPIER.Cuboid ? Math.max(shape.halfExtents.x, shape.halfExtents.z) : 0
+      const q = body.rotation(), c = collider.translation(), p = body.translation()
+      const x = -2 * (q.x * q.z + q.w * q.y), z = -(1 - 2 * (q.x * q.x + q.y * q.y))
+      const wall = radius > 0 && world.castRayAndGetNormal(
+        new RAPIER.Ray(c, { x, y: 0, z }), radius + 0.22, true,
+        RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC |
+          RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC, collider.collisionGroups(), collider, body)
+      if (wall && wall.normal.x * x + wall.normal.z * z < -0.65) {
+        const next = { x: p.x, y: p.y - 1.5 * dt, z: p.z }
+        if (mantleStepClear(world, body, collider, next)) return { position: next, grounded: false }
       }
     }
     // Direct mantles remain available to controllers that explicitly request them.

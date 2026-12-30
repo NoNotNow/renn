@@ -7,7 +7,10 @@ export interface ExplorerVerticalInput {
   verticalSpeed: number
   lateral?: number
   forwardSpeed?: number
-  mantle?: { progress: number; height: number; handTarget?: { x: number; y: number; z: number }; phase?: 'catch' | 'hang' | 'climb' }
+  sitting?: boolean
+  ladderPhase?: number
+  fallHeight?: number
+  mantle?: { progress: number; height: number; handTarget?: { x: number; y: number; z: number }; phase?: 'catch' | 'hang' | 'climb'; swing?: number }
 }
 
 type Pose = { node: THREE.Object3D; rotation: THREE.Quaternion }
@@ -20,6 +23,8 @@ export class ExplorerVerticalMotion {
   private air = 0
   private airPitch = 0
   private lateral = 0
+  private seated = 0
+  private ladder = 0
   private wasAirborne = false
   private runningLeap = false
   private wasMantling = false
@@ -106,7 +111,7 @@ export class ExplorerVerticalMotion {
 
   reset(): void {
     this.restoreBase()
-    this.crouch = this.air = this.airPitch = this.lateral = 0
+    this.crouch = this.air = this.airPitch = this.lateral = this.seated = this.ladder = 0
     this.wasAirborne = this.runningLeap = this.wasMantling = false
     this.landingTime = 1
     this.landingStrength = this.lastVerticalSpeed = 0
@@ -119,7 +124,13 @@ export class ExplorerVerticalMotion {
     this.restoreBase()
     const mantle = input.mantle && Number.isFinite(input.mantle.progress) && Number.isFinite(input.mantle.height)
       ? input.mantle : undefined
-    const airborne = input.airborne && !mantle
+    const ladderPhase = Number.isFinite(input.ladderPhase) ? input.ladderPhase : undefined
+    const airborne = input.airborne && !mantle && !input.sitting && ladderPhase === undefined
+    if (input.sitting || ladderPhase !== undefined) {
+      this.landingTime = 1
+      this.landingStrength = 0
+      this.runningLeap = false
+    }
     const phaseProgress = mantle ? THREE.MathUtils.clamp(mantle.progress, 0, 1) : 0
     const progress = mantle?.phase === 'catch' ? 0.22 * phaseProgress
       : mantle?.phase === 'hang' ? 0.22 : mantle?.phase === 'climb' ? 0.22 + 0.78 * phaseProgress : phaseProgress
@@ -136,6 +147,8 @@ export class ExplorerVerticalMotion {
     const blend = 1 - Math.exp(-14 * Math.min(dt, 0.25))
     const approach = (value: number, target: number) => value + (target - value) * blend
     this.crouch = approach(this.crouch, THREE.MathUtils.clamp(input.crouch, 0, 1))
+    this.seated = approach(this.seated, input.sitting ? 1 : 0)
+    this.ladder = approach(this.ladder, ladderPhase === undefined ? 0 : 1)
     // Return to the planted run promptly at touchdown.
     this.air = !airborne && this.runningLeap
       ? this.air * Math.exp(-30 * Math.min(dt, 0.25))
@@ -154,9 +167,12 @@ export class ExplorerVerticalMotion {
         this.leadLeg = (left - right) * this.leapDirection <= 0 ? 0 : 1
       }
     }
-    if (!airborne && this.wasAirborne && this.runningLeap && !mantle) {
+    if (!airborne && this.wasAirborne && !mantle &&
+      (this.runningLeap || (Number.isFinite(input.fallHeight) && input.fallHeight! > 0))) {
       this.landingTime = 0
-      this.landingStrength = THREE.MathUtils.clamp(-this.lastVerticalSpeed / 5, 0, 1)
+      this.landingStrength = Number.isFinite(input.fallHeight)
+        ? 1.65 * THREE.MathUtils.clamp(input.fallHeight! / 1.6, 0, 1)
+        : THREE.MathUtils.clamp(-this.lastVerticalSpeed / 5, 0, 1)
     }
     this.wasAirborne = airborne
     if (airborne) this.lastVerticalSpeed = input.verticalSpeed
@@ -164,8 +180,9 @@ export class ExplorerVerticalMotion {
       ? Math.sin(Math.PI * this.landingTime / 0.2) * this.landingStrength : 0
     this.landingTime += dt
     if (!airborne && this.air < 0.005) this.runningLeap = false
-    const crouch = this.crouch * (1 - this.air)
-    this.hips.position.y = this.hipPosition.y - 0.18 * crouch - 0.12 * this.lateral * (1 - this.air) * (1 - crouch) - 0.075 * landing
+    const crouch = this.crouch * (1 - this.air) * (1 - this.seated)
+    this.hips.position.y = this.hipPosition.y - 0.66 * this.seated - 0.18 * crouch -
+      0.12 * this.lateral * (1 - this.air) * (1 - crouch) * (1 - this.seated) - 0.075 * landing
     const rotate = (pose: Pose, x: number, y = 0, z = 0) => {
       this.angles.set(x, y, z)
       this.offset.setFromEuler(this.angles)
@@ -177,8 +194,10 @@ export class ExplorerVerticalMotion {
         (1 - THREE.MathUtils.smoothstep(phaseProgress, 0.78, 1)) : 0
       : mantleWeight * (1 - THREE.MathUtils.smoothstep(progress, 0.6, 0.92))
     const hangLean = mantle?.phase ? -0.10 * mantleWeight * hang : 0
+    const swing = mantle?.phase === 'hang' && Number.isFinite(mantle.swing)
+      ? THREE.MathUtils.clamp(mantle.swing!, -1.2, 1.2) : 0
     this.hips.position.y -= 0.045 * mantleWeight * mantleHeight
-    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull + hangLean)
+    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull + hangLean + swing)
     rotate(this.chest, 0.10 * crouch - 0.04 * this.airPitch + 0.20 * pull + 0.5 * hangLean)
     if (mantle?.handTarget && this.head) {
       this.keepHeadOutsideLedge(mantle.handTarget, mantleWeight)
@@ -199,7 +218,32 @@ export class ExplorerVerticalMotion {
       rotate(this.leftArm, -0.22 * crouch + 0.35 * this.airPitch, 0, 0.18 * this.air)
       rotate(this.rightArm, -0.22 * crouch + 0.35 * this.airPitch, 0, -0.18 * this.air)
     }
+    const ladderStep = Math.sin(ladderPhase ?? 0)
+    if (this.ladder > 0.001) {
+      for (const [index, arm] of this.arms.entries()) {
+        const step = ladderStep * (index === 0 ? 1 : -1)
+        rotate(arm.upper, 0)
+        aim(arm.upper, -1.65 + 0.52 * step, this.ladder)
+        if (arm.fore) { rotate(arm.fore, 0); aim(arm.fore, -0.5, this.ladder) }
+      }
+    }
     for (const [index, leg] of this.legs.entries()) {
+      if (this.seated > 0.001) {
+        rotate(leg.thigh, 0); rotate(leg.shin, 0); rotate(leg.foot, 0)
+        // Sit on the ground with knees raised and soles facing down.
+        aim(leg.thigh, -1.85, this.seated)
+        aim(leg.shin, 0.90, this.seated)
+        aim(leg.foot, 0.95, this.seated)
+        continue
+      }
+      if (this.ladder > 0.001) {
+        const step = ladderStep * (index === 0 ? 1 : -1)
+        rotate(leg.thigh, 0); rotate(leg.shin, 0); rotate(leg.foot, 0)
+        aim(leg.thigh, -0.35 - 0.55 * step, this.ladder)
+        aim(leg.shin, 0.75 + 0.4 * step, this.ladder)
+        aim(leg.foot, 0, this.ladder)
+        continue
+      }
       if (mantleWeight > 0) {
         const lead = index === this.mantleLead
         const tuck = THREE.MathUtils.smoothstep(progress, 0.30, 0.65)
@@ -209,7 +253,7 @@ export class ExplorerVerticalMotion {
         rotate(leg.thigh, 0)
         rotate(leg.shin, 0)
         rotate(leg.foot, 0)
-        aim(leg.thigh, thigh * (1 - 0.4 * stand), mantleWeight)
+        aim(leg.thigh, thigh * (1 - 0.4 * stand) + swing, mantleWeight)
         const shin = THREE.MathUtils.lerp(lead ? 0.65 + 1.05 * tuck : 0.3 + 0.9 * tuck, 0.32, hang)
         aim(leg.shin, shin * (1 - 0.45 * stand), mantleWeight)
         aim(leg.foot, lead ? -0.25 : 0.65 * (1 - tuck), mantleWeight)

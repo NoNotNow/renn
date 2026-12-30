@@ -22,7 +22,11 @@ async function setup(ledge: boolean | number = false) {
     shape: { type: 'box', width: 3, height: ledgeHeight, depth: 0.8 } }
   const entities = ledge ? [floor, obstacle, entity] : [floor, entity]
   const world: RennWorld = { version: '1.0', world: { gravity: source.world.gravity }, entities, transformers: source.transformers }
-  const loaded = entities.map(e => ({ entity: e, mesh: new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()) }))
+  return controls(world, entity)
+}
+
+async function controls(world: RennWorld, entity: Entity) {
+  const loaded = world.entities.map(e => ({ entity: e, mesh: new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()) }))
   const controlled = { current: entity.id as string | null }
   const raw: RawInput = {
     keys: { w: false, a: false, s: false, d: false, space: false, shift: false,
@@ -128,6 +132,70 @@ describe('shipped explorer vertical controls', () => {
       expect(before.z - body.translation().z).toBeGreaterThan(5)
       expect(body.translation().y).toBeCloseTo(before.y, 1)
       expect(physics.getCharacterMotionState(id)?.grounded).toBe(true)
+    } finally { physics.dispose() }
+  })
+})
+
+
+describe('Sky Steps course', () => {
+  async function course(position?: [number, number, number]) {
+    const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/sky_steps/world.json', 'utf8')))
+    const runner = world.entities.find(e => e.id === 'runner')!
+    if (position) runner.position = position
+    const { physics, raw, tick, id } = await controls(world, runner)
+    const pose = () => physics.getBody(id)!.translation()
+    const state = () => physics.getCharacterMotionState(id)!
+    const until = (ready: () => boolean, frames = 180) => {
+      for (let i = 0; i < frames && !ready(); i++) tick()
+      expect(ready(), JSON.stringify({ position: pose(), motion: state() })).toBe(true)
+    }
+    const tap = (key: 'space' | 'arrowUp') => {
+      raw.keys[key] = true
+      tick()
+      raw.keys[key] = false
+      tick()
+    }
+    return { physics, raw, tick, state, pose, until, tap }
+  }
+
+  it('sits, catches the first ledge, holds and pulls up on a second press', async () => {
+    const { physics, raw, tick, state, pose, until, tap } = await course()
+    try {
+      tap('space')
+      expect(state().sitting).toBe(true)
+      tap('space')
+      expect(state().sitting).toBe(false)
+      raw.keys.w = true
+      until(() => pose().z < 0.65)
+      tap('arrowUp')
+      raw.keys.w = false
+      until(() => state().mantle?.phase === 'hang')
+      for (let i = 0; i < 45; i++) tick()
+      expect(state().mantle?.phase).toBe('hang')
+      tap('arrowUp')
+      until(() => state().grounded && pose().y > 3.3)
+    } finally { physics.dispose() }
+  })
+
+  it('times takeoff, crosses the gap, climbs the ladder and takes the stairs both ways', async () => {
+    const { physics, raw, state, pose, until, tap } = await course([0, 3.45, -1])
+    try {
+      raw.keys.w = true
+      until(() => pose().z < -5.3)
+      tap('arrowUp')
+      until(() => state().airborne)
+      expect(pose().z).toBeCloseTo(-6, 0)
+      until(() => state().grounded && pose().z < -7.7)
+      expect(pose().y).toBeGreaterThan(3.3)
+      until(() => state().ladderPhase !== undefined)
+      until(() => pose().z < -13 && state().grounded)
+      expect(pose().y).toBeGreaterThan(6.3)
+      until(() => pose().z < -28, 300)
+      expect(pose().y).toBeCloseTo(0.94, 1)
+      raw.keys.w = false
+      raw.keys.s = true
+      until(() => pose().z > -16, 300)
+      expect(pose().y).toBeGreaterThan(6.3)
     } finally { physics.dispose() }
   })
 })

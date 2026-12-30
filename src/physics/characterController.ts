@@ -13,6 +13,8 @@ export interface CharacterControllerSettings {
 
 /** Optional vertical controls for upright characters. */
 export interface CharacterVerticalMotionSettings {
+  /** Enables precision jumps, sustained grabs, sitting and ladder traversal. */
+  traversal?: boolean
   jumpSpeed?: number
   climbHeight?: number
   /** Step onto reachable ledges during movement; Up remains a jump. */

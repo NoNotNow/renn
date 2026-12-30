@@ -244,8 +244,8 @@ function sanitizeTransformOutput(raw: unknown): TransformOutput {
   if (vehicleControl) next.vehicleControl = vehicleControl
   const motion = o.characterMotion
   if (motion && typeof motion === 'object') {
-    const { jump, crouch } = motion as { jump?: unknown; crouch?: unknown }
-    if (typeof jump === 'boolean' && typeof crouch === 'boolean') next.characterMotion = { jump, crouch }
+    const { jump, crouch, sit } = motion as { jump?: unknown; crouch?: unknown; sit?: unknown }
+    if (typeof jump === 'boolean' && typeof crouch === 'boolean') next.characterMotion = { jump, crouch, ...(typeof sit === 'boolean' ? { sit } : {}) }
   }
 
   if (typeof o.earlyExit === 'boolean') {

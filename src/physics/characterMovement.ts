@@ -4,8 +4,10 @@ import type { CharacterController, CharacterVerticalMotionSettings } from './cha
 import type { CharacterPosture } from './characterPosture'
 import type { CharacterMantle } from './characterMantle'
 import { characterAngularVelocity, integrateCharacterRotation } from './characterAngularMotion'
+import { distanceToTraversalEdge, trackTraversalFall } from './characterTraversal'
+import { stepLadder } from './characterLadder'
 
-export type CharacterMotionInput = { jump: boolean; crouch: boolean }
+export type CharacterMotionInput = { jump: boolean; crouch: boolean; sit?: boolean }
 
 export type CharacterControllerMotionSnapshot = {
   velocity: [number, number, number]
@@ -32,6 +34,13 @@ export type CharacterState = {
   jumpHeld?: boolean
   pendingJumpTime?: number
   mantle?: CharacterMantle
+  sitting?: boolean
+  sitHeld?: boolean
+  ladderPhase?: number
+  fallHeight?: number
+  traversalJumpTime?: number
+  traversalPeakY?: number
+  ladders?: { x: number; y: number; z: number; width: number; height: number }[]
 }
 
 /** Resolve one character's requested movement and vertical traversal before the physics step. */
@@ -52,6 +61,19 @@ export function stepCharacterMovement(
   }
   const velocity = character.velocity
   const wasGrounded = character.grounded
+  const traversal = vertical?.traversal === true
+  if (traversal) {
+    if (motion?.sit && !character.sitHeld && wasGrounded) character.sitting = !character.sitting
+    character.sitHeld = motion?.sit === true
+    if (character.sitting) {
+      character.target = undefined
+      character.traversalJumpTime = undefined
+    } else if (stepLadder(world, body, collider, character, motion, dt)) {
+      character.traversalPeakY = undefined
+      character.traversalJumpTime = undefined
+      return
+    }
+  }
   let hadRotationChange = false
   if (character.vehicleTurnRate === undefined) {
     const rotation = body.rotation()
@@ -101,12 +123,29 @@ export function stepCharacterMovement(
   }
   const filter = { filterGroups: collider.collisionGroups() }
   const jumpPressed = motion?.jump === true && !character.jumpHeld
+  let traversalJumpReady = jumpPressed
+  if (traversal) {
+    const speed = Math.hypot(delta.x, delta.z) / dt
+    if (!character.grounded || character.sitting) {
+      character.traversalJumpTime = undefined
+      traversalJumpReady = false
+    } else if (jumpPressed || character.traversalJumpTime !== undefined) {
+      const edge = speed >= 2.5
+        ? distanceToTraversalEdge(world, body, collider, delta.x / (speed * dt), delta.z / (speed * dt), speed * 0.18)
+        : undefined
+      const waiting = edge !== undefined && edge > speed * dt + 0.025 && (character.traversalJumpTime ?? 0) < 0.22
+      traversalJumpReady = !waiting
+      if (waiting) character.traversalJumpTime = (character.traversalJumpTime ?? 0) + dt
+      else character.traversalJumpTime = undefined
+    } else traversalJumpReady = false
+  }
+  const effectiveJumpPressed = traversal && character.grounded ? traversalJumpReady : jumpPressed
   const rig = vertical?.ledgeGrab
   const mantleStep = character.mantle?.step(world, body, collider, {
     dt, delta, controlDelta: character.target ? {
       x: character.target.x - position.x, y: character.target.y - position.y, z: character.target.z - position.z,
     } : undefined,
-    jumpPressed, grounded: character.grounded, crouch: motion?.crouch === true,
+    jumpPressed: effectiveJumpPressed && !character.sitting, grounded: character.grounded, crouch: motion?.crouch === true,
     crouchAmount: character.posture?.crouch ?? 0, gravityScale: character.gravityScale,
   })
   if (mantleStep) {
@@ -117,6 +156,8 @@ export function stepCharacterMovement(
       body.setNextKinematicRotation(body.rotation())
       character.angularVelocity = { x: 0, y: 0, z: 0 }
       body.setNextKinematicTranslation(mantleStep.position)
+      // A held ledge is support. Its controlled motion is not a ballistic fall.
+      if (traversal) character.traversalPeakY = undefined
       character.jumpHeld = motion?.jump === true
       character.target = undefined
       return
@@ -151,15 +192,23 @@ export function stepCharacterMovement(
   }
   // Legacy controllers arbitrate Up between climbing and jumping.
   // Automatic stepping leaves the jump press available immediately.
-  if (automaticClimb || rig || !motion?.jump || !character.grounded || climbed) character.pendingJumpTime = undefined
+  if (automaticClimb || rig || traversal || !motion?.jump || !character.grounded || climbed) character.pendingJumpTime = undefined
   else if (!character.jumpHeld) character.pendingJumpTime = 0
   else if (character.pendingJumpTime !== undefined) character.pendingJumpTime += dt
-  const jumpReady = (automaticClimb || rig) ? jumpPressed
+  const jumpReady = traversal ? traversalJumpReady : (automaticClimb || rig) ? jumpPressed
     : character.pendingJumpTime !== undefined && (!nearLedge || character.pendingJumpTime >= 0.15)
-  if (vertical && motion?.jump && jumpReady && character.grounded && !climbed &&
+  if (vertical && (motion?.jump || traversal && jumpReady) && jumpReady && character.grounded && !climbed && !character.sitting &&
     (character.posture?.crouch ?? 0) < 0.1) {
     const jumpSpeed = Number.isFinite(vertical.jumpSpeed) && vertical.jumpSpeed! > 0 ? vertical.jumpSpeed! : 5.2
     velocity.y = jumpSpeed
+    if (traversal && Math.hypot(delta.x, delta.z) < 0.3 * dt) {
+      const q = body.rotation()
+      const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z))
+      velocity.x = -Math.sin(yaw) * 2.4
+      velocity.z = -Math.cos(yaw) * 2.4
+      delta.x += velocity.x * dt
+      delta.z += velocity.z * dt
+    }
     character.mantle?.startJump()
     delta.y += jumpSpeed * dt
     result = character.controller.computeMovement(collider, delta, filter)
@@ -168,6 +217,10 @@ export function stepCharacterMovement(
   character.jumpHeld = motion?.jump === true
   if (vertical && velocity.y > 0 && result.movement.y < delta.y - 0.005) velocity.y = 0
   character.grounded = result.grounded && (!vertical || velocity.y <= 0)
+  // Spread a grounded step-down over a few frames while retaining support.
+  if (traversal && wasGrounded && character.grounded && result.movement.y < -2.5 * dt) {
+    result.movement.y = -2.5 * dt
+  }
   if (!character.grounded && dt > 0) {
     // Carry the resolved velocity through flight, including collision clipping.
     velocity.x = result.movement.x / dt
@@ -179,6 +232,7 @@ export function stepCharacterMovement(
   if (character.grounded && character.vehicleTurnRate === undefined && (!wasGrounded || !hadRotationChange)) {
     character.angularVelocity = { x: 0, y: 0, z: 0 }
   }
+  trackTraversalFall(character, wasGrounded, position.y, position.y + result.movement.y)
   body.setNextKinematicTranslation({
     x: position.x + result.movement.x,
     y: position.y + result.movement.y,

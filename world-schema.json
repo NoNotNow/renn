@@ -620,6 +620,7 @@
               "properties": {
                 "jumpSpeed": { "type": "number", "exclusiveMinimum": 0 },
                 "climbHeight": { "type": "number", "minimum": 0, "maximum": 2 },
+                "traversal": { "type": "boolean" },
                 "automaticClimb": { "type": "boolean" },
                 "mantleHeight": { "type": "number", "minimum": 0, "maximum": 2.5 },
                 "ledgeGrab": {
@@ -672,6 +673,7 @@
             "additionalProperties": false
           }
         },
+        "ladder": { "type": "boolean", "description": "Upright static ladder sensor facing +Z." },
         "colliderSensor": { "type": "boolean", "description": "Report overlaps without blocking movement." },
         "collisionGroups": {
           "type": "object",
