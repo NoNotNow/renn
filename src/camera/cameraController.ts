@@ -77,9 +77,6 @@ export class CameraController {
   private editNavZoomLog = 0
   private readonly editNavPivotScratch = new THREE.Vector3()
   private readonly editNavOffsetScratch = new THREE.Vector3()
-  private readonly panOffset = new THREE.Vector3()
-  private readonly followPanOffset = new THREE.Vector3()
-  private readonly panAxis = new THREE.Vector3()
   /** Virtual focus distance for dollying a free camera without a target. */
   private freeFlyFocusDistance = EDIT_NAV_FOCUS_FALLBACK_DISTANCE
   /** When set, edit-navigation orbit/zoom uses this world point instead of camera target / view focus. */
@@ -135,9 +132,6 @@ export class CameraController {
   }
 
   setConfig(config: CameraConfig): void {
-    if (config.control !== this.config.control || config.target !== this.config.target || config.mode !== this.config.mode) {
-      this.followPanOffset.set(0, 0, 0)
-    }
     this.orbit.setConfig(config)
     this.applyPresetIfControl()
   }
@@ -155,21 +149,6 @@ export class CameraController {
       return
     }
     this.orbit.drag(dx, dy)
-  }
-
-  /** Translate parallel to the screen, keeping the scene under a two-finger drag. */
-  panByPixels(dx: number, dy: number, viewportHeight: number): void {
-    if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(viewportHeight) || viewportHeight <= 0) return
-    const following = !this.forceFreeFlyNavigation && this.config.control === 'follow'
-    const distance = following
-      ? Math.max(1, this.camera.position.distanceTo(this.currentTarget))
-      : this.freeFlyFocusDistance
-    const unitsPerPixel = 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * distance / viewportHeight
-    this.panOffset.set(0, 0, 0)
-      .addScaledVector(this.panAxis.set(1, 0, 0).applyQuaternion(this.camera.quaternion), -dx * unitsPerPixel)
-      .addScaledVector(this.panAxis.set(0, 1, 0).applyQuaternion(this.camera.quaternion), dy * unitsPerPixel)
-    if (following) this.followPanOffset.add(this.panOffset)
-    else this.camera.position.add(this.panOffset)
   }
 
   /** Adjust the orbit distance (zoom). delta > 0 = zoom out, delta < 0 = zoom in. */
@@ -248,7 +227,6 @@ export class CameraController {
   }
 
   setViewPreset(preset: 'top' | 'front' | 'right'): void {
-    this.followPanOffset.set(0, 0, 0)
     this.freeFlyFocusDistance = preset === 'top' ? VIEW_PRESET_DISTANCE : Math.hypot(VIEW_PRESET_DISTANCE, 3)
     const origin = new THREE.Vector3(0, 0, 0)
     switch (preset) {
@@ -325,7 +303,6 @@ export class CameraController {
       this.desiredCameraPosition.y += FIRST_PERSON_EYE_HEIGHT
       this.forward.set(0, 0, -1).applyQuaternion(entityQ).normalize()
       this.desiredCameraPosition.addScaledVector(this.forward, -this.orbit.firstPersonDolly)
-      this.desiredCameraPosition.add(this.followPanOffset)
       this.applySmoothedCameraPosition(this.desiredCameraPosition, dt)
       this.orbit.firstPersonLook(entityQ, this.camera.quaternion)
       this.camera.up.set(0, 1, 0)
@@ -347,7 +324,7 @@ export class CameraController {
   }
 
   private placeOrbitFollowCamera(worldOffset: THREE.Vector3, dt: number): void {
-    this.desiredCameraPosition.copy(this.currentTarget).add(worldOffset).add(this.followPanOffset)
+    this.desiredCameraPosition.copy(this.currentTarget).add(worldOffset)
     this.applySmoothedCameraPosition(this.desiredCameraPosition, dt)
     this.lookAtFollowTarget(this.currentTarget)
   }
@@ -370,7 +347,7 @@ export class CameraController {
   /** Shift look-at vertically using {@link CameraConfig.targetVerticalAngle} (degrees). */
   private lookAtFollowTarget(worldTarget: THREE.Vector3): void {
     const deg = this.config.targetVerticalAngle ?? 0
-    this.followLookAtScratch.copy(worldTarget).add(this.followPanOffset)
+    this.followLookAtScratch.copy(worldTarget)
     if (Math.abs(deg) >= 1e-9) {
       const dist = this.camera.position.distanceTo(worldTarget)
       this.followLookAtScratch.y += dist * Math.tan(THREE.MathUtils.degToRad(deg))
@@ -612,7 +589,6 @@ export class CameraController {
     this.freeFlyKeys = { ...DEFAULT_FREE_FLY_KEYS }
     this.editNavOrbitPixelDx = this.editNavOrbitPixelDy = 0
     this.editNavZoomDelta = this.editNavZoomLog = 0
-    this.followPanOffset.set(0, 0, 0)
     this.freeFlyFocusDistance = EDIT_NAV_FOCUS_FALLBACK_DISTANCE
     if (state) this.orbit.restore(state)
 
@@ -644,7 +620,6 @@ export class CameraController {
    * Mutates `this.config` (typically the same object as `scene.userData.camera`).
    */
   applyAvatarFocusState(state: AvatarFocusSnapshot): void {
-    this.followPanOffset.set(0, 0, 0)
     if (this.vehicleShotRecent > 0) {
       this.cameraBlendPosition.copy(this.camera.position)
       this.cameraBlendRotation.copy(this.camera.quaternion)

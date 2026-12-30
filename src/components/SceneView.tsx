@@ -468,11 +468,9 @@ function SceneViewInner({
   /** HUD rear-view mirror camera; lazily created by the frame loop on the first HUD frame. */
   const rearViewCameraRef = useRef<THREE.PerspectiveCamera | null>(null)
   const gizmoDraggingRef = useRef(false)
-  // Two-finger drag pans the camera; pinch zooms. Gizmo drags keep precedence.
+  // Touch gestures feed the same wheel state as trackpad scroll and pinch.
   useTouchCameraGestures(containerRef, {
-    orbitDragRef: rawMouseDragRef,
     wheelRef: rawWheelRef,
-    onPan: (dx, dy) => cameraCtrlRef.current?.panByPixels(dx, dy, containerRef.current?.clientHeight || 600),
     isBlocked: () => gizmoDraggingRef.current,
   })
   const disposePickGizmoRef = useRef<(() => void) | null>(null)

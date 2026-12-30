@@ -5,7 +5,6 @@ import {
   useTouchCameraGestures,
 } from './touchCameraGestures'
 import { claimPointer, releaseAllPointerClaims, releasePointer } from '@/input/pointerClaims'
-import type { RawMouseDragState } from '@/input/rawMouseDrag'
 import type { RawWheelState } from '@/types/transformer'
 
 const NONE = { kind: 'none', orbitX: 0, orbitY: 0, pinchPx: 0 }
@@ -18,7 +17,7 @@ describe('TouchCameraGestureRecognizer (pure classification + delta math)', () =
     expect(r.pointerMove(1, 120, 110)).toEqual(NONE)
   })
 
-  it('two-finger drag orbits at full finger speed (midpoint ×2)', () => {
+  it('two-finger drag follows the midpoint at full finger speed', () => {
     const r = new TouchCameraGestureRecognizer()
     expect(r.pointerDown(1, 100, 100)).toBe('none')
     expect(r.pointerDown(2, 300, 100)).toBe('pinch')
@@ -26,7 +25,7 @@ describe('TouchCameraGestureRecognizer (pure classification + delta math)', () =
     expect(r.pointerMove(1, 110, 110)).toEqual(NONE)
     // Second finger follows: same-direction motion → orbit decision.
     expect(r.pointerMove(2, 310, 110)).toEqual({ kind: 'orbit', orbitX: 10, orbitY: 10, pinchPx: 0 })
-    expect(r.pointerMove(1, 140, 140)).toEqual({ kind: 'orbit', orbitX: 30, orbitY: 30, pinchPx: 0 })
+    expect(r.pointerMove(1, 140, 140)).toEqual({ kind: 'orbit', orbitX: 15, orbitY: 15, pinchPx: 0 })
   })
 
   it('symmetric two-finger pinch zooms: opposed axis motion decides pinch', () => {
@@ -95,9 +94,8 @@ describe('TouchCameraGestureRecognizer (pure classification + delta math)', () =
 })
 
 function makeSinks() {
-  const orbitDragRef = { current: { deltaX: 0, deltaY: 0 } as RawMouseDragState }
   const wheelRef = { current: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 } as RawWheelState }
-  return { orbitDragRef, wheelRef }
+  return { wheelRef }
 }
 
 function makeContainerRef() {
@@ -124,7 +122,7 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
     releaseAllPointerClaims()
   })
 
-  it('two-finger drag feeds the orbit drag ref the frame loop consumes', () => {
+  it('two-finger drag feeds the trackpad wheel orbit accumulators', () => {
     const containerRef = makeContainerRef()
     const sinks = makeSinks()
     renderHook(() => useTouchCameraGestures(containerRef, sinks))
@@ -137,17 +135,16 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       fireTouch(window, 'pointermove', 1, 150, 100)
     })
 
-    // Orbit decision on finger 2 (+20 mid), then finger 1 continues (+30 mid) → 50 fed.
-    expect(sinks.orbitDragRef.current.deltaX).toBe(50)
-    expect(sinks.orbitDragRef.current.deltaY).toBe(0)
+    // Total midpoint displacement is +35 CSS px, matching a natural-scroll delta of -35.
+    expect(sinks.wheelRef.current.deltaX).toBe(-35)
+    expect(sinks.wheelRef.current.deltaY).toBe(0)
     expect(sinks.wheelRef.current.pinchDelta).toBe(0)
   })
 
-  it('two-finger drag pans at midpoint speed when a pan handler is supplied', () => {
+  it('feeds horizontal and vertical natural-scroll deltas at midpoint speed', () => {
     const containerRef = makeContainerRef()
     const sinks = makeSinks()
-    const onPan = vi.fn()
-    renderHook(() => useTouchCameraGestures(containerRef, { ...sinks, onPan }))
+    renderHook(() => useTouchCameraGestures(containerRef, sinks))
 
     act(() => {
       fireTouch(containerRef.current, 'pointerdown', 1, 100, 100)
@@ -158,8 +155,8 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       fireTouch(window, 'pointermove', 2, 240, 120)
     })
 
-    expect(onPan.mock.calls).toEqual([[10, 5], [10, 5], [10, 5]])
-    expect(sinks.orbitDragRef.current.deltaX).toBe(0)
+    expect(sinks.wheelRef.current.deltaX).toBe(-40)
+    expect(sinks.wheelRef.current.deltaY).toBe(-20)
     expect(sinks.wheelRef.current.pinchDelta).toBe(0)
   })
 
@@ -174,8 +171,8 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       fireTouch(window, 'pointermove', 1, 140, 100)
     })
 
-    expect(sinks.orbitDragRef.current.deltaX).toBe(0)
-    expect(sinks.orbitDragRef.current.deltaY).toBe(0)
+    expect(sinks.wheelRef.current.deltaX).toBe(0)
+    expect(sinks.wheelRef.current.deltaY).toBe(0)
     expect(sinks.wheelRef.current.pinchDelta).toBe(0)
   })
 
@@ -191,8 +188,8 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       window.dispatchEvent(move)
     })
 
-    expect(sinks.orbitDragRef.current.deltaX).toBe(0)
-    expect(sinks.orbitDragRef.current.deltaY).toBe(0)
+    expect(sinks.wheelRef.current.deltaX).toBe(0)
+    expect(sinks.wheelRef.current.deltaY).toBe(0)
   })
 
   it('two-finger pinch feeds pinch pixels into the wheel pinch accumulator', () => {
@@ -210,7 +207,7 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
 
     // Spreading fingers is a negative wheel delta (zoom in).
     expect(sinks.wheelRef.current.pinchDelta).toBe(-60)
-    expect(sinks.orbitDragRef.current.deltaX).toBe(0)
+    expect(sinks.wheelRef.current.deltaX).toBe(0)
   })
 
   it('pointers starting inside a data-touch-input-sink never join camera gestures', () => {
@@ -228,7 +225,7 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       fireTouch(window, 'pointermove', 2, 450, 300)
     })
 
-    expect(sinks.orbitDragRef.current.deltaX).toBe(0)
+    expect(sinks.wheelRef.current.deltaX).toBe(0)
     expect(sinks.wheelRef.current.pinchDelta).toBe(0)
   })
 
@@ -247,7 +244,7 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
 
     // The cancel leaves a lone finger (inert); the trailing move of finger 2 feeds nothing.
     // (Its pre-cancel move decided the pinch and fed the cumulative +50.)
-    expect(sinks.orbitDragRef.current.deltaX).toBe(0)
+    expect(sinks.wheelRef.current.deltaX).toBe(0)
     expect(sinks.wheelRef.current.pinchDelta).toBe(-50)
   })
 
@@ -271,11 +268,9 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       fireTouch(window, 'pointermove', 5, 140, 100)
     })
 
-    // Same arithmetic as the first drag test: finger 6's move decides orbit (+10 mid
-    // emittable — finger 5's earlier move only shifted the pre-decision baseline),
-    // finger 5's continuation adds +30 → 40.
-    expect(sinks.orbitDragRef.current.deltaX).toBe(40)
-    expect(sinks.orbitDragRef.current.deltaY).toBe(0)
+    // The full midpoint movement is retained, including the first finger's lead.
+    expect(sinks.wheelRef.current.deltaX).toBe(-25)
+    expect(sinks.wheelRef.current.deltaY).toBe(0)
     expect(target.hasPointerCapture).not.toHaveBeenCalled()
   })
 
@@ -292,7 +287,7 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       fireTouch(window, 'pointermove', 6, 250, 100)
     })
 
-    expect(sinks.orbitDragRef.current.deltaX).toBe(0)
+    expect(sinks.wheelRef.current.deltaX).toBe(0)
     expect(sinks.wheelRef.current.pinchDelta).toBe(0)
 
     // Released pointer is touchable again on the next gesture.
@@ -303,9 +298,8 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       fireTouch(window, 'pointermove', 5, 110, 100)
       fireTouch(window, 'pointermove', 6, 210, 100)
     })
-    // Orbit latches on finger 6's move and emits +10 mid (finger 5's earlier +10 only
-    // shifted the pre-decision baseline) — same rule as the plain two-finger drag test.
-    expect(sinks.orbitDragRef.current.deltaX).toBe(10)
+    // Both fingers moved +10, producing a natural-scroll delta of -10.
+    expect(sinks.wheelRef.current.deltaX).toBe(-10)
   })
 
   it('isBlocked (gizmo drag active) suppresses gesture feeding', () => {
@@ -320,7 +314,7 @@ describe('useTouchCameraGestures (hook wiring into scene-loop refs)', () => {
       fireTouch(window, 'pointermove', 2, 210, 100)
     })
 
-    expect(sinks.orbitDragRef.current.deltaX).toBe(0)
+    expect(sinks.wheelRef.current.deltaX).toBe(0)
     expect(sinks.wheelRef.current.pinchDelta).toBe(0)
   })
 })

@@ -1,5 +1,5 @@
 /**
- * Device-parity repro for the mobile camera touch gestures (two-finger pan / pinch zoom).
+ * Device-parity repro for the mobile camera touch gestures (two-finger orbit / pinch zoom).
  *
  * Sends REAL multitouch input through CDP `Input.dispatchTouchEvent` (honors touch-action,
  * like a phone browser does — synthetic dispatched PointerEvents would bypass the gesture
@@ -86,7 +86,7 @@ async function muliTouchDrag(
 // (the old coordinates, e.g. x=500/550, hit sidebar DOM and never reached the
 // recognizer — the pixel diffs still "passed" because the example AV car keeps moving).
 
-test('two-finger drag streams touch pointer moves, never pointercancels, pans the camera', async ({ page }) => {
+test('two-finger drag streams touch pointer moves, never pointercancels, orbits the camera', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
   const diag = collectTouchDiag(page)
   const before = await canvasSnapshot(page)
@@ -97,7 +97,7 @@ test('two-finger drag streams touch pointer moves, never pointercancels, pans th
   const p = await probe(page)
   expect(p.cancel, 'iOS-style pointercancel: browser took over the gesture (touch-action)').toBe(0)
   expect(p.move, 'no touch pointermove streamed from the canvas').toBeGreaterThan(16)
-  expectGestureAccepted(diag, 'pan')
+  expectGestureAccepted(diag, 'orbit')
 
   const after = await canvasSnapshot(page)
   expect(after.equals(before), 'camera did not react to the two-finger drag').toBe(false)

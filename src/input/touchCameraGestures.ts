@@ -4,8 +4,8 @@
  * Touch vocabulary (deliberately matches the MacBook trackpad, where one finger is the
  * cursor and two fingers orbit — mouse and pen pointers are always ignored):
  *
- * - 2-finger drag  → pan: sends screen-space deltas to the camera. The gesture mode
- *   (drag vs pinch) is decided once per two-finger touch and latched.
+ * - 2-finger drag → trackpad orbit deltas. The gesture mode is decided once per
+ *   two-finger touch and latched.
  * - 2-finger pinch → zoom: feeds pinch pixels into the raw wheel `pinchDelta` accumulator
  *   (the same field trackpad pinch uses); the frame loop maps them through `wheelZoomLog`.
  * - 1-finger drag does nothing (reserved for future touch selection on the canvas).
@@ -21,7 +21,6 @@
  */
 
 import { useEffect, useRef, type RefObject } from 'react'
-import type { RawMouseDragState } from '@/input/rawMouseDrag'
 import { isPointerClaimed } from '@/input/pointerClaims'
 import type { RawWheelState } from '@/types/transformer'
 import {
@@ -30,7 +29,6 @@ import {
   tdRawTouch,
   tdRecognizer,
   tdRecognizerFrame,
-  tdPanWrite,
   tdSinkWrite,
   tdWindowPointer,
 } from '@/input/touchDiagnostics'
@@ -116,10 +114,11 @@ export class TouchCameraGestureRecognizer {
       this.pinchDist = dist
       frame = pinchPx === 0 ? { ...EMPTY_FRAME } : { kind: 'pinch', orbitX: 0, orbitY: 0, pinchPx }
     } else if (this.decided === 'orbit') {
-      // Midpoint translation: half of each finger's move — doubled back to finger speed.
-      frame = { kind: 'orbit', orbitX: (midX - prevMidX) * 2, orbitY: (midY - prevMidY) * 2, pinchPx: 0 }
+      // The midpoint moves at the speed of the two fingers moving together.
+      frame = { kind: 'orbit', orbitX: midX - prevMidX, orbitY: midY - prevMidY, pinchPx: 0 }
     } else {
-      frame = { ...EMPTY_FRAME }
+      // Keep the starting midpoint until the gesture is classified.
+      return { ...EMPTY_FRAME }
     }
     this.prevMid = { x: midX, y: midY }
     return frame
@@ -218,12 +217,8 @@ export class TouchCameraGestureRecognizer {
 }
 
 export interface TouchCameraGestureSinks {
-  /** Orbit pixel deltas; same ref the middle-mouse drag feeds (consumed per frame by the scene loop). */
-  orbitDragRef: RefObject<RawMouseDragState | null>
-  /** Pinch pixels accumulate into `pinchDelta` (same field the trackpad pinch uses). */
+  /** The same orbit and pinch accumulators used by trackpad wheel events. */
   wheelRef: RefObject<RawWheelState | null>
-  /** Pan the camera in the screen plane. When absent, drag feeds the orbit ref. */
-  onPan?: (dx: number, dy: number) => void
   /** When set, gestures are suppressed while this returns true (gizmo drag owns the canvas). */
   isBlocked?: () => boolean
 }
@@ -276,16 +271,13 @@ export function useTouchCameraGestures(
       if (frame.kind === 'none') return
       gestureFrames++
       tdRecognizerFrame(frame)
-      if (frame.kind === 'orbit' && (current.onPan || current.orbitDragRef.current)) {
-        if (current.onPan) {
-          current.onPan(frame.orbitX / 2, frame.orbitY / 2)
-          tdPanWrite(frame.orbitX / 2, frame.orbitY / 2)
-        }
-        else if (current.orbitDragRef.current) {
-          current.orbitDragRef.current.deltaX += frame.orbitX
-          current.orbitDragRef.current.deltaY += frame.orbitY
-          tdSinkWrite('orbit', frame.orbitX, frame.orbitY, true)
-        }
+      if (frame.kind === 'orbit' && current.wheelRef.current) {
+        // Natural scrolling sends wheel deltas opposite to finger movement.
+        const dx = -frame.orbitX
+        const dy = -frame.orbitY
+        current.wheelRef.current.deltaX += dx
+        current.wheelRef.current.deltaY += dy
+        tdSinkWrite('orbit', dx, dy, true)
       } else if (frame.kind === 'pinch' && current.wheelRef.current) {
         // Spreading fingers zooms in; positive wheel delta zooms out.
         current.wheelRef.current.pinchDelta -= frame.pinchPx
@@ -303,7 +295,7 @@ export function useTouchCameraGestures(
       } else {
         const { target } = e
         if (target instanceof Element && target.closest('[data-touch-input-sink]')) {
-          skip = 'touch-input-sink (wheel strip)'
+          skip = 'touch-input-sink (mobile control)'
         }
       }
       tdContainerDown(e, skip)

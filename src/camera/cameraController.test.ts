@@ -167,17 +167,6 @@ describe('mobile camera navigation', () => {
     expect(camera.position.distanceTo(position)).toBeLessThan(1e-6)
   })
 
-  it('pans a free camera in the screen plane without rotating it', () => {
-    const { camera, scene, getEntityPosition } = createTestSetup()
-    const controller = new CameraController({ camera, scene, getEntityPosition })
-    const position = camera.position.clone()
-    const rotation = camera.quaternion.clone()
-    controller.panByPixels(40, 0, 400)
-    controller.update(1 / 60)
-    expect(camera.position.distanceTo(position)).toBeGreaterThan(0.1)
-    expect(camera.quaternion.angleTo(rotation)).toBeLessThan(1e-6)
-  })
-
   it('pinch zoom moves a free camera forward and reverses on zoom out', () => {
     const { camera, scene, getEntityPosition } = createTestSetup()
     const controller = new CameraController({ camera, scene, getEntityPosition })
@@ -189,21 +178,6 @@ describe('mobile camera navigation', () => {
     controller.zoomByLog(0.2)
     controller.update(1 / 60)
     expect(camera.position.distanceTo(position)).toBeLessThan(1e-6)
-  })
-
-  it('keeps a follow camera pan across updates and target movement', () => {
-    const { camera, scene, getEntityPosition, entityPositions } = createTestSetup()
-    scene.userData.camera.control = 'follow'
-    const controller = new CameraController({ camera, scene, getEntityPosition })
-    controller.update(1 / 60)
-    const position = camera.position.clone()
-    controller.panByPixels(40, 0, 400)
-    controller.update(1 / 60)
-    const offset = camera.position.clone().sub(position)
-    expect(offset.length()).toBeGreaterThan(0.1)
-    entityPositions.player.x += 3
-    controller.update(1 / 60)
-    expect(camera.position.x).toBeCloseTo(position.x + offset.x + 3, 5)
   })
 })
 
