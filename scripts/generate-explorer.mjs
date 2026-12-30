@@ -515,8 +515,8 @@ function lidShell(id,center,lower,upper){
 // Continuous facial surface. Facial planes, nose and lips share the same skin mesh.
 loft('skin',neck,[[0,1.436,-.006,.058,.054],[0,1.51,-.008,.046,.043],[0,1.582,.007,.063,.06]])
 const headRows=[
-  [0,1.53,.031,.047,.034],[0,1.548,.028,.068,.053],
-  [0,1.575,.019,.079,.068],[0,1.604,.010,.082,.080],
+  [0,1.536,.031,.039,.032],[0,1.553,.028,.059,.050],
+  [0,1.579,.019,.073,.068],[0,1.604,.010,.082,.080],
   [0,1.639,.003,.091,.090],[0,1.672,.001,.091,.091],
   [0,1.708,-.004,.088,.088],[0,1.751,-.010,.081,.079],
   [0,1.786,-.012,.052,.052],[0,1.801,-.010,.001,.001]
@@ -535,6 +535,20 @@ function noseTip(x,y){
   const vertical=Math.exp(-(((y-1.641)/(y<1.641?.010:.015))**2))
   return .025*across*vertical
 }
+// Cheekbone planes and the shallow folds beside the muzzle stay below the lids.
+function cheekFacet(x,y){
+  const a=Math.abs(x),upper=Math.min(1.658,1.653+.38*(a-.050)),lower=1.635+.56*(a-.050)
+  const width=T.MathUtils.smoothstep(a,.025,.041)*(1-T.MathUtils.smoothstep(a,.072,.088))
+  const vertical=T.MathUtils.smoothstep(y,lower-.007,lower+.005)
+    *(1-T.MathUtils.smoothstep(y,upper-.005,Math.min(upper+.006,1.663)))
+    *(1-T.MathUtils.smoothstep(y,1.659,1.664))
+  return width*vertical
+}
+function nasalFold(x,y){
+  const line=.028+(1.632-y)*.48
+  return gaussian(Math.abs(x)-line,y-1.618,.0038,.012)
+    *(1-T.MathUtils.smoothstep(y,1.631,1.636))
+}
 function facialPlanes(v){
   if(v.z<.035)return
   const x=v.x,y=v.y
@@ -547,6 +561,8 @@ function facialPlanes(v){
     +.0025*gaussian(Math.abs(x)-.038,y-1.612,.014,.012)
     +.0018*gaussian(Math.abs(x)-.048,y-1.658,.023,.009)
     -.0015*gaussian(Math.abs(x)-(.032+(1.615-y)*.48),y-1.613,.0045,.012)
+    +.00114*cheekFacet(x,y)
+    -.0015*nasalFold(x,y)
     +.009*gaussian(x,y-1.559,.041,.018)
     +noseRidge(x,y)
     +noseTip(x,y)
@@ -601,6 +617,7 @@ function surface(k,b,nu,nv,point,color=null){
 }
 const baseSkin=new T.Color(colors.skin),warmSkin=new T.Color(0xa8593e),shadeSkin=new T.Color(0x58241e)
 const lightSkin=new T.Color(colors.skinLight)
+const noseLight=new T.Color(0xc17b59)
 // Concentrate samples around the eyes and nose for smooth lid openings.
 function faceSample(u,v){
   const longitude=(u-.5)*Math.PI*2
@@ -624,9 +641,15 @@ function faceColorAt(x,y,front){
     +.13*gaussian(Math.abs(x)-.032,y-1.602,.005,.006)
     +.46*gaussian(Math.abs(x)-.017,y-1.656,.006,.026)
     +.62*gaussian(x,y-1.625-.006*Math.abs(x/.020),.014,.003)
-    +.23*gaussian(Math.abs(x)-.027,y-1.634,.004,.006))
+    +.23*gaussian(Math.abs(x)-.027,y-1.634,.004,.006)
+    +.24*nasalFold(x,y)
+    +.048*gaussian(Math.abs(x)-.059,y-1.627-.60*(Math.abs(x)-.055),.020,.007)
+      *(1-T.MathUtils.smoothstep(y,1.642,1.651)))
   const highlight=front*(.43*gaussian(x,y-1.672,.006,.031)+.91*gaussian(x,y-1.644,.014,.006))
-  return baseSkin.clone().lerp(warmSkin,warmth).lerp(shadeSkin,shadow).lerp(lightSkin,highlight)
+  const tip=front*.48*Math.exp(-((x/.0105)**4)-((y-1.645)/.0048)**2)
+  return baseSkin.clone().lerp(warmSkin,warmth).lerp(shadeSkin,shadow)
+    .lerp(lightSkin,highlight).lerp(lightSkin,front*.126*cheekFacet(x,y))
+    .lerp(noseLight,tip)
 }
 function facialTint(u,v){
   const {a,p}=faceSample(u,v)
@@ -710,11 +733,12 @@ for(const s of [-1,1]){
   strand('beard',head,nostril,.00145,10)
 }
 // Beard follows the jaw surface, leaving the cheeks and mouth exposed.
-const beardTop=a=>1.589+.084*T.MathUtils.smoothstep(Math.abs(a),.08,1.24)
-  -.0032*Math.exp(-(((Math.abs(a)-.61)/.20)**2))
+const beardTop=a=>1.581+.003*(1-Math.exp(-((a/.38)**2)))
+  +.040*T.MathUtils.smoothstep(Math.abs(a),.55,.77)
+  +.049*T.MathUtils.smoothstep(Math.abs(a),.77,1.24)
   +.0020*Math.exp(-(((Math.abs(a)-1.04)/.19)**2))
   +.00035*Math.sin(23*a)+.00018*Math.sin(41*a)
-const beardBottom=a=>1.534+.026*(a/1.675)**2
+const beardBottom=a=>1.539+.036*Math.pow(Math.abs(a)/1.675,1.8)
 const beardColor=new T.Color(colors.beard),skinColor=new T.Color(colors.skin)
 surface('beardFade',head,144,42,(u,v)=>{
   const a=(u-.5)*2*(1.70-.58*(1-v)**1.6),top=beardTop(a),bottom=beardBottom(a)
