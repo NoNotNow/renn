@@ -869,6 +869,28 @@ surface('beardFade',head,288,84,(u,v)=>{
   return scalpTint(a,y)
 })
 // Sparse short strokes follow the rear scalp, thinning toward the nape.
+// Shallow overlapping locks carry the crown's direction down behind the ears.
+// Their edges follow the scalp and blend into its color.
+for(let row=0;row<3;row++)for(let j=0;j<13;j++){
+  const seed=row*37+j
+  const a=2.08+(2*Math.PI-4.16)*(j+.35*(row%2))/12
+    +.025*(randomFace(seed+7000)-.5)
+  const bottom=Math.max(hairline(a)+.007,1.612+row*.040)
+    +.012*randomFace(seed+7100)
+  const length=Math.min(.043+.016*randomFace(seed+7200),1.757-bottom)
+  const turn=-.025-.100*randomFace(seed+7300)
+  const width=.100+.038*randomFace(seed+7400)
+  surface('beardFade',head,16,10,(u,v)=>{
+    const taper=Math.pow(Math.max(0,Math.sin(Math.PI*u)),.55)*(.80+.20*u)
+    const aa=a+turn*u+.018*Math.sin(Math.PI*u)+(2*v-1)*width*taper
+    const y=bottom+length*u
+    return scalpPoint(y,aa,.00035+.0040*taper*Math.sin(Math.PI*v))
+  },(u,v)=>{
+    const aa=a+turn*u,angle=Math.atan2(Math.sin(aa),Math.cos(aa))
+    const strength=Math.sin(Math.PI*u)*Math.sin(Math.PI*v)
+    return scalpTint(angle,bottom+length*u).lerp(scalpLight,.32*strength)
+  })
+}
 for(let j=0;j<230;j++){
   const a=2.12+2.04*randomFace(j+4800)
   const wrapped=Math.atan2(Math.sin(a),Math.cos(a))
