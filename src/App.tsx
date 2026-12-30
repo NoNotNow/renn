@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { ProjectProvider } from '@/contexts/ProjectContext'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
-import Builder from '@/pages/Builder'
+import BuilderEntry from '@/pages/BuilderEntry'
 import Play from '@/pages/Play'
 
 function App() {
@@ -10,7 +10,7 @@ function App() {
       <BrowserRouter basename="/renn">
         <ProjectProvider>
           <Routes>
-            <Route path="/" element={<Builder />} />
+            <Route path="/" element={<BuilderEntry />} />
             <Route path="/play" element={<Play />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -526,7 +526,7 @@ describe('ProjectContext – model persistence', () => {
   })
 })
 
-describe('ProjectContext – restore last project on reload', () => {
+describe('ProjectContext – startup project selection', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockLoadAllAssets.mockResolvedValue(new Map())
@@ -537,43 +537,36 @@ describe('ProjectContext – restore last project on reload', () => {
     vi.unstubAllGlobals()
   })
 
-  it('reopens the last saved project from localStorage on mount', async () => {
-    const projectId = 'last-open-proj'
-    const savedWorldData = {
-      version: '1.0',
-      world: { gravity: [0, -9.81, 0] as Vec3 },
-      entities: [
-        { id: CAR_ID, bodyType: 'dynamic' as const, shape: { type: 'box' as const, width: 2, height: 1, depth: 4 }, position: [5, 2, 0] as Vec3 },
-      ],
-    }
-
-    mockListProjects.mockResolvedValue([{ id: projectId, name: 'Last Open', updatedAt: Date.now() }])
-    mockLoadProject.mockResolvedValue({ world: savedWorldData, assets: new Map(), entityWorkHistory: [] })
-    createLocalStorageMock({ 'renn-last-project-id': projectId })
+  it('lists saved projects without opening the last project automatically', async () => {
+    const project = { id: 'last-open-proj', name: 'Last Open', updatedAt: 100 }
+    mockListProjects.mockResolvedValue([project])
+    const storage = createLocalStorageMock({ 'renn-last-project-id': project.id })
 
     const captured = renderContext()
     await flushEffects()
 
-    const ctx = captured.current!
-    expect(mockLoadProject).toHaveBeenCalledWith(projectId)
-    expect(ctx.currentProject.id).toBe(projectId)
-    expect(ctx.currentProject.name).toBe('Last Open')
-    expect(ctx.world.entities.find((e) => e.id === CAR_ID)?.position).toEqual([5, 2, 0])
+    expect(captured.current!.projects).toEqual([project])
+    expect(captured.current!.currentProject.id).toBeNull()
+    expect(mockLoadProject).not.toHaveBeenCalled()
+    expect(storage.get('renn-last-project-id')).toBe(project.id)
   })
 
-  it('falls back to a fresh project when the stored project cannot be loaded', async () => {
-    mockListProjects.mockResolvedValue([])
+  it('keeps the selection available when a saved project cannot be opened', async () => {
+    const project = { id: 'missing-proj', name: 'Missing', updatedAt: 100 }
+    mockListProjects.mockResolvedValue([project])
     mockLoadProject.mockRejectedValue(new Error('Project not found'))
-    const storage = createLocalStorageMock({ 'renn-last-project-id': 'missing-proj' })
+    createLocalStorageMock({ 'renn-last-project-id': project.id })
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
     const captured = renderContext()
     await flushEffects()
+    await act(async () => {
+      expect(await captured.current!.loadProject(project.id, { silent: true })).toBe(false)
+    })
 
-    const ctx = captured.current!
-    expect(mockLoadProject).toHaveBeenCalledWith('missing-proj')
-    expect(ctx.currentProject.id).toBeNull()
-    expect(ctx.currentProject.name).toBe('Untitled')
-    expect(storage.has('renn-last-project-id')).toBe(false)
+    expect(captured.current!.projects).toEqual([project])
+    expect(captured.current!.currentProject.id).toBeNull()
+    consoleError.mockRestore()
   })
 
   it('newProject clears the stored last project id', async () => {

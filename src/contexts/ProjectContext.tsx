@@ -32,12 +32,11 @@ import {
 } from '@/globalPipeline/browserStageCodeIndex'
 import { applyStageCodeReferences } from '@/globalPipeline/stageCodeReference'
 import {
-  getLastProjectId,
   setLastProjectId,
   clearLastProjectId,
+  forgetRecentProject,
 } from '@/persistence/lastProjectId'
 import { usePersistedAssets } from '@/hooks/usePersistedAssets'
-import { parseAgentDevBootstrapTarget } from '@/agent/agentDevBootstrapParams'
 import { syncExampleWorldToDisk } from '@/agent/syncExampleWorldToDisk'
 import { loadExampleWorldFromPublicBase } from '@/utils/loadExampleWorldFromPublicBase'
 import {
@@ -67,6 +66,7 @@ type DocumentSource =
   | { kind: 'new' | 'json' | 'baseline' }
   | { kind: 'loaded'; id: string; name: string; assets: Map<string, Blob>; history?: string[] }
   | { kind: 'example'; name: string; assets?: Map<string, Blob>; syncToRepository?: boolean }
+  | { kind: 'session'; project: CurrentProject; assets: Map<string, Blob> }
 
 type DocumentOpenRequest = { id: number; revision: number }
 
@@ -82,6 +82,8 @@ interface ProjectContextState {
   assets: Map<string, Blob>
   entityWorkHistory: string[]
   projects: ProjectMeta[]
+  projectsLoading: boolean
+  projectListError: boolean
   version: number
   /** Increments when the entire document is replaced (new/load/import); use to reset undo. */
   documentEpoch: number
@@ -105,6 +107,7 @@ interface ProjectContextActions {
   // Project operations
   newProject: () => void
   loadProject: (id: string, options?: { silent?: boolean }) => Promise<boolean>
+  resumePlaySession: () => Promise<boolean>
   /** Restore last-open document and rebuild scene (saved → IndexedDB; example/unsaved → open baseline). */
   reloadWorld: () => Promise<boolean>
   saveProject: () => Promise<boolean>
@@ -222,6 +225,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     pruneToValidEntities: pruneEntityWorkHistoryToValidEntities,
   } = useEntityWorkHistory({ onDirty: markProjectDirty })
   const [projects, setProjects] = useState<ProjectMeta[]>([])
+  const [projectsLoading, setProjectsLoading] = useState(true)
+  const [projectListError, setProjectListError] = useState(false)
+  const projectListRequestRef = useRef(0)
   const [version, setVersion] = useState(0)
   const [documentEpoch, setDocumentEpoch] = useState(0)
   const [initialLoadPending, setInitialLoadPending] = useState(true)
@@ -245,9 +251,22 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const refreshProjects = useCallback(() => {
+  const refreshProjects = useCallback(async () => {
     uiLogger.click('Builder', 'Refresh project list')
-    persistence.listProjects().then(setProjects).catch(console.error)
+    const request = ++projectListRequestRef.current
+    setProjectsLoading(true)
+    try {
+      const list = await persistence.listProjects()
+      if (request === projectListRequestRef.current) {
+        setProjects(list)
+        setProjectListError(false)
+      }
+    } catch (error) {
+      console.error('Failed to list projects:', error)
+      if (request === projectListRequestRef.current) setProjectListError(true)
+    } finally {
+      if (request === projectListRequestRef.current) setProjectsLoading(false)
+    }
   }, [])
   
   const replaceDocument = useCallback((w: RennWorld, source: DocumentSource) => {
@@ -284,6 +303,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           ...(import.meta.env.DEV && source.syncToRepository ? { repositoryWorldId: source.name } : {}),
         })
         break
+      case 'session':
+        setAssets((prev) => new Map([...prev, ...source.assets]))
+        resetEntityWorkHistory()
+        setCurrentProject(source.project)
+        break
       case 'json':
       case 'new':
         // Only JSON import clears the assets; a new project preserves them.
@@ -301,6 +325,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     setVersion((v) => v + 1)
     setDocumentEpoch(documentEpochRef.current)
     if (source.kind === 'loaded') setLastProjectId(source.id)
+    else if (source.kind === 'session' && source.project.id) setLastProjectId(source.project.id)
     else if (source.kind !== 'baseline') clearLastProjectId()
   }, [resetCameraFromWorld, setAssets, replaceEntityWorkHistoryFromLoaded, resetEntityWorkHistory, captureWorldReloadBaseline, setCurrentProject])
 
@@ -349,6 +374,36 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     return loadProjectForRequest(id, request, options)
   }, [beginDocumentOpen, loadProjectForRequest])
 
+  /** Restore the document handed to Play when the user explicitly returns to Builder. */
+  const resumePlaySession = useCallback(async (): Promise<boolean> => {
+    const request = beginDocumentOpen()
+    try {
+      const session = await persistence.loadPlaySession()
+      if (!session || !canCompleteDocumentOpen(request, true)) return false
+      const world = await resolveShippedStageCodeReferences(session.world)
+      if (!canCompleteDocumentOpen(request, true)) return false
+      const identity = session.worldIdentity
+      const id = identity?.id
+      const projectId = id?.startsWith('project:') ? id.slice('project:'.length) : null
+      const exampleWorldId = id?.startsWith('example:') ? id.slice('example:'.length) : undefined
+      replaceDocument(world, {
+        kind: 'session',
+        assets: session.assets,
+        project: {
+          id: projectId,
+          name: identity?.name ?? 'Untitled',
+          isDirty: identity?.isDirty ?? false,
+          ...(exampleWorldId ? { exampleWorldId } : {}),
+          ...(import.meta.env.DEV && identity?.repositoryWorldId ? { repositoryWorldId: identity.repositoryWorldId } : {}),
+        },
+      })
+      return true
+    } catch (error) {
+      console.error('Failed to resume play session:', error)
+      return false
+    }
+  }, [beginDocumentOpen, canCompleteDocumentOpen, replaceDocument])
+
   const loadExampleWorld = useCallback((world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => {
     world = resolveGlobalCharacters(world)
     uiLogger.select('Builder', 'Open example world', { worldName: name })
@@ -393,48 +448,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     isCurrentDocumentOpen,
   ])
 
-  // Load world on initialization: reopen last saved project when possible.
+  // The start page offers saved projects explicitly. Do not open or create one here.
   useEffect(() => {
-    let cancelled = false
-
-    void (async () => {
-      if (import.meta.env.DEV && typeof window !== 'undefined') {
-        try {
-          if (parseAgentDevBootstrapTarget(new URLSearchParams(window.location.search))) {
-            if (!cancelled) setInitialLoadPending(false)
-            return
-          }
-        } catch {
-          // invalid query — fall through to normal init
-        }
-      }
-
-      refreshProjects()
-
-      const lastId = getLastProjectId()
-      if (lastId) {
-        const restoring = loadProject(lastId, { silent: true })
-        const request = { id: documentOpenRequestRef.current, revision: worldRevisionRef.current }
-        const restored = await restoring
-        if (restored) {
-          if (!cancelled) setInitialLoadPending(false)
-          return
-        }
-        if (cancelled || !isCurrentDocumentOpen(request)) {
-          if (!cancelled) setInitialLoadPending(false)
-          return
-        }
-        clearLastProjectId()
-      }
-
-      if (!cancelled) {
-        newProject()
-        setInitialLoadPending(false)
-      }
-    })()
-
-    return () => { cancelled = true }
-  }, [refreshProjects, newProject, loadProject, isCurrentDocumentOpen])
+    void refreshProjects()
+    setInitialLoadPending(false)
+  }, [refreshProjects])
 
   /** World to persist: current worldRef with camera state (control, target, mode) merged in. */
   const getWorldToSave = useCallback(
@@ -555,6 +573,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     try {
       uiLogger.delete('Builder', 'Delete project', { projectId: id })
       await persistence.deleteProject(id)
+      forgetRecentProject(id)
       
       if (currentProject.id === id) {
         newProject()
@@ -713,6 +732,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         ? `project:${currentProject.id}`
         : currentProject.exampleWorldId ? `example:${currentProject.exampleWorldId}` : null,
       name: currentProject.name,
+      ...(currentProject.isDirty ? { isDirty: true } : {}),
+      ...(currentProject.repositoryWorldId ? { repositoryWorldId: currentProject.repositoryWorldId } : {}),
     }
     persistence
       .savePlaySessionWorld(worldToPlay, playAssets, worldIdentity)
@@ -723,7 +744,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         console.error('Failed to start play mode:', err)
         alert('Could not start play mode. Please try again.')
       })
-  }, [getWorldToSave, assets, currentProject.id, currentProject.exampleWorldId, currentProject.name])
+  }, [getWorldToSave, assets, currentProject.id, currentProject.exampleWorldId, currentProject.name, currentProject.isDirty, currentProject.repositoryWorldId])
   
   // Memoize context value to prevent unnecessary re-renders
   const value: ProjectContextValue = useMemo(() => ({
@@ -734,6 +755,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     assets,
     entityWorkHistory,
     projects,
+    projectsLoading,
+    projectListError,
     version,
     documentEpoch,
     cameraControl: cameraState.control,
@@ -752,6 +775,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     // Actions
     newProject,
     loadProject,
+    resumePlaySession,
     reloadWorld,
     saveProject,
     saveProjectAs,
@@ -793,6 +817,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     assets,
     entityWorkHistory,
     projects,
+    projectsLoading,
+    projectListError,
     version,
     documentEpoch,
     cameraState.control,
@@ -809,6 +835,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     modelPresets,
     newProject,
     loadProject,
+    resumePlaySession,
     reloadWorld,
     saveProject,
     saveProjectAs,

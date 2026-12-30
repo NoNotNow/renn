@@ -103,7 +103,7 @@ const emptyTrainingLive = (): Record<TrainingSet['key'], TrainingLiveRun | null>
     TrainingLiveRun | null
   >
 
-export default function Builder() {
+export default function Builder({ initialExampleLoaded = false }: { initialExampleLoaded?: boolean }) {
   // The Builder viewport simulates live, so keep the display awake while it is visible.
   useScreenWakeLock(true)
   const {
@@ -152,10 +152,10 @@ export default function Builder() {
 
   // shareable link: ?example=<id>[&entity=<id>][&tool=<gizmo mode>] opens that example world (public/exampleWorlds/<id>/)
   // on start and restores the selected entity and Builder tool (restore + URL sync effects further down)
-  const exampleUrlLoadedRef = useRef(false)
+  const exampleUrlLoadedRef = useRef(initialExampleLoaded)
   const exampleUrlRestoreRef = useRef<ExampleWorldUrlState | null>(null)
   const [exampleUrlPending, setExampleUrlPending] = useState(
-    () => readExampleWorldUrlParam(window.location.search) !== null,
+    () => !initialExampleLoaded && readExampleWorldUrlParam(window.location.search) !== null,
   )
   useEffect(() => {
     if (exampleUrlLoadedRef.current) return

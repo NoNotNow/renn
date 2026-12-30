@@ -18,6 +18,8 @@ export interface LoadedProject {
 export interface PlayWorldIdentity {
   id: string | null
   name: string
+  isDirty?: boolean
+  repositoryWorldId?: string
 }
 
 export interface LoadedPlaySession extends LoadedProject {

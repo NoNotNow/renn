@@ -1,4 +1,4 @@
-import { useRef, useState, useLayoutEffect, useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useRef, useState, useLayoutEffect, useCallback, useSyncExternalStore } from 'react'
 import MenuBar from './MenuBar'
 import DropdownMenu, { type MenuItemConfig } from './DropdownMenu'
 import type { RennWorld, Vec3 } from '@/types/world'
@@ -18,18 +18,13 @@ import { entityPanelIconButtonStyle } from '@/components/sharedStyles'
 import { formatMenuShortcut } from '@/utils/menuShortcut'
 import { getWheelBehavior, setWheelBehavior, type WheelBehavior } from '@/input/wheelGesture'
 import { EntityPanelIcons } from './EntityPanelIcons'
-import { agentDevExampleWorldsListApiPath } from '@/agent/agentDevBootstrapParams'
-import { discoverExampleWorldIdsFromBuild } from '@/utils/discoverExampleWorldIds'
-import { loadExampleWorldFromPublicBase, type ExampleWorldLoadProgress } from '@/utils/loadExampleWorldFromPublicBase'
+import { useExampleWorldIds } from '@/utils/useExampleWorldIds'
+import { useExampleWorldLoader } from '@/hooks/useExampleWorldLoader'
 import { ProjectLoadingDialog } from '@/components/ProjectLoadingDialog'
 import { MobileBuilderMenu } from '@/components/MobileBuilderMenu'
 import './BuilderHeader.css'
 import { setExampleWorldUrlParam } from '@/utils/exampleWorldUrlParam'
-import { TRAINING_SET_EXAMPLE_WORLD_IDS } from './trainingSets'
-import { isWfCandidateWorldId } from '@/policyEvolution/wfCandidates'
 import { DEFAULT_HUD_VISIBILITY, type HudVisibility } from '@/runtime/hudVisibility'
-
-const BUILDER_BASE_URL = import.meta.env.BASE_URL || '/'
 
 export interface BuilderHeaderProps {
   onLeftSidebarToggle?: () => void
@@ -157,89 +152,25 @@ export default function BuilderHeader({
   }
 
   const recentProjects = projects.slice(0, 5)
-  const [exampleWorldIds, setExampleWorldIds] = useState<string[]>(() =>
-    import.meta.env.DEV ? [] : discoverExampleWorldIdsFromBuild(),
-  )
+  const visibleExampleWorldIds = useExampleWorldIds()
 
-  useEffect(() => {
-    if (!import.meta.env.DEV) return
-    let cancelled = false
-    void fetch(agentDevExampleWorldsListApiPath())
-      .then(async (res) => {
-        if (!res.ok) throw new Error(String(res.status))
-        const body = (await res.json()) as { ids?: string[] }
-        return body.ids ?? []
-      })
-      .then((ids) => {
-        if (!cancelled) {
-          const merged = [...new Set([...ids, ...discoverExampleWorldIdsFromBuild()])].sort()
-          setExampleWorldIds(merged)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setExampleWorldIds(discoverExampleWorldIdsFromBuild())
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const [exampleLoad, setExampleLoad] = useState<{ name: string; progress: ExampleWorldLoadProgress } | null>(null)
-  const exampleLoadController = useRef<AbortController | null>(null)
-  useEffect(() => () => exampleLoadController.current?.abort(), [])
-  const cancelExampleLoad = useCallback(() => {
-    exampleLoadController.current?.abort()
-    exampleLoadController.current = null
-    setExampleLoad(null)
-  }, [])
+  const { exampleLoad, cancelExampleLoad, loadExample } = useExampleWorldLoader()
 
   const handleOpenExampleWorldClick = useCallback(
-    async (worldId: string, syncToRepository = false) => {
+    (worldId: string, syncToRepository = false) => {
       if (!onOpenExampleWorld) return
-      exampleLoadController.current?.abort()
-      const controller = new AbortController()
-      exampleLoadController.current = controller
-      setExampleLoad({ name: worldId, progress: { phase: 'download', loaded: 0 } })
-      let lastUpdate = 0
-      let lastPhase: ExampleWorldLoadProgress['phase'] = 'download'
-      try {
-        const { world, assets } = await loadExampleWorldFromPublicBase(BUILDER_BASE_URL, worldId, (progress) => {
-          if (controller.signal.aborted) return
-          const now = performance.now()
-          if (progress.phase !== lastPhase || now - lastUpdate >= 100 || progress.loaded === progress.total) {
-            lastPhase = progress.phase
-            lastUpdate = now
-            setExampleLoad({ name: worldId, progress })
-          }
-        }, controller.signal)
-        if (controller.signal.aborted) return
+      void loadExample(worldId, ({ world, assets }) => {
         if (!onOpenExampleWorld(world, worldId, assets, { syncToRepository })) return
         setExampleWorldUrlParam(worldId, syncToRepository)
         uiLogger.select('BuilderHeader', 'Open example world from menu', { worldName: worldId })
-      } catch (err) {
-        if (controller.signal.aborted) return
+      }, (err) => {
         console.error('Failed to load example world:', err)
         alert('Failed to load example world')
-      } finally {
-        if (exampleLoadController.current === controller) {
-          exampleLoadController.current = null
-          setExampleLoad(null)
-        }
-      }
+      })
     },
-    [onOpenExampleWorld],
+    [onOpenExampleWorld, loadExample],
   )
 
-  // Pure training worlds (policy_* exports) and every TRAINING-SET world — the maze / crux / wf / schlau and the
-  // schlau MAZE worlds (schlau_maze_*) — stay out of the generic Example Worlds submenu: they live in the Training
-  // dialog only. The exclusion set is derived from the training sets themselves (TRAINING_SET_EXAMPLE_WORLD_IDS,
-  // single source — it cannot drift when a set gains worlds), and because both menu sources (the build glob and
-  // the dev agent list) merge into `exampleWorldIds` BEFORE this filter, it covers BOTH.
-  // (The schlau EXAMPLE worlds — schlau_open / schlau_box, drivable outside the dialog — are NOT training worlds
-  // and stay in the menu.)
-  const visibleExampleWorldIds = exampleWorldIds.filter(
-    (id) => !id.startsWith('policy_') && !isWfCandidateWorldId(id) && !TRAINING_SET_EXAMPLE_WORLD_IDS.has(id),
-  )
   const exampleWorldsMenuItems = (syncToRepository = false): MenuItemConfig[] => visibleExampleWorldIds.map((id) => ({
     type: 'item' as const,
     label: id,
