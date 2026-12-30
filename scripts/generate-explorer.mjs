@@ -863,11 +863,19 @@ function scalpTint(a,y){
 }
 surface('beardFade',head,288,84,(u,v)=>{
   const a=(u-.5)*Math.PI*2,y=hairline(a)+(1.800-hairline(a))*v
-  return scalpPoint(y,a)
+  // Fill the spaces between crown locks with a continuous hair surface.
+  const crown=.005*T.MathUtils.smoothstep(y,1.745,1.775)
+    *(1-T.MathUtils.smoothstep(y,1.794,1.800))
+  return scalpPoint(y,a,crown)
 },(u,v)=>{
   const a=(u-.5)*Math.PI*2,y=hairline(a)+(1.800-hairline(a))*v
   return scalpTint(a,y)
 })
+// Close the tiny polar opening at the top of the scalp.
+surface('beardFade',head,128,8,(u,v)=>{
+  const a=(u-.5)*Math.PI*2,p=scalpPoint(1.800,a)
+  return p.lerp(V(0,1.807,-.010),v)
+},()=>hairBase.clone())
 // Sparse short strokes follow the rear scalp, thinning toward the nape.
 // Shallow overlapping locks carry the crown's direction down behind the ears.
 // Their edges follow the scalp and blend into its color.
