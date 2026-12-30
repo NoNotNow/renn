@@ -84,7 +84,7 @@ const SECTION_HEADER_STYLE: CSSProperties = {
 }
 
 function StatsSection({ title, children }: { title: string; children: ReactNode }) {
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(false)
   return (
     <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary style={SECTION_HEADER_STYLE}>{title}</summary>
