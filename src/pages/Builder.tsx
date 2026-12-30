@@ -1128,7 +1128,7 @@ export default function Builder({ initialExampleLoaded = false }: { initialExamp
                     : null
                 }
                 showGameHud={showGameHud}
-                hudVisibility={hudVisibility}
+                hudVisibility={{ ...hudVisibility, minimap: builderMinimap }}
                 showMinimap={builderMinimap}
                 onToggleMinimap={toggleBuilderMinimap}
                 onFrameStatsClose={() => {

@@ -21,7 +21,12 @@ export function SceneToolsToolbar({
         '--tools-text': theme.text.primary, '--tools-hover': theme.button.primaryHover,
         '--tools-active': theme.status.enabled, '--tools-muted': theme.text.muted,
         '--tools-focus': theme.button.infoActiveBorder } as CSSProperties}
-      onPointerDown={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+      onPointerDown={event => event.stopPropagation()}
+      onMouseDown={event => event.preventDefault()}
+      onKeyDown={event => {
+        // Keep button activation from also triggering game actions. Other keys must reach scene shortcuts.
+        if (event.key === ' ' || event.key === 'Enter') event.stopPropagation()
+      }}>
       {expanded && <>
         <button type="button" aria-label="Performance mode" aria-pressed={performanceEnabled}
           title="Reduce resolution and disable shadows" onClick={onTogglePerformance}>

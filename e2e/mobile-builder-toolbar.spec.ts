@@ -45,6 +45,7 @@ test('scene tools fold and control the Builder minimap independently of the HUD'
 })
 
 test('play keeps the mobile minimap hidden until enabled from scene tools', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gameHudVisibility', JSON.stringify({ minimap: true })))
   await page.goto('/renn/play')
   const minimap = page.getByRole('toolbar', { name: 'Scene tools' }).getByRole('button', { name: 'Minimap' })
   await expect(minimap).toHaveAttribute('aria-pressed', 'false')
@@ -52,4 +53,15 @@ test('play keeps the mobile minimap hidden until enabled from scene tools', asyn
   await expect(page.getByRole('group', { name: 'Live mini-map' })).toBeVisible()
   await minimap.click()
   await expect(page.getByRole('group', { name: 'Live mini-map' })).toHaveCount(0)
+})
+
+test('scene tools allow game keys to reach window when a button has focus', async ({ page }) => {
+  await page.goto('/renn/play')
+  const performance = page.getByRole('button', { name: 'Performance mode' })
+  await performance.focus()
+  await page.evaluate(() => {
+    window.addEventListener('keydown', event => { document.body.dataset.lastKey = event.code }, { once: true })
+  })
+  await page.keyboard.press('w')
+  await expect(page.locator('body')).toHaveAttribute('data-last-key', 'KeyW')
 })

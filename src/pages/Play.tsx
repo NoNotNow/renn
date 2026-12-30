@@ -9,6 +9,7 @@ import type { RennWorld } from '@/types/world'
 import { defaultPersistence } from '@/persistence/indexedDb'
 import { useScreenWakeLock } from '@/hooks/useScreenWakeLock'
 import { useHudVisibility } from '@/hooks/useHudVisibility'
+import { useLocalStorageState } from '@/hooks/useLocalStorageState'
 import { usePlayModeKeyboardShortcuts } from '@/hooks/usePlayModeKeyboardShortcuts'
 import { resolveShippedStageCodeReferences } from '@/globalPipeline/browserStageCodeIndex'
 import GameTesterControls from '@/components/gameTester/GameTesterControls'
@@ -39,10 +40,10 @@ export default function Play() {
   const sceneRef = useRef<SceneViewHandle>(null)
   const [testerPaused, setTesterPaused] = useState(false)
   usePlayModeKeyboardShortcuts()
+  const { visibility: hudVisibility } = useHudVisibility()
+  const [storedMinimap, setStoredMinimap] = useLocalStorageState<boolean | null>('playSceneMinimap', null)
   // The old mobile map was collapsed on narrow screens until explicitly opened.
-  const { visibility: hudVisibility, toggle: toggleHudElement } = useHudVisibility(
-    typeof window === 'undefined' || window.innerWidth > 760,
-  )
+  const minimapVisible = storedMinimap ?? ((typeof window === 'undefined' || window.innerWidth > 760) && hudVisibility.minimap)
 
   const [searchParams] = useSearchParams()
   const sessionFlag = searchParams.has('session')
@@ -145,9 +146,9 @@ export default function Play() {
             runPhysics
             runScripts
             showGameHud
-            hudVisibility={hudVisibility}
-            showMinimap={hudVisibility.minimap}
-            onToggleMinimap={() => toggleHudElement('minimap')}
+            hudVisibility={{ ...hudVisibility, minimap: minimapVisible }}
+            showMinimap={minimapVisible}
+            onToggleMinimap={() => setStoredMinimap(!minimapVisible)}
             playMode
             fullscreenTargetRef={playHostRef}
             gameTesterRestore={tester.snapshot}
