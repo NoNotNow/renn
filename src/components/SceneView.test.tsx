@@ -404,6 +404,51 @@ describe('SceneView', () => {
     expect(loadWorldMock).toHaveBeenCalledTimes(1)
   })
 
+  it('offers performance and the minimap in Builder without enabling the game HUD', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true, addEventListener: () => {}, removeEventListener: () => {},
+    }))
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    const { getByRole, queryByRole } = render(<SceneView world={minimalWorld} runPhysics={false} runScripts={false} />)
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="scene-bootstrap-loading"]')).not.toBeInTheDocument()
+    })
+    const performance = getByRole('button', { name: 'Performance mode' })
+    const minimap = getByRole('button', { name: 'Minimap' })
+    expect(performance).toHaveAttribute('aria-pressed', 'false')
+    expect(minimap).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(performance)
+    fireEvent.click(minimap)
+    expect(performance).toHaveAttribute('aria-pressed', 'true')
+    expect(getByRole('group', { name: 'Live mini-map' })).toBeTruthy()
+    fireEvent.click(getByRole('button', { name: 'Collapse scene tools' }))
+    expect(queryByRole('button', { name: 'Performance mode' })).toBeNull()
+    expect(getByRole('group', { name: 'Live mini-map' })).toBeTruthy()
+    fireEvent.click(getByRole('button', { name: 'Expand scene tools' }))
+    fireEvent.click(getByRole('button', { name: 'Minimap' }))
+    expect(queryByRole('group', { name: 'Live mini-map' })).toBeNull()
+    expect(loadWorldMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('toggles the minimap independently in play and keeps frame stats accessible', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false, addEventListener: () => {}, removeEventListener: () => {},
+    }))
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    const { getByRole, queryByRole } = render(<SceneView world={minimalWorld} runPhysics={false} runScripts={false} playMode showGameHud />)
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="scene-bootstrap-loading"]')).not.toBeInTheDocument()
+    })
+    const minimap = getByRole('button', { name: 'Minimap' })
+    expect(minimap).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(minimap)
+    expect(queryByRole('group', { name: 'Live mini-map' })).toBeNull()
+    fireEvent.click(minimap)
+    expect(getByRole('group', { name: 'Live mini-map' })).toBeTruthy()
+    fireEvent.click(getByRole('button', { name: 'Frame stats' }))
+    expect(queryByRole('button', { name: 'Frame stats' })).toBeNull()
+  })
+
   it('does not reload the scene when showGameHud toggles', async () => {
     const { rerender } = render(
       <SceneView world={minimalWorld} runPhysics={false} runScripts={false} showGameHud={false} />,

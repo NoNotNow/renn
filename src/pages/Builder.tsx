@@ -474,6 +474,9 @@ export default function Builder({ initialExampleLoaded = false }: { initialExamp
 
   const [showGameHud, setShowGameHud] = useLocalStorageState('builderShowGameHud', false)
   const { visibility: hudVisibility, toggle: toggleHudElement } = useHudVisibility()
+  const [storedBuilderMinimap, setStoredBuilderMinimap] = useLocalStorageState<boolean | null>('builderSceneMinimap', null)
+  const builderMinimap = storedBuilderMinimap ?? (showGameHud && hudVisibility.minimap)
+  const toggleBuilderMinimap = () => setStoredBuilderMinimap(!builderMinimap)
   const [rightPanelDocked, setRightPanelDocked] = useLocalStorageState('rightSidebarDocked', false)
   /** Active icon tab of the right sidebar (Properties / Code / Assets / Presets / Training); persisted. */
   const [rightTabStored, setRightTabStored] = useLocalStorageState<RightTab>('builderRightSidebarTab', 'properties')
@@ -935,8 +938,8 @@ export default function Builder({ initialExampleLoaded = false }: { initialExamp
           })
         }}
         showGameHud={showGameHud}
-        hudVisibility={hudVisibility}
-        onHudElementToggle={toggleHudElement}
+        hudVisibility={{ ...hudVisibility, minimap: builderMinimap }}
+        onHudElementToggle={key => key === 'minimap' ? toggleBuilderMinimap() : toggleHudElement(key)}
         onGameHudToggle={() => {
           setShowGameHud((prev) => {
             const next = !prev
@@ -1126,6 +1129,8 @@ export default function Builder({ initialExampleLoaded = false }: { initialExamp
                 }
                 showGameHud={showGameHud}
                 hudVisibility={hudVisibility}
+                showMinimap={builderMinimap}
+                onToggleMinimap={toggleBuilderMinimap}
                 onFrameStatsClose={() => {
                   uiLogger.click('Builder', 'Close frame stats overlay', {})
                   handleWorldChange({

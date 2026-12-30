@@ -9,7 +9,7 @@ function isMobilePointer(): boolean {
 }
 
 /** This preference belongs to the device and never changes the world document. */
-export function useMobilePerformance() {
+export function useMobilePerformance(defaultOnTouch = true) {
   const [mobile, setMobile] = useState(isMobilePointer)
   const [storedPreference, setPreference] = useLocalStorageState<boolean | null>('rennMobilePerformance', null)
   useEffect(() => {
@@ -20,5 +20,5 @@ export function useMobilePerformance() {
     query.addEventListener('change', update)
     return () => query.removeEventListener('change', update)
   }, [])
-  return { mobile, preference: storedPreference === null ? mobile : storedPreference === true, setPreference }
+  return { mobile, preference: storedPreference === null ? defaultOnTouch && mobile : storedPreference === true, setPreference }
 }

@@ -94,6 +94,7 @@ Track status here when consolidating. Update this table whenever a row is fixed 
 
 | Item                                            | Status             | Notes                                                                                                                                                                             |
 | ----------------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mini-map visibility controls | **Done** | The scene toolbar controls the mini-map in Builder and Play. Removed the separate mobile map disclosure. Builder's HUD menu uses the same visibility state as the toolbar. |
 | Mobile game input | **Done** | Direction pads and action buttons share the virtual keyboard state across Builder and Play. Free-camera navigation also consumes that state. The HUD steering wheel remains display-only. |
 | Spieltester-Vorschaubilder | **Offen (niedrig)** | Spielstände und Berichte zeigen kleine Bildvorschauen aus unterschiedlichen Speicherformaten. Beide verwenden den vorhandenen Floating Drawer. Bei einem dritten Verbraucher eine gemeinsame Vorschau prüfen. |
 | Project loading progress | **Done** | The start page and File menu share `useExampleWorldLoader` for cancellation and progress, and reuse `ProjectLoadingDialog`, `Modal`, and `IndeterminateLoadingBar`. |

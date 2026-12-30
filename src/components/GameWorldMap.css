@@ -13,27 +13,6 @@
   user-select: none;
   scrollbar-width: thin;
 }
-.game-hub-map-mobile-toggle, .game-hub-map-mobile-collapse { display: none; }
-@media (max-width: 760px) {
-  .game-hub-map-mobile-collapsed { display: none; }
-  .game-hub-map-mobile-toggle {
-    display: block;
-    position: absolute;
-    top: max(12px, env(safe-area-inset-top, 0px));
-    right: 12px;
-    z-index: 110;
-    min-width: 44px;
-    min-height: 44px;
-    color: #e0eeeb;
-    background: #16272ef2;
-    border: 1px solid #607c80;
-    border-radius: 9px;
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-  .game-hub-map-mobile-toggle[aria-expanded="true"] { display: none; }
-  .game-hub-map-mobile-collapse { display: block; min-width: 30px; min-height: 30px; }
-}
 .game-hub-map-header, .game-hub-map-footer, .game-hub-map-zoom,
 .game-hub-full-map-controls {
   display: flex;

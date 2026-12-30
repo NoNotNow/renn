@@ -39,7 +39,10 @@ export default function Play() {
   const sceneRef = useRef<SceneViewHandle>(null)
   const [testerPaused, setTesterPaused] = useState(false)
   usePlayModeKeyboardShortcuts()
-  const { visibility: hudVisibility } = useHudVisibility()
+  // The old mobile map was collapsed on narrow screens until explicitly opened.
+  const { visibility: hudVisibility, toggle: toggleHudElement } = useHudVisibility(
+    typeof window === 'undefined' || window.innerWidth > 760,
+  )
 
   const [searchParams] = useSearchParams()
   const sessionFlag = searchParams.has('session')
@@ -143,6 +146,8 @@ export default function Play() {
             runScripts
             showGameHud
             hudVisibility={hudVisibility}
+            showMinimap={hudVisibility.minimap}
+            onToggleMinimap={() => toggleHudElement('minimap')}
             playMode
             fullscreenTargetRef={playHostRef}
             gameTesterRestore={tester.snapshot}

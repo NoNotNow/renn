@@ -83,6 +83,7 @@ import { MobileKeyboardControls } from '@/components/MobileKeyboardControls'
 import { emptyKeyboardState } from '@/input/keyboardState'
 import { DEFAULT_HUD_VISIBILITY, type HudVisibility } from '@/runtime/hudVisibility'
 import { GameWorldMap } from '@/components/GameWorldMap'
+import { SceneToolsToolbar } from '@/components/SceneToolsToolbar'
 import type { MapPose } from '@/utils/worldMap'
 import { FrameStatsOverlay } from '@/components/FrameStatsOverlay'
 import { WarningSnackbar } from '@/components/WarningSnackbar'
@@ -154,6 +155,9 @@ export interface SceneViewProps {
   /** When true, show score/damage HUD; scripts update via `ctx.setScore` / `ctx.setDamage`. */
   showGameHud?: boolean
   hudVisibility?: HudVisibility
+  /** Map visibility can be controlled independently of the game HUD. */
+  showMinimap?: boolean
+  onToggleMinimap?: () => void
   /**
    * Builder: persist `showFrameStats: false` when the user closes the overlay.
    * Omit on Play so close only hides for the session (world is not mutated).
@@ -293,6 +297,8 @@ function SceneViewInner({
   performancePick = null,
   showGameHud = false,
   hudVisibility = DEFAULT_HUD_VISIBILITY,
+  showMinimap,
+  onToggleMinimap,
   onFrameStatsClose,
   onCurrentAvatarChange,
   onTexturePaintStrokeEnd,
@@ -332,6 +338,12 @@ function SceneViewInner({
   const registryRef = useRef<RenderItemRegistry | null>(null)
   const readMapEntityPosition = useCallback((id: string) => registryRef.current?.getPosition(id) ?? null, [])
   const readMapPose = useCallback((): MapPose | null => {
+    // Builder navigation follows the editor camera even when the world has an avatar.
+    if (!playMode && camera) {
+      const p = camera.getWorldPosition(new THREE.Vector3())
+      const f = camera.getWorldDirection(new THREE.Vector3())
+      return { position: [p.x, p.y, p.z], forward: [f.x, f.y, f.z], source: 'camera' }
+    }
     const target = avatarSessionRef.current?.getCurrentAvatarId() ??
       cameraCtrlRef.current?.getConfig().target?.trim()
     const registry = registryRef.current
@@ -344,7 +356,7 @@ function SceneViewInner({
     const p = camera.getWorldPosition(new THREE.Vector3())
     const f = camera.getWorldDirection(new THREE.Vector3())
     return { position: [p.x, p.y, p.z], forward: [f.x, f.y, f.z], source: 'camera' }
-  }, [camera])
+  }, [camera, playMode])
   const entitiesRef = useRef<LoadedEntity[]>([])
   const assetResolverRef = useRef<DisposableAssetResolver | null>(null)
   const timeRef = useRef(0)
@@ -385,9 +397,11 @@ function SceneViewInner({
   const activeDebugForcesRef = useRef<ActiveDebugForce[]>([])
 
   const [playFrameStatsDismissed, setPlayFrameStatsDismissed] = useState(false)
-  const performance = useMobilePerformance()
-  const performanceModeAvailable = playMode || showGameHud
-  const performanceModeEnabled = performanceModeAvailable && performance.preference
+  const performance = useMobilePerformance(playMode || showGameHud)
+  const performanceModeEnabled = performance.preference
+  const [localMinimap, setLocalMinimap] = useState<boolean | null>(null)
+  const minimapVisible = showMinimap ?? localMinimap ?? (showGameHud && hudVisibility.minimap)
+  const toggleMinimap = onToggleMinimap ?? (() => setLocalMinimap(!minimapVisible))
   const mobilePerformanceRef = useRef(performanceModeEnabled)
   mobilePerformanceRef.current = performanceModeEnabled
   const { shadowsEnabled, pixelRatio } = resolveMobileRenderSettings(world.world, performanceModeEnabled)
@@ -1340,47 +1354,18 @@ function SceneViewInner({
       {playMode && !showFrameStatsOverlay && (
         <button
           type="button"
+          className="scene-frame-stats-button"
           onClick={() => { setPlayFrameStatsRequested(true); setPlayFrameStatsDismissed(false) }}
-          style={{
-            position: 'absolute', top: 'max(8px, env(safe-area-inset-top))', left: 8, zIndex: 115,
-            minHeight: 44, padding: '0 10px', borderRadius: 6, fontSize: 11,
-            color: theme.text.primary, background: theme.bg.panel,
-            border: `1px solid ${theme.button.primaryBorder}`, touchAction: 'manipulation',
-          }}
+          style={{ color: theme.text.primary, background: theme.bg.panel, borderColor: theme.button.primaryBorder }}
         >
           Frame stats
         </button>
       )}
-      {performanceModeAvailable && (
-        <button
-          type="button"
-          aria-label="Performance mode"
-          aria-pressed={performanceModeEnabled}
-          title="Performance mode reduces resolution and disables shadows"
-          onClick={() => performance.setPreference(!performance.preference)}
-          style={{
-            position: 'absolute', top: 'max(8px, env(safe-area-inset-top))',
-            right: 12, zIndex: 115,
-            minHeight: 44, padding: '0 6px', borderRadius: 6, fontSize: 11,
-            display: 'flex', alignItems: 'center', gap: 5,
-            color: theme.text.primary, background: theme.bg.panel,
-            border: `1px solid ${theme.button.primaryBorder}`,
-            touchAction: 'manipulation',
-          }}
-        >
-          <span
-            aria-hidden
-            style={{ width: 7, height: 7, borderRadius: '50%', background: performanceModeEnabled ? theme.status.enabled : theme.text.muted }}
-          />
-          Performance
-        </button>
-      )}
-      {showGameHud ? (
-        <>
-          <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} visibility={hudVisibility} />
-          {hudVisibility.minimap && <GameWorldMap entities={world.entities} readPose={readMapPose} readEntityPosition={readMapEntityPosition} reserveTopRight={performanceModeAvailable} />}
-        </>
-      ) : null}
+      <SceneToolsToolbar performanceEnabled={performanceModeEnabled}
+        onTogglePerformance={() => performance.setPreference(!performance.preference)}
+        minimapVisible={minimapVisible} onToggleMinimap={toggleMinimap} />
+      {showGameHud && <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} visibility={hudVisibility} />}
+      {minimapVisible && <GameWorldMap entities={world.entities} readPose={readMapPose} readEntityPosition={readMapEntityPosition} reserveTopRight />}
       <MobileKeyboardControls
         key={currentAvatarId ?? 'all'} world={world} avatarId={currentAvatarId}
         keysRef={mobileKeysRef}

@@ -18,15 +18,10 @@ afterEach(() => {
 })
 
 describe('GameWorldMap', () => {
-  it('lets phone users show and hide the mini-map', () => {
-    const { container } = render(<GameWorldMap entities={[]} readPose={() => null} />)
-    const toggle = screen.getByRole('button', { name: 'Show mini-map' })
-    expect(container.querySelector('.game-hub-map-mobile-collapsed')).toBeTruthy()
-    fireEvent.click(toggle)
-    expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelector('.game-hub-map-mobile-collapsed')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Hide mini-map' }))
-    expect(container.querySelector('.game-hub-map-mobile-collapsed')).toBeTruthy()
+  it('renders the map directly when enabled by the scene toolbar', () => {
+    render(<GameWorldMap entities={[]} readPose={() => null} reserveTopRight />)
+    expect(screen.getByRole('group', { name: 'Live mini-map' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Show mini-map' })).toBeNull()
   })
 
   it('shows the live mini-map and opens the full map with overview and close controls', () => {

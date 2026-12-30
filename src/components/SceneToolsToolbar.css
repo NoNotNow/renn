@@ -1,0 +1,68 @@
+.scene-tools-toolbar {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  z-index: 115;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--tools-border);
+  border-radius: 7px;
+  background: var(--tools-panel);
+  color: var(--tools-text);
+}
+
+.scene-tools-toolbar button, .scene-frame-stats-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: 11px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.scene-tools-toolbar button:hover, .scene-frame-stats-button:hover {
+  background: var(--tools-hover, #354060);
+}
+
+.scene-tools-toolbar button:focus-visible, .scene-frame-stats-button:focus-visible {
+  outline: 2px solid var(--tools-focus, #60a5fa);
+  outline-offset: 1px;
+}
+
+.scene-tools-indicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tools-muted);
+}
+
+.scene-tools-toolbar button[aria-pressed='true'] .scene-tools-indicator {
+  background: var(--tools-active);
+}
+
+.scene-tools-toolbar .scene-tools-disclosure {
+  min-width: 24px;
+  padding: 0 4px;
+  font-size: 19px;
+}
+
+.scene-frame-stats-button {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: max(8px, env(safe-area-inset-left, 0px));
+  z-index: 115;
+}
+
+@media (pointer: coarse) {
+  .scene-tools-toolbar button, .scene-frame-stats-button { min-height: 36px; }
+  .scene-tools-toolbar .scene-tools-disclosure { min-width: 32px; }
+}
