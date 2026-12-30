@@ -23,6 +23,42 @@ const world = {
   ],
 }
 
+test('touching a character scene never requests pointer lock', async ({ page, browserName }) => {
+  const characterWorld = {
+    ...world,
+    entities: world.entities.map((entity) => entity.id === 'first'
+      ? { ...entity, bodyType: 'kinematic', characterController: {} }
+      : entity),
+  }
+  await page.addInitScript(() => {
+    const probe = { requests: 0, touchDowns: 0 }
+    Object.assign(window, { pointerLockProbe: probe })
+    Object.defineProperty(HTMLCanvasElement.prototype, 'requestPointerLock', {
+      configurable: true,
+      value: () => { probe.requests++; return Promise.resolve() },
+    })
+    document.addEventListener('pointerdown', (event) => {
+      if (event.target instanceof HTMLCanvasElement && event.pointerType === 'touch') probe.touchDowns++
+    }, true)
+  })
+  const probe = () => page.evaluate(() => (window as unknown as {
+    pointerLockProbe: { requests: number; touchDowns: number }
+  }).pointerLockProbe)
+  await page.goto('/renn/play?world=' + encodeURIComponent(JSON.stringify(characterWorld)))
+  await expect(page.getByTestId('mobile-pad-wasd')).toBeVisible()
+  const canvas = page.locator('canvas').first()
+  const box = await canvas.boundingBox()
+  expect(box).toBeTruthy()
+  const x = box!.x + box!.width / 2, y = box!.y + box!.height / 3
+  await page.touchscreen.tap(x, y)
+  await expect.poll(probe).toEqual({ requests: 0, touchDowns: 1 })
+  if (browserName === 'chromium') {
+    // The same scene must still request capture for a genuine mouse click.
+    await page.mouse.click(x, y)
+    await expect.poll(probe).toEqual({ requests: 1, touchDowns: 1 })
+  }
+})
+
 test('mobile pads follow the active avatar and support simultaneous touches', async ({ page, browserName }) => {
   await page.goto('/renn/play?world=' + encodeURIComponent(JSON.stringify(world)))
   const wasd = page.getByTestId('mobile-pad-wasd')

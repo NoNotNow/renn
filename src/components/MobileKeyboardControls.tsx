@@ -62,10 +62,21 @@ function DirectionPad({ group, keysRef, onActivity }: {
       setOffset({ x: 0, y: 0 })
     }
     const onVisibility = () => { if (document.hidden) reset() }
+    const onPointerEnd = (event: globalThis.PointerEvent) => {
+      if (pointer.current?.id === event.pointerId) reset()
+    }
     window.addEventListener('blur', reset)
+    window.addEventListener('pagehide', reset)
+    window.addEventListener('pointerup', onPointerEnd, true)
+    window.addEventListener('pointercancel', onPointerEnd, true)
+    document.addEventListener('pointerlockchange', reset)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       window.removeEventListener('blur', reset)
+      window.removeEventListener('pagehide', reset)
+      window.removeEventListener('pointerup', onPointerEnd, true)
+      window.removeEventListener('pointercancel', onPointerEnd, true)
+      document.removeEventListener('pointerlockchange', reset)
       document.removeEventListener('visibilitychange', onVisibility)
       pointer.current = null
       setMobileDirection(keys, group, {})
@@ -106,7 +117,9 @@ function DirectionPad({ group, keysRef, onActivity }: {
       style={padStyle}
       onContextMenu={(event) => event.preventDefault()}
       onPointerDown={(event) => {
-        if (pointer.current) return
+        // A browser UI gesture can swallow the previous pointer's end event.
+        // A fresh touch takes over so the pad cannot remain stuck.
+        if (pointer.current) release()
         pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
         try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* capture may be unavailable */ }
       }}
@@ -145,10 +158,21 @@ function ActionButton({ action, keysRef, onActivity, onHold }: {
       setPressed(false)
     }
     const onVisibility = () => { if (document.hidden) reset() }
+    const onPointerEnd = (event: globalThis.PointerEvent) => {
+      if (pointer.current === event.pointerId) reset()
+    }
     window.addEventListener('blur', reset)
+    window.addEventListener('pagehide', reset)
+    window.addEventListener('pointerup', onPointerEnd, true)
+    window.addEventListener('pointercancel', onPointerEnd, true)
+    document.addEventListener('pointerlockchange', reset)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
       window.removeEventListener('blur', reset)
+      window.removeEventListener('pagehide', reset)
+      window.removeEventListener('pointerup', onPointerEnd, true)
+      window.removeEventListener('pointercancel', onPointerEnd, true)
+      document.removeEventListener('pointerlockchange', reset)
       document.removeEventListener('visibilitychange', onVisibility)
       const held = pointer.current !== null
       pointer.current = null
@@ -169,7 +193,7 @@ function ActionButton({ action, keysRef, onActivity, onHold }: {
       aria-pressed={pressed} style={{ ...padStyle, width: 44, height: 44, fontSize: 10, background: pressed ? 'rgba(110, 150, 210, 0.8)' : padStyle.background }}
       onContextMenu={(event) => event.preventDefault()}
       onPointerDown={(event) => {
-        if (pointer.current !== null) return
+        if (pointer.current !== null && action === 'interact') onHold?.(false)
         pointer.current = event.pointerId
         onActivity()
         if (action !== 'interact') keysRef.current[action] = true

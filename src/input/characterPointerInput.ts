@@ -27,6 +27,7 @@ export function installCharacterPointerInput(
   let owner: string | null = null
   let monitor = 0
   let disposed = false
+  let mouseClickPending = false
 
   const clear = (): void => {
     owner = null
@@ -37,6 +38,7 @@ export function installCharacterPointerInput(
     monitor = 0
   }
   const release = (): void => {
+    mouseClickPending = false
     if (doc.pointerLockElement === canvas) doc.exitPointerLock?.()
     clear()
   }
@@ -52,7 +54,18 @@ export function installCharacterPointerInput(
     state.pointerLocked = true
     if (!monitor && win) monitor = win.requestAnimationFrame(checkOwner)
   }
+  // Touch taps can generate compatibility clicks. Only a preceding real mouse
+  // pointer-down may initiate capture, which otherwise shows browser UI on touch.
+  const onPointerDown = (event: PointerEvent): void => {
+    // Touch interaction must remain usable if a mouse previously captured the canvas.
+    if (event.pointerType === 'touch' && doc.pointerLockElement === canvas) release()
+    mouseClickPending = event.target === canvas && event.pointerType === 'mouse' && event.button === 0
+  }
+  const onPointerCancel = (): void => { mouseClickPending = false }
   const onClick = (event: MouseEvent): void => {
+    const fromMouse = mouseClickPending
+    mouseClickPending = false
+    if (!fromMouse) return
     if (event.button !== 0 || doc.pointerLockElement || !canvas.requestPointerLock) return
     const next = getOwner()
     if (!next) return
@@ -77,6 +90,8 @@ export function installCharacterPointerInput(
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') release()
   }
+  doc.addEventListener('pointerdown', onPointerDown, true)
+  doc.addEventListener('pointercancel', onPointerCancel, true)
   canvas.addEventListener('click', onClick)
   doc.addEventListener('pointerlockchange', onLockChange)
   doc.addEventListener('pointerlockerror', onError)
@@ -86,6 +101,8 @@ export function installCharacterPointerInput(
   return () => {
     disposed = true
     release()
+    doc.removeEventListener('pointerdown', onPointerDown, true)
+    doc.removeEventListener('pointercancel', onPointerCancel, true)
     canvas.removeEventListener('click', onClick)
     doc.removeEventListener('pointerlockchange', onLockChange)
     doc.removeEventListener('pointerlockerror', onError)

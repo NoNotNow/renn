@@ -34,6 +34,47 @@ afterEach(() => {
 })
 
 describe('mobile keyboard controls', () => {
+  it('recovers when the browser swallows the end of a pad or button gesture', () => {
+    const keysRef = { current: emptyKeyboardState() }
+    const onInteract = vi.fn()
+    render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} onInteract={onInteract} />)
+    const pad = screen.getByTestId('mobile-pad-wasd')
+    fireEvent.pointerDown(pad, pointer(1, 100, 100))
+    fireEvent.pointerMove(pad, pointer(1, 100, 80))
+    expect(keysRef.current.w).toBe(true)
+    // The browser takes the gesture without delivering pointerup or pointercancel.
+    fireEvent.pointerDown(pad, pointer(2, 100, 100))
+    fireEvent.pointerMove(pad, pointer(2, 120, 100))
+    expect(keysRef.current.w).toBe(false)
+    expect(keysRef.current.d).toBe(true)
+    fireEvent.pointerUp(pad, pointer(1, 100, 80))
+    expect(keysRef.current.d).toBe(true)
+    fireEvent.pointerUp(pad, pointer(2, 120, 100))
+    const interact = screen.getByRole('button', { name: 'Interact' })
+    fireEvent.pointerDown(interact, pointer(3, 100, 100))
+    fireEvent.pointerDown(interact, pointer(4, 100, 100))
+    expect(onInteract.mock.calls).toEqual([[true], [false], [true]])
+    fireEvent.pointerUp(interact, pointer(4, 100, 100))
+    expect(onInteract).toHaveBeenLastCalledWith(false)
+  })
+
+  it('clears held input on outside releases, pointer-lock changes and page hiding', () => {
+    const keysRef = { current: emptyKeyboardState() }
+    render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
+    const pad = screen.getByTestId('mobile-pad-wasd')
+    const space = screen.getByRole('button', { name: 'Space' })
+    fireEvent.pointerDown(pad, pointer(1, 100, 100))
+    fireEvent.pointerMove(pad, pointer(1, 100, 80))
+    fireEvent.pointerDown(space, pointer(2, 200, 100))
+    fireEvent.pointerUp(document.body, pointer(1, 100, 80))
+    expect(keysRef.current.w).toBe(false)
+    expect(keysRef.current.space).toBe(true)
+    act(() => { document.dispatchEvent(new Event('pointerlockchange')) })
+    expect(keysRef.current.space).toBe(false)
+    fireEvent.pointerDown(space, pointer(3, 200, 100))
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    expect(keysRef.current.space).toBe(false)
+  })
   it('scales mapped actions with pad distance and releases them on cancel', () => {
     const keysRef = { current: emptyKeyboardState() }
     const physical = { current: emptyKeyboardState() }

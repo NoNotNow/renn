@@ -37,16 +37,61 @@ function setup() {
     if (exitDescriptor) Object.defineProperty(document, 'exitPointerLock', exitDescriptor)
     else Reflect.deleteProperty(document, 'exitPointerLock')
   })
-  const click = () => canvas.dispatchEvent(new MouseEvent('click', { button: 0 }))
+  const pointerDown = (pointerType: string) => {
+    const event = new MouseEvent('pointerdown', { button: 0, bubbles: true })
+    Object.defineProperty(event, 'pointerType', { value: pointerType })
+    canvas.dispatchEvent(event)
+  }
+  const click = () => {
+    pointerDown('mouse')
+    canvas.dispatchEvent(new MouseEvent('click', { button: 0 }))
+  }
+  const touchClick = () => {
+    pointerDown('touch')
+    const event = new MouseEvent('click', { button: 0, bubbles: true })
+    Object.defineProperty(event, 'pointerType', { value: 'touch' })
+    canvas.dispatchEvent(event)
+  }
   const move = (x: number, y: number) => {
     const event = new MouseEvent('mousemove')
     Object.defineProperties(event, { movementX: { value: x }, movementY: { value: y } })
     document.dispatchEvent(event)
   }
-  return { state, click, move, unlock, requests: () => requests, setOwner: (id: string | null) => { owner = id } }
+  return { state, click, touchClick, pointerDown, move, unlock, requests: () => requests, setOwner: (id: string | null) => { owner = id } }
 }
 
 describe('character pointer capture', () => {
+  test('does not request pointer lock for a touch-generated canvas click', () => {
+    const input = setup()
+    input.touchClick()
+    expect(input.requests()).toBe(0)
+    expect(document.pointerLockElement).toBeNull()
+  })
+  test('still captures a real mouse after touch on a hybrid device', () => {
+    const input = setup()
+    input.touchClick()
+    input.click()
+    expect(input.requests()).toBe(1)
+    expect(input.state.pointerLocked).toBe(true)
+  })
+  test('releases mouse capture when touch resumes on a hybrid device', () => {
+    const input = setup()
+    input.click()
+    input.move(10, 5)
+    input.pointerDown('touch')
+    expect(document.pointerLockElement).toBeNull()
+    expect(input.state).toMatchObject({ pointerLocked: false, lookYawDelta: 0, deltaY: 0 })
+    expect(input.requests()).toBe(1)
+  })
+  test('ignores legacy compatibility clicks and canceled mouse gestures', () => {
+    const input = setup()
+    input.pointerDown('touch')
+    document.querySelector('canvas')?.dispatchEvent(new MouseEvent('click', { button: 0 }))
+    input.pointerDown('mouse')
+    document.dispatchEvent(new Event('pointercancel'))
+    document.querySelector('canvas')?.dispatchEvent(new MouseEvent('click', { button: 0 }))
+    expect(input.requests()).toBe(0)
+  })
   test('Escape releases capture and discards pending look input', () => {
     const input = setup()
     input.click()
