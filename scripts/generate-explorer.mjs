@@ -59,7 +59,7 @@ bones[chest].userData.characterRole='chest'
 bones[neck].userData.characterRole='neck'
 bones[head].userData.characterRole='head'
 const face={}, limb={}
-const eyeDepth=.062
+const eyeDepth=.0555
 const shoulderInset=y=>.023*T.MathUtils.smoothstep(y,1.00,1.37)
 for(const s of [-1,1]){
   const side=s===1?'left':'right', n=s===1?'L':'R'
@@ -528,7 +528,8 @@ function facialPlanes(v){
   if(v.z<.035)return
   const x=v.x,y=v.y
   // Supraorbital ridge, cheekbone plane, hollow below cheek and muzzle.
-  v.z+=.007*gaussian(Math.abs(x)-.039,y-1.705,.037,.014)
+  v.z+=.010*gaussian(Math.abs(x)-.039,y-1.707,.037,.012)
+    -.008*gaussian(Math.abs(x)-.036,y-1.688,.026,.016)
     +.008*gaussian(Math.abs(x)-.057,y-1.649,.026,.016)
     -.005*gaussian(Math.abs(x)-.066,y-1.610,.023,.021)
     +.006*gaussian(x,y-1.602,.038,.023)
@@ -599,7 +600,9 @@ function faceSample(u,v){
 function faceColorAt(x,y,front){
   const warmth=front*(.38*gaussian(Math.abs(x)-.054,y-1.647,.027,.018)
     +.30*gaussian(x,y-1.639,.024,.016))
-  const shadow=front*(.16*gaussian(Math.abs(x)-.038,y-1.690,.027,.009)
+  const browUnderside=1.697-.15*(Math.abs(x)-.036)
+  const shadow=front*(.55*gaussian(Math.abs(x)-.038,y-browUnderside,.030,.009)
+    +.15*gaussian(Math.abs(x)-.038,y-1.690,.027,.009)
     +.06*gaussian(Math.abs(x)-.037,y-1.660,.025,.006)
     +.13*gaussian(Math.abs(x)-.032,y-1.602,.005,.006)
     +.28*gaussian(Math.abs(x)-.019,y-1.648,.007,.022)
