@@ -9,12 +9,17 @@ export function createExplorerPalmGeometry() {
   const hollow = 0.6
   for (let i = 0; i < position.count; i++) {
     const z = position.getZ(i)
-    if (z >= 0) continue
-    // Fade to the original surface at the edge of the palm.
-    position.setZ(i, z + hollow * z ** 4)
-    // Transform the sphere normal with the deformation's cofactor matrix.
-    const slope = 1 + 4 * hollow * z ** 3
-    direction.set(position.getX(i) * slope, position.getY(i) * slope, z).normalize()
+    const x = position.getX(i), y = position.getY(i)
+    if (z < 0) {
+      // Fade to the original surface at the edge of the palm.
+      position.setZ(i, z + hollow * z ** 4)
+      const slope = 1 + 4 * hollow * z ** 3
+      direction.set(x * slope, y * slope, z).normalize()
+    } else direction.set(x, y, z)
+    // Narrow the wrist end while retaining the width at the knuckles.
+    const width = 1 - .18 * y
+    position.setX(i, x * width)
+    direction.set(direction.x / width, direction.y + .18 * x * direction.x / width, direction.z).normalize()
     normal.setXYZ(i, direction.x, direction.y, direction.z)
   }
   return geometry

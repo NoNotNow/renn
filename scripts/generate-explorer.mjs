@@ -21,6 +21,7 @@ const colors = {
   hair:0x271b19, hairLight:0x402c25, beard:0x392620, white:0xf8e8d1, iris:0x63442d, pupil:0x171113,
   leather:0x51332c, leatherLight:0x704638, pack:0xa38456, packLight:0xc0a074,
   dark:0x33302d, charcoal:0x4a4741, sole:0x241e1b, metal:0x96948a, blue:0x567b99,
+  glove:0x88754e, gloveEdge:0x6e5a3c, glovePad:0x555044, gloveThread:0xa48e64, fingerSkin:0x80462f,
 }
 colors.beardFade=0xffffff
 const mats=Object.fromEntries(Object.entries(colors).map(([k,color])=>[k,new T.MeshStandardMaterial({color,roughness:k==='metal'?.5:.84,metalness:k==='metal'?.4:0})]))
@@ -296,20 +297,90 @@ for(const s of [-1,1]){
     line(i===0?'seam':'cream',sleeve,[[x-.048,y+.008,.052],[x,y,.085],[x+.048,y+.008,.052]],.006)
   }
   loft('skin',fore,[[s*.347,1.045,.023,.051,.05],[s*.361,.992,.032,.041,.041],[s*.375,.94,.045,.029,.03]])
-  loft('leatherLight',fore,[[s*.365,.975,.035,.042,.044],[s*.375,.942,.045,.044,.04],[s*.378,.93,.045,.036,.034]])
-  box('packLight',fore,[s*.369,.953,.076],[.072,.026,.014],.006,rot(0,0,-s*.18))
-  add('skin',hand,createExplorerPalmGeometry(),V(s*.387,.905,.047),rot(0,0,s*.21),V(.043,.061,.031))
-  orb('pack',hand,[s*.392,.913,.065],[.042,.042,.024],rot(0,0,s*.21))
-  box('dark',hand,[s*.393,.921,.086],[.057,.042,.012],.009,rot(0,0,s*.22))
-  for(let j=0;j<4;j++){
-    const x=s*(.359+j*.019),y=.874-Math.sin(j/3*Math.PI)*.009,z=.053
-    // The fingers curl toward the palm (-Z in hand space). The dorsal
-    // knuckles face +Z, which the hand's mirrored yaw turns outward.
-    loft('skin',hand,[[x,y+.011,z,.010,.011],[x+s*.004,y-.012,z-.003,.010,.010],[x+s*.004,y-.030,z-.011,.008,.008],[x+s*.002,y-.041,z-.022,.001,.001]],12,3)
-    orb('pack',hand,[x,y+.003,z+.007],[.011,.016,.012])
+  // Soft, flared glove cuff over the wrist.
+  const cuffFolds=v=>{
+    const dx=v.x-s*.366,dz=v.z-.039,a=Math.atan2(dz,dx),r=Math.hypot(dx,dz)||1
+    const fold=.0022*Math.cos(5*a+.6)*T.MathUtils.smoothstep(v.y,.957,.979)
+    v.x+=fold*dx/r;v.z+=fold*dz/r
+    v.y+=.0018*Math.sin(5*a+.6)*T.MathUtils.smoothstep(v.y,.966,.979)
   }
-  loft('skin',hand,[[s*.352,.917,.056,.013,.013],[s*.341,.889,.041,.012,.012],[s*.346,.87,.030,.008,.008],[s*.35,.864,.026,.001,.001]],14,4)
-  orb('pack',hand,[s*.349,.905,.06],[.014,.019,.013])
+  loft('packLight',fore,[[s*.363,.979,.034,.045,.046],[s*.37,.961,.04,.040,.041],
+    [s*.375,.942,.045,.040,.037],[s*.378,.928,.045,.038,.034]],40,6,cuffFolds)
+  // Turn the cuff edges inward to close the fabric around the wrist.
+  for(const [x,y,z,rx,rz,top] of [[s*.363,.979,.034,.045,.046,true],[s*.378,.928,.045,.038,.034,false]]){
+    surface('packLight',fore,40,4,(u,v)=>{
+      const a=(top?1:-1)*2*Math.PI*u,scale=1-.46*v
+      const p=V(x+rx*Math.cos(a)*scale,y+(top?.0008:-.0008)*Math.sin(Math.PI*v),z-rz*Math.sin(a)*scale)
+      const folded=p.clone();cuffFolds(folded)
+      return p.lerp(folded,1-v)
+    })
+  }
+  loft('leatherLight',fore,[[s*.372,.954,.043,.041,.039],[s*.375,.944,.045,.042,.039]])
+  box('packLight',fore,[s*.371,.950,.080],[.028,.012,.008],.004,rot(0,0,-s*.18))
+  const palmCenter=V(s*.387,.905,.047),palmRotation=rot(0,0,s*.21)
+  add('glove',hand,createExplorerPalmGeometry(),palmCenter,palmRotation,V(.043,.061,.026))
+  // Rounded leather panels follow the back of the hand.
+  const backPanel=(material,centerY,halfWidth,halfHeight,lift)=>{
+    const vertices=[],indices=[],segments=48,rings=8
+    for(let ring=0;ring<=rings+1;ring++){
+      const radius=ring<=rings?Math.max(.0001,ring/rings):1
+      for(let k=0;k<segments;k++){
+        const a=2*Math.PI*k/segments,c=Math.cos(a),n=Math.sin(a)
+        const dx=halfWidth*radius*Math.sign(c)*Math.abs(c)**.48
+        const dy=centerY+halfHeight*radius*Math.sign(n)*Math.abs(n)**.48
+        const y=dy/.061,x=dx/(.043*(1-.18*y))
+        const back=.026*Math.sqrt(Math.max(0,1-x*x-y*y))
+        const z=back+(ring>rings?-.0012:lift+.0016*(1-radius**4))
+        vertices.push(dx,dy,z)
+        if(ring>0){
+          const prev=(ring-1)*segments+k,next=(ring-1)*segments+(k+1)%segments
+          const cur=ring*segments+k,after=ring*segments+(k+1)%segments
+          indices.push(prev,cur,next,next,cur,after)
+        }
+      }
+    }
+    const pad=new T.BufferGeometry()
+    pad.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+    pad.setIndex(indices);pad.computeVertexNormals()
+    add(material,hand,pad,palmCenter,palmRotation)
+  }
+  backPanel('gloveEdge',.009,.033,.026,.0008)
+  for(let j=0;j<3;j++){
+    backPanel('glovePad',.026-j*.015,.029+(j===1?.001:0),.0062,.0027)
+  }
+  // Sewn edges along the palm, following its hollow and wrist taper.
+  const palmSeam=(x,y)=>{
+    const z=-Math.sqrt(Math.max(0,1-x*x-y*y))
+    return V(x*(1-.18*y)*.043,y*.061,(z+.6*z**4)*.026-.0005)
+      .applyQuaternion(palmRotation).add(palmCenter).toArray()
+  }
+  for(const d of [-1,1]){
+    strand('gloveThread',hand,[[d*.40,.78],[d*.70,.48],[d*.82,.03],[d*.68,-.47],[d*.38,-.74]]
+      .map(([x,y])=>palmSeam(x,y)),.0013,24)
+  }
+  strand('gloveEdge',hand,[[-s*.66,.45],[-s*.45,.17],[-s*.35,-.13],[-s*.42,-.40]]
+    .map(([x,y])=>palmSeam(x,y)),.0012,20)
+  for(let j=0;j<4;j++){
+    const x=s*(.359+j*.019),y=.874-Math.sin(j/3*Math.PI)*.006,z=.053
+    const length=[.041,.048,.044,.033][j], width=[.0092,.0094,.0090,.0078][j]
+    loft(t=>t<.48?'glove':'fingerSkin',hand,[
+      [x,y+.014,z,width*1.03,.011],
+      [x+s*.002,y-.005,z-.001,width,.010],
+      [x+s*.003,y-length*.53,z-.008,width*.92,.009],
+      [x+s*.002,y-length*.83,z-.017,width*.78,.007],
+      [x,y-length*.96,z-.022,width*.46,.004],
+      [x-s*.001,y-length,z-.023,.001,.001]],16,4)
+    const hem=[]
+    for(let k=0;k<=20;k++){
+      const a=2*Math.PI*k/20
+      hem.push([x+s*.003+Math.cos(a)*width*.94,y-length*.48,z-.007+Math.sin(a)*.0094])
+    }
+    line('gloveEdge',hand,hem,.00085,24)
+  }
+  loft(t=>t<.48?'glove':'fingerSkin',hand,[[s*.355,.923,.052,.014,.014],
+    [s*.341,.898,.041,.012,.012],[s*.342,.884,.032,.010,.010],
+    [s*.348,.871,.025,.008,.008],[s*.354,.868,.024,.004,.004],
+    [s*.356,.868,.024,.001,.001]],18,4)
   deformArm=0
 }
 // Backpack profile, rolled canvas, stitching and small pockets.

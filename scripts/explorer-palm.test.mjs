@@ -21,3 +21,21 @@ test('both hands can use a shallow hollow with a rounded rim and unchanged back'
   assert.ok(normals.getZ(center) < -0.99, 'the palm faces the fingers’ curl direction')
   palm.dispose()
 })
+
+test('the palm narrows toward the wrist and retains unit normals', () => {
+  const sphere = new SphereGeometry(1, 32, 24)
+  const palm = createExplorerPalmGeometry()
+  const original = sphere.getAttribute('position')
+  const position = palm.getAttribute('position')
+  const normal = palm.getAttribute('normal')
+  let wrist = 0, knuckles = 0
+  for (let i = 0; i < original.count; i++) {
+    const x = original.getX(i), y = original.getY(i)
+    if (x > .7 && y > .4 && y < .6) wrist += Math.abs(position.getX(i) / x)
+    if (x > .7 && y < -.4 && y > -.6) knuckles += Math.abs(position.getX(i) / x)
+    assert.ok(Math.abs(Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1) < 1e-5)
+  }
+  assert.ok(wrist > 0 && knuckles > wrist)
+  sphere.dispose()
+  palm.dispose()
+})
