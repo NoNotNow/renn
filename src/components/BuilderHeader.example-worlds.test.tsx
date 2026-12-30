@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef } from 'react'
 import BuilderHeader from './BuilderHeader'
+import { recordRecentExample } from '@/persistence/lastProjectId'
 
 const noop = (): void => {}
 
@@ -61,6 +62,36 @@ describe('BuilderHeader example worlds menu', () => {
     onReload: noop,
     onResetCamera: noop,
   }
+
+  it('reopens an example from Recent Projects', async () => {
+    const user = userEvent.setup()
+    const onOpenExampleWorld = vi.fn().mockReturnValue(true)
+    const onOpen = vi.fn()
+    const previousUrl = window.location.href
+    const storage = new Map<string, string>()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => { storage.set(key, value) },
+      removeItem: (key: string) => { storage.delete(key) },
+    })
+    vi.stubGlobal('fetch', vi.fn(async (input: unknown) => {
+      const url = String(input)
+      if (url.includes('/__renn-agent/dev/example-worlds')) return new Response(JSON.stringify({ ids: [] }))
+      if (url.includes('/hunt/world.json')) return new Response(JSON.stringify({ version: '1.0', world: {}, entities: [] }))
+      throw new Error(`Unexpected request: ${url}`)
+    }))
+    recordRecentExample('hunt')
+    try {
+      render(<BuilderHeader {...baseProps} onOpen={onOpen} gizmoMode="translate" onGizmoModeChange={noop} onOpenExampleWorld={onOpenExampleWorld} />)
+      await openFileMenu(user)
+      fireEvent.click(screen.getByRole('menuitem', { name: /Recent Projects/ }))
+      await user.click(await screen.findByRole('menuitem', { name: 'hunt (Example)' }))
+      await waitFor(() => expect(onOpenExampleWorld).toHaveBeenCalled())
+      expect(onOpen).not.toHaveBeenCalled()
+    } finally {
+      window.history.replaceState(window.history.state, '', previousUrl)
+    }
+  })
 
   afterEach(() => {
     vi.unstubAllGlobals()

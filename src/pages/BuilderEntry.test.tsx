@@ -128,6 +128,23 @@ describe('Renn start page', () => {
     expect(loadProject).not.toHaveBeenCalled()
   })
 
+  it('lists an opened example in Recent projects and reopens it after returning to the start page', async () => {
+    const user = userEvent.setup()
+    const first = renderEntry()
+    await user.click(await screen.findByRole('button', { name: 'demo_world' }))
+    expect(await screen.findByTestId('builder')).toHaveTextContent('demo_world')
+
+    first.unmount()
+    window.history.replaceState(null, '', '/')
+    renderEntry()
+    const recent = screen.getByRole('region', { name: 'Recent projects' })
+    const example = await within(recent).findByRole('button', { name: /demo_world/ })
+    await user.click(example)
+    expect(await screen.findByTestId('builder')).toHaveTextContent('demo_world')
+    expect(loadExample).toHaveBeenCalledTimes(2)
+    expect(loadProject).not.toHaveBeenCalled()
+  })
+
   it('creates a new project only when requested', async () => {
     const user = userEvent.setup()
     renderEntry()

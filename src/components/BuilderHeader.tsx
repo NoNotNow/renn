@@ -25,6 +25,7 @@ import { MobileBuilderMenu } from '@/components/MobileBuilderMenu'
 import './BuilderHeader.css'
 import { setExampleWorldUrlParam } from '@/utils/exampleWorldUrlParam'
 import { DEFAULT_HUD_VISIBILITY, type HudVisibility } from '@/runtime/hudVisibility'
+import { listRecentDocuments } from '@/persistence/lastProjectId'
 
 export interface BuilderHeaderProps {
   onLeftSidebarToggle?: () => void
@@ -151,7 +152,7 @@ export default function BuilderHeader({
     setBrushPopoverOpen(true)
   }
 
-  const recentProjects = projects.slice(0, 5)
+  const recentProjects = listRecentDocuments(projects).slice(0, 5)
   const visibleExampleWorldIds = useExampleWorldIds()
 
   const { exampleLoad, cancelExampleLoad, loadExample } = useExampleWorldLoader()
@@ -188,10 +189,10 @@ export default function BuilderHeader({
       type: 'submenu',
       label: 'Recent Projects',
       disabled: recentProjects.length === 0,
-      items: recentProjects.map((p) => ({
+      items: recentProjects.map((entry) => ({
         type: 'item' as const,
-        label: p.name,
-        onClick: () => onOpen(p.id),
+        label: entry.kind === 'project' ? entry.project.name : `${entry.id} (Example)`,
+        onClick: () => entry.kind === 'project' ? onOpen(entry.id) : handleOpenExampleWorldClick(entry.id),
       })),
     },
     {

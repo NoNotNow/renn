@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useProjectContext } from '@/hooks/useProjectContext'
-import { sortProjectsByRecent } from '@/persistence/lastProjectId'
+import { listRecentDocuments } from '@/persistence/lastProjectId'
 import { useExampleWorldIds } from '@/utils/useExampleWorldIds'
 import { useExampleWorldLoader } from '@/hooks/useExampleWorldLoader'
 import { setExampleWorldUrlParam } from '@/utils/exampleWorldUrlParam'
@@ -41,7 +41,7 @@ export default function BuilderStartPage({ onOpened, initialError = null }: {
   }
 
   const busy = openingProject !== null || exampleLoad !== null
-  const recentProjects = sortProjectsByRecent(projects)
+  const recentProjects = listRecentDocuments(projects)
   return (
     <main className="renn-start">
       <div className="renn-start-content">
@@ -59,7 +59,7 @@ export default function BuilderStartPage({ onOpened, initialError = null }: {
         <div className="renn-start-columns">
           <section aria-labelledby="renn-start-projects">
             <h2 id="renn-start-projects">Recent projects</h2>
-            <p className="renn-start-description">Projects saved in this browser, most recently opened first.</p>
+            <p className="renn-start-description">Saved projects and examples, most recently opened first.</p>
             {projectListError && (
               <p role="alert">Could not read saved projects. <button type="button" onClick={() => void refreshProjects()}>Retry</button></p>
             )}
@@ -67,15 +67,19 @@ export default function BuilderStartPage({ onOpened, initialError = null }: {
             {!projectsLoading && recentProjects.length === 0 && !projectListError && (
               <div className="renn-start-empty">
                 <strong>No saved projects yet</strong>
-                <p>Projects you save in Builder will appear here.</p>
+                <p>Projects and examples you open will appear here.</p>
               </div>
             )}
             <ul className="renn-start-list">
-              {recentProjects.map((project) => (
-                <li key={project.id}>
-                  <button type="button" disabled={busy} onClick={() => void openProject(project.id)}>
-                    <span>{project.name}</span>
-                    <small>{openingProject === project.id ? 'Opening…' : new Date(project.updatedAt).toLocaleDateString()}</small>
+              {recentProjects.map((entry) => (
+                <li key={`${entry.kind}:${entry.id}`}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => entry.kind === 'project' ? void openProject(entry.id) : openExample(entry.id)}
+                  >
+                    <span>{entry.kind === 'project' ? entry.project.name : entry.id}</span>
+                    <small>{entry.kind === 'example' ? 'Example' : openingProject === entry.id ? 'Opening…' : 'Saved'}</small>
                   </button>
                 </li>
               ))}

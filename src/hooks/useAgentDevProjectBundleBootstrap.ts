@@ -13,7 +13,7 @@ import { loadExampleWorldFromPublicBase } from '@/utils/loadExampleWorldFromPubl
 
 export type UseAgentDevProjectBundleBootstrapArgs = {
   enabled: boolean
-  loadDevWorld: (world: RennWorld, label: string, assets?: Map<string, Blob>) => void
+  loadDevWorld: (world: RennWorld, label: string, assets?: Map<string, Blob>, options?: { recordRecent?: boolean }) => void
 }
 
 export async function fetchAgentDevProjectPayload(
@@ -77,7 +77,8 @@ export function useAgentDevProjectBundleBootstrap({
       .then(({ world, label, assets }) => {
         if (cancelled) return
         loadedKeyRef.current = key
-        loadDevWorldRef.current(world, label, assets)
+        if (target.kind === 'exampleWorld') loadDevWorldRef.current(world, label, assets)
+        else loadDevWorldRef.current(world, label, assets, { recordRecent: false })
       })
       .catch((err) => {
         console.error('[renn] agent dev bootstrap:', err instanceof Error ? err.message : err)

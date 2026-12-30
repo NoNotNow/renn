@@ -35,6 +35,7 @@ import {
   setLastProjectId,
   clearLastProjectId,
   forgetRecentProject,
+  recordRecentExample,
 } from '@/persistence/lastProjectId'
 import { usePersistedAssets } from '@/hooks/usePersistedAssets'
 import { syncExampleWorldToDisk } from '@/agent/syncExampleWorldToDisk'
@@ -137,7 +138,7 @@ interface ProjectContextActions {
   fileInputRef: RefObject<HTMLInputElement>
   
   // Example Worlds
-  loadExampleWorld: (world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => void
+  loadExampleWorld: (world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean; recordRecent?: boolean }) => void
   
   // Play mode
   handlePlay: () => void
@@ -397,6 +398,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           ...(import.meta.env.DEV && identity?.repositoryWorldId ? { repositoryWorldId: identity.repositoryWorldId } : {}),
         },
       })
+      if (exampleWorldId) recordRecentExample(exampleWorldId)
       return true
     } catch (error) {
       console.error('Failed to resume play session:', error)
@@ -404,10 +406,11 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     }
   }, [beginDocumentOpen, canCompleteDocumentOpen, replaceDocument])
 
-  const loadExampleWorld = useCallback((world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean }) => {
+  const loadExampleWorld = useCallback((world: RennWorld, name: string, assets?: Map<string, Blob>, options?: { syncToRepository?: boolean; recordRecent?: boolean }) => {
     world = resolveGlobalCharacters(world)
     uiLogger.select('Builder', 'Open example world', { worldName: name })
     replaceDocument(world, { kind: 'example', name, assets, syncToRepository: options?.syncToRepository })
+    if (options?.recordRecent !== false) recordRecentExample(name)
   }, [replaceDocument])
 
   const reloadWorld = useCallback(async (): Promise<boolean> => {
