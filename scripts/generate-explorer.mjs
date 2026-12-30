@@ -824,27 +824,70 @@ surface('beardFade',head,20,12,(u,v)=>{
 // A swept quiff over closely cropped temples.
 function hairline(a){
   const front=(Math.cos(a)+1)/2
-  const temple=.025*Math.exp(-(((Math.abs(a)-1.60)/.62)**2))
-  return 1.618+.122*Math.pow(front,.80)+.025*(1-front)**2+.010*front**4-temple
+  const angle=Math.acos(Math.cos(a))
+  const temple=.025*Math.exp(-(((angle-1.60)/.62)**2))
+  const side=1.618+.122*Math.pow(front,.80)+.025*(1-front)**2+.010*front**4-temple
     +.003*Math.sin(5*a)+.002*Math.sin(11*a)
+  const nape=1.586+.060*Math.pow(1+Math.cos(a),1.20)
+    +.0012*Math.sin(5*a)+.0007*Math.sin(9*a)
+  return T.MathUtils.lerp(side,nape,T.MathUtils.smoothstep(angle,1.82,2.38))
+}
+function scalpFlow(a,y){
+  const phase=43*a+90*(y-1.6)+1.8*Math.sin(13*a+110*(y-1.6))
+  const patch=.5+.5*Math.sin(235*(y-1.6)+3*Math.sin(9*a)+2*Math.sin(17*a))
+  const second=71*a+130*(y-1.6)+1.5*Math.sin(11*a-140*(y-1.6))
+  return .65*Math.sin(phase)*patch**2+.35*Math.sin(second)*(1-patch)**2
 }
 function scalpPoint(y,a,extra=0){
   const y0=hairline(a),v=T.MathUtils.clamp((y-y0)/(1.800-y0),0,1)
-  const p=headAtY(y,a,.003+.005*Math.sin(Math.PI*v)+extra)
+  const rear=T.MathUtils.smoothstep(Math.abs(a),1.85,2.45)
+  const flow=scalpFlow(a,y)
+  const relief=rear*T.MathUtils.smoothstep(y-y0,0,.022)
+    *(1-T.MathUtils.smoothstep(y,1.73,1.76))*(.003+.0005*flow)
+  const p=headAtY(y,a,.003+.005*Math.sin(Math.PI*v)+relief+extra)
   p.y+=.006*Math.sin(Math.PI*v/2)
   return p
 }
 const templeGrey=new T.Color(0x75675e),hairBase=new T.Color(colors.hair)
-surface('beardFade',head,160,64,(u,v)=>{
+const scalpLight=new T.Color(colors.hairLight)
+function scalpTint(a,y){
+  const v=(y-hairline(a))/(1.800-hairline(a))
+  const side=T.MathUtils.smoothstep(Math.abs(a),.97,1.35)
+  const crop=side*(1-T.MathUtils.smoothstep(y,1.710,1.735))
+  const rear=T.MathUtils.smoothstep(Math.abs(a),1.85,2.45)
+  const nape=1-T.MathUtils.smoothstep(y-hairline(a),0,.035)
+  const flow=.5+.5*scalpFlow(a,y)
+  return hairBase.clone().lerp(templeGrey,crop*(.85*(1-rear)+rear*(.06+.28*nape)))
+    .lerp(scalpLight,rear*flow*.12)
+    .lerp(skinColor,(1-T.MathUtils.smoothstep(v,0,.025))*.35)
+}
+surface('beardFade',head,288,84,(u,v)=>{
   const a=(u-.5)*Math.PI*2,y=hairline(a)+(1.800-hairline(a))*v
   return scalpPoint(y,a)
 },(u,v)=>{
   const a=(u-.5)*Math.PI*2,y=hairline(a)+(1.800-hairline(a))*v
-  const side=T.MathUtils.smoothstep(Math.abs(a),.97,1.35)*(1-T.MathUtils.smoothstep(Math.abs(a),1.90,2.40))
-  const crop=side*(1-T.MathUtils.smoothstep(y,1.710,1.735))
-  return hairBase.clone().lerp(templeGrey,crop*.85)
-    .lerp(skinColor,(1-T.MathUtils.smoothstep(v,0,.025))*.35)
+  return scalpTint(a,y)
 })
+// Sparse short strokes follow the rear scalp, thinning toward the nape.
+for(let j=0;j<230;j++){
+  const a=2.12+2.04*randomFace(j+4800)
+  const wrapped=Math.atan2(Math.sin(a),Math.cos(a))
+  const bottom=hairline(a),y=bottom+.005+(1.739-bottom-.005)*randomFace(j+5100)
+  const density=T.MathUtils.smoothstep(y-bottom,.005,.046)
+  if(randomFace(j+5500)>density)continue
+  const length=.004+.008*randomFace(j+5800)
+  const turn=.025+.050*randomFace(j+6100)
+  const width=.0025+.002*randomFace(j+6400)
+  const strength=(.12+.13*randomFace(j+6700))*density
+  surface('beardFade',head,4,4,(u,v)=>{
+    const t=u,aa=a+turn*t+(2*v-1)*width*Math.sin(Math.PI*t)
+    return scalpPoint(y+length*t,aa,.00045)
+  },(u,v)=>{
+    const aa=a+turn*u,yy=y+length*u
+    const angle=Math.atan2(Math.sin(aa),Math.cos(aa))
+    return scalpTint(angle,yy).lerp(scalpLight,strength*Math.sin(Math.PI*u)*Math.sin(Math.PI*v))
+  })
+}
 // Elliptical tapered locks follow each curved sweep, with a few fine ridges.
 function hairLock(points,width,thickness,detail){
   const curve=new T.CatmullRomCurve3(points.map(p=>V(...p)))
@@ -864,39 +907,45 @@ function hairLock(points,width,thickness,detail){
     strand('hairLight',head,ridge,.00085,16)
   }
 }
-// Broad front locks sweep upward and back, breaking the skyline.
-for(let j=0;j<7;j++){
-  const a=-.98+1.96*j/6
-  const root=scalpPoint(hairline(a)+.002+(j===0||j===6?.006:0),a,.001)
-  const x=root.x,peak=.009*Math.sin(j*1.7)
+// Low, overlapping tufts fan sideways across the forehead.
+for(let j=0;j<10;j++){
+  const a=-1.05+2.10*j/9
+  const root=scalpPoint(hairline(a)+.001,a,.001)
+  const dx=[-.025,-.038,-.049,-.041,-.044,-.034,-.020,.028,.032,.025][j]
+  const rise=[.011,.020,.026,.037,.027,.039,.025,.025,.019,.012][j]
+  const back=[.014,.018,.021,.029,.019,.027,.025,.019,.015,.013][j]
+  const x=root.x,y=root.y,z=root.z
   hairLock([
     root.toArray(),
-    [x+.003,1.764+peak*.25,.080*Math.cos(a)],
-    [x-.019,1.785+peak,.067*Math.cos(a)],
-    [x-.050,1.801+peak,.038*Math.cos(a)]
-  ],j===0||j===6?.019:.025,.009,j%2===0?2:1)
+    [x+dx*.21,y+rise*.65,z-back*.10],
+    [x+dx*.66,y+rise,z-back*.53],
+    [x+dx,y+rise*.83,z-back]
+  ],[.011,.016,.018,.017,.015,.020,.016,.016,.013,.010][j],
+    .0065,j%3===0?2:1)
 }
 // A loose curl falls forward over the hairline.
-hairLock([[.006,1.752,.082],[-.010,1.767,.087],[-.027,1.759,.091],
-  [-.030,1.740,.088]],.009,.005,1)
-// Fill the crown behind the front sweep with staggered, shorter locks.
-for(let j=0;j<12;j++){
-  const a=-Math.PI+2*Math.PI*j/12
-  const p=scalpPoint(1.765+.006*Math.cos(j*2),a,.001)
-  const q=scalpPoint(1.791,a-.17,.003)
-  const r=V(.028*Math.sin(a)-.012,1.805+.004*Math.cos(j*1.7),.025*Math.cos(a)-.012)
-  const end=V(r.x-.018,r.y-.004,r.z-.027)
-  hairLock([p.toArray(),q.toArray(),r.toArray(),end.toArray()],.017,.009,1)
+hairLock([[.011,1.755,.080],[-.010,1.769,.086],[-.025,1.758,.091],
+  [-.027,1.741,.092],[-.023,1.735,.091]],.010,.005,1)
+// Staggered lateral sweeps cover the crown with flattened, curved tips.
+for(let row=0;row<3;row++){
+  for(let col=0;col<4;col++){
+    const j=row*4+col,x=.074-col*.037+row*.003,z=.048-row*.037
+    const dx=-.040-.012*Math.sin(j*1.8),dz=-.010-.008*Math.cos(j*1.5)
+    const crown=(px,pz,lift)=>[px,1.800-.023*((px/.085)**2+((pz+.012)/.085)**2)+lift,pz]
+    hairLock([crown(x,z,.001),crown(x+dx*.24,z+dz*.15,.006),
+      crown(x+dx*.69,z+dz*.55,.006),crown(x+dx,z+dz,.001)],
+      .013+.003*Math.sin(j*2.1),.006,1)
+  }
 }
 // Overlapping side and crown locks continue the sweep toward the back.
 for(const s of [-1,1]){
-  for(let j=0;j<11;j++){
-    const a=s*(1.0+1.98*j/10),y=1.754+.011*Math.sin(j*1.9)
+  for(let j=0;j<9;j++){
+    const a=s*(1.0+1.98*j/8),y=1.752+.009*Math.sin(j*1.9+s)
     const p=scalpPoint(y,a,.002)
     const q=scalpPoint(Math.min(1.794,y+.025),a+s*.16,.004)
-    const r=scalpPoint(1.790,a+s*.34,.006)
-    const end=scalpPoint(1.776,a+s*.51,.002)
-    hairLock([p.toArray(),q.toArray(),r.toArray(),end.toArray()],.015,.008,1)
+    const r=scalpPoint(1.784+.004*Math.sin(j*2.3),a+s*.34,.004)
+    const end=scalpPoint(1.772+.004*Math.cos(j),a+s*(.48+.08*Math.sin(j)),.002)
+    hairLock([p.toArray(),q.toArray(),r.toArray(),end.toArray()],.013+.002*Math.cos(j*2),.0065,1)
   }
 }
 for(let j=0;j<14;j++){
