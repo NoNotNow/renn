@@ -549,6 +549,30 @@ describe('CameraController', () => {
     expect(camera.position.y).toBeGreaterThan(0)
   })
 
+  it('smooths traversal height and ignores target pitch and roll during follow', () => {
+    const camera = new THREE.PerspectiveCamera()
+    const scene = new THREE.Scene()
+    scene.userData.camera = { control: 'follow', mode: 'follow', target: 'player', distance: 5, height: 2 }
+    const position = new THREE.Vector3()
+    const rotation = new THREE.Quaternion()
+    const controller = new CameraController({
+      camera, scene, getEntityPosition: () => position, getEntityQuaternion: () => rotation,
+      getEntityTraversal: () => true,
+    })
+    controller.update(1 / 60)
+    const initial = camera.position.clone()
+    position.y = 0.25
+    rotation.setFromEuler(new THREE.Euler(0.5, 0, 0.4))
+    controller.update(1 / 60)
+    expect(Math.abs(camera.position.x - initial.x)).toBeLessThan(1e-6)
+    expect(Math.abs(camera.position.z - initial.z)).toBeLessThan(1e-6)
+    expect(camera.position.y - initial.y).toBeGreaterThan(0)
+    expect(camera.position.y - initial.y).toBeLessThan(0.15)
+    position.y = 8
+    controller.update(1 / 60)
+    expect(camera.position.y - initial.y).toBeGreaterThan(7)
+  })
+
   it('first person mode positions camera at entity and looks along pitched forward', () => {
     const { camera, scene, getEntityPosition, entityPositions } = createTestSetup()
 

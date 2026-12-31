@@ -304,13 +304,45 @@ The regular Explorer keeps its original controls. The variant enables
   tap Up within 0.18 seconds of a drop to delay takeoff to the lip.
 - Jump toward the first wall. Once caught, release movement to hang, use W/S
   to swing, tap Up again to pull up, or hold Down to slide along the wall.
-- Run across the amber-edged gap. Face the ladder and use W to ascend,
-  S to descend. The far staircase can be traversed in either direction.
-- Space toggles sitting on the ground. Landings flex the knees according
-  to the vertical distance from the apex to the resolved landing point.
+  Left/Right moves hand over hand along a continuous lip, including the
+  sides of adjacent stair treads. Each palm targets its own support height.
+- Run across the amber-edged gap. Face the ladder and hold Up to ascend or
+  Down to descend. While attached, these keys control the ladder and cannot
+  trigger a jump or ledge grab. The far staircase works in either direction.
+- Space toggles sitting on a nearby supported edge or stair tread. The
+  controller checks clearance and holds the selected pose until standing.
+  Landings flex the knees according to the vertical distance from the apex
+  to the resolved landing point. The follow camera smooths vertical changes.
+
+The course is a closed basilica: a tall narrow nave between two pointed arcades
+(nave 13 m wide, 26 m to the ridge, aisles with galleries at both sides, a
+crossing bay open to the roof over the choir), a lower east transept that holds
+the side route, and a chancel end with a raised altar and a rose window. Five
+stages climb the west aisle, each joined by a different move, and the same
+platform heights are asserted by `src/physics/cathedralAscent.integration.test.ts`:
+
+- 0.0 → 3.0 m: a 12-step running staircase, then the west landing.
+- 3.0 → 6.0 m: the sensor ladder on the landing, exited onto the wall gallery.
+- 6.0 → 6.2 → 6.5 → 6.8 m: three wall galleries 1.6 m apart, cleared by
+  running jumps (tap Up before the lip; the buffered takeoff fires at it).
+- 6.8 → 9.1 m: jump and catch the triforium lip, then Left/Right hand over hand
+  along it to the rest gallery. The lip is one collider from the wall to the
+  niche screen, so the shimmy never crosses a seam.
+- 9.1 m: the seat-able niche bench (0.55 m tread, Space), then a 0.55 m gap and
+  a 2.508 m grab to the high tribune at 11.6 m over the choir, which looks back
+  down the nave.
+
+The original central route still works unchanged: jump into the grip lip at
+2.5 m, cross the gap to the landing, climb the ladder to the lookout at 5.5 m
+and take the far staircase down in either direction. The eastern side route in
+the transept keeps its staggered platforms and its narrow hanging ledge, where
+Left/Right moves along the measured ledge face.
 
 For a ladder use a static, unrotated box with `ladder: true` and
 `colliderSensor: true`. Match its top to the exit platform and place it
 about 0.2 m in front of the +Z face. Visible rails and rungs are separate
-non-colliding decoration. Regenerate the course with
+non-colliding decoration. Place the first rung center 0.2 m above the
+sensor bottom and the others at 0.3 m intervals. The contact solver
+expects 0.08 m tall rungs centered 0.03 m in front of the sensor.
+Regenerate the course with
 `node scripts/generate-sky-steps.mjs`.

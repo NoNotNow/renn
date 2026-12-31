@@ -43,6 +43,7 @@ export function resetTraversal(character: CharacterState): void {
   character.traversalPeakY = undefined
   character.fallHeight = undefined
   character.sitting = false
+  character.seatPose = undefined
   character.sitHeld = false
   character.ladderPhase = undefined
 }

@@ -161,6 +161,18 @@
         "sound": { "$ref": "#/$defs/SoundSettings" },
         "ambientLight": { "$ref": "#/$defs/Color" },
         "directionalLight": { "$ref": "#/$defs/DirectionalLightConfig" },
+        "pointLights": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PointLightConfig" },
+          "maxItems": 32,
+          "description": "Extra world-space point lights on top of ambientLight/directionalLight, e.g. for lit interiors. Omitted or empty: no extra lights, exactly as before. Engine budget: at most 32 (each one is another per-fragment light loop in every lit material); a longer list is rejected, not truncated"
+        },
+        "spotLights": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SpotLightConfig" },
+          "maxItems": 32,
+          "description": "Extra world-space spot lights (aimed cones) on top of the other lights, e.g. one over an altar. Omitted or empty: no extra lights, exactly as before. Engine budget: at most 32 (each one is another per-fragment light loop in every lit material); a longer list is rejected, not truncated"
+        },
         "skyColor": { "$ref": "#/$defs/Color" },
         "skybox": { "type": "string" },
         "fog": {
@@ -245,6 +257,72 @@
           "type": "integer",
           "enum": [256, 512, 1024, 2048, 4096],
           "description": "Shadow map edge length in texels: power of two, 256-4096 (default 1024). Larger is sharper and slower"
+        }
+      },
+      "additionalProperties": false
+    },
+    "PointLightConfig": {
+      "type": "object",
+      "description": "Static world-space point light (Three.js PointLight). Never casts shadows. Omitted color is white [1,1,1], intensity 1, distance 0 (no cutoff), decay 2 (physical falloff). At most 32 point lights per world (see WorldSettings.pointLights); each one costs one more loop iteration per fragment in every lit material",
+      "required": ["position"],
+      "properties": {
+        "position": { "$ref": "#/$defs/Vec3" },
+        "color": { "$ref": "#/$defs/Color" },
+        "intensity": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Luminous intensity multiplier; omitted defaults to 1"
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Range in world units where the light reaches zero; 0 or omitted = no cutoff"
+        },
+        "decay": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Falloff exponent over distance; omitted defaults to 2 (physical inverse-square)"
+        }
+      },
+      "additionalProperties": false
+    },
+    "SpotLightConfig": {
+      "type": "object",
+      "description": "Static world-space spot light (Three.js SpotLight): a point light limited to a cone. Same defaults as PointLightConfig, plus aim, angle and penumbra. Never casts shadows. At most 32 spot lights per world (see WorldSettings.spotLights); each one costs one more loop iteration per fragment in every lit material",
+      "required": ["position"],
+      "properties": {
+        "position": { "$ref": "#/$defs/Vec3" },
+        "target": {
+          "$ref": "#/$defs/Vec3",
+          "description": "World point the cone is aimed at; omitted = straight down from the light position"
+        },
+        "color": { "$ref": "#/$defs/Color" },
+        "intensity": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Luminous intensity multiplier; omitted defaults to 1"
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Range in world units where the light reaches zero; 0 or omitted = no cutoff"
+        },
+        "decay": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Falloff exponent over distance; omitted defaults to 2 (physical inverse-square)"
+        },
+        "angle": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1.5707963267948966,
+          "description": "Cone half-angle in radians (Three.js semantics); omitted defaults to PI/3 (~1.047). Runtime clamps to PI/2"
+        },
+        "penumbra": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Soft edge as a fraction of the cone, 0-1; omitted defaults to 0 (hard edge)"
         }
       },
       "additionalProperties": false
@@ -598,7 +676,8 @@
       "required": ["id"],
       "properties": {
         "id": { "type": "string" },
-        "characterRef": { "type": "string", "description": "Global character library identifier." },
+        "characterRef": { "type": "string", "description": "Shared character library identifier." },
+        "sharedCharacterSnapshot": { "type": "boolean", "description": "Entity contains a complete project-local shared character copy." },
         "name": { "type": "string" },
         "mapLabel": { "type": "string", "description": "Fixed landmark label on the Game Hub map." },
         "bodyType": { "enum": ["static", "dynamic", "kinematic"] },
@@ -621,6 +700,10 @@
                 "jumpSpeed": { "type": "number", "exclusiveMinimum": 0 },
                 "climbHeight": { "type": "number", "minimum": 0, "maximum": 2 },
                 "traversal": { "type": "boolean" },
+                "cornerTransfer": {
+                  "type": "boolean",
+                  "description": "Keep a sustained hang going around an outside lip corner whose perpendicular lip is within 0.12 m of the same height. Requires traversal; optional, defaults to off."
+                },
                 "automaticClimb": { "type": "boolean" },
                 "mantleHeight": { "type": "number", "minimum": 0, "maximum": 2.5 },
                 "ledgeGrab": {

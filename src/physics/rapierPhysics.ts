@@ -12,6 +12,7 @@ import { suspensionValue } from './vehicleSuspensionSettings'
 import { stepRaycastVehicle, type RaycastVehicleState } from './raycastVehicleStep'
 import { CharacterController } from './characterController'
 import type { CharacterControllerSettings } from './characterController'
+import { ladderContactGeometry } from './characterLadder'
 import { resetTraversal } from './characterTraversal'
 import { stepCharacterMovement, type CharacterControllerMotionSnapshot, type CharacterMotionInput, type CharacterState } from './characterMovement'
 import { CharacterPosture } from './characterPosture'
@@ -32,7 +33,10 @@ export type CharacterMotionState = {
   crouch: number
   verticalVelocity: number
   sitting?: boolean
+  seatPose?: { x: number; y: number; z: number; yaw: number; surface: { x: number; y: number; z: number } }
   ladderPhase?: number
+  traversal?: boolean
+  ladder?: ReturnType<typeof ladderContactGeometry>
   fallHeight?: number
   mantle?: CharacterMantleMotion
 }
@@ -374,7 +378,8 @@ export class PhysicsWorld {
       crouch: character.posture?.crouch ?? 0,
       verticalVelocity: character.velocity.y,
       ...(character.verticalMotion.traversal ? {
-        sitting: character.sitting, ladderPhase: character.ladderPhase, fallHeight: character.fallHeight,
+        traversal: true, sitting: character.sitting, seatPose: character.seatPose, ladderPhase: character.ladderPhase, ladder: ladderContactGeometry(character),
+        fallHeight: character.fallHeight,
       } : {}),
       ...(mantle ? { mantle } : {}),
     }

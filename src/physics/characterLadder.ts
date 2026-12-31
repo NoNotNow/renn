@@ -3,9 +3,16 @@ import type { CharacterMotionInput, CharacterState } from './characterMovement'
 
 type Ladder = NonNullable<CharacterState['ladders']>[number]
 const attached = new WeakMap<CharacterState, Ladder>()
-const jumpReleased = new WeakSet<CharacterState>()
 const CLIMB_SPEED = 2.2
-const RUNG_CYCLE = 0.64
+// The first rung sits 20 cm above the foot of the ladder. A complete
+// alternating stride spans two rungs in either direction.
+const RUNG_SPACING = 0.3
+export function ladderContactGeometry(character: CharacterState) {
+  const ladder = attached.get(character)
+  if (character.ladderPhase === undefined || !ladder) return undefined
+  const { x, y, z, height } = ladder
+  return { x, y, z, height, spacing: RUNG_SPACING, firstRung: y - height / 2 + 0.2 }
+}
 
 function sameLadder(a: Ladder, b: Ladder): boolean {
   return a.x === b.x && a.y === b.y && a.z === b.z && a.width === b.width && a.height === b.height
@@ -28,20 +35,13 @@ export function stepLadder(world: RAPIER.World, body: RAPIER.RigidBody, collider
   const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
   const target = character.target
   const forward = target ? ((target.x - p.x) * fx + (target.z - p.z) * fz) / Math.max(dt, 1e-6) : 0
-  // A dismount must not immediately reattach while forward remains held.
-  if (forward <= 0.05 && !motion?.jump) jumpReleased.delete(character)
-  if (motion?.jump && !character.jumpHeld && ladder) {
-    detach()
-    jumpReleased.add(character)
-    character.velocity.y = 3
-    return false
-  }
+  // While attached, Up/Down are ladder controls.  Do not release into a
+  // jump/mantle action: the movement caller may still report Up as `jump`.
   if (!ladder) {
-    if (jumpReleased.has(character) || motion?.jump || motion?.crouch || Math.abs(forward) < 0.05) return false
     ladder = character.ladders?.find(l => {
       const top = l.y + l.height / 2
-      const atFront = c.z >= l.z && c.z - l.z <= radius + 0.65 && forward > 0
-      const atTop = c.z < l.z && l.z - c.z <= radius + 0.65 && forward < 0 &&
+      const atFront = c.z >= l.z && c.z - l.z <= radius + 0.65 && (forward > 0.05 || motion?.jump)
+      const atTop = c.z < l.z && l.z - c.z <= radius + 0.65 && (forward < -0.05 || motion?.crouch) &&
         Math.abs(c.y - half - top) <= 0.2
       return l.width > 0 && l.height > 0 && Math.abs(c.x - l.x) <= l.width / 2 + radius / 2 &&
         (atFront || atTop) && fz < -0.75 &&
@@ -52,7 +52,7 @@ export function stepLadder(world: RAPIER.World, body: RAPIER.RigidBody, collider
     character.ladderPhase = 0
   }
   const bottom = ladder.y - ladder.height / 2, top = ladder.y + ladder.height / 2
-  const speed = motion?.crouch ? -1.5 : Math.max(-CLIMB_SPEED, Math.min(CLIMB_SPEED, forward))
+  const speed = motion?.crouch ? -CLIMB_SPEED : motion?.jump ? CLIMB_SPEED : 0
   if (speed < 0 && c.y - half <= bottom + 0.04) { detach(); return false }
   const moveToward = (value: number, goal: number, max: number) => value + Math.max(-max, Math.min(max, goal - value))
   let nx = moveToward(c.x, ladder.x, CLIMB_SPEED * dt)
@@ -77,10 +77,15 @@ export function stepLadder(world: RAPIER.World, body: RAPIER.RigidBody, collider
   if (Math.hypot(delta.x, delta.y, delta.z) > 1e-7 &&
     world.castShape(c, collider.rotation(), delta, collider.shape, 0, 1, false,
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, collider.collisionGroups(), collider, body)) {
-    detach()
-    return false
+    // Keep the attachment when a rung/lip blocks this tick. Returning true
+    // prevents ordinary movement from treating the blocked climb as a mantle.
+    character.velocity.x = character.velocity.y = character.velocity.z = 0
+    character.grounded = false
+    character.target = undefined
+    character.targetRotation = undefined
+    return true
   }
-  character.ladderPhase = ((character.ladderPhase ?? 0) + speed * dt * 2 * Math.PI / RUNG_CYCLE) % (2 * Math.PI)
+  character.ladderPhase = ((ny - half - bottom) * Math.PI / RUNG_SPACING) % (2 * Math.PI)
   if (exiting) detach()
   character.velocity.x = character.velocity.y = character.velocity.z = 0
   character.grounded = false

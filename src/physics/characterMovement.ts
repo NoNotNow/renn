@@ -6,6 +6,7 @@ import type { CharacterMantle } from './characterMantle'
 import { characterAngularVelocity, integrateCharacterRotation } from './characterAngularMotion'
 import { distanceToTraversalEdge, trackTraversalFall } from './characterTraversal'
 import { stepLadder } from './characterLadder'
+import { findCharacterSeat, type SeatPose } from './characterSeat'
 
 export type CharacterMotionInput = { jump: boolean; crouch: boolean; sit?: boolean }
 
@@ -35,6 +36,9 @@ export type CharacterState = {
   pendingJumpTime?: number
   mantle?: CharacterMantle
   sitting?: boolean
+  /** Stable world-space seat pose exposed for posture/animation consumers. */
+  seatPose?: SeatPose
+  seatBlockedTime?: number
   sitHeld?: boolean
   ladderPhase?: number
   fallHeight?: number
@@ -57,17 +61,57 @@ export function stepCharacterMovement(
   const vertical = character.verticalMotion
   if (vertical) {
     const rate = Number.isFinite(vertical.crouchRate) && vertical.crouchRate! > 0 ? vertical.crouchRate! : 8
-    character.posture?.update(motion?.crouch === true, dt, rate, world, body)
+    character.posture?.update(character.ladderPhase === undefined && motion?.crouch === true, dt, rate, world, body)
   }
   const velocity = character.velocity
   const wasGrounded = character.grounded
   const traversal = vertical?.traversal === true
   if (traversal) {
-    if (motion?.sit && !character.sitHeld && wasGrounded) character.sitting = !character.sitting
+    if (motion?.sit && !character.sitHeld && wasGrounded && character.ladderPhase === undefined) {
+      if (character.sitting) {
+        character.sitting = false
+        character.seatPose = undefined
+        character.target = character.targetRotation = undefined
+      } else {
+        character.seatPose = findCharacterSeat(world, body, collider) ?? undefined
+        character.sitting = !!character.seatPose
+        character.seatBlockedTime = 0
+      }
+    }
     character.sitHeld = motion?.sit === true
-    if (character.sitting) {
-      character.target = undefined
+    if (character.sitting && character.seatPose) {
+      const seat = character.seatPose
+      const q = body.rotation()
+      const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z))
+      const turn = Math.atan2(Math.sin(seat.yaw - yaw), Math.cos(seat.yaw - yaw))
+      body.setNextKinematicRotation(eulerToRapierQuaternion([0, yaw + Math.max(-6 * dt, Math.min(6 * dt, turn)), 0]))
+      const goal = seat
+      const dx = goal.x - position.x, dy = goal.y - position.y, dz = goal.z - position.z
+      const horizontal = Math.hypot(dx, dz)
+      // Rise before crossing a riser. Descend only after moving over the support.
+      const delta = dy > 0.025 ? { x: 0, y: Math.min(dy, 2 * dt), z: 0 }
+        : horizontal > 0.015 ? { x: dx * Math.min(1, 2 * dt / horizontal), y: 0,
+          z: dz * Math.min(1, 2 * dt / horizontal) }
+        : { x: dx, y: Math.max(-2 * dt, Math.min(2 * dt, dy)), z: dz }
+      const result = character.controller.computeMovement(collider, delta, { filterGroups: collider.collisionGroups() })
+      const moved = result.movement
+      const requested = Math.hypot(delta.x, delta.y, delta.z)
+      const progress = Math.hypot(moved.x, moved.y, moved.z)
+      character.seatBlockedTime = requested > 0.001 && progress < requested * 0.1
+        ? (character.seatBlockedTime ?? 0) + dt : 0
+      if ((character.seatBlockedTime ?? 0) > 0.35) {
+        character.sitting = false
+        character.seatPose = undefined
+        character.seatBlockedTime = 0
+      }
+      body.setNextKinematicTranslation({ x: position.x + moved.x, y: position.y + moved.y, z: position.z + moved.z })
+      velocity.x = velocity.y = velocity.z = 0
+      character.angularVelocity = { x: 0, y: 0, z: 0 }
+      character.target = character.targetRotation = undefined
       character.traversalJumpTime = undefined
+      character.grounded = true
+      character.jumpHeld = motion?.jump === true
+      return
     } else if (stepLadder(world, body, collider, character, motion, dt)) {
       character.traversalPeakY = undefined
       character.traversalJumpTime = undefined
@@ -152,8 +196,9 @@ export function stepCharacterMovement(
     velocity.x = velocity.y = velocity.z = 0
     character.grounded = mantleStep.grounded
     if (mantleStep.position) {
-      // Keep body alignment fixed until the measured hand contacts release.
-      body.setNextKinematicRotation(body.rotation())
+      // Keep body alignment fixed until the measured hand contacts release;
+      // only an opt-in corner transfer may turn the body while hanging.
+      body.setNextKinematicRotation(mantleStep.rotation ?? body.rotation())
       character.angularVelocity = { x: 0, y: 0, z: 0 }
       body.setNextKinematicTranslation(mantleStep.position)
       // A held ledge is support. Its controlled motion is not a ballistic fall.
@@ -171,7 +216,9 @@ export function stepCharacterMovement(
   if (vertical && ((automaticClimb || rig) ? !jumpPressed : motion?.jump) && character.grounded && climbHeight !== undefined &&
     Number.isFinite(climbHeight) && climbHeight > 0 && Math.hypot(delta.x, delta.z) > 1e-5) {
     const distance = Math.hypot(delta.x, delta.z)
-    const probeScale = Math.max(1, 0.5 / distance)
+    // Traversal stairs can have narrow treads. A long probe may reach a
+    // subsequent riser and lift the capsule above its current support.
+    const probeScale = Math.max(1, (traversal ? 0.1 : 0.5) / distance)
     const climb = character.controller.computeClimbMovement(collider, {
       x: delta.x * probeScale, y: delta.y, z: delta.z * probeScale,
     }, Math.min(2, climbHeight), filter)

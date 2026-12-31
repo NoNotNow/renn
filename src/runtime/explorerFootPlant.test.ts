@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { CharacterAnimation, registerCharacterClips } from './characterAnimation'
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ExplorerFootPlant } from './explorerFootPlant'
@@ -66,6 +69,56 @@ describe('explorer foot planting', () => {
     root.rotation.y = 0.03
     plant.advanceAndApply(0.02, 1, ground, 1 / 60)
     expect(foot.getWorldQuaternion(new THREE.Quaternion()).angleTo(rotation)).toBeLessThan(1e-6)
+  })
+
+  it('keeps the sole on its tread and clears the higher riser with the toe', () => {
+    const root = rig()
+    const plant = ExplorerFootPlant.create(root)!
+    const stairs = (p: THREE.Vector3) => ({
+      point: new THREE.Vector3(p.x, p.z >= 0.07 ? 0.12 : 0, p.z),
+      normal: new THREE.Vector3(0, 1, 0),
+    })
+    plant.advanceAndApply(0, 1, stairs, 1 / 60, { crouch: 0, airborne: false, traversal: true })
+    const contact = sole(root, 'L')
+    expect(contact.y).toBeCloseTo(0, 5)
+    expect(contact.z + 0.046).toBeLessThan(0.07)
+    plant.reset()
+  })
+
+  it.each([0.25, 0.5])('plants the exported explorer on %s m stair treads', async rise => {
+    const bytes = readFileSync('public/global/characters/explorer-source.glb')
+    const buffer = new ArrayBuffer(bytes.length)
+    new Uint8Array(buffer).set(bytes)
+    const gltf = await new GLTFLoader().parseAsync(buffer, '')
+    const root = new THREE.Group()
+    root.add(gltf.scene)
+    registerCharacterClips(root, gltf.scene, gltf.animations)
+    const animation = CharacterAnimation.create(root)!
+    const tread = (z: number) => Math.max(0, Math.ceil(z / 0.5) * rise)
+    const query = (p: THREE.Vector3) => ({
+      point: new THREE.Vector3(p.x, tread(p.z), p.z), normal: new THREE.Vector3(0, 1, 0),
+    })
+    const errors: number[] = []
+    let contacts = 0, frames = 0
+    try {
+      for (let frame = 0; frame < 240; frame++) {
+        const z = -0.8 + frame / 120
+        root.position.set(0, tread(z), z)
+        animation.advance(root.position, 1 / 60, query,
+          { grounded: true, airborne: false, verticalVelocity: 0, crouch: 0, traversal: true })
+        if (frame < 20) continue
+        const feet = ['L', 'R'].map(side => sole(gltf.scene, side))
+        const error = Math.min(...feet.map(p => Math.abs(p.y - tread(p.z))))
+        errors.push(error)
+        if (error < 0.01) contacts++
+        frames++
+      }
+      errors.sort((a, b) => a - b)
+      expect(contacts / frames).toBeGreaterThan(0.85)
+      // A missed swing can briefly be high, but the planted contacts must not
+      // leave the stair for a visible fraction of the traversal.
+      expect(errors[Math.floor(errors.length * 0.9)]).toBeLessThan(0.04)
+    } finally { animation.dispose() }
   })
 
   it('keeps a planted sole in the moving support frame', () => {

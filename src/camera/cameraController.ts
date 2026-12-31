@@ -51,12 +51,14 @@ export interface CameraControllerOptions {
   cameraConfig?: CameraConfig
   getEntityPosition: (entityId: string) => THREE.Vector3 | null
   getEntityQuaternion?: (entityId: string) => THREE.Quaternion | null
+  getEntityTraversal?: (entityId: string) => boolean
 }
 
 export class CameraController {
   private camera: THREE.PerspectiveCamera
   private getEntityPosition: (entityId: string) => THREE.Vector3 | null
   private getEntityQuaternion: (entityId: string) => THREE.Quaternion | null
+  private getEntityTraversal: (entityId: string) => boolean
   private readonly orbit: GameplayOrbit
   private get config(): CameraConfig { return this.orbit.config }
   private currentTarget = new THREE.Vector3()
@@ -87,6 +89,8 @@ export class CameraController {
   private readonly lookPitchQuaternion = new THREE.Quaternion()
   private readonly localRight = new THREE.Vector3(1, 0, 0)
   private followLookYaw = 0
+  private traversalTargetId: string | null = null
+  private traversalTargetY = 0
   private vehicleShot: { position: THREE.Vector3; target: THREE.Vector3; weight: number } | null = null
   private vehicleShotRecent = 0
   private readonly cameraBlendPosition = new THREE.Vector3()
@@ -113,6 +117,7 @@ export class CameraController {
     this.camera = options.camera
     this.getEntityPosition = options.getEntityPosition
     this.getEntityQuaternion = options.getEntityQuaternion ?? (() => null)
+    this.getEntityTraversal = options.getEntityTraversal ?? (() => false)
     // Avatar focus can mutate the orbit config. Keep a supplied configuration
     // independent of the caller's document or React state.
     const cam = (options.cameraConfig ? { ...options.cameraConfig } : undefined) ?? (options.scene.userData.camera as CameraConfig) ?? {
@@ -311,12 +316,35 @@ export class CameraController {
 
     const targetRotation = this.orbit.isEntityRelative ? this.getEntityQuaternion(targetId) : null
     this.orbit.writeOffset(dt, this.currentOffset)
-    if (targetRotation) this.currentOffset.applyQuaternion(targetRotation)
+    if (targetRotation) {
+      if (this.getEntityTraversal(targetId)) {
+        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(targetRotation)
+        forward.y = 0
+        if (forward.lengthSq() > 1e-10) {
+          const yaw = Math.atan2(-forward.x, -forward.z)
+          this.currentOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
+        }
+      } else {
+        this.currentOffset.applyQuaternion(targetRotation)
+      }
+    }
     this.placeOrbitFollowCamera(this.currentOffset, dt)
   }
 
   private updateSmoothedFollowTarget(entityPos: THREE.Vector3, dt: number): void {
+    const targetId = this.config.target ?? null
     this.applyLagToVector(this.currentTarget, entityPos, this.config.cameraTargetLag ?? 0, dt)
+    if (targetId === null || !this.getEntityTraversal(targetId)) {
+      this.traversalTargetId = null
+      return
+    }
+    if (this.traversalTargetId !== targetId || Math.abs(entityPos.y - this.traversalTargetY) > 2.5) {
+      this.traversalTargetId = targetId
+      this.traversalTargetY = entityPos.y
+    }
+    const alpha = 1 - Math.exp(-dt * 12)
+    this.traversalTargetY += (this.currentTarget.y - this.traversalTargetY) * alpha
+    this.currentTarget.y = this.traversalTargetY
   }
 
   private applySmoothedCameraPosition(desiredWorldPos: THREE.Vector3, dt: number): void {

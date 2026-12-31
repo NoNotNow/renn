@@ -1,3 +1,4 @@
+import { formatTerraceCameraCookie } from './terraceCameraCookie'
 import * as THREE from 'three'
 import { resolveSimulationSettings } from '@/types/world'
 import { addSceneFrameTiming, emptySceneFrameTiming } from '@/runtime/frameTiming'
@@ -115,6 +116,24 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
     audio: createRocketLaunchAudio(),
   })
   let disposed = false
+  let lastTerraceCameraCookie = ''
+  let lastTerraceCameraWrite = 0
+
+  const saveTerraceCamera = () => {
+    if (!handles.playModeRef.current || typeof document === 'undefined' ||
+      new URLSearchParams(window.location.search).get('example') !== 'terrace_village') return
+    const controller = handles.cameraCtrlRef.current
+    const target = handles.avatarSessionRef.current?.getCurrentAvatarId()
+    if (!controller || !target) return
+    const snapshot = controller.captureAvatarFocusState()
+    if (snapshot.target !== target) return
+    const cookie = formatTerraceCameraCookie(snapshot)
+    if (cookie !== lastTerraceCameraCookie) {
+      document.cookie = cookie
+      lastTerraceCameraCookie = cookie
+    }
+  }
+  window.addEventListener('pagehide', saveTerraceCamera)
 
   const animate = (rafTime: number): void => {
     if (ctx.isCancelled()) return
@@ -126,6 +145,11 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
 
     const rawElapsed = lastRafTime == null ? 0 : Math.max(0, (rafTime - lastRafTime) / 1000)
     lastRafTime = rafTime
+    if (rafTime - lastTerraceCameraWrite > 250) {
+      saveTerraceCamera()
+      lastTerraceCameraWrite = rafTime
+    }
+
     handles.gameTesterFrameMetrics?.recordInterval(rawElapsed * 1000)
     if (handles.playModeRef && !handles.playModeRef.current &&
       (!handles.runPhysicsRef.current || !handles.physicsRef.current || handles.editNavigationModeRef.current)) {
@@ -286,6 +310,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
   return () => {
     if (disposed) return
     disposed = true
+    window.removeEventListener('pagehide', saveTerraceCamera)
     handles.gameTesterCaptureQueue?.cancelPending()
     effects.dispose()
   }

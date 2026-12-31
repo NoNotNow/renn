@@ -138,10 +138,11 @@ describe('shipped explorer vertical controls', () => {
 
 
 describe('Sky Steps course', () => {
-  async function course(position?: [number, number, number]) {
+  async function course(position?: [number, number, number], yaw = 0) {
     const world = resolveGlobalCharacters(JSON.parse(readFileSync('public/exampleWorlds/sky_steps/world.json', 'utf8')))
     const runner = world.entities.find(e => e.id === 'runner')!
     if (position) runner.position = position
+    if (yaw) runner.rotation = [0, yaw, 0]
     const { physics, raw, tick, id } = await controls(world, runner)
     const pose = () => physics.getBody(id)!.translation()
     const state = () => physics.getCharacterMotionState(id)!
@@ -158,11 +159,9 @@ describe('Sky Steps course', () => {
     return { physics, raw, tick, state, pose, until, tap }
   }
 
-  it('sits, catches the first ledge, holds and pulls up on a second press', async () => {
+  it('rejects sitting below an unreachable ledge, then catches and climbs it', async () => {
     const { physics, raw, tick, state, pose, until, tap } = await course()
     try {
-      tap('space')
-      expect(state().sitting).toBe(true)
       tap('space')
       expect(state().sitting).toBe(false)
       raw.keys.w = true
@@ -177,6 +176,27 @@ describe('Sky Steps course', () => {
     } finally { physics.dispose() }
   })
 
+  it('uses the arrow keys to traverse the side of the staircase in both directions', async () => {
+    const { physics, raw, state, pose, until, tap } = await course([4, 0.95, -21.75], Math.PI / 2)
+    try {
+      raw.keys.w = true
+      until(() => pose().x < 2.65)
+      tap('arrowUp')
+      raw.keys.w = false
+      until(() => state().mantle?.phase === 'hang')
+      const start = pose()
+      raw.keys.arrowRight = true
+      until(() => pose().z < start.z - 1)
+      expect(state().mantle?.phase).toBe('hang')
+      expect(pose().y).toBeLessThan(start.y - 0.2)
+      raw.keys.arrowRight = false
+      raw.keys.arrowLeft = true
+      until(() => pose().z > start.z + 0.5)
+      expect(state().mantle?.phase).toBe('hang')
+      expect(pose().y).toBeGreaterThan(start.y + 0.1)
+    } finally { physics.dispose() }
+  })
+
   it('times takeoff, crosses the gap, climbs the ladder and takes the stairs both ways', async () => {
     const { physics, raw, state, pose, until, tap } = await course([0, 3.45, -1])
     try {
@@ -187,14 +207,19 @@ describe('Sky Steps course', () => {
       expect(pose().z).toBeCloseTo(-6, 0)
       until(() => state().grounded && pose().z < -7.7)
       expect(pose().y).toBeGreaterThan(3.3)
-      until(() => state().ladderPhase !== undefined)
+      until(() => state().ladderPhase !== undefined, 600)
+      raw.keys.arrowUp = true
       until(() => pose().z < -13 && state().grounded)
+      raw.keys.arrowUp = false
       expect(pose().y).toBeGreaterThan(6.3)
       until(() => pose().z < -28, 300)
       expect(pose().y).toBeCloseTo(0.94, 1)
       raw.keys.w = false
       raw.keys.s = true
+      until(() => state().ladderPhase !== undefined, 600)
+      raw.keys.arrowDown = true
       until(() => pose().z > -16, 300)
+      raw.keys.arrowDown = false
       expect(pose().y).toBeGreaterThan(6.3)
     } finally { physics.dispose() }
   })

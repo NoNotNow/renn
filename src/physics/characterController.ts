@@ -23,6 +23,12 @@ export interface CharacterVerticalMotionSettings {
   mantleHeight?: number
   /** Enable airborne ledge catches using the rig's standing-height proportions. */
   ledgeGrab?: { shoulderHeightRatio: number; armLengthRatio: number }
+  /**
+   * Keep the sustained hang going around an outside lip corner when a
+   * perpendicular lip continues within `CORNER_HEIGHT_TOLERANCE` of the same
+   * height. Requires `traversal`; without it the hang stops at the lip end.
+   */
+  cornerTransfer?: boolean
   crouchHeightRatio?: number
   crouchRate?: number
 }

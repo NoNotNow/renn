@@ -151,6 +151,57 @@ export interface DirectionalLightConfig {
   shadowMapSize?: number
 }
 
+/**
+ * Static world-space point light (`THREE.PointLight`). Extra light on top of
+ * `ambientLight` / `directionalLight`, mainly for enclosed interiors. Never casts shadows —
+ * adding one costs one more per-fragment light loop, not a shadow map.
+ */
+export interface PointLightConfig {
+  position: Vec3
+  color?: Color
+  /** Luminous intensity multiplier. Omitted: 1. */
+  intensity?: number
+  /** Range in world units where the light reaches zero. Omitted: 0 = no cutoff (three.js). */
+  distance?: number
+  /** Falloff exponent over distance. Omitted: 2 (physical inverse-square). */
+  decay?: number
+}
+
+/**
+ * Static world-space spot light (`THREE.SpotLight`): a point light limited to a cone. Same defaults
+ * as {@link PointLightConfig}. Never casts shadows.
+ */
+export interface SpotLightConfig extends PointLightConfig {
+  /** World point the cone is aimed at. Omitted: straight down from `position`. */
+  target?: Vec3
+  /** Cone half-angle in radians (three.js). Omitted: `Math.PI / 3`. Clamped to `Math.PI / 2`. */
+  angle?: number
+  /** Soft edge fraction of the cone, 0–1. Omitted: 0 (hard edge). */
+  penumbra?: number
+}
+
+/** A point light after defaulting and clamping; all fields are the final three.js values. */
+export interface ResolvedPointLight {
+  position: Vec3
+  color: Vec3
+  intensity: number
+  distance: number
+  decay: number
+}
+
+/** A spot light after defaulting and clamping; `target` defaults to straight down from `position`. */
+export interface ResolvedSpotLight extends ResolvedPointLight {
+  target: Vec3
+  angle: number
+  penumbra: number
+}
+
+/** `THREE.PointLight` defaults when a world omits the fields. */
+export const DEFAULT_POINT_LIGHT = { color: [1, 1, 1], intensity: 1, distance: 0, decay: 2 } as const
+
+/** `THREE.SpotLight` cone defaults when a world omits `angle` / `penumbra`. */
+export const DEFAULT_SPOT_LIGHT = { angle: Math.PI / 3, penumbra: 0 } as const
+
 /** Rapier-style sleep tuning: negative linearThreshold or angularThreshold disables that velocity check. */
 export interface WorldSleepingSettings {
   linearThreshold: number
@@ -342,6 +393,69 @@ export function resolveFogSettings(
   return { color, near, far }
 }
 
+function finiteOr(value: number | undefined, fallback: number): number {
+  return value !== undefined && Number.isFinite(value) ? value : fallback
+}
+
+function resolveLightColor(raw: Color | undefined): Vec3 {
+  const [r, g, b] = raw ?? DEFAULT_POINT_LIGHT.color
+  return [finiteOr(r, 1), finiteOr(g, 1), finiteOr(b, 1)]
+}
+
+function resolveLightPosition(raw: Vec3 | undefined): Vec3 | null {
+  if (!Array.isArray(raw) || raw.length < 3) return null
+  const [x, y, z] = raw
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null
+  return [x, y, z]
+}
+
+/**
+ * Normalise `world.pointLights` into the final three.js values; entries without a usable
+ * `position` are dropped (a light at the origin is never what a world meant). Omitted or empty
+ * input yields `[]`, so a world without the field creates no extra light.
+ */
+export function resolveWorldPointLights(raw: PointLightConfig[] | undefined): ResolvedPointLight[] {
+  if (!Array.isArray(raw)) return []
+  const lights: ResolvedPointLight[] = []
+  for (const entry of raw) {
+    const position = resolveLightPosition(entry?.position)
+    if (!position) continue
+    lights.push({
+      position,
+      color: resolveLightColor(entry.color),
+      intensity: Math.max(0, finiteOr(entry.intensity, DEFAULT_POINT_LIGHT.intensity)),
+      distance: Math.max(0, finiteOr(entry.distance, DEFAULT_POINT_LIGHT.distance)),
+      decay: Math.max(0, finiteOr(entry.decay, DEFAULT_POINT_LIGHT.decay)),
+    })
+  }
+  return lights
+}
+
+/**
+ * Normalise `world.spotLights` like {@link resolveWorldPointLights}, aiming at `target` when given
+ * and straight down from the light otherwise. Clamped: `angle` in (0, PI/2], `penumbra` 0–1.
+ */
+export function resolveWorldSpotLights(raw: SpotLightConfig[] | undefined): ResolvedSpotLight[] {
+  if (!Array.isArray(raw)) return []
+  const lights: ResolvedSpotLight[] = []
+  for (const entry of raw) {
+    const position = resolveLightPosition(entry?.position)
+    if (!position) continue
+    const target = resolveLightPosition(entry.target) ?? [position[0], position[1] - 1, position[2]]
+    lights.push({
+      position,
+      target,
+      color: resolveLightColor(entry.color),
+      intensity: Math.max(0, finiteOr(entry.intensity, DEFAULT_POINT_LIGHT.intensity)),
+      distance: Math.max(0, finiteOr(entry.distance, DEFAULT_POINT_LIGHT.distance)),
+      decay: Math.max(0, finiteOr(entry.decay, DEFAULT_POINT_LIGHT.decay)),
+      angle: Math.min(Math.PI / 2, Math.max(1e-4, finiteOr(entry.angle, DEFAULT_SPOT_LIGHT.angle))),
+      penumbra: Math.min(1, Math.max(0, finiteOr(entry.penumbra, DEFAULT_SPOT_LIGHT.penumbra))),
+    })
+  }
+  return lights
+}
+
 /** Fixed-step bounds: 15 Hz … 240 Hz (seconds per step). */
 export const SIMULATION_FIXED_DT_MIN = 1 / 240
 export const SIMULATION_FIXED_DT_MAX = 1 / 15
@@ -409,6 +523,19 @@ export interface WorldSettings {
   sound?: SoundSettings
   ambientLight?: Color
   directionalLight?: DirectionalLightConfig
+  /**
+   * Extra static point lights in world space, added on top of `ambientLight` / `directionalLight`.
+   * Omitted or empty: no extra light is created, so the scene looks exactly as before. No shadows.
+   * Engine budget: at most 32 entries (`maxItems` in `world-schema.json`); each one is another
+   * per-fragment light loop in every lit material, so a longer list is rejected, never truncated.
+   */
+  pointLights?: PointLightConfig[]
+  /**
+   * Extra static spot lights (aimed cones), same semantics as {@link pointLights}. Omitted or
+   * empty: nothing is created. No shadows. Engine budget: at most 32 entries (`maxItems` in
+   * `world-schema.json`); a longer list is rejected, never truncated.
+   */
+  spotLights?: SpotLightConfig[]
   skyColor?: Color
   skybox?: string
   /** Linear distance fog. Omitted or `false` = disabled. */
@@ -623,8 +750,10 @@ export interface ModelColliderSpec {
 
 export interface Entity {
   id: string
-  /** Global character definition. Only placement and world scripts are editable locally. */
+  /** Reference to a shared character definition. */
   characterRef?: string
+  /** A complete project-local copy of the shared character fields. */
+  sharedCharacterSnapshot?: boolean
   name?: string
   /** Optional fixed landmark label shown on the Game Hub map. */
   mapLabel?: string

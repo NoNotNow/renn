@@ -1,6 +1,33 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { ExplorerVerticalMotion } from './explorerVerticalMotion'
+
+// Recreate the authored bone hierarchy from the production GLB, without loading
+// textures or WebGL. This retains the real joint offsets and scene metadata.
+function makeAuthoredExplorer() {
+  const glb = readFileSync('public/global/characters/explorer.glb')
+  const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString()) as {
+    nodes: { name?: string; translation?: number[]; rotation?: number[]; scale?: number[]; children?: number[]; extras?: object }[]
+    scenes: { nodes: number[]; extras?: object }[]
+  }
+  const nodes = json.nodes.map(data => {
+    const node = new THREE.Bone()
+    node.name = data.name ?? ''
+    Object.assign(node.userData, data.extras)
+    if (data.translation) node.position.fromArray(data.translation)
+    if (data.rotation) node.quaternion.fromArray(data.rotation)
+    if (data.scale) node.scale.fromArray(data.scale)
+    return node
+  })
+  for (const [index, data] of json.nodes.entries()) {
+    for (const child of data.children ?? []) nodes[index]!.add(nodes[child]!)
+  }
+  const root = new THREE.Group()
+  Object.assign(root.userData, json.scenes[0]!.extras)
+  for (const index of json.scenes[0]!.nodes) root.add(nodes[index]!)
+  return root
+}
 
 function makeExplorer(enabled = true) {
   const root = new THREE.Group()
@@ -24,6 +51,89 @@ function makeExplorer(enabled = true) {
 }
 
 describe('explorer vertical posture', () => {
+  it('keeps the pelvis on the measured seat surface and blends back to standing', () => {
+    const root = makeAuthoredExplorer()
+    root.position.set(1, 1.65, 2)
+    const motion = ExplorerVerticalMotion.create(root)!
+    const hips = root.getObjectByName('Explorer_Hips')!
+    const seatPose = { x: 1, y: 1.65, z: 2, surface: { x: 1.3, y: 0.7, z: 2 } }
+    for (let i = 0; i < 100; i++) {
+      motion.captureBase()
+      motion.advance({ crouch: 0, airborne: false, verticalSpeed: 0, traversal: true, sitting: true, seatPose }, 1 / 60)
+      motion.restoreBase()
+    }
+    motion.captureBase()
+    motion.advance({ crouch: 0, airborne: false, verticalSpeed: 0, traversal: true, sitting: true, seatPose }, 1 / 60)
+    expect(hips.getWorldPosition(new THREE.Vector3()).distanceTo(new THREE.Vector3(1.3, 0.785, 2))).toBeLessThan(0.001)
+    for (let i = 0; i < 120; i++) {
+      motion.restoreBase(); motion.captureBase()
+      motion.advance({ crouch: 0, airborne: false, verticalSpeed: 0, traversal: true }, 1 / 60)
+    }
+    motion.restoreBase()
+    expect(hips.position.y).toBeCloseTo(0.86, 3)
+  })
+  it('plants the actual GLB palm pads on the ledge while hanging in world space', () => {
+    const root = makeAuthoredExplorer()
+    root.position.set(3, 0.25, -2)
+    root.rotation.y = 0.8
+    const motion = ExplorerVerticalMotion.create(root)!
+    const target = root.localToWorld(new THREE.Vector3(0, 1.57, 0.27))
+    motion.captureBase()
+    motion.advance({ crouch: 0, airborne: true, verticalSpeed: 0,
+      mantle: { progress: 0.5, height: 1.2, phase: 'hang', handTarget: target } }, 1 / 60)
+    for (const [index, side] of ['L', 'R'].entries()) {
+      const hand = root.getObjectByName(`Explorer_${side}_Hand`)!
+      // The center of the glove's recessed palm surface in authored hand space.
+      const pad = hand.localToWorld(new THREE.Vector3(index === 0 ? 0.012 : -0.012, -0.035, -0.0136))
+      const lateral = new THREE.Vector3(index === 0 ? 0.17 : -0.17, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.8)
+      const expected = target.clone().add(lateral)
+      expect(pad.distanceTo(expected)).toBeLessThan(0.012)
+      const back = new THREE.Vector3(0, 0, 1).applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()))
+      expect(back.y).toBeGreaterThan(0.99)
+    }
+  })
+  it('keeps both palms on the lip as the capsule rises during a pull-up', () => {
+    const root = makeAuthoredExplorer()
+    const motion = ExplorerVerticalMotion.create(root)!
+    const target = new THREE.Vector3(0, 2.5, 0.36)
+    // The standing collider has lifted ahead of the tucked legs at mid-pull.
+    root.position.y = 2.35
+    motion.captureBase()
+    motion.advance({ traversal: true, crouch: 0, airborne: true, verticalSpeed: 0,
+      mantle: { progress: 0.46, height: 1.85, phase: 'climb', handTarget: target } }, 1 / 60)
+    for (const [index, side] of ['L', 'R'].entries()) {
+      const hand = root.getObjectByName(`Explorer_${side}_Hand`)!
+      const pad = hand.localToWorld(new THREE.Vector3(index === 0 ? 0.012 : -0.012, -0.035, -0.0136))
+      expect(pad.y).toBeCloseTo(target.y, 2)
+      expect(pad.z).toBeCloseTo(target.z, 2)
+    }
+  })
+
+  it('holds one authored palm on its grip while the other moves during a shimmy', () => {
+    const root = makeAuthoredExplorer()
+    root.rotation.y = -0.6
+    root.position.set(-2, 0.4, 4)
+    const motion = ExplorerVerticalMotion.create(root)!
+    const left = root.localToWorld(new THREE.Vector3(0.17, 1.57, 0.27))
+    const right = root.localToWorld(new THREE.Vector3(-0.17, 1.57, 0.27))
+    const moved = left.clone().add(new THREE.Vector3(0.04, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.6))
+    const frame = (leftGrip: THREE.Vector3) => {
+      motion.restoreBase()
+      motion.captureBase()
+      motion.advance({ crouch: 0, airborne: true, verticalSpeed: 0, mantle: {
+        progress: 0.5, height: 1.2, phase: 'hang', handTarget: left.clone().lerp(right, 0.5),
+        handTargets: { left: leftGrip, right },
+      } }, 1 / 60)
+      return ['L', 'R'].map((side, index) => root.getObjectByName(`Explorer_${side}_Hand`)!
+        .localToWorld(new THREE.Vector3(index === 0 ? 0.012 : -0.012, -0.035, -0.0136)))
+    }
+    const before = frame(left)
+    const after = frame(moved)
+    expect(before[0]!.distanceTo(left)).toBeLessThan(0.012)
+    expect(after[0]!.distanceTo(moved)).toBeLessThan(0.012)
+    expect(before[1]!.distanceTo(right)).toBeLessThan(0.012)
+    expect(after[1]!.distanceTo(before[1]!)).toBeLessThan(0.001)
+  })
   it('swings the hanging body in either direction and clears the swing on release', () => {
     const { spine, thigh, motion } = makeExplorer()
     const frame = (swing?: number) => {
@@ -54,6 +164,22 @@ describe('explorer vertical posture', () => {
     expect(high.hip).toBeLessThan(low.hip)
     expect(high.thigh).toBeLessThan(low.thigh)
     expect(high.knee).toBeGreaterThan(low.knee)
+  })
+
+  it('cushions traversal drops with a deeper, longer knee bend', () => {
+    const landing = (traversal: boolean, frame: number) => {
+      const { hips, shin, motion } = makeExplorer()
+      motion!.captureBase()
+      motion!.advance({ crouch: 0, airborne: true, verticalSpeed: -5, traversal }, 1 / 60)
+      for (let i = 0; i < frame; i++) {
+        motion!.restoreBase(); motion!.captureBase()
+        motion!.advance({ crouch: 0, airborne: false, verticalSpeed: 0, fallHeight: 2, traversal }, 1 / 60)
+      }
+      return { hip: hips.position.y, knee: shin.rotation.x }
+    }
+    expect(landing(true, 7).hip).toBeLessThan(landing(false, 7).hip)
+    expect(landing(true, 7).knee).toBeGreaterThan(landing(false, 7).knee)
+    expect(landing(true, 14).hip).toBeLessThan(landing(false, 14).hip)
   })
 
   it('does not turn ladder dismount into a landing', () => {
@@ -246,8 +372,9 @@ describe('explorer vertical posture', () => {
     }
     frame(0.35)
     for (const [index, hand] of hands.entries()) {
-      const position = hand.getWorldPosition(new THREE.Vector3())
-      expect(position.x).toBeCloseTo(index === 0 ? 0.128 : -0.128, 2)
+      const position = hand.localToWorld(new THREE.Vector3(index === 0 ? 0.012 : -0.012, -0.035, -0.0136))
+      expect(position.x).toBeCloseTo(index === 0 ? 0.17 : -0.17, 2)
+      expect(position.y).toBeCloseTo(1, 2)
       expect(position.z).toBeCloseTo(0.4, 2)
       const fingers = new THREE.Vector3(0, -1, 0).applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()))
       expect(fingers.z).toBeGreaterThan(0.95)

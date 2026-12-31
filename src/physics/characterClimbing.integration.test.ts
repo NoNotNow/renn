@@ -34,8 +34,87 @@ function hang(world: PhysicsWorld) {
   }
   throw new Error('Character did not catch the ledge')
 }
+function strafe(world: PhysicsWorld, speed: number, jump = false) {
+  const p = world.getBody('actor')!.translation()
+  world.setNextKinematicPose('actor', p.x + speed * dt, p.y, p.z, [0, 0, 0])
+  world.setCharacterMotion('actor', { jump, crouch: false })
+  world.step(dt)
+  return world.getCharacterMotionState('actor')!
+}
 
 describe('opt-in character traversal', () => {
+  it('shimmies along a supported ledge and stops at its end', () => {
+    const world = setup()
+    try {
+      hang(world)
+      const start = world.getBody('actor')!.translation().x
+      for (let i = 0; i < 180; i++) expect(strafe(world, 1.8).mantle?.phase).toBe('hang')
+      const end = world.getBody('actor')!.translation().x
+      expect(end).toBeGreaterThan(start + 1.4)
+      expect(end).toBeLessThan(2)
+      expect(Math.abs(world.getCharacterMotionState('actor')!.mantle?.shimmy ?? 0)).toBeGreaterThan(1.4)
+      expect(strafe(world, 0, true).mantle?.phase).toBe('climb')
+      for (let i = 0; i < 90; i++) world.step(dt)
+      expect(world.getBody('actor')!.translation().x).toBeGreaterThan(1.3)
+      expect(world.getBody('actor')!.translation().y).toBeGreaterThan(3.2)
+    } finally { world.dispose() }
+  })
+
+  it('finishes the active grip transfer after releasing strafe', () => {
+    const world = setup()
+    try {
+      hang(world)
+      for (let i = 0; i < 8; i++) strafe(world, 1.8)
+      const before = world.getCharacterMotionState('actor')!.mantle!
+      const distance = before.shimmy!
+      const initial = { ...before.handTargets!.right }
+      for (let i = 0; i < 8; i++) strafe(world, 0)
+      const after = world.getCharacterMotionState('actor')!.mantle!
+      expect(after.shimmy).toBeCloseTo(distance, 5)
+      expect(after.handTargets!.right).not.toEqual(initial)
+      const settled = { ...after.handTargets!.right }
+      for (let i = 0; i < 8; i++) strafe(world, 0)
+      expect(world.getCharacterMotionState('actor')!.mantle!.handTargets!.right).toEqual(settled)
+    } finally { world.dispose() }
+  })
+
+  it('shimmies across adjacent stair treads in both directions and stops at a gap', () => {
+    const world = new PhysicsWorld([0, -9.81, 0])
+    try {
+      world.addEntity(box('floor', [0, -0.5, 0], [20, 1, 20]), mesh())
+      world.addEntity(box('middle', [0, 1.2, -2.5], [1, 2.4, 3]), mesh())
+      for (const i of [-2, -1, 1, 2, 3, 4]) {
+        const height = 2.4 + i * 0.25
+        world.addEntity(box('tread' + i, [Math.sign(i) * (0.25 + Math.abs(i) * 0.5), height / 2, -2.5], [0.5, height, 3]), mesh())
+      }
+      world.addEntity({ id: 'actor', bodyType: 'kinematic', position: [0, 0.94, -0.45],
+        shape: { type: 'capsule', radius: 0.28, height: 1.85 },
+        characterController: { maxStepHeight: 0.45, verticalMotion: { jumpSpeed: 5, traversal: true,
+          ledgeGrab: { shoulderHeightRatio: 0.7784, armLengthRatio: 0.2791 } } } }, mesh())
+      for (let i = 0; i < 10; i++) world.step(dt)
+      hang(world)
+      const startY = world.getBody('actor')!.translation().y
+      const checkGrips = (speed: number) => {
+        const motion = strafe(world, speed).mantle!
+        expect(motion.phase).toBe('hang')
+        if (motion.handTargets) {
+          const onTread = (y: number) => Math.abs((y - 2.4) / 0.25 - Math.round((y - 2.4) / 0.25)) < 0.001
+          expect(onTread(motion.handTargets.left.y) || onTread(motion.handTargets.right.y)).toBe(true)
+          const highest = Math.max(motion.handTargets.left.y, motion.handTargets.right.y)
+          expect(highest - world.getBody('actor')!.translation().y).toBeLessThan(0.90)
+        }
+      }
+      for (let i = 0; i < 130; i++) checkGrips(1.5)
+      const high = world.getBody('actor')!.translation()
+      expect(high.x).toBeGreaterThan(1.5)
+      expect(high.y).toBeGreaterThan(startY + 0.65)
+      for (let i = 0; i < 150; i++) checkGrips(-1.5)
+      const low = world.getBody('actor')!.translation()
+      expect(low.x).toBeLessThan(-0.65)
+      expect(low.y).toBeLessThan(high.y - 0.8)
+      expect(low.x).toBeGreaterThan(-1.5)
+    } finally { world.dispose() }
+  })
   it('catches a reachable ledge while falling without a jump', () => {
     const world = new PhysicsWorld([0, -9.81, 0])
     try {
@@ -91,20 +170,21 @@ describe('ladders', () => {
       world.addEntity({ id: 'actor', bodyType: 'kinematic', position: [0, 0.94, -0.2],
         shape: { type: 'capsule', radius: 0.28, height: 1.85 }, characterController: { verticalMotion } }, mesh())
       for (let i = 0; i < 10; i++) world.step(dt)
-      for (let i = 0; i < 30; i++) tick(world, false, false, 1.8)
+      tick(world, false, false, 1.8)
+      for (let i = 0; i < 30; i++) tick(world, true)
       const raised = world.getBody('actor')!.translation().y
       expect(raised).toBeGreaterThan(1.6)
       expect(world.getCharacterMotionState('actor')?.ladderPhase).toBeDefined()
-      for (let i = 0; i < 10; i++) tick(world, false, false, -1.8)
+      for (let i = 0; i < 10; i++) tick(world, false, true)
       expect(world.getBody('actor')!.translation().y).toBeLessThan(raised - 0.2)
-      for (let i = 0; i < 120; i++) tick(world, false, false, 1.8)
+      for (let i = 0; i < 120; i++) tick(world, true)
       expect(world.getBody('actor')!.translation().y).toBeGreaterThan(3.2)
       expect(world.getBody('actor')!.translation().z).toBeLessThan(-1.1)
       expect(world.getCharacterMotionState('actor')?.ladderPhase).toBeUndefined()
-      for (let i = 0; i < 110; i++) tick(world, false, false, -1.8)
+      tick(world, false, false, -1.8)
+      for (let i = 0; i < 110; i++) tick(world, false, true)
       expect(world.getBody('actor')!.translation().y).toBeLessThan(2.2)
-      expect(tick(world, true, false, 1.8).ladderPhase).toBeUndefined()
-      for (let i = 0; i < 8; i++) expect(tick(world, false, false, 1.8).ladderPhase).toBeUndefined()
+      expect(tick(world, true).mantle).toBeUndefined()
     } finally { world.dispose() }
   })
 })

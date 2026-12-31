@@ -1,3 +1,4 @@
+import { readTerraceCameraCookie } from './terraceCameraCookie'
 import type { MutableRefObject } from 'react'
 import * as THREE from 'three'
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
@@ -147,12 +148,16 @@ export async function executeSceneRuntimeLoadPath(
     return null
   }
 
+  const getEntityTraversal = (entityId: string): boolean =>
+    handles.physicsRef.current?.getCharacterMotionState(entityId)?.traversal === true
+
   const cameraCtrl = new CameraController({
     camera: cam,
     scene: loadedScene,
     cameraConfig: config.cameraConfig,
     getEntityPosition,
     getEntityQuaternion,
+    getEntityTraversal,
   })
   cameraCtrl.resetFreeFlySmoothing()
   handles.cameraCtrlRef.current = cameraCtrl
@@ -166,6 +171,13 @@ export async function executeSceneRuntimeLoadPath(
     applyInitialFocus: config.runScripts && config.runPhysics,
     onCurrentAvatarChange: (id) => handles.onCurrentAvatarChangeRef.current?.(id),
   })
+  // Restore only the play camera for the Terrace Village example.
+  if (handles.playModeRef.current && typeof document !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('example') === 'terrace_village') {
+    const target = avatarSession.getCurrentAvatarId()
+    const saved = target ? readTerraceCameraCookie(document.cookie, target) : null
+    if (saved) cameraCtrl.applyAvatarFocusState(saved)
+  }
   handles.avatarSessionRef.current = avatarSession
 
   const getPhysicsWorld = () => handles.physicsRef.current
