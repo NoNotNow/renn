@@ -409,6 +409,19 @@
         "decay": 2
       }
     ],
+    "exposure": {
+      "referenceLuminance": 4.2,
+      "minExposure": 0.62,
+      "maxExposure": 1.38,
+      "adaptSeconds": 0.9,
+      "adaptToDarkSeconds": 2.6,
+      "coverDistance": 40,
+      "toneMapping": "linear",
+      "wakeUp": {
+        "from": 0.06,
+        "seconds": 3.4
+      }
+    },
     "camera": {
       "control": "follow",
       "mode": "thirdPerson",
