@@ -126,7 +126,7 @@ Defined in [src/utils/sceneDependencyKey.ts](src/utils/sceneDependencyKey.ts). `
 **Excluded (change does not trigger rebuild):**
 
 - **Per entity**: `name`, `locked`, `position`, `rotation`, `scale`, `modelPosition`, `modelRotation`, `modelScale`, `doubleSided`, `bodyType`, `mass`, `restitution`, `friction`, `linearDamping`, `angularDamping`, primitive shape dimensions, `material`, `transformers` (structure, order, code, params, enabled).
-- **World**: `world.gravity`, `world.skyColor`, `world.skybox`, `world.fog`, `world.camera` (these are applied by dedicated effects in SceneView).
+- **World**: `world.gravity`, `world.skyColor`, `world.skybox`, `world.fog`, `world.exposure`, `world.camera` (these are applied by dedicated effects in SceneView / read every frame by the exposure step).
 
 ## Property behavior matrix
 
@@ -160,9 +160,12 @@ Use this to answer "does changing this property rebuild the scene?"
 | **world.skybox** | Incremental | Dedicated effect: sky dome mesh + texture from project assets (`world.world.skybox` = texture asset id). |
 | **world.camera** (config) | Incremental | Dedicated effect: `cameraCtrl.setConfig`. |
 | **Shadows enabled** | Incremental | Effect toggles renderer and directional light. |
+| **world.exposure** | Incremental | Read every frame by `stepCameraExposure` (session `beforeWebGlRender`); a changed object identity re-resolves the settings and the tone mapping, and keeps the current exposure instead of replaying the wake-up. |
 | **world.ambientLight, world.directionalLight, world.pointLights, world.spotLights** | Rebuild | In key. |
 | **world.scripts, world.assets** | Rebuild | In key. |
 | **Entity add/remove / clone / paste / undo** | Incremental | `syncWorldEntities` → registry + physics; not a rebuild. |
+
+**Camera exposure (`world.exposure`).** Optional, opt-in eye adaptation. The runtime meters the light that reaches the player — `ambientLight`, `directionalLight` while a single upward physics ray finds no ceiling inside `coverDistance`, and every point/spot light with three's own distance and cone falloff — and drives `renderer.toneMappingExposure` toward `referenceLuminance / measured`, clamped to `[minExposure, maxExposure]`. The time constant follows the *scene brightness*: getting brighter uses `adaptSeconds`, getting darker `adaptToDarkSeconds` (so stepping into sunlight stops down fast even though the exposure value falls). `toneMapping` picks the curve (`linear` is the identity at exposure 1); `wakeUp` opens the world from a dark frame. Omitting the block changes nothing: `renderer.toneMapping` stays `NoToneMapping`. Code: `src/types/world.ts` (settings + resolver), `src/runtime/cameraExposure.ts` (meter + controller), `src/runtime/cameraExposureFrame.ts` (per-frame glue), `src/runtime/cameraExposureSkySteps.integration.test.ts` (asserted on the shipped `sky_steps` document).
 
 **Extra lights (`world.pointLights`, `world.spotLights`).** Optional, additive lists of static world-space lights for lit interiors, e.g. a cathedral that is closed to the sun: `{ position, color?, intensity?, distance?, decay? }`, plus `target?`, `angle?` and `penumbra?` for spots. Omitting a list (or leaving it empty) creates no light at all, so every existing world renders byte-for-byte as before; the fields carry three.js defaults (white, intensity 1, distance 0 = no cutoff, decay 2, spot angle `PI/3`, penumbra 0, spot target straight down). `loadWorld` creates them next to the directional light (`src/loader/worldLights.ts`, handle on `scene.userData.worldLights`), they never cast shadows, and `disposeWorldLights` removes and disposes them on the same teardown paths as `disposeMobileVisualGeometry`. A new entry is a scene-rebuilding edit because both lists are in the world-level key.
 

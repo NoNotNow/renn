@@ -8,6 +8,7 @@ import WorldSleepSection from './world/WorldSleepSection'
 import WorldDistanceCullingSection from './world/WorldDistanceCullingSection'
 import WorldSkySection from './world/WorldSkySection'
 import WorldFogSection from './world/WorldFogSection'
+import WorldExposureSection from './world/WorldExposureSection'
 import WorldLightSection from './world/WorldLightSection'
 import WorldGroundSection from './world/WorldGroundSection'
 
@@ -34,6 +35,7 @@ export default function WorldPanel({ world, onWorldChange }: WorldPanelProps) {
         <WorldDistanceCullingSection world={world} edits={edits} />
         <WorldSkySection world={world} onWorldChange={onWorldChange} edits={edits} />
         <WorldFogSection world={world} edits={edits} />
+        <WorldExposureSection world={world} edits={edits} />
         <WorldLightSection world={world} edits={edits} />
         <WorldGroundSection world={world} onWorldChange={onWorldChange} edits={edits} />
       </CopyableArea>

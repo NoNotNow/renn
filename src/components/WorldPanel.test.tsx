@@ -75,6 +75,7 @@ describe('WorldPanel composition', () => {
     expect(screen.getByText('Distance Culling')).toBeInTheDocument()
     expect(screen.getByText('Sky')).toBeInTheDocument()
     expect(screen.getByText('Fog')).toBeInTheDocument()
+    expect(screen.getByText('Exposure')).toBeInTheDocument()
     expect(screen.getByText('Light')).toBeInTheDocument()
     expect(screen.getByText('Ground')).toBeInTheDocument()
   })

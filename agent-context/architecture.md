@@ -124,6 +124,7 @@ renn/
 │   │   │   ├── WorldDistanceCullingSection.tsx # Enable/disable + max distance + min size ratio + sleep-culled
 │   │   │   ├── WorldSkySection.tsx          # Sky color + dome texture (`world.skybox`)
 │   │   │   ├── WorldFogSection.tsx          # Linear distance fog (`world.fog`)
+│   │   │   ├── WorldExposureSection.tsx     # Camera exposure / eye adaptation (`world.exposure`)
 │   │   │   ├── WorldLightSection.tsx        # Directional (azimuth/elevation/color/intensity) + ambient color
 │   │   │   └── WorldGroundSection.tsx       # First-plane entity color, material, friction, scale (via patchFirstPlaneEntity)
 │   │   ├── SoundPanel.tsx    # Sound tab: background audio asset (`world.sound.assetId`), volume, loop, autoplay, manual play/stop

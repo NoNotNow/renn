@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { resolveSimulationSettings } from '@/types/world'
 import { addSceneFrameTiming, emptySceneFrameTiming } from '@/runtime/frameTiming'
 import { runSceneFrame } from '@/runtime/sceneFrameLoop'
+import { stepCameraExposure } from '@/runtime/cameraExposureFrame'
 import { scheduleSceneFrame, type SceneFrameScheduleState } from '@/runtime/sceneFrameSchedule'
 export { rebaseSceneFrameAccumulator } from '@/runtime/sceneFrameSchedule'
 import {
@@ -250,7 +251,17 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
         afterCanvasRender: handles.gameTesterCaptureQueue?.hasPending
           ? (canvas, camera) => handles.gameTesterCaptureQueue?.capture(canvas, camera)
           : undefined,
-        beforeWebGlRender: () => {
+        beforeWebGlRender: (dt) => {
+          stepCameraExposure({
+            scene: loadedScene,
+            renderer: ctx.rend,
+            dt,
+            worldSettings: handles.worldRef.current.world,
+            registry: handles.registryRef.current,
+            physics: handles.physicsRef.current,
+            cameraCtrl: handles.cameraCtrlRef.current,
+            camera: ctx.cam,
+          })
           const overlay = handles.variableOverlayControllerRef.current
           const coordOverlay = handles.coordinateOverlayControllerRef.current
           const mode = handles.gizmoModeRef.current

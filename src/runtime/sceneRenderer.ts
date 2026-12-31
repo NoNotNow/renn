@@ -40,11 +40,14 @@ import type { WebGPURenderer } from 'three/webgpu'
 import { disposeRearViewSurface } from '@/runtime/rearViewSurface'
 import { resolveSceneViewportSize } from '@/runtime/sceneViewportSize'
 import {
+  resolveExposureSettings,
   resolvedLogarithmicDepthBuffer,
   resolvedMeshletPipeline,
   resolvedPixelRatio,
   resolvedRenderBackend,
+  type ExposureToneMapping,
   type RenderBackendSetting,
+  type ResolvedExposure,
   type WorldSettings,
 } from '@/types/world'
 
@@ -59,6 +62,13 @@ export interface SceneRenderer {
   readonly domElement: HTMLCanvasElement
   readonly info: SceneRendererInfo
   readonly shadowMap: { enabled: boolean; type: number; autoUpdate?: boolean }
+  /**
+   * three.js tone-mapping curve (`NoToneMapping` unless the world opts into `exposure`). Both
+   * backends expose it; values are three's `ToneMapping` constants.
+   */
+  toneMapping: number
+  /** Exposure multiplier applied before the curve; 1 = untouched. Driven by camera exposure. */
+  toneMappingExposure: number
   autoClear?: boolean
   setSize(width: number, height: number, updateStyle?: boolean): void
   setPixelRatio(value?: number): void
@@ -383,6 +393,32 @@ function applyShadowSetup(renderer: SceneRenderer, shadowsEnabled: boolean): voi
   renderer.shadowMap.type = THREE.PCFShadowMap
 }
 
+/** three's `ToneMapping` constants for the world's `exposure.toneMapping` names. */
+const EXPOSURE_TONE_MAPPING: Record<ExposureToneMapping, number> = {
+  linear: THREE.LinearToneMapping,
+  aces: THREE.ACESFilmicToneMapping,
+  agx: THREE.AgXToneMapping,
+  neutral: THREE.NeutralToneMapping,
+}
+
+/**
+ * Point the renderer at the world's exposure curve, or restore the untouched default (`null`).
+ * `linear` is the identity curve at exposure 1, so a world that opts in does not change its look
+ * until the meter moves the exposure.
+ */
+export function applyExposureToneMapping(
+  renderer: SceneRenderer,
+  settings: ResolvedExposure | null,
+): void {
+  renderer.toneMapping = settings ? EXPOSURE_TONE_MAPPING[settings.toneMapping] : THREE.NoToneMapping
+  renderer.toneMappingExposure = 1
+}
+
+/** Per-frame write of the adapted exposure. No allocation, one property assignment. */
+export function writeRendererExposure(renderer: SceneRenderer, exposure: number): void {
+  renderer.toneMappingExposure = Number.isFinite(exposure) && exposure > 0 ? exposure : 1
+}
+
 function applyCanvasStyles(canvas: HTMLCanvasElement): void {
   // Touch-action is not inherited: the canvas itself must disable browser take-over, or iOS
   // fires pointercancel on the first move and the camera gesture recognizer never sees it.
@@ -412,6 +448,7 @@ function createWebGlRenderer(options: CreateSceneRendererOptions): SceneRenderer
   })
   applyRendererSizing(renderer, options)
   applyShadowSetup(renderer, options.shadowsEnabled !== false)
+  applyExposureToneMapping(renderer, resolveExposureSettings(options.settings?.exposure))
   applyCanvasStyles(renderer.domElement)
   options.container.appendChild(renderer.domElement)
   return renderer
@@ -461,6 +498,7 @@ async function createWebGpuRenderer(
     await renderer.init()
     applyRendererSizing(renderer, options)
     applyShadowSetup(renderer, options.shadowsEnabled !== false)
+    applyExposureToneMapping(renderer, resolveExposureSettings(options.settings?.exposure))
     applyCanvasStyles(renderer.domElement)
     options.container.appendChild(renderer.domElement)
     appended = true

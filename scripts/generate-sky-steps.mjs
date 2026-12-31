@@ -1054,6 +1054,26 @@ const lighting = {
 const world = {
   gravity: [0, -60, 0],
   ...lighting,
+  // Camera exposure (eye adaptation). Measured with `test-results/exposure/meter.mjs` against this
+  // light set: the nave meters 0.42-1.09, the aisles 0.57-0.73, the close and the gallery decks
+  // 3.9-6.5 (the four close lamps alone push a few spots past 50). `referenceLuminance` 4.2 puts an
+  // ordinary exterior frame at ~0.8-1.0, i.e. on the authored look, and sends the interior to the
+  // top of the range. The range is deliberately narrow (0.62-1.38) because the curve is `linear`:
+  // the world has no highlight roll-off, so a wider lift would clip the amber arcade pools that
+  // `l3/brightness.md` spent a pass removing. The effect the player reads is the *transition* —
+  // 1.38 in the nave to ~0.75 in the close is an 1.8x re-exposure over ~1 s when stepping out, and
+  // the reverse takes longer (dark adaptation), which is the asymmetry the settings ask for.
+  exposure: {
+    referenceLuminance: 4.2,
+    minExposure: 0.62,
+    maxExposure: 1.38,
+    adaptSeconds: 0.9,
+    adaptToDarkSeconds: 2.6,
+    coverDistance: 40,
+    toneMapping: 'linear',
+    // The player wakes on the nave floor: open from near-black instead of cutting to the room.
+    wakeUp: { from: 0.06, seconds: 3.4 },
+  },
   camera: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4.5, height: 2, targetVerticalAngle: 3 },
   showFrameStats: false,
 }

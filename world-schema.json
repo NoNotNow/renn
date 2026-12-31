@@ -128,6 +128,72 @@
       },
       "additionalProperties": false
     },
+    "ExposureWakeUp": {
+      "type": "object",
+      "description": "Dark opening frame; the exposure then opens up to the metered value",
+      "properties": {
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Exposure written on the first frame (default 0.1)"
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Seconds until the metered exposure is reached (default 3)"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExposureSettings": {
+      "type": "object",
+      "description": "Camera exposure / eye adaptation: meters the light reaching the player and drives renderer.toneMappingExposure",
+      "properties": {
+        "referenceLuminance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Local light level that maps to exposure 1 (calibration for this world's light intensities, default 1.6)"
+        },
+        "minExposure": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Darkest allowed exposure, used in very bright places (default 0.45)"
+        },
+        "maxExposure": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Brightest allowed exposure, used in dark rooms (default 2.4)"
+        },
+        "adaptSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Seconds to adapt when the scene gets brighter (default 1.2)"
+        },
+        "adaptToDarkSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Seconds to adapt when the scene gets darker (default 3)"
+        },
+        "coverDistance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Upward probe distance in world units: a ceiling hit inside it hides the directional light from the meter (default 40)"
+        },
+        "toneMapping": {
+          "type": "string",
+          "enum": ["linear", "aces", "agx", "neutral"],
+          "description": "Tone-mapping curve; linear is the identity curve at exposure 1 (default)"
+        },
+        "wakeUp": {
+          "description": "Omitted or false = no wake-up: the exposure starts already settled",
+          "oneOf": [
+            { "type": "boolean", "enum": [false] },
+            { "$ref": "#/$defs/ExposureWakeUp" }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "SimulationSettings": {
       "type": "object",
       "description": "Semi-fixed timestep: fixedDt physics step, max catch-up steps per render frame, and time scale",
@@ -180,6 +246,13 @@
           "oneOf": [
             { "type": "boolean", "enum": [false] },
             { "$ref": "#/$defs/FogSettings" }
+          ]
+        },
+        "exposure": {
+          "description": "Omitted or false = disabled (renderer stays on NoToneMapping). Object = camera exposure with eye adaptation.",
+          "oneOf": [
+            { "type": "boolean", "enum": [false] },
+            { "$ref": "#/$defs/ExposureSettings" }
           ]
         },
         "camera": { "$ref": "#/$defs/CameraConfig" },

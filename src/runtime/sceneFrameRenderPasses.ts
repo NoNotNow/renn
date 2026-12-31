@@ -85,7 +85,10 @@ function resolveRearViewPose(
   return { eye: rearViewEyeScratch, forward: rearViewFwdScratch }
 }
 
-/** Draw the main canvas, optional mirror and labels in order. The caller owns skip/cancellation checks. */
+/**
+ * Draw the main canvas, optional mirror and labels in order. The caller owns skip/cancellation
+ * checks. `displayDt` is the frame delta handed to `beforeWebGlRender` for presentation effects.
+ */
 export function renderSceneFramePasses(
   input: RenderPassInput,
   rend: SceneRenderer,
@@ -94,9 +97,10 @@ export function renderSceneFramePasses(
   timing: SceneFrameTiming | null,
   renderStats: RenderStats | null,
   record: boolean,
+  displayDt = 0,
 ): void {
   const effects = input.effects
-  input.beforeWebGlRender?.()
+  input.beforeWebGlRender?.(displayDt)
   syncDirectionalLightShadowFocusToCamera(loadedScene, cam)
   // `info.autoReset` is off (see `SceneView`), so each pass is read as a delta: reset, render, read.
   // `resetRendererInfo` and the two counter reads go through `sceneRenderer.ts`, which knows the

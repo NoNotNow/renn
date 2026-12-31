@@ -334,6 +334,8 @@ function webglShaped(): FakeRenderer {
       reset() {},
     },
     shadowMap: { enabled: true, autoUpdate: true, type: 1 },
+    toneMapping: 0,
+    toneMappingExposure: 1,
     setSize() {},
     setPixelRatio() {},
     getSize: (target) => target,

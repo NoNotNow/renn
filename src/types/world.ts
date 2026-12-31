@@ -393,6 +393,122 @@ export function resolveFogSettings(
   return { color, near, far }
 }
 
+/** Tone-mapping curve while exposure adaptation is on. `linear` is identity at exposure 1. */
+export type ExposureToneMapping = 'linear' | 'aces' | 'agx' | 'neutral'
+
+/** The dark frame a world opens on; the exposure then opens up to the metered value. */
+export interface ExposureWakeUp {
+  /** Exposure written on the first frame. Default {@link DEFAULT_EXPOSURE_WAKE_UP_FROM}. */
+  from?: number
+  /** Seconds until the metered exposure is reached. Default {@link DEFAULT_EXPOSURE_WAKE_UP_SECONDS}. */
+  seconds?: number
+}
+
+/**
+ * Opt-in camera exposure (eye adaptation), approximating how a camera or an eye re-exposes when the
+ * player walks from a lit nave into the sun and back.
+ *
+ * The runtime meters the light that actually reaches the player — ambient, the directional light
+ * while the sky above is open (one physics ray upward), and every point/spot light with the same
+ * distance and cone falloff three.js uses — then drives `renderer.toneMappingExposure` toward
+ * `referenceLuminance / measured`, clamped to [`minExposure`, `maxExposure`]. Adaptation is
+ * asymmetric on purpose: brighter scenes are matched quickly, darkness slowly.
+ *
+ * Omitted or `false` → off. Then the renderer keeps `NoToneMapping` and every world looks exactly
+ * as it did before this setting existed.
+ */
+export interface ExposureSettings {
+  /**
+   * Local light level that maps to exposure 1. Calibration for the world's own light intensities:
+   * raise it to sit brighter, lower it to sit darker. Default
+   * {@link DEFAULT_EXPOSURE_REFERENCE_LUMINANCE}.
+   */
+  referenceLuminance?: number
+  /** Floor of the exposure range, i.e. how dark a very bright place may be rendered. Default 0.45. */
+  minExposure?: number
+  /** Ceiling of the exposure range, i.e. how far a dark room may be lifted. Default 2.4. */
+  maxExposure?: number
+  /** Seconds to adapt when the scene gets brighter (fast, like a pupil closing). Default 1.2. */
+  adaptSeconds?: number
+  /** Seconds to adapt when the scene gets darker (slow, like dark adaptation). Default 3. */
+  adaptToDarkSeconds?: number
+  /**
+   * How far above the player a solid ceiling still counts as "covered", in metres. One ray is cast
+   * upward every {@link EXPOSURE_PROBE_INTERVAL_SECONDS}; a hit inside this distance hides the
+   * directional light from the meter. Default 40 (a 25 m cathedral vault fits).
+   */
+  coverDistance?: number
+  /** Tone-mapping curve. Default `'linear'`, which is the identity curve at exposure 1. */
+  toneMapping?: ExposureToneMapping
+  /** Open the world from a dark frame. Omitted → no wake-up, exposure starts already settled. */
+  wakeUp?: false | ExposureWakeUp
+}
+
+export const DEFAULT_EXPOSURE_REFERENCE_LUMINANCE = 1.6
+export const DEFAULT_EXPOSURE_MIN = 0.45
+export const DEFAULT_EXPOSURE_MAX = 2.4
+export const DEFAULT_EXPOSURE_ADAPT_SECONDS = 1.2
+export const DEFAULT_EXPOSURE_ADAPT_TO_DARK_SECONDS = 3
+export const DEFAULT_EXPOSURE_COVER_DISTANCE = 40
+export const DEFAULT_EXPOSURE_WAKE_UP_FROM = 0.1
+export const DEFAULT_EXPOSURE_WAKE_UP_SECONDS = 3
+
+/** Fully resolved exposure settings; every field is present and clamped to a usable range. */
+export interface ResolvedExposure {
+  referenceLuminance: number
+  minExposure: number
+  maxExposure: number
+  adaptSeconds: number
+  adaptToDarkSeconds: number
+  coverDistance: number
+  toneMapping: ExposureToneMapping
+  wakeUp: { from: number; seconds: number } | null
+}
+
+/**
+ * `undefined` or `false` → `null` (exposure adaptation off, no tone mapping change). Otherwise the
+ * object is merged over the defaults and clamped; an unusable number falls back to its default
+ * rather than producing a black or a blown-out canvas.
+ */
+export function resolveExposureSettings(
+  raw: false | ExposureSettings | undefined,
+): ResolvedExposure | null {
+  if (raw === false || raw == null) return null
+
+  const minExposure = Math.max(0.01, finiteOr(raw.minExposure, DEFAULT_EXPOSURE_MIN))
+  const maxExposure = Math.max(minExposure, finiteOr(raw.maxExposure, DEFAULT_EXPOSURE_MAX))
+  const wakeUpRaw = raw.wakeUp
+  const wakeUp =
+    wakeUpRaw === false || wakeUpRaw == null
+      ? null
+      : {
+          from: Math.max(0, finiteOr(wakeUpRaw.from, DEFAULT_EXPOSURE_WAKE_UP_FROM)),
+          seconds: Math.max(0, finiteOr(wakeUpRaw.seconds, DEFAULT_EXPOSURE_WAKE_UP_SECONDS)),
+        }
+
+  return {
+    referenceLuminance: Math.max(
+      1e-4,
+      finiteOr(raw.referenceLuminance, DEFAULT_EXPOSURE_REFERENCE_LUMINANCE),
+    ),
+    minExposure,
+    maxExposure,
+    adaptSeconds: Math.max(0.05, finiteOr(raw.adaptSeconds, DEFAULT_EXPOSURE_ADAPT_SECONDS)),
+    adaptToDarkSeconds: Math.max(
+      0.05,
+      finiteOr(raw.adaptToDarkSeconds, DEFAULT_EXPOSURE_ADAPT_TO_DARK_SECONDS),
+    ),
+    coverDistance: Math.max(0.5, finiteOr(raw.coverDistance, DEFAULT_EXPOSURE_COVER_DISTANCE)),
+    toneMapping: resolveExposureToneMapping(raw.toneMapping),
+    // A zero-length wake-up would be a single dark frame; treat it as switched off.
+    wakeUp: wakeUp && wakeUp.seconds > 0 ? wakeUp : null,
+  }
+}
+
+function resolveExposureToneMapping(raw: ExposureToneMapping | undefined): ExposureToneMapping {
+  return raw === 'aces' || raw === 'agx' || raw === 'neutral' || raw === 'linear' ? raw : 'linear'
+}
+
 function finiteOr(value: number | undefined, fallback: number): number {
   return value !== undefined && Number.isFinite(value) ? value : fallback
 }
@@ -540,6 +656,12 @@ export interface WorldSettings {
   skybox?: string
   /** Linear distance fog. Omitted or `false` = disabled. */
   fog?: false | FogSettings
+  /**
+   * Camera exposure (eye adaptation): re-exposes when the player enters a room or steps into the
+   * open. Omitted or `false` = off, which keeps the renderer on `NoToneMapping`. See
+   * {@link ExposureSettings}.
+   */
+  exposure?: false | ExposureSettings
   camera?: CameraConfig
   /** Horizontal camera FOV in degrees ({@link HORIZONTAL_FOV_MIN_DEG}–{@link HORIZONTAL_FOV_MAX_DEG}). Omitted → {@link DEFAULT_HORIZONTAL_FOV_DEG}. */
   fovDegrees?: number

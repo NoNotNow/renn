@@ -355,8 +355,12 @@ export interface SceneFrameLoopInputs {
   onFrameStart?: () => void
   /** Optional: non-entity effect layer (rocket launches, particles, camera shake). */
   effects?: SceneFrameEffects | null
-  /** Optional: run after simulation advances, immediately before the WebGL `render` call. */
-  beforeWebGlRender?: () => void
+  /**
+   * Optional: run after simulation advances, immediately before the WebGL `render` call. Receives
+   * the display frame delta in seconds (the rAF delta when rendering without a simulation step, the
+   * fixed step otherwise) for frame-rate independent presentation effects such as camera exposure.
+   */
+  beforeWebGlRender?: (dt: number) => void
   /** Optional capture after the final canvas render, with the actual main-pass camera. */
   afterCanvasRender?: (canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera) => void
   /** Optional structured diagnostics signal; deliberately excludes caught exception text. */
@@ -820,7 +824,16 @@ export function runSceneFrame(input: SceneFrameLoopInputs): void {
   }
 
   if (!skipRender && rend && loadedScene && cam && !isCancelled()) {
-    renderSceneFramePasses(input, rend, loadedScene, cam, timing, renderStats, record)
+    renderSceneFramePasses(
+      input,
+      rend,
+      loadedScene,
+      cam,
+      timing,
+      renderStats,
+      record,
+      skipSimulation ? variableFrameDt : dt,
+    )
   }
   if (timing) {
     const n = performance.now()
