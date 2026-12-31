@@ -22,6 +22,7 @@ import type { CoordinateOverlayController } from '@/runtime/coordinateOverlayCon
 import type { PhysicsWorld } from '@/physics/rapierPhysics'
 import type { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { runSceneRuntimePhysicsAndRegistry } from '@/runtime/sceneRuntimeSessionPhysics'
+import { reloadOnStaleBundle } from '@/utils/staleBundleRecovery'
 import {
   installSceneRuntimeAvatarCycleKeydown,
   installSceneRuntimeBuilderPickGizmo,
@@ -378,6 +379,9 @@ export function createSceneRuntimeSession(
       const reportError = (err: unknown): void => {
         if (!isActiveGeneration()) return
         console.error('Failed to load world:', err)
+        // A missing hashed chunk means this tab predates the deployed build.
+        // Reloading beats reporting a fatal world-load error the user cannot act on.
+        if (reloadOnStaleBundle(err)) return
         const msg = err instanceof Error
           ? err.message
           : typeof err === 'string' ? err : 'Unknown error while loading the world.'
