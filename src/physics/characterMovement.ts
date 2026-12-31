@@ -191,7 +191,8 @@ export function stepCharacterMovement(
     dt, delta, controlDelta: character.target ? {
       x: character.target.x - position.x, y: character.target.y - position.y, z: character.target.z - position.z,
     } : undefined,
-    jumpPressed: effectiveJumpPressed && !character.sitting, grounded: character.grounded, crouch: motion?.crouch === true,
+    jumpPressed: effectiveJumpPressed && !character.sitting, jumpHeld: motion?.jump === true && !character.sitting,
+    grounded: character.grounded, crouch: motion?.crouch === true,
     crouchAmount: character.posture?.crouch ?? 0, gravityScale: character.gravityScale,
   })
   if (mantleStep) {

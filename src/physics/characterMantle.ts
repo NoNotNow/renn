@@ -27,6 +27,7 @@ type LedgeGrabState = {
   gripMoves?: { left?: GripMove; right?: GripMove }
   corner?: CornerState
   rotation?: { x: number; y: number; z: number; w: number }
+  previousTowardStep?: number
 }
 
 type GripMove = { from: RAPIER.Vector; to: RAPIER.Vector; progress: number }
@@ -697,6 +698,7 @@ type MantleStepInput = {
   /** Requested movement can release a held ledge without steering free flight. */
   controlDelta?: RAPIER.Vector
   jumpPressed: boolean
+  jumpHeld?: boolean
   grounded: boolean
   crouch: boolean
   crouchAmount: number
@@ -825,7 +827,17 @@ export class CharacterMantle {
         aborted = true
       } else {
         if (traversalHang) {
-          if (jumpPressed) {
+          const dx = grab.climb.end.x - grab.hang.x, dz = grab.climb.end.z - grab.hang.z
+          const length = Math.hypot(dx, dz) || 1
+          const towardStep = (controlDelta.x * dx + controlDelta.z * dz) / length
+          const sidewaysStep = (controlDelta.x * -dz + controlDelta.z * dx) / length
+          // A sustained move into the wall pulls up. The walking stage may
+          // continue to request motion briefly while braking after release.
+          const stillMovingIn = towardStep > 0.3 * dt && Math.abs(sidewaysStep) < towardStep * 0.3 &&
+            (grab.previousTowardStep === undefined || towardStep >= grab.previousTowardStep - 0.01 * dt)
+          grab.previousTowardStep = towardStep
+          grab.elapsed = input.jumpHeld || stillMovingIn ? grab.elapsed + dt : 0
+          if (jumpPressed || grab.elapsed >= 0.18) {
             // Return to the neutral hang pose before transferring weight over the lip.
             const start = body.translation()
             grab.climb.start = { ...start }

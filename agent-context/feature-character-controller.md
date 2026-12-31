@@ -302,8 +302,9 @@ The regular Explorer keeps its original controls. The variant enables
 
 - W/S move, A/D turn, Shift walks. Up jumps forward from rest. In a run,
   tap Up within 0.18 seconds of a drop to delay takeoff to the lip.
-- Jump toward the first wall. Once caught, release movement to hang, use W/S
-  to swing, tap Up again to pull up, or hold Down to slide along the wall.
+- Jump toward the first wall. Keep W or Up held to pull up after the catch.
+  Release forward and jump input to hang, use brief W/S inputs to swing,
+  tap Up to pull up, or hold Down to slide along the wall.
   Left/Right moves hand over hand along a continuous lip, including the
   sides of adjacent stair treads. Each palm targets its own support height.
 - Run across the amber-edged gap. Face the ladder and hold Up to ascend or
