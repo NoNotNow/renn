@@ -29,6 +29,7 @@ const assets = {
   nave_floor: { type: 'texture', path: 'assets/nave_floor.png' },
   vault_ceiling: { type: 'texture', path: 'assets/vault_ceiling.png' },
   moon_mosaic: { type: 'texture', path: 'assets/moon_mosaic.png' },
+  first_breath: { type: 'texture', path: 'assets/first_breath.png' },
   moon_weave: { type: 'texture', path: 'assets/moon_weave.png' },
   moon_glass: { type: 'texture', path: 'assets/moon_glass.png' },
   moon_ultramarine: { type: 'texture', path: 'assets/moon_ultramarine.png' },
@@ -419,18 +420,32 @@ for (const dx of [-0.65, 0, 0.65]) {
 box('pulpit-desk-post', [-4.7, 1.88, -24.95], 0.18, 0.62, 0.18, oak, walnut)
 box('pulpit-reading-desk', [-4.7, 2.24, -24.95], 0.95, 0.12, 0.55, oakLight,
   { ...walnut, rotation: [0.22, 0, 0] })
-// The altar holds a small faceted pearl within two protective gold arcs.
+// Three first-breath votives rest in gilded gill cradles on the altar.
+// The pearls remain below the painting so the elder and young read together from the nave.
 box('altar-frontal', [0, 1.47, -31.78], 2.35, 0.72, 0.055, teal, { ...detail, material: weave(2, 1) })
 box('altar-moulding', [0, 1.82, -31.76], 2.9, 0.12, 0.14, amber)
-for (let i = 0; i < 7; i++) {
-  const width = 0.12 + 0.30 * Math.sin(Math.PI * (i + 0.5) / 7)
-  box('altar-pearl-' + i, [0, 2.05 + i * 0.095, -32.3], width, 0.10, 0.23, bonePearl)
+for (const [i, x] of [-0.65, 0, 0.65].entries()) {
+  const z = -32.2
+  box('first-breath-votive-base-' + i, [x, 1.99, z], 0.43, 0.10, 0.40, deepPetrol)
+  box('first-breath-votive-rim-' + i, [x, 2.045, z], 0.45, 0.035, 0.42, [0.58, 0.25, 0.035], detail)
+  for (let j = 0; j < 5; j++) {
+    const w = 0.09 + 0.095 * Math.sin(Math.PI * (j + 0.5) / 5)
+    box('first-breath-pearl-' + i + '-' + j, [x, 2.11 + j * 0.064, z], w, 0.065, w, j === 2 ? [0.48, 0.62, 0.51] : [0.18, 0.42, 0.39],
+      { roughness: 0.72, metalness: 0.05 })
+  }
+  for (const side of [-1, 1]) {
+    const p = (dx, y) => [x + side * dx, y]
+    filament('first-breath-gill-' + i + '-' + side, z + 0.13,
+      p(0.02, 2.06), p(0.30, 2.20), p(0.18, 2.43), 0.025, [0.58, 0.25, 0.035], 6)
+    filament('first-breath-gill-thread-' + i + '-' + side, z + 0.135,
+      p(0.06, 2.09), p(0.25, 2.18), p(0.15, 2.36), 0.012, [0.58, 0.25, 0.035], 5)
+  }
 }
-moonVow('altar-vow', 0, 2.45, -32.13, 0.58)
-// The sanctuary image is a single square UV field. Its quiet frame and side panels
+// Der erste Atem: a weathered tidal elder shelters three young in its breathing gills.
+// The locally generated painting uses a single square UV field. Its quiet frame and side panels
 // repeat the same paired arcs in carved stone and fine gold inlay.
 box('sanctuary-mosaic', [0, 5.85, -32.86], 6.4, 6.4, 0.18, teal,
-  { material: { color: [1, 1, 1], roughness: 0.45, map: 'moon_mosaic', mapRepeat: [1, 1, 0] } })
+  { material: { color: [1, 1, 1], roughness: 0.92, metalness: 0, map: 'first_breath', mapRepeat: [1, 1, 0] } })
 for (const x of [-3.34, 3.34]) {
   box('sanctuary-frame-' + x, [x, 5.85, -32.67], 0.20, 6.8, 0.34, limestone)
   box('sanctuary-gilt-' + x, [x, 5.85, -32.47], 0.055, 6.6, 0.055, amber, detail)

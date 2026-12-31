@@ -516,6 +516,10 @@
       "type": "texture",
       "path": "assets/moon_mosaic.png"
     },
+    "first_breath": {
+      "type": "texture",
+      "path": "assets/first_breath.png"
+    },
     "moon_weave": {
       "type": "texture",
       "path": "assets/moon_weave.png"
@@ -38256,185 +38260,1801 @@
       }
     },
     {
-      "id": "altar-pearl-0",
+      "id": "first-breath-votive-base-0",
       "bodyType": "static",
       "position": [
-        0,
-        2.05,
-        -32.3
+        -0.65,
+        1.99,
+        -32.2
       ],
       "shape": {
         "type": "box",
-        "width": 0.18675628018689433,
+        "width": 0.43,
         "height": 0.1,
-        "depth": 0.23
+        "depth": 0.4
       },
       "material": {
         "color": [
-          0.92,
-          0.82,
-          0.67
+          0.012,
+          0.105,
+          0.15
         ],
         "roughness": 0.85
       }
     },
     {
-      "id": "altar-pearl-1",
+      "id": "first-breath-votive-rim-0",
       "bodyType": "static",
       "position": [
-        0,
-        2.145,
-        -32.3
+        -0.65,
+        2.045,
+        -32.2
       ],
       "shape": {
         "type": "box",
-        "width": 0.30704694055762005,
-        "height": 0.1,
-        "depth": 0.23
+        "width": 0.45,
+        "height": 0.035,
+        "depth": 0.42
       },
       "material": {
         "color": [
-          0.92,
-          0.82,
-          0.67
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "first-breath-pearl-0-0",
+      "bodyType": "static",
+      "position": [
+        -0.65,
+        2.11,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.11935661446562,
+        "height": 0.065,
+        "depth": 0.11935661446562
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-pearl-0-1",
+      "bodyType": "static",
+      "position": [
+        -0.65,
+        2.174,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.16685661446562,
+        "height": 0.065,
+        "depth": 0.16685661446562
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-pearl-0-2",
+      "bodyType": "static",
+      "position": [
+        -0.65,
+        2.238,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.185,
+        "height": 0.065,
+        "depth": 0.185
+      },
+      "material": {
+        "color": [
+          0.48,
+          0.62,
+          0.51
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-pearl-0-3",
+      "bodyType": "static",
+      "position": [
+        -0.65,
+        2.302,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.16685661446562,
+        "height": 0.065,
+        "depth": 0.16685661446562
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-pearl-0-4",
+      "bodyType": "static",
+      "position": [
+        -0.65,
+        2.3659999999999997,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.11935661446562001,
+        "height": 0.065,
+        "depth": 0.11935661446562001
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-gill-0--1-0",
+      "bodyType": "static",
+      "position": [
+        -0.7111111111111112,
+        2.0845833333333337,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.10455112180069516,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.6026649473393726
+      ]
+    },
+    {
+      "id": "first-breath-gill-0--1-1",
+      "bodyType": "static",
+      "position": [
+        -0.7822222222222224,
+        2.1362500000000004,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.0895833333333336,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.40724498595335
+      ]
+    },
+    {
+      "id": "first-breath-gill-0--1-2",
+      "bodyType": "static",
+      "position": [
+        -0.8311111111111111,
+        2.192916666666667,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07894868188414605,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.139042993836538
+      ]
+    },
+    {
+      "id": "first-breath-gill-0--1-3",
+      "bodyType": "static",
+      "position": [
+        -0.8577777777777778,
+        2.2545833333333336,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07477527106913777,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.808632254252348
+      ]
+    },
+    {
+      "id": "first-breath-gill-0--1-4",
+      "bodyType": "static",
+      "position": [
+        -0.8622222222222223,
+        2.32125,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07823720905477625,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.4747076112775304
+      ]
+    },
+    {
+      "id": "first-breath-gill-0--1-5",
+      "bodyType": "static",
+      "position": [
+        -0.8444444444444446,
+        2.392916666666667,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.08834436126811386,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.1993629346742964
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0--1-0",
+      "bodyType": "static",
+      "position": [
+        -0.7422000000000001,
+        2.1098,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07980105819365277,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.590284291497967
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0--1-1",
+      "bodyType": "static",
+      "position": [
+        -0.7950000000000002,
+        2.1530000000000005,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06655126301848228,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.292643818766888
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0--1-2",
+      "bodyType": "static",
+      "position": [
+        -0.8246,
+        2.2034000000000002,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06112099788303064,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.8925468811915382
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0--1-3",
+      "bodyType": "static",
+      "position": [
+        -0.831,
+        2.261,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06562051774448005,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.4860325976822808
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0--1-4",
+      "bodyType": "static",
+      "position": [
+        -0.8142,
+        2.3258,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07826159598604394,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.1772515712191804
+      ]
+    },
+    {
+      "id": "first-breath-gill-0-1-0",
+      "bodyType": "static",
+      "position": [
+        -0.588888888888889,
+        2.0845833333333337,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.10455112180069498,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.5389277062504219
+      ]
+    },
+    {
+      "id": "first-breath-gill-0-1-1",
+      "bodyType": "static",
+      "position": [
+        -0.5177777777777779,
+        2.1362500000000004,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.08958333333333364,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.7343476676364428
+      ]
+    },
+    {
+      "id": "first-breath-gill-0-1-2",
+      "bodyType": "static",
+      "position": [
+        -0.46888888888888897,
+        2.192916666666667,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07894868188414618,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.0025496597532528
+      ]
+    },
+    {
+      "id": "first-breath-gill-0-1-3",
+      "bodyType": "static",
+      "position": [
+        -0.4422222222222223,
+        2.2545833333333336,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07477527106913773,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.332960399337448
+      ]
+    },
+    {
+      "id": "first-breath-gill-0-1-4",
+      "bodyType": "static",
+      "position": [
+        -0.4377777777777778,
+        2.32125,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07823720905477625,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.666885042312263
+      ]
+    },
+    {
+      "id": "first-breath-gill-0-1-5",
+      "bodyType": "static",
+      "position": [
+        -0.4555555555555556,
+        2.392916666666667,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.08834436126811383,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.9422297189154962
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0-1-0",
+      "bodyType": "static",
+      "position": [
+        -0.5578000000000001,
+        2.1098,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07980105819365248,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.5513083620918285
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0-1-1",
+      "bodyType": "static",
+      "position": [
+        -0.5050000000000001,
+        2.1530000000000005,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.0665512630184825,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.8489488348229012
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0-1-2",
+      "bodyType": "static",
+      "position": [
+        -0.47540000000000004,
+        2.2034000000000002,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06112099788303067,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.249045772398253
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0-1-3",
+      "bodyType": "static",
+      "position": [
+        -0.46900000000000003,
+        2.261,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06562051774448005,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.6555600559075143
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-0-1-4",
+      "bodyType": "static",
+      "position": [
+        -0.4858,
+        2.3258,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07826159598604394,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.964341082370613
+      ]
+    },
+    {
+      "id": "first-breath-votive-base-1",
+      "bodyType": "static",
+      "position": [
+        0,
+        1.99,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.43,
+        "height": 0.1,
+        "depth": 0.4
+      },
+      "material": {
+        "color": [
+          0.012,
+          0.105,
+          0.15
         ],
         "roughness": 0.85
       }
     },
     {
-      "id": "altar-pearl-2",
+      "id": "first-breath-votive-rim-1",
       "bodyType": "static",
       "position": [
         0,
-        2.2399999999999998,
-        -32.3
+        2.045,
+        -32.2
       ],
       "shape": {
         "type": "box",
-        "width": 0.39029066037072574,
-        "height": 0.1,
-        "depth": 0.23
+        "width": 0.45,
+        "height": 0.035,
+        "depth": 0.42
       },
       "material": {
         "color": [
-          0.92,
-          0.82,
-          0.67
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "first-breath-pearl-1-0",
+      "bodyType": "static",
+      "position": [
+        0,
+        2.11,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.11935661446562,
+        "height": 0.065,
+        "depth": 0.11935661446562
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-pearl-1-1",
+      "bodyType": "static",
+      "position": [
+        0,
+        2.174,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.16685661446562,
+        "height": 0.065,
+        "depth": 0.16685661446562
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-pearl-1-2",
+      "bodyType": "static",
+      "position": [
+        0,
+        2.238,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.185,
+        "height": 0.065,
+        "depth": 0.185
+      },
+      "material": {
+        "color": [
+          0.48,
+          0.62,
+          0.51
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-pearl-1-3",
+      "bodyType": "static",
+      "position": [
+        0,
+        2.302,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.16685661446562,
+        "height": 0.065,
+        "depth": 0.16685661446562
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-pearl-1-4",
+      "bodyType": "static",
+      "position": [
+        0,
+        2.3659999999999997,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.11935661446562001,
+        "height": 0.065,
+        "depth": 0.11935661446562001
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-gill-1--1-0",
+      "bodyType": "static",
+      "position": [
+        -0.061111111111111116,
+        2.0845833333333337,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.1045511218006951,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.602664947339372
+      ]
+    },
+    {
+      "id": "first-breath-gill-1--1-1",
+      "bodyType": "static",
+      "position": [
+        -0.1322222222222222,
+        2.1362500000000004,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.08958333333333363,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.4072449859533505
+      ]
+    },
+    {
+      "id": "first-breath-gill-1--1-2",
+      "bodyType": "static",
+      "position": [
+        -0.1811111111111111,
+        2.192916666666667,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07894868188414611,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.139042993836539
+      ]
+    },
+    {
+      "id": "first-breath-gill-1--1-3",
+      "bodyType": "static",
+      "position": [
+        -0.20777777777777778,
+        2.2545833333333336,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07477527106913774,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.8086322542523459
+      ]
+    },
+    {
+      "id": "first-breath-gill-1--1-4",
+      "bodyType": "static",
+      "position": [
+        -0.2122222222222222,
+        2.32125,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07823720905477627,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.4747076112775295
+      ]
+    },
+    {
+      "id": "first-breath-gill-1--1-5",
+      "bodyType": "static",
+      "position": [
+        -0.19444444444444442,
+        2.392916666666667,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.08834436126811383,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.1993629346742973
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1--1-0",
+      "bodyType": "static",
+      "position": [
+        -0.0922,
+        2.1098,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07980105819365257,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.590284291497966
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1--1-1",
+      "bodyType": "static",
+      "position": [
+        -0.14500000000000002,
+        2.1530000000000005,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06655126301848241,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        2.2926438187668903
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1--1-2",
+      "bodyType": "static",
+      "position": [
+        -0.17459999999999998,
+        2.2034000000000002,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06112099788303066,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.8925468811915396
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1--1-3",
+      "bodyType": "static",
+      "position": [
+        -0.181,
+        2.261,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06562051774448005,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.486032597682279
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1--1-4",
+      "bodyType": "static",
+      "position": [
+        -0.1642,
+        2.3258,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07826159598604396,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.17725157121918
+      ]
+    },
+    {
+      "id": "first-breath-gill-1-1-0",
+      "bodyType": "static",
+      "position": [
+        0.061111111111111116,
+        2.0845833333333337,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.1045511218006951,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.5389277062504211
+      ]
+    },
+    {
+      "id": "first-breath-gill-1-1-1",
+      "bodyType": "static",
+      "position": [
+        0.1322222222222222,
+        2.1362500000000004,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.08958333333333363,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.7343476676364429
+      ]
+    },
+    {
+      "id": "first-breath-gill-1-1-2",
+      "bodyType": "static",
+      "position": [
+        0.1811111111111111,
+        2.192916666666667,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07894868188414611,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.0025496597532542
+      ]
+    },
+    {
+      "id": "first-breath-gill-1-1-3",
+      "bodyType": "static",
+      "position": [
+        0.20777777777777778,
+        2.2545833333333336,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07477527106913774,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.3329603993374475
+      ]
+    },
+    {
+      "id": "first-breath-gill-1-1-4",
+      "bodyType": "static",
+      "position": [
+        0.2122222222222222,
+        2.32125,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07823720905477627,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.6668850423122639
+      ]
+    },
+    {
+      "id": "first-breath-gill-1-1-5",
+      "bodyType": "static",
+      "position": [
+        0.19444444444444442,
+        2.392916666666667,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.08834436126811383,
+        "height": 0.025,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.942229718915496
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1-1-0",
+      "bodyType": "static",
+      "position": [
+        0.0922,
+        2.1098,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07980105819365257,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.5513083620918277
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1-1-1",
+      "bodyType": "static",
+      "position": [
+        0.14500000000000002,
+        2.1530000000000005,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06655126301848241,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.8489488348229031
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1-1-2",
+      "bodyType": "static",
+      "position": [
+        0.17459999999999998,
+        2.2034000000000002,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06112099788303066,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.2490457723982538
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1-1-3",
+      "bodyType": "static",
+      "position": [
+        0.181,
+        2.261,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.06562051774448005,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.6555600559075143
+      ]
+    },
+    {
+      "id": "first-breath-gill-thread-1-1-4",
+      "bodyType": "static",
+      "position": [
+        0.1642,
+        2.3258,
+        -32.065000000000005
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.07826159598604396,
+        "height": 0.012,
+        "depth": 0.065
+      },
+      "material": {
+        "color": [
+          0.58,
+          0.25,
+          0.035
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        1.9643410823706133
+      ]
+    },
+    {
+      "id": "first-breath-votive-base-2",
+      "bodyType": "static",
+      "position": [
+        0.65,
+        1.99,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.43,
+        "height": 0.1,
+        "depth": 0.4
+      },
+      "material": {
+        "color": [
+          0.012,
+          0.105,
+          0.15
         ],
         "roughness": 0.85
       }
     },
     {
-      "id": "altar-pearl-3",
+      "id": "first-breath-votive-rim-2",
       "bodyType": "static",
       "position": [
-        0,
-        2.335,
-        -32.3
+        0.65,
+        2.045,
+        -32.2
       ],
       "shape": {
         "type": "box",
-        "width": 0.42,
-        "height": 0.1,
-        "depth": 0.23
+        "width": 0.45,
+        "height": 0.035,
+        "depth": 0.42
       },
       "material": {
         "color": [
-          0.92,
-          0.82,
-          0.67
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "first-breath-pearl-2-0",
+      "bodyType": "static",
+      "position": [
+        0.65,
+        2.11,
+        -32.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.11935661446562,
+        "height": 0.065,
+        "depth": 0.11935661446562
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
       }
     },
     {
-      "id": "altar-pearl-4",
+      "id": "first-breath-pearl-2-1",
       "bodyType": "static",
       "position": [
-        0,
-        2.4299999999999997,
-        -32.3
+        0.65,
+        2.174,
+        -32.2
       ],
       "shape": {
         "type": "box",
-        "width": 0.39029066037072574,
-        "height": 0.1,
-        "depth": 0.23
+        "width": 0.16685661446562,
+        "height": 0.065,
+        "depth": 0.16685661446562
       },
       "material": {
         "color": [
-          0.92,
-          0.82,
-          0.67
+          0.18,
+          0.42,
+          0.39
         ],
-        "roughness": 0.85
+        "roughness": 0.72,
+        "metalness": 0.05
       }
     },
     {
-      "id": "altar-pearl-5",
+      "id": "first-breath-pearl-2-2",
       "bodyType": "static",
       "position": [
-        0,
-        2.525,
-        -32.3
+        0.65,
+        2.238,
+        -32.2
       ],
       "shape": {
         "type": "box",
-        "width": 0.30704694055762016,
-        "height": 0.1,
-        "depth": 0.23
+        "width": 0.185,
+        "height": 0.065,
+        "depth": 0.185
       },
       "material": {
         "color": [
-          0.92,
-          0.82,
-          0.67
+          0.48,
+          0.62,
+          0.51
         ],
-        "roughness": 0.85
+        "roughness": 0.72,
+        "metalness": 0.05
       }
     },
     {
-      "id": "altar-pearl-6",
+      "id": "first-breath-pearl-2-3",
       "bodyType": "static",
       "position": [
-        0,
-        2.62,
-        -32.3
+        0.65,
+        2.302,
+        -32.2
       ],
       "shape": {
         "type": "box",
-        "width": 0.18675628018689422,
-        "height": 0.1,
-        "depth": 0.23
+        "width": 0.16685661446562,
+        "height": 0.065,
+        "depth": 0.16685661446562
       },
       "material": {
         "color": [
-          0.92,
-          0.82,
-          0.67
+          0.18,
+          0.42,
+          0.39
         ],
-        "roughness": 0.85
+        "roughness": 0.72,
+        "metalness": 0.05
       }
     },
     {
-      "id": "altar-vow-shelter--1-0",
+      "id": "first-breath-pearl-2-4",
       "bodyType": "static",
       "position": [
-        -0.097585,
-        1.9541000000000004,
-        -32.13
+        0.65,
+        2.3659999999999997,
+        -32.2
       ],
       "shape": {
         "type": "box",
-        "width": 0.18914854187966784,
-        "height": 0.0377,
+        "width": 0.11935661446562001,
+        "height": 0.065,
+        "depth": 0.11935661446562001
+      },
+      "material": {
+        "color": [
+          0.18,
+          0.42,
+          0.39
+        ],
+        "roughness": 0.72,
+        "metalness": 0.05
+      }
+    },
+    {
+      "id": "first-breath-gill-2--1-0",
+      "bodyType": "static",
+      "position": [
+        0.588888888888889,
+        2.0845833333333337,
+        -32.07
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.10455112180069498,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38442,28 +40062,28 @@
       "rotation": [
         0,
         0,
-        2.464792512217585
+        2.6026649473393713
       ]
     },
     {
-      "id": "altar-vow-shelter--1-1",
+      "id": "first-breath-gill-2--1-1",
       "bodyType": "static",
       "position": [
-        -0.22112500000000007,
-        2.0643000000000002,
-        -32.13
+        0.5177777777777779,
+        2.1362500000000004,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.16883640869318833,
-        "height": 0.0377,
+        "width": 0.08958333333333364,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38471,28 +40091,28 @@
       "rotation": [
         0,
         0,
-        2.354876967898038
+        2.4072449859533505
       ]
     },
     {
-      "id": "altar-vow-shelter--1-2",
+      "id": "first-breath-gill-2--1-2",
       "bodyType": "static",
       "position": [
-        -0.31740500000000005,
-        2.1745,
-        -32.13
+        0.46888888888888897,
+        2.192916666666667,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.15094499999999944,
-        "height": 0.0377,
+        "width": 0.07894868188414618,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38500,28 +40120,28 @@
       "rotation": [
         0,
         0,
-        2.214297435588183
+        2.1390429938365405
       ]
     },
     {
-      "id": "altar-vow-shelter--1-3",
+      "id": "first-breath-gill-2--1-3",
       "bodyType": "static",
       "position": [
-        -0.386425,
-        2.2847,
-        -32.13
+        0.4422222222222223,
+        2.2545833333333336,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.1365323102511972,
-        "height": 0.0377,
+        "width": 0.07477527106913773,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38529,28 +40149,28 @@
       "rotation": [
         0,
         0,
-        2.036546982116904
+        1.8086322542523454
       ]
     },
     {
-      "id": "altar-vow-shelter--1-4",
+      "id": "first-breath-gill-2--1-4",
       "bodyType": "static",
       "position": [
-        -0.42818500000000004,
-        2.3949000000000003,
-        -32.13
+        0.4377777777777778,
+        2.32125,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.1269286225572718,
-        "height": 0.0377,
+        "width": 0.07823720905477625,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38558,28 +40178,28 @@
       "rotation": [
         0,
         0,
-        1.820722383074943
+        1.4747076112775304
       ]
     },
     {
-      "id": "altar-vow-shelter--1-5",
+      "id": "first-breath-gill-2--1-5",
       "bodyType": "static",
       "position": [
-        -0.442685,
-        2.5051,
-        -32.13
+        0.4555555555555556,
+        2.392916666666667,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.12339843415701694,
-        "height": 0.0377,
+        "width": 0.08834436126811383,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38587,28 +40207,28 @@
       "rotation": [
         0,
         0,
-        1.5786908996250568
+        1.199362934674297
       ]
     },
     {
-      "id": "altar-vow-shelter--1-6",
+      "id": "first-breath-gill-thread-2--1-0",
       "bodyType": "static",
       "position": [
-        -0.429925,
-        2.6153000000000004,
-        -32.13
+        0.5578000000000001,
+        2.1098,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.12651080692913086,
-        "height": 0.0377,
+        "width": 0.07980105819365248,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38616,28 +40236,28 @@
       "rotation": [
         0,
         0,
-        1.3357490565644925
+        2.590284291497965
       ]
     },
     {
-      "id": "altar-vow-shelter--1-7",
+      "id": "first-breath-gill-thread-2--1-1",
       "bodyType": "static",
       "position": [
-        -0.389905,
-        2.7255000000000003,
-        -32.13
+        0.5050000000000001,
+        2.1530000000000005,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.13576074766222443,
-        "height": 0.0377,
+        "width": 0.0665512630184825,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38645,28 +40265,28 @@
       "rotation": [
         0,
         0,
-        1.1177303334151667
+        2.292643818766892
       ]
     },
     {
-      "id": "altar-vow-shelter--1-8",
+      "id": "first-breath-gill-thread-2--1-2",
       "bodyType": "static",
       "position": [
-        -0.322625,
-        2.8357000000000006,
-        -32.13
+        0.47540000000000004,
+        2.2034000000000002,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.14990808679127965,
-        "height": 0.0377,
+        "width": 0.06112099788303067,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38674,28 +40294,28 @@
       "rotation": [
         0,
         0,
-        0.937477301410898
+        1.8925468811915402
       ]
     },
     {
-      "id": "altar-vow-shelter--1-9",
+      "id": "first-breath-gill-thread-2--1-3",
       "bodyType": "static",
       "position": [
-        -0.228085,
-        2.9459000000000004,
-        -32.13
+        0.46900000000000003,
+        2.261,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.16761257963392634,
-        "height": 0.0377,
+        "width": 0.06562051774448005,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38703,28 +40323,28 @@
       "rotation": [
         0,
         0,
-        0.7946940443636691
+        1.486032597682279
       ]
     },
     {
-      "id": "altar-vow-seed--1-0",
+      "id": "first-breath-gill-thread-2--1-4",
       "bodyType": "static",
       "position": [
-        -0.041234375000000004,
-        2.2064000000000004,
-        -32.13
+        0.4858,
+        2.3258,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.11907818143101187,
-        "height": 0.0319,
+        "width": 0.07826159598604394,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38732,28 +40352,28 @@
       "rotation": [
         0,
         0,
-        2.440617899107722
+        1.1772515712191804
       ]
     },
     {
-      "id": "altar-vow-seed--1-1",
+      "id": "first-breath-gill-2-1-0",
       "bodyType": "static",
       "position": [
-        -0.111921875,
-        2.2760000000000002,
-        -32.13
+        0.7111111111111112,
+        2.0845833333333337,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.1023467212442414,
-        "height": 0.0319,
+        "width": 0.10455112180069516,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38761,28 +40381,28 @@
       "rotation": [
         0,
         0,
-        2.273169985278975
+        0.5389277062504207
       ]
     },
     {
-      "id": "altar-vow-seed--1-2",
+      "id": "first-breath-gill-2-1-1",
       "bodyType": "static",
       "position": [
-        -0.159046875,
-        2.3456,
-        -32.13
+        0.7822222222222224,
+        2.1362500000000004,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.08922485308763066,
-        "height": 0.0319,
+        "width": 0.0895833333333336,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38790,28 +40410,28 @@
       "rotation": [
         0,
         0,
-        2.0406743847705844
+        0.7343476676364432
       ]
     },
     {
-      "id": "altar-vow-seed--1-3",
+      "id": "first-breath-gill-2-1-2",
       "bodyType": "static",
       "position": [
-        -0.18260937500000002,
-        2.4152000000000005,
-        -32.13
+        0.8311111111111111,
+        2.192916666666667,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.081755069071807,
-        "height": 0.0319,
+        "width": 0.07894868188414605,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38819,28 +40439,28 @@
       "rotation": [
         0,
         0,
-        1.7384777130194717
+        1.0025496597532555
       ]
     },
     {
-      "id": "altar-vow-seed--1-4",
+      "id": "first-breath-gill-2-1-3",
       "bodyType": "static",
       "position": [
-        -0.18260937500000002,
-        2.4848,
-        -32.13
+        0.8577777777777778,
+        2.2545833333333336,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.081755069071807,
-        "height": 0.0319,
+        "width": 0.07477527106913777,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38848,28 +40468,28 @@
       "rotation": [
         0,
         0,
-        1.4031149405703216
+        1.3329603993374453
       ]
     },
     {
-      "id": "altar-vow-seed--1-5",
+      "id": "first-breath-gill-2-1-4",
       "bodyType": "static",
       "position": [
-        -0.159046875,
-        2.5544000000000002,
-        -32.13
+        0.8622222222222223,
+        2.32125,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.08922485308763066,
-        "height": 0.0319,
+        "width": 0.07823720905477625,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38877,28 +40497,28 @@
       "rotation": [
         0,
         0,
-        1.100918268819209
+        1.666885042312263
       ]
     },
     {
-      "id": "altar-vow-seed--1-6",
+      "id": "first-breath-gill-2-1-5",
       "bodyType": "static",
       "position": [
-        -0.111921875,
-        2.6239999999999997,
-        -32.13
+        0.8444444444444446,
+        2.392916666666667,
+        -32.07
       ],
       "shape": {
         "type": "box",
-        "width": 0.10234672124424107,
-        "height": 0.0319,
+        "width": 0.08834436126811386,
+        "height": 0.025,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38906,28 +40526,28 @@
       "rotation": [
         0,
         0,
-        0.8684226683108148
+        1.942229718915497
       ]
     },
     {
-      "id": "altar-vow-seed--1-7",
+      "id": "first-breath-gill-thread-2-1-0",
       "bodyType": "static",
       "position": [
-        -0.041234375000000004,
-        2.6936,
-        -32.13
+        0.7422000000000001,
+        2.1098,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.11907818143101215,
-        "height": 0.0319,
+        "width": 0.07980105819365277,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38935,28 +40555,28 @@
       "rotation": [
         0,
         0,
-        0.7009747544820742
+        0.5513083620918262
       ]
     },
     {
-      "id": "altar-vow-shelter-1-0",
+      "id": "first-breath-gill-thread-2-1-1",
       "bodyType": "static",
       "position": [
-        0.097585,
-        1.9541000000000004,
-        -32.13
+        0.7950000000000002,
+        2.1530000000000005,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.18914854187966784,
-        "height": 0.0377,
+        "width": 0.06655126301848228,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38964,28 +40584,28 @@
       "rotation": [
         0,
         0,
-        0.6768001413722086
+        0.8489488348229053
       ]
     },
     {
-      "id": "altar-vow-shelter-1-1",
+      "id": "first-breath-gill-thread-2-1-2",
       "bodyType": "static",
       "position": [
-        0.22112500000000007,
-        2.0643000000000002,
-        -32.13
+        0.8246,
+        2.2034000000000002,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.16883640869318833,
-        "height": 0.0377,
+        "width": 0.06112099788303064,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -38993,28 +40613,28 @@
       "rotation": [
         0,
         0,
-        0.7867156856917553
+        1.249045772398255
       ]
     },
     {
-      "id": "altar-vow-shelter-1-2",
+      "id": "first-breath-gill-thread-2-1-3",
       "bodyType": "static",
       "position": [
-        0.31740500000000005,
-        2.1745,
-        -32.13
+        0.831,
+        2.261,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.15094499999999944,
-        "height": 0.0377,
+        "width": 0.06562051774448005,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -39022,28 +40642,28 @@
       "rotation": [
         0,
         0,
-        0.9272952180016103
+        1.6555600559075125
       ]
     },
     {
-      "id": "altar-vow-shelter-1-3",
+      "id": "first-breath-gill-thread-2-1-4",
       "bodyType": "static",
       "position": [
-        0.386425,
-        2.2847,
-        -32.13
+        0.8142,
+        2.3258,
+        -32.065000000000005
       ],
       "shape": {
         "type": "box",
-        "width": 0.1365323102511972,
-        "height": 0.0377,
+        "width": 0.07826159598604394,
+        "height": 0.012,
         "depth": 0.065
       },
       "material": {
         "color": [
-          1,
-          0.54,
-          0.065
+          0.58,
+          0.25,
+          0.035
         ],
         "roughness": 0.85
       },
@@ -39051,413 +40671,7 @@
       "rotation": [
         0,
         0,
-        1.1050456714728891
-      ]
-    },
-    {
-      "id": "altar-vow-shelter-1-4",
-      "bodyType": "static",
-      "position": [
-        0.42818500000000004,
-        2.3949000000000003,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.1269286225572718,
-        "height": 0.0377,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        1.3208702705148503
-      ]
-    },
-    {
-      "id": "altar-vow-shelter-1-5",
-      "bodyType": "static",
-      "position": [
-        0.442685,
-        2.5051,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.12339843415701694,
-        "height": 0.0377,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        1.5629017539647365
-      ]
-    },
-    {
-      "id": "altar-vow-shelter-1-6",
-      "bodyType": "static",
-      "position": [
-        0.429925,
-        2.6153000000000004,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.12651080692913086,
-        "height": 0.0377,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        1.8058435970253008
-      ]
-    },
-    {
-      "id": "altar-vow-shelter-1-7",
-      "bodyType": "static",
-      "position": [
-        0.389905,
-        2.7255000000000003,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.13576074766222443,
-        "height": 0.0377,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        2.0238623201746266
-      ]
-    },
-    {
-      "id": "altar-vow-shelter-1-8",
-      "bodyType": "static",
-      "position": [
-        0.322625,
-        2.8357000000000006,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.14990808679127965,
-        "height": 0.0377,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        2.204115352178895
-      ]
-    },
-    {
-      "id": "altar-vow-shelter-1-9",
-      "bodyType": "static",
-      "position": [
-        0.228085,
-        2.9459000000000004,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.16761257963392634,
-        "height": 0.0377,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        2.346898609226124
-      ]
-    },
-    {
-      "id": "altar-vow-seed-1-0",
-      "bodyType": "static",
-      "position": [
-        0.041234375000000004,
-        2.2064000000000004,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.11907818143101187,
-        "height": 0.0319,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        0.7009747544820711
-      ]
-    },
-    {
-      "id": "altar-vow-seed-1-1",
-      "bodyType": "static",
-      "position": [
-        0.111921875,
-        2.2760000000000002,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.1023467212442414,
-        "height": 0.0319,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        0.868422668310818
-      ]
-    },
-    {
-      "id": "altar-vow-seed-1-2",
-      "bodyType": "static",
-      "position": [
-        0.159046875,
-        2.3456,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.08922485308763066,
-        "height": 0.0319,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        1.100918268819209
-      ]
-    },
-    {
-      "id": "altar-vow-seed-1-3",
-      "bodyType": "static",
-      "position": [
-        0.18260937500000002,
-        2.4152000000000005,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.081755069071807,
-        "height": 0.0319,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        1.4031149405703216
-      ]
-    },
-    {
-      "id": "altar-vow-seed-1-4",
-      "bodyType": "static",
-      "position": [
-        0.18260937500000002,
-        2.4848,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.081755069071807,
-        "height": 0.0319,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        1.7384777130194717
-      ]
-    },
-    {
-      "id": "altar-vow-seed-1-5",
-      "bodyType": "static",
-      "position": [
-        0.159046875,
-        2.5544000000000002,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.08922485308763066,
-        "height": 0.0319,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        2.0406743847705844
-      ]
-    },
-    {
-      "id": "altar-vow-seed-1-6",
-      "bodyType": "static",
-      "position": [
-        0.111921875,
-        2.6239999999999997,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.10234672124424107,
-        "height": 0.0319,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        2.2731699852789786
-      ]
-    },
-    {
-      "id": "altar-vow-seed-1-7",
-      "bodyType": "static",
-      "position": [
-        0.041234375000000004,
-        2.6936,
-        -32.13
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.11907818143101215,
-        "height": 0.0319,
-        "depth": 0.065
-      },
-      "material": {
-        "color": [
-          1,
-          0.54,
-          0.065
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false,
-      "rotation": [
-        0,
-        0,
-        2.440617899107719
+        1.964341082370613
       ]
     },
     {
@@ -39480,8 +40694,9 @@
           1,
           1
         ],
-        "roughness": 0.45,
-        "map": "moon_mosaic",
+        "roughness": 0.92,
+        "metalness": 0,
+        "map": "first_breath",
         "mapRepeat": [
           1,
           1,
