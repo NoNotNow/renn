@@ -207,6 +207,12 @@ for (const side of [-1, 1]) {
     box('arcade-column-' + side + '-' + z, [side * HALF_NAVE, ARCADE_TOP / 2, z], 0.55, ARCADE_TOP, 0.55, clay)
     box('arcade-capital-' + side + '-' + z, [side * HALF_NAVE, ARCADE_TOP - 0.2, z], 0.95, 0.4, 0.95, amber)
     box('arcade-base-' + side + '-' + z, [side * HALF_NAVE, 0.25, z], 0.85, 0.5, 0.85, slate)
+    // Narrow stone fillets articulate the nave-facing shafts without altering their collision.
+    for (const dz of [-0.16, 0.16]) {
+      box('arcade-fillet-' + side + '-' + z + '-' + dz, [side * (HALF_NAVE - 0.285), 4.5, z + dz],
+        0.045, 7.5, 0.065, limestone, detail)
+    }
+    box('arcade-neck-' + side + '-' + z, [side * HALF_NAVE, 8.86, z], 0.72, 0.18, 0.72, limestone, detail)
   }
   for (let i = 0; i < columns.length - 1; i++) {
     arch('arcade-arch-' + side + '-' + i, 'yz', side * HALF_NAVE, columns[i], columns[i + 1], 6.6, ARCADE_TOP - 0.15, 0.45, limestone)
@@ -266,14 +272,28 @@ for (let i = 0; i < 12; i++) {
 }
 // --- Nave floor: processional inlay and two banks of pews ------------------------------
 for (const z of [14, 8, 2, -4, -10, -16, -22, -28]) {
-  box('floor-inlay-' + z, [0, 0.01, z], 5.2, 0.02, 0.5, teal, detail)
+  for (const x of [-1.62, 1.62]) {
+    box('floor-inlay-' + x + '-' + z, [x, 0.01, z], 0.34, 0.02, 0.34, teal,
+      { ...detail, rotation: [0, Math.PI / 4, 0] })
+  }
 }
+const oak = [0.29, 0.115, 0.055], oakLight = [0.49, 0.23, 0.095]
+const walnut = { roughness: 0.63 }
 box('floor-carpet', [0, 0.008, -5], 2.2, 0.016, 46, clay, detail)
-for (let i = 0; i < 6; i++) {
-  const z = 8 - i * 3.2
+for (const x of [-1.04, 1.04]) box('carpet-border-' + x, [x, 0.019, -5], 0.045, 0.012, 46, amber, detail)
+for (let i = 0; i < 10; i++) {
+  const z = 9 - i * 2.65
   for (const side of [-1, 1]) {
-    box('pew-seat-' + side + '-' + i, [side * 4.6, 0.24, z], 3.2, 0.48, 0.8, clay)
-    box('pew-back-' + side + '-' + i, [side * 4.6, 0.62, z - 0.5], 3.2, 0.28, 0.14, clay)
+    const x = side * 4.45, id = side + '-' + i
+    // The backs stand on the entrance (+z) side. Worshippers face the altar at -z.
+    box('pew-seat-' + id, [x, 0.48, z], 3.25, 0.16, 0.78, oak, walnut)
+    box('pew-back-' + id, [x, 0.83, z + 0.37], 3.25, 0.62, 0.14, oak, walnut)
+    box('pew-crest-' + id, [x, 1.16, z + 0.37], 3.4, 0.13, 0.22, oakLight, walnut)
+    for (const dx of [-1.5, 1.5]) {
+      box('pew-end-' + id + '-' + dx, [x + dx, 0.55, z], 0.18, 1.1, 0.9, oak, walnut)
+      box('pew-finial-' + id + '-' + dx, [x + dx, 1.15, z + 0.32], 0.25, 0.23, 0.25, oakLight, walnut)
+    }
+    box('pew-footrest-' + id, [x, 0.18, z - 0.62], 2.85, 0.12, 0.23, oakLight, walnut)
   }
 }
 // --- Chancel: raised altar platform at the far end ------------------------------------
@@ -284,7 +304,61 @@ box('chancel-floor', [0, 0.45, -32.4], 14, 0.9, 1.4, clay)
 box('altar', [0, 1.4, -32.3], 2.8, 1, 1, limestone, { material: wallStone(2.8, 1) })
 box('altar-cloth', [0, 1.92, -32.3], 2.9, 0.06, 1.1, amber, detail)
 for (const x of [-1.15, 1.15]) box('candle-' + x, [x, 2.1, -32.3], 0.1, 0.4, 0.1, amber)
+// A raised oak pulpit faces the congregation. Its open east side meets the stair.
+// The plinth, treads, floor and parapet are separate solid bodies.
+box('pulpit-plinth', [-4.7, 0.18, -25.6], 2.35, 0.36, 2.4, limestone)
+box('pulpit-stem', [-4.7, 0.88, -25.6], 1.25, 1.12, 1.35, oak, walnut)
+box('pulpit-floor', [-4.7, 1.48, -25.6], 2.3, 0.22, 2.3, oakLight, walnut)
+for (let i = 0; i < 6; i++) {
+  const top = (i + 1) * 0.25
+  box('pulpit-stair-' + i, [-1.65 - i * 0.36, top - 0.085, -26.05], 0.38, 0.17, 0.94, oak, walnut)
+  for (const z of [-26.43, -25.67]) {
+    box('pulpit-stair-support-' + i + '-' + z, [-1.65 - i * 0.36, (top - 0.17) / 2, z],
+      0.12, top - 0.17, 0.12, oak, walnut)
+  }
+}
+for (const x of [-5.74, -3.66]) {
+  box('pulpit-front-post-' + x, [x, 2.0, -24.55], 0.15, 0.9, 0.15, oak, walnut)
+}
+box('pulpit-front-panel', [-4.7, 1.94, -24.55], 2.05, 0.65, 0.14, oak, walnut)
+box('pulpit-front-rail', [-4.7, 2.31, -24.55], 2.3, 0.13, 0.23, oakLight, walnut)
+box('pulpit-west-panel', [-5.74, 1.94, -25.6], 0.14, 0.65, 2.1, oak, walnut)
+box('pulpit-west-rail', [-5.74, 2.31, -25.6], 0.23, 0.13, 2.3, oakLight, walnut)
+box('pulpit-back-panel', [-4.7, 1.94, -26.65], 2.05, 0.65, 0.14, oak, walnut)
+box('pulpit-back-rail', [-4.7, 2.31, -26.65], 2.3, 0.13, 0.23, oakLight, walnut)
+for (const dx of [-0.65, 0, 0.65]) {
+  box('pulpit-carving-' + dx, [-4.7 + dx, 1.98, -24.46], 0.08, 0.47, 0.045, amber, detail)
+}
+// A sloped reading desk is carried by a post inside the pulpit.
+box('pulpit-desk-post', [-4.7, 1.88, -24.95], 0.18, 0.62, 0.18, oak, walnut)
+box('pulpit-reading-desk', [-4.7, 2.24, -24.95], 0.95, 0.12, 0.55, oakLight,
+  { ...walnut, rotation: [0.22, 0, 0] })
+// Altar frontal, carved mouldings and a cross above the mensa.
+box('altar-frontal', [0, 1.47, -31.78], 2.35, 0.72, 0.055, clay, detail)
+box('altar-moulding', [0, 1.82, -31.76], 2.9, 0.12, 0.14, amber)
+box('altar-cross-stem', [0, 2.65, -32.5], 0.13, 1.4, 0.13, amber)
+box('altar-cross-arm', [0, 2.94, -32.5], 0.78, 0.12, 0.15, amber)
+// A three-bay carved reredos beneath the rose window. The recessed colour fields sit
+// behind the stone shafts and pointed archivolts, leaving the altar and tribune clear.
+for (const x of [-3.6, 0, 3.6]) {
+  const width = x === 0 ? 2.9 : 2.5
+  box('reredos-field-' + x, [x, 5.2, -32.91], width, 7.4, 0.14, [0.20, 0.22, 0.44])
+  for (const dx of [-width / 2, width / 2]) {
+    box('reredos-shaft-' + x + '-' + dx, [x + dx, 4.65, -32.68], 0.24, 6.3, 0.34, limestone)
+    box('reredos-capital-' + x + '-' + dx, [x + dx, 7.7, -32.65], 0.44, 0.28, 0.45, amber)
+    box('reredos-base-' + x + '-' + dx, [x + dx, 1.65, -32.65], 0.43, 0.34, 0.45, slate)
+  }
+  arch('reredos-arch-' + x, 'x', -32.64, x - width / 2, x + width / 2, 7.7, 9.2, 0.34, limestone, 4)
+  box('reredos-medallion-' + x, [x, 6.1, -32.72], 0.65, 0.65, 0.18, amber,
+    { rotation: [0, 0, Math.PI / 4] })
+  box('reredos-medallion-inset-' + x, [x, 6.1, -32.6], 0.32, 0.32, 0.12, teal,
+    { rotation: [0, 0, Math.PI / 4] })
+}
+box('reredos-cornice', [0, 9.5, -32.71], 10.6, 0.32, 0.45, limestone)
+box('reredos-cornice-gilt', [0, 9.7, -32.67], 10.8, 0.1, 0.47, amber)
 // --- Main route: grip deck, gap, landing, ladder, lookout, staircase -------------------
+// The route runs through the east aisle, leaving the central processional axis open.
+const routeStart = entities.length
 deck('grip', 0, -6, 2.5, clay)
 deck('landing', -7.7, -12, 2.5, teal)
 deck('lookout', -12, -16, 5.5, clay)
@@ -293,8 +367,31 @@ for (const x of [-0.52, 0.52]) box('rail-' + x, [x, 4, -11.8], 0.09, 3.2, 0.12, 
 for (let i = 0; i < 10; i++) box('rung-' + i, [0, 2.7 + i * 0.3, -11.77], 1.1, 0.08, 0.09, amber, detail)
 for (let i = 0; i < 22; i++) {
   const height = (22 - i) * 0.25
-  box('step-' + i, [0, height / 2, -16.25 - i * 0.5], 4, height, 0.5, i % 2 ? limestone : teal)
+  const z = -16.25 - i * 0.5
+  box('step-' + i, [0, height - 0.1, z], 4, 0.2, 0.5, i % 2 ? limestone : teal)
+  if (i % 4 === 0) for (const x of [-1.75, 1.75]) {
+    box('stair-post-' + i + '-' + x, [x, (height - 0.2) / 2, z], 0.22, height - 0.2, 0.25, oak)
+  }
 }
+// Convert the three deck bodies to slabs, retaining their original walking surfaces.
+for (const id of ['grip', 'landing', 'lookout']) {
+  const deckBody = entities.find(e => e.id === id)
+  const top = deckBody.position[1] * 2
+  const [, , z] = deckBody.position
+  const depth = deckBody.shape.depth
+  deckBody.position[1] = top - 0.18
+  deckBody.shape.height = 0.36
+  for (const x of [-1.72, 1.72]) for (const dz of [-depth / 2 + 0.35, depth / 2 - 0.35]) {
+    box(id + '-post-' + x + '-' + dz, [x, (top - 0.36) / 2, z + dz], 0.22, top - 0.36, 0.22, oak)
+  }
+}
+for (let i = 0; i < 10; i++) {
+  const top = (i + 1) * 0.25
+  box('route-entry-step-' + i, [0, top - 0.1, 3.8 - i * 0.4], 2.8, 0.2, 0.42, oakLight)
+  for (const x of [-1.15, 1.15]) box('route-entry-leg-' + i + '-' + x, [x, (top - 0.2) / 2, 3.8 - i * 0.4],
+    0.12, top - 0.2, 0.16, oak)
+}
+for (let i = routeStart; i < entities.length; i++) entities[i].position[0] += 10.5
 // --- West ascent, stage 1: running staircase (floor -> 3.0), hugging the west wall ----
 for (let i = 0; i < 12; i++) {
   const top = (i + 1) * 0.25

@@ -34,9 +34,9 @@ describe('opt-in character traversal', () => {
   it('walks the Sky Steps staircase in both directions at walking speed', () => {
     const data = JSON.parse(readFileSync('public/exampleWorlds/sky_steps/world.json', 'utf8')) as { entities: Entity[] }
     const world = new PhysicsWorld([0, -60, 0])
-    world.addEntity(box('floor', [0, -0.5, -22], [20, 1, 25]), mesh())
+    world.addEntity(box('floor', [10.5, -0.5, -22], [20, 1, 25]), mesh())
     for (const step of data.entities.filter(e => /^step-\d+$/.test(e.id))) world.addEntity(step, mesh())
-    world.addEntity({ ...EXPLORER_TRAVERSAL.entity, id: 'actor', position: [0, 0.95, -28.5] } as Entity, mesh())
+    world.addEntity({ ...EXPLORER_TRAVERSAL.entity, id: 'actor', position: [10.5, 0.95, -28.5] } as Entity, mesh())
     try {
       for (let i = 0; i < 10; i++) world.step(dt)
       const walk = (direction: number, frames: number) => {
@@ -52,6 +52,7 @@ describe('opt-in character traversal', () => {
       }
       const up = walk(1, 360)
       expect(up.p.z).toBeGreaterThan(-20.2)
+      expect(up.p.y).toBeGreaterThan(4.3)
       expect(up.maxRise).toBeLessThan(0.30)
       const down = walk(-1, 360)
       expect(down.p.z).toBeLessThan(-28)
