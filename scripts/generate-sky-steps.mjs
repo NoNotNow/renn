@@ -5,8 +5,10 @@ import { writeFileSync } from 'node:fs'
 // galleries, and a lower east transept (x 15..49, z -16..10) holds the side route. The
 // five-stage ascent climbs the west aisle and ends on the high tribune over the chancel.
 const entities = [{ id: 'runner', name: 'Sky Steps', characterRef: 'explorer-traversal', position: [0, 0.95, 4], rotation: [0, 0, 0] }]
-const limestone = [0.85, 0.73, 0.56], amber = [1, 0.62, 0.12], teal = [0.1, 0.42, 0.43]
-const clay = [0.69, 0.32, 0.2], slate = [0.17, 0.26, 0.32]
+const bonePearl = [0.92, 0.82, 0.67]
+const deepPetrol = [0.012, 0.105, 0.15], ultramarine = [0.035, 0.075, 0.38]
+const limestone = [0.85, 0.73, 0.56], amber = [1, 0.54, 0.065], teal = [0.035, 0.39, 0.45]
+const clay = [0.58, 0.075, 0.13], slate = [0.10, 0.20, 0.31]
 const detail = { colliderEnabled: false }
 const RIDGE = 26, SPRING = 21, AISLE_TOP = 13.2, ARCADE_TOP = 9.4, HALF_NAVE = 6.5
 
@@ -18,10 +20,19 @@ const RIDGE = 26, SPRING = 21, AISLE_TOP = 13.2, ARCADE_TOP = 9.4, HALF_NAVE = 6
 // `assets` is a top-level sibling of `world`/`entities`; entity materials reference an id via
 // `material.map`.
 const assets = {
+  // Moon Vow artwork was generated locally with mflux 0.24.0, Krea-2-Turbo Q4,
+  // 512 square, 8 steps. Seeds 187 (mosaic), 219 (weave), 307 (glass), 418
+  // (ruby weave). Glass variants use selective colour grading. Tileable fabrics
+  // and glass have a 24 px wrapped seam blend. The mural retains its original UV.
   ashlar_wall: { type: 'texture', path: 'assets/ashlar_wall.png' },
   nave_floor: { type: 'texture', path: 'assets/nave_floor.png' },
   vault_ceiling: { type: 'texture', path: 'assets/vault_ceiling.png' },
-  stained_glass: { type: 'texture', path: 'assets/stained_glass.png' },
+  moon_mosaic: { type: 'texture', path: 'assets/moon_mosaic.png' },
+  moon_weave: { type: 'texture', path: 'assets/moon_weave.png' },
+  moon_glass: { type: 'texture', path: 'assets/moon_glass.png' },
+  moon_ultramarine: { type: 'texture', path: 'assets/moon_ultramarine.png' },
+  moon_apricot: { type: 'texture', path: 'assets/moon_apricot.png' },
+  ruby_weave: { type: 'texture', path: 'assets/ruby_weave.png' },
 }
 
 // Metres of surface one texture tile covers. BoxGeometry gives all six faces the same 0..1 UV,
@@ -151,6 +162,42 @@ function arch(id, plane, fixed, a, b, spring, apex, thickness, color, segments =
 /** Soffit height of the pointed nave vault at x. */
 const vaultSoffit = x => RIDGE - (RIDGE - SPRING) * (Math.abs(x) / HALF_NAVE) ** 2
 
+// The Moon Vow pairs two sheltering arcs around a seed. These slender inlays follow
+// quadratic curves in the face of a wall. Structural bodies remain underneath them.
+function filament(id, z, a, b, c, thickness, color, steps = 10) {
+  const point = t => [
+    (1 - t) ** 2 * a[0] + 2 * (1 - t) * t * b[0] + t * t * c[0],
+    (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * b[1] + t * t * c[1],
+  ]
+  for (let i = 0; i < steps; i++) {
+    const [x0, y0] = point(i / steps), [x1, y1] = point((i + 1) / steps)
+    box(id + '-' + i, [(x0 + x1) / 2, (y0 + y1) / 2, z],
+      Math.hypot(x1 - x0, y1 - y0) + thickness * 0.35, thickness, 0.065, color,
+      { ...detail, rotation: [0, 0, Math.atan2(y1 - y0, x1 - x0)] })
+  }
+}
+function moonVow(id, x, y, z, scale, color = amber) {
+  const p = (a, b) => [x + a * scale, y + b * scale]
+  for (const side of [-1, 1]) {
+    filament(id + '-shelter-' + side, z, p(side * 0.05, -0.95),
+      p(side * 1.35, 0.0), p(side * 0.3, 0.95), scale * 0.065, color)
+    filament(id + '-seed-' + side, z, p(0, -0.48),
+      p(side * 0.65, 0.0), p(0, 0.48), scale * 0.055, color, 8)
+  }
+}
+function sideMoonVow(id, x, y, z, scale) {
+  const start = entities.length
+  moonVow(id, 0, y, 0, scale)
+  for (const e of entities.slice(start)) {
+    const [u, v] = e.position, angle = e.rotation[2]
+    const { width, depth } = e.shape
+    e.position = [x, v, z + u]
+    e.shape.width = depth
+    e.shape.depth = width
+    e.rotation = [-angle, 0, 0]
+  }
+}
+
 // --- Floor and outer shell ------------------------------------------------------------
 box('nave-floor', [0, -0.5, -7.5], 30, 1, 51, limestone, { material: floorStone(30, 51) })
 box('transept-floor', [32, -0.5, -3], 34, 1, 26, limestone, { material: floorStone(34, 26) })
@@ -204,14 +251,16 @@ const columns = []
 for (let i = 0; i < 12; i++) columns.push(14 - i * 4)
 for (const side of [-1, 1]) {
   for (const z of columns) {
-    box('arcade-column-' + side + '-' + z, [side * HALF_NAVE, ARCADE_TOP / 2, z], 0.55, ARCADE_TOP, 0.55, clay)
+    box('arcade-column-' + side + '-' + z, [side * HALF_NAVE, ARCADE_TOP / 2, z], 0.55, ARCADE_TOP, 0.55, deepPetrol)
     box('arcade-capital-' + side + '-' + z, [side * HALF_NAVE, ARCADE_TOP - 0.2, z], 0.95, 0.4, 0.95, amber)
     box('arcade-base-' + side + '-' + z, [side * HALF_NAVE, 0.25, z], 0.85, 0.5, 0.85, slate)
     // Narrow stone fillets articulate the nave-facing shafts without altering their collision.
     for (const dz of [-0.16, 0.16]) {
       box('arcade-fillet-' + side + '-' + z + '-' + dz, [side * (HALF_NAVE - 0.285), 4.5, z + dz],
-        0.045, 7.5, 0.065, limestone, detail)
+        0.045, 7.5, 0.065, amber, detail)
     }
+    box('arcade-woven-stole-' + side + '-' + z, [side * (HALF_NAVE - 0.31), 4.7, z], 0.045, 4.8, 0.38, ultramarine,
+      { ...detail, material: { color: [1, 1, 1], map: 'moon_ultramarine', mapRepeat: [1, 3, 0], roughness: 0.65 } })
     box('arcade-neck-' + side + '-' + z, [side * HALF_NAVE, 8.86, z], 0.72, 0.18, 0.72, limestone, detail)
   }
   for (let i = 0; i < columns.length - 1; i++) {
@@ -222,7 +271,9 @@ for (const side of [-1, 1]) {
   box('triforium-' + side, [side * HALF_NAVE, (ARCADE_TOP + AISLE_TOP) / 2, -5.5], 0.5, AISLE_TOP - ARCADE_TOP, 47, limestone,
     { material: wallStone(47, AISLE_TOP - ARCADE_TOP) })
   for (let z = 16; z > -28; z -= 4) {
-    box('triforium-blind-arch-' + side + '-' + z, [side * HALF_NAVE, 11.3, z], 0.62, 2.4, 1.8, slate, detail)
+    box('triforium-blind-arch-' + side + '-' + z, [side * HALF_NAVE, 11.3, z], 0.62, 2.4, 1.8, ultramarine,
+      { ...detail, material: { color: [0.67, 0.84, 1], map: 'moon_glass', mapRepeat: [1, 1, 0], roughness: 0.5 } })
+    sideMoonVow('triforium-vow-' + side + '-' + z, side * (HALF_NAVE - 0.36), 11.3, z, 0.78)
   }
   // Clerestory: tall lancets that show the bright sky above the aisle roofs.
   wall('clerestory-' + side, 'z', [side * HALF_NAVE, -7.5], 51, 0.6, AISLE_TOP, SPRING,
@@ -239,12 +290,14 @@ for (const side of [-1, 1]) {
 // luminous glass in a dim interior without an emissive slot.
 // `tint` multiplies the scan per window, so one jewel scheme comes out of a single map
 // (`design-exterior.md` §2 "the only asset that should be tinted per window").
-const glass = (repeat, tint = [1, 1, 1]) => ({ color: tint, roughness: 0.25, map: 'stained_glass',
-  mapRepeat: repeat, opacity: 0.8 })
+const glass = (repeat, tint = [1, 1, 1]) => {
+  const map = tint[0] > tint[1] ? 'moon_apricot' : tint[2] > tint[1] ? 'moon_ultramarine' : 'moon_glass'
+  return { color: [1, 1, 1], roughness: 0.25, map, mapRepeat: repeat, opacity: 0.8 }
+}
 // Ruby / emerald / lapis / rose by bay, mirrored so facing windows never repeat the same colour
 // across the nave. The two "broken lights" (west side at z = 4 and z = -20) keep no pane: they are
 // the interior↔exterior link I2, and the opening must be walkable.
-const JEWEL = [[0.78, 0.16, 0.26], [0.10, 0.66, 0.42], [0.16, 0.34, 0.72], [0.92, 0.42, 0.48]]
+const JEWEL = [[1, 0.87, 0.71], [0.72, 0.94, 0.90], [0.88, 0.91, 1], [1, 0.93, 0.82]]
 const BROKEN_LIGHT_Z = [4, -20]
 for (const side of [-1, 1]) {
   [12, 4, -4, -12, -20, -28].forEach((z, index) => {
@@ -260,15 +313,13 @@ box('rose-glass', [0, 16.6, -33.75], 6.2, 6.2, 0.08, [1, 1, 1],
 for (let i = 0; i < 16; i++) {
   const angle = i * Math.PI / 8 + Math.PI / 16
   box('rose-mask-' + i, [Math.cos(angle) * 3.72, 16.6 + Math.sin(angle) * 3.72, -33.45],
-    1.55, 1.45, 0.3, slate, { colliderEnabled: false, rotation: [0, 0, angle] })
+    1.55, 1.45, 0.3, limestone, { ...detail, material: wallStone(1.55, 1.45), rotation: [0, 0, angle] })
 }
-for (let i = 0; i < 8; i++) {
-  box('rose-tracery-' + i, [0, 16.6, -33.3], 0.2, 5.9, 0.22, amber, { colliderEnabled: false, rotation: [0, 0, i * Math.PI / 8] })
-}
+moonVow('choir-window-vow', 0, 16.6, -33.24, 2.45)
 for (let i = 0; i < 12; i++) {
   const angle = i * Math.PI / 6 + Math.PI / 12
   box('rose-ring-' + i, [Math.cos(angle) * 2.95, 16.6 + Math.sin(angle) * 2.95, -33.3],
-    0.95, 0.5, 0.3, limestone, { colliderEnabled: false, rotation: [0, 0, angle] })
+    0.95, 0.5, 0.3, limestone, { colliderEnabled: false, rotation: [0, 0, angle + Math.PI / 2] })
 }
 // --- Nave floor: processional inlay and two banks of pews ------------------------------
 for (const z of [14, 8, 2, -4, -10, -16, -22, -28]) {
@@ -277,9 +328,11 @@ for (const z of [14, 8, 2, -4, -10, -16, -22, -28]) {
       { ...detail, rotation: [0, Math.PI / 4, 0] })
   }
 }
-const oak = [0.29, 0.115, 0.055], oakLight = [0.49, 0.23, 0.095]
+const oak = [0.12, 0.045, 0.022], oakLight = [0.28, 0.105, 0.038]
 const walnut = { roughness: 0.63 }
-box('floor-carpet', [0, 0.008, -5], 2.2, 0.016, 46, clay, detail)
+const weave = (u, v) => ({ color: [1, 1, 1], roughness: 0.77, map: 'moon_weave', mapRepeat: [u, v, 0] })
+box('floor-carpet', [0, 0.008, -5], 2.2, 0.016, 46, [1, 1, 1],
+  { ...detail, material: { ...weave(1, 12), map: 'ruby_weave', roughness: 1 } })
 for (const x of [-1.04, 1.04]) box('carpet-border-' + x, [x, 0.019, -5], 0.045, 0.012, 46, amber, detail)
 for (let i = 0; i < 10; i++) {
   const z = 9 - i * 2.65
@@ -288,6 +341,8 @@ for (let i = 0; i < 10; i++) {
     // The backs stand on the entrance (+z) side. Worshippers face the altar at -z.
     box('pew-seat-' + id, [x, 0.48, z], 3.25, 0.16, 0.78, oak, walnut)
     box('pew-back-' + id, [x, 0.83, z + 0.37], 3.25, 0.62, 0.14, oak, walnut)
+    box('pew-woven-panel-' + id, [x, 0.83, z + 0.45], 2.85, 0.42, 0.018, teal,
+      { ...detail, material: weave(2, 0.5) })
     box('pew-crest-' + id, [x, 1.16, z + 0.37], 3.4, 0.13, 0.22, oakLight, walnut)
     for (const dx of [-1.5, 1.5]) {
       box('pew-end-' + id + '-' + dx, [x + dx, 0.55, z], 0.18, 1.1, 0.9, oak, walnut)
@@ -302,7 +357,7 @@ box('chancel-step-2', [0, 0.3, -30.7], 14, 0.6, 1, limestone)
 box('chancel-step-3', [0, 0.448, -31.7], 14, 0.896, 1, limestone)
 box('chancel-floor', [0, 0.45, -32.4], 14, 0.9, 1.4, clay)
 box('altar', [0, 1.4, -32.3], 2.8, 1, 1, limestone, { material: wallStone(2.8, 1) })
-box('altar-cloth', [0, 1.92, -32.3], 2.9, 0.06, 1.1, amber, detail)
+box('altar-cloth', [0, 1.92, -32.3], 2.9, 0.06, 1.1, teal, { ...detail, material: weave(2, 1) })
 for (const x of [-1.15, 1.15]) box('candle-' + x, [x, 2.1, -32.3], 0.1, 0.4, 0.1, amber)
 // A raised oak pulpit faces the congregation. Its open east side meets the stair.
 // The plinth, treads, floor and parapet are separate solid bodies.
@@ -333,29 +388,31 @@ for (const dx of [-0.65, 0, 0.65]) {
 box('pulpit-desk-post', [-4.7, 1.88, -24.95], 0.18, 0.62, 0.18, oak, walnut)
 box('pulpit-reading-desk', [-4.7, 2.24, -24.95], 0.95, 0.12, 0.55, oakLight,
   { ...walnut, rotation: [0.22, 0, 0] })
-// Altar frontal, carved mouldings and a cross above the mensa.
-box('altar-frontal', [0, 1.47, -31.78], 2.35, 0.72, 0.055, clay, detail)
+// The altar holds a small faceted pearl within two protective gold arcs.
+box('altar-frontal', [0, 1.47, -31.78], 2.35, 0.72, 0.055, teal, { ...detail, material: weave(2, 1) })
 box('altar-moulding', [0, 1.82, -31.76], 2.9, 0.12, 0.14, amber)
-box('altar-cross-stem', [0, 2.65, -32.5], 0.13, 1.4, 0.13, amber)
-box('altar-cross-arm', [0, 2.94, -32.5], 0.78, 0.12, 0.15, amber)
-// A three-bay carved reredos beneath the rose window. The recessed colour fields sit
-// behind the stone shafts and pointed archivolts, leaving the altar and tribune clear.
-for (const x of [-3.6, 0, 3.6]) {
-  const width = x === 0 ? 2.9 : 2.5
-  box('reredos-field-' + x, [x, 5.2, -32.91], width, 7.4, 0.14, [0.20, 0.22, 0.44])
-  for (const dx of [-width / 2, width / 2]) {
-    box('reredos-shaft-' + x + '-' + dx, [x + dx, 4.65, -32.68], 0.24, 6.3, 0.34, limestone)
-    box('reredos-capital-' + x + '-' + dx, [x + dx, 7.7, -32.65], 0.44, 0.28, 0.45, amber)
-    box('reredos-base-' + x + '-' + dx, [x + dx, 1.65, -32.65], 0.43, 0.34, 0.45, slate)
-  }
-  arch('reredos-arch-' + x, 'x', -32.64, x - width / 2, x + width / 2, 7.7, 9.2, 0.34, limestone, 4)
-  box('reredos-medallion-' + x, [x, 6.1, -32.72], 0.65, 0.65, 0.18, amber,
-    { rotation: [0, 0, Math.PI / 4] })
-  box('reredos-medallion-inset-' + x, [x, 6.1, -32.6], 0.32, 0.32, 0.12, teal,
-    { rotation: [0, 0, Math.PI / 4] })
+for (let i = 0; i < 7; i++) {
+  const width = 0.12 + 0.30 * Math.sin(Math.PI * (i + 0.5) / 7)
+  box('altar-pearl-' + i, [0, 2.05 + i * 0.095, -32.3], width, 0.10, 0.23, bonePearl)
 }
-box('reredos-cornice', [0, 9.5, -32.71], 10.6, 0.32, 0.45, limestone)
-box('reredos-cornice-gilt', [0, 9.7, -32.67], 10.8, 0.1, 0.47, amber)
+moonVow('altar-vow', 0, 2.45, -32.13, 0.58)
+// The sanctuary image is a single square UV field. Its quiet frame and side panels
+// repeat the same paired arcs in carved stone and fine gold inlay.
+box('sanctuary-mosaic', [0, 5.85, -32.86], 6.4, 6.4, 0.18, teal,
+  { material: { color: [1, 1, 1], roughness: 0.45, map: 'moon_mosaic', mapRepeat: [1, 1, 0] } })
+for (const x of [-3.34, 3.34]) {
+  box('sanctuary-frame-' + x, [x, 5.85, -32.67], 0.20, 6.8, 0.34, limestone)
+  box('sanctuary-gilt-' + x, [x, 5.85, -32.47], 0.055, 6.6, 0.055, amber, detail)
+}
+for (const y of [2.48, 9.22]) {
+  box('sanctuary-frame-horizontal-' + y, [0, y, -32.67], 6.85, 0.20, 0.34, limestone)
+}
+for (const x of [-4.6, 4.6]) {
+  box('sanctuary-side-panel-' + x, [x, 5.85, -32.86], 1.75, 6.4, 0.18, teal)
+  for (const y of [3.65, 5.85, 8.05]) moonVow('sanctuary-side-vow-' + x + '-' + y, x, y, -32.68, 0.86)
+}
+box('sanctuary-cornice', [0, 9.65, -32.71], 11.1, 0.32, 0.45, limestone)
+box('sanctuary-cornice-gilt', [0, 9.85, -32.67], 11.3, 0.10, 0.47, amber)
 // --- Main route: grip deck, gap, landing, ladder, lookout, staircase -------------------
 // The route runs through the east aisle, leaving the central processional axis open.
 const routeStart = entities.length
@@ -421,7 +478,7 @@ box('niche-screen', [-6.45, 9.85, -27.525], 0.3, 1.5, 1.85, clay)
 box('niche-screen-cap', [-6.45, 10.66, -27.525], 0.5, 0.12, 2.1, amber, detail)
 // Finale: high tribune over the chancel, lip at 11.608 = rest deck + 2.508 (the same grab
 // height as the courtyard wall lips), 0.55 m gap from the rest deck.
-platform('high-tribune', -5, -31, 16, 4, 11.6, clay)
+platform('high-tribune', -5, -31, 16, 4, 11.6, deepPetrol)
 for (const x of [-12.6, -8.2, -3.8, 0.6, 2.4]) box('tribune-corbel-' + x, [x, 11.2, -31], 0.6, 0.6, 0.6, limestone, detail)
 for (const x of [0.4, 1.3, 2.2]) box('tribune-baluster-' + x, [x, 12.1, -29.2], 0.16, 1, 0.16, limestone, detail)
 box('tribune-rail', [1.3, 12.6, -29.2], 2.4, 0.14, 0.2, amber, detail)
@@ -447,7 +504,7 @@ box('side-route-finish', [44, 2.25, -10.5], 5, 4.5, 5, teal)
 //   wing roof 16.06 · lower gallery 22.6 · upper shelf 25.4 · crest step 26.2
 //   choir-bay roof 27.0 · nave crest 27.46 · turret landings 8.7 / 17.4 / 26.0
 // =====================================================================================
-const bone = [0.93, 0.90, 0.82], gold = [0.98, 0.74, 0.24], indigo = [0.20, 0.22, 0.44]
+const bone = [0.93, 0.90, 0.82], gold = [1, 0.56, 0.08], indigo = [0.20, 0.22, 0.44]
 const verdigris = [0.34, 0.62, 0.52], violet = [0.42, 0.26, 0.60]
 const RUBY = [0.78, 0.16, 0.26], EMERALD = [0.10, 0.66, 0.42], LAPIS = [0.16, 0.34, 0.72], ROSE = [0.92, 0.42, 0.48]
 const GOLD = { color: gold, roughness: 0.32, metalness: 0.55 }
@@ -647,7 +704,7 @@ box('portal-threshold', [0, 0.02, FRONT], 2.6, 0.04, 1.3, amber, detail)
 // read as a 7 m slot of dark interior cut into the front. Close it and hang a gilded quatrefoil on
 // it (the design's tracery band; the piece is 0.03 proud so it never reads as a foothold).
 box('front-mid', [0, 9.98, FRONT], 2.7, 7.3, FRONT_T, limestone, { material: boneRep(1, 2.4) })
-box('front-mid-rosette', [0, 10.6, 19.24], 1.1, 1.1, 0.1, gold, { ...GOLD, colliderEnabled: false, rotation: [0, 0, Math.PI / 4] })
+moonVow('front-mid-vow', 0, 10.6, 19.30, 0.8, gold)
 box('front-mid-band', [0, 7.3, 19.24], 2.2, 0.12, 0.1, gold, { ...GOLD, colliderEnabled: false })
 // Gable: 4 steps over the 26.0 head, gilded cross on top. The fourth step tops out at the ridge
 // (ROOF_RIDGE 29.6), so the west gable now terminates the pitched roof instead of standing in
@@ -656,8 +713,7 @@ box('front-mid-band', [0, 7.3, 19.24], 2.2, 0.12, 0.1, gold, { ...GOLD, collider
 const GABLE_STEPS = [[26.45, 6.5], [27.35, 4.3], [28.25, 2.1], [29.15, 1.1]]
 for (const [i, [y, w]] of GABLE_STEPS.entries())
   box('gable-step-' + i, [0, y - 0.004, FRONT], w, 0.9, 1.25, bone, stone(0.5, 0.5))
-box('gable-cross-upright', [0, 30.15, FRONT], 0.18, 1.1, 0.18, gold, { material: GOLD, colliderEnabled: false })
-box('gable-cross-arm', [0, 30.35, FRONT], 0.7, 0.16, 0.18, gold, { material: GOLD, colliderEnabled: false })
+moonVow('gable-vow', 0, 30.15, FRONT, 0.59, gold)
 // Rose: 4.6 x 4.0 opening at y 21..25, masked to a circle, per-window rose tint.
 box('front-rose-glass', [0, 23.0, 18.72], 4.6, 4.6, 0.08, [1, 1, 1], { colliderEnabled: false, material: glass([2, 2, 0], ROSE) })
 for (let i = 0; i < 6; i++) {
@@ -665,15 +721,13 @@ for (let i = 0; i < 6; i++) {
   box('front-rose-mask-' + i, [Math.cos(angle) * 2.35, 23.0 + Math.sin(angle) * 2.35, 18.78],
     1.35, 1.2, 0.16, indigo, { colliderEnabled: false, rotation: [0, 0, angle] })
 }
-for (let i = 0; i < 4; i++)
-  box('front-rose-spoke-' + i, [0, 23.0, 18.7], 0.16, 4.2, 0.14, gold, { colliderEnabled: false, rotation: [0, 0, i * Math.PI / 4] })
-box('front-rose-ring', [0, 23.0, 18.66], 0.34, 4.2, 0.14, gold, { colliderEnabled: false })
+moonVow('front-window-vow', 0, 23, 18.88, 1.85, gold)
 // Upper lancets: the two openings, lapis and emerald, with a gilded sill.
 // The strip between `front-pier-w2` and `front-pier-e1` (2.6 wide, 13.6..19.6) was open to the nave
 // and read from the close as a purple slot between the two glass lancets. It becomes the blind
 // central lancet: stone, 0.06 recessed, gilded quatrefoil. No new lip above the pier tops.
 box('front-lancet-mid', [0, 16.6, 18.74], 2.5, 5.9, 0.12, limestone, { material: boneRep(1, 2) })
-box('front-lancet-mid-quatrefoil', [0, 17.1, 19.06], 0.8, 0.8, 0.08, gold, { ...GOLD, colliderEnabled: false, rotation: [0, 0, Math.PI / 4] })
+moonVow('front-lancet-vow', 0, 17.1, 19.12, 0.82, gold)
 box('lancet-glass-w', [-3.6, 16.6, 18.72], 2.2, 5.8, 0.08, [1, 1, 1], { colliderEnabled: false, material: glass([1, 3, 0], LAPIS) })
 box('lancet-glass-e', [3.6, 16.6, 18.72], 2.2, 5.8, 0.08, [1, 1, 1], { colliderEnabled: false, material: glass([1, 3, 0], EMERALD) })
 for (const x of [-3.6, 3.6]) box('lancet-sill-' + x, [x, 13.66, 19.16], 2.4, 0.16, 0.3, gold, { ...GOLD, colliderEnabled: false })
@@ -865,7 +919,8 @@ for (const side of [-1, 1]) {
     box('shoulder-' + side + '-' + z, [side * 7.69, GALLERY_TOP + 0.275, z], 0.3, 0.55, 0.7, bone, stone(0.5, 0.5))
     box('shoulder-snout-' + side + '-' + z, [side * 8.05, GALLERY_TOP + 0.16, z], 0.8, 0.32, 0.4, indigo, { ...INDIGO, colliderEnabled: false })
   }
-  for (const z of [5.2, -5.2]) box('banner-' + side + '-' + z, [side * 7.4, GALLERY_TOP - 1.6, z], 0.04, 2.4, 0.8, z > 0 ? violet : RUBY, detail)
+  for (const z of [5.2, -5.2]) box('banner-' + side + '-' + z, [side * 7.4, GALLERY_TOP - 1.6, z], 0.04, 2.4, 0.8, teal,
+    { ...detail, material: z > 0 ? weave(1, 3) : { ...weave(1, 3), map: 'ruby_weave' } })
 }
 // The choir-bay gallery: a 7.16 m cantilever round the bay's north face onto the choir-bay corner
 // pad, which closes the 1.12 x 1.12 notch onto the bay roof walk (13.2 m down if it were missing).
@@ -1094,16 +1149,18 @@ const lighting = {
   ambientLight: [0.33, 0.31, 0.27],
   skyColor: [0.05, 0.18, 0.22],
   directionalLight: { direction: [1, 2, 1], color: [1, 0.78, 0.5], intensity: 4.5 },
-  fog: { color: [0.1, 0.065, 0.17], near: 18, far: 85 },
+  fog: { color: [0.045, 0.105, 0.17], near: 18, far: 85 },
   spotLights: [
     { position: [0, 7.2, -28.2], target: [0, 1.9, -32.3], color: [1, 0.62, 0.26],
       intensity: 140, distance: 20, angle: 0.5, penumbra: 0.55, decay: 2 },
+    { position: [0, 8.5, -27.8], target: [0, 6, -32.8], color: [1, 0.78, 0.50],
+      intensity: 90, distance: 14, angle: 0.72, penumbra: 0.8, decay: 2 },
   ],
   pointLights: [
     { position: [0, 12, 8], color: [0.76, 0.74, 0.71], intensity: 30, distance: 16, decay: 2 },
     { position: [0, 12, -8], color: [0.76, 0.74, 0.71], intensity: 30, distance: 16, decay: 2 },
-    { position: [-5, 2.6, 4], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
-    { position: [5, 2.6, -4], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
+    { position: [-5, 2.6, 4], color: [0.42, 0.74, 1], intensity: 20, distance: 7, decay: 2 },
+    { position: [5, 2.6, -4], color: [0.70, 0.84, 1], intensity: 22, distance: 7, decay: 2 },
     { position: [-5, 2.6, -12], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
     { position: [5, 2.6, 12], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
     // Exterior (`design-exterior.md` §3.4). The outside is now far brighter than the nave (the sun
