@@ -113,7 +113,7 @@ Defined in [src/utils/sceneDependencyKey.ts](src/utils/sceneDependencyKey.ts). `
 
 **World-level (change triggers rebuild via version bump):**
 
-- **World**: `version`, `assets`, `scripts`, `world.ambientLight`, `world.directionalLight`.
+- **World**: `version`, `assets`, `scripts`, `world.ambientLight`, `world.directionalLight`, `world.pointLights`, `world.spotLights`.
 
 **Per existing entity (structural change triggers rebuild via version bump):**
 
@@ -160,9 +160,11 @@ Use this to answer "does changing this property rebuild the scene?"
 | **world.skybox** | Incremental | Dedicated effect: sky dome mesh + texture from project assets (`world.world.skybox` = texture asset id). |
 | **world.camera** (config) | Incremental | Dedicated effect: `cameraCtrl.setConfig`. |
 | **Shadows enabled** | Incremental | Effect toggles renderer and directional light. |
-| **world.ambientLight, world.directionalLight** | Rebuild | In key. |
+| **world.ambientLight, world.directionalLight, world.pointLights, world.spotLights** | Rebuild | In key. |
 | **world.scripts, world.assets** | Rebuild | In key. |
 | **Entity add/remove / clone / paste / undo** | Incremental | `syncWorldEntities` → registry + physics; not a rebuild. |
+
+**Extra lights (`world.pointLights`, `world.spotLights`).** Optional, additive lists of static world-space lights for lit interiors, e.g. a cathedral that is closed to the sun: `{ position, color?, intensity?, distance?, decay? }`, plus `target?`, `angle?` and `penumbra?` for spots. Omitting a list (or leaving it empty) creates no light at all, so every existing world renders byte-for-byte as before; the fields carry three.js defaults (white, intensity 1, distance 0 = no cutoff, decay 2, spot angle `PI/3`, penumbra 0, spot target straight down). `loadWorld` creates them next to the directional light (`src/loader/worldLights.ts`, handle on `scene.userData.worldLights`), they never cast shadows, and `disposeWorldLights` removes and disposes them on the same teardown paths as `disposeMobileVisualGeometry`. A new entry is a scene-rebuilding edit because both lists are in the world-level key.
 
 ## Stage edits in `WorkspaceTransformersTab`
 

@@ -22,6 +22,8 @@ import { disposeSceneRuntimeSession } from './sceneRuntimeSessionTeardown'
 import { createSceneRenderer } from './sceneRenderer'
 import { RenderItemRegistry } from '@/runtime/renderItemRegistry'
 import { restoreInitialPosesIntoRegistry } from '@/runtime/restoreInitialPoses'
+import { createWorldLights } from '@/loader/worldLights'
+import { getSceneUserData } from '@/types/sceneUserData'
 import { DEFAULT_GRAVITY, type RennWorld } from '@/types/world'
 import { GAME_TESTER_SNAPSHOT_VERSION, gameTesterWorldHash } from '@/gameTester/snapshot'
 import * as browserState from '@/gameTester/runtime/browserState'
@@ -1314,4 +1316,182 @@ it('sizes an initially hidden scene and removes its resize listener on disposal'
     removeListener.mockRestore()
     vi.unstubAllGlobals()
   }
+})
+
+/**
+ * `ownershipLoadResult` plus the extra lights a lit world creates: one `world.pointLights` and one
+ * `world.spotLights` entry on top of the ambient + directional pair. The loader owns the handle
+ * write (`loadWorld.ts:150-151`), which these tests mirror because they inject `loadWorld`.
+ */
+function litOwnershipLoadResult() {
+  const owned = ownershipLoadResult()
+  const scene = owned.result.scene
+  scene.add(new THREE.AmbientLight(0xffffff, 1))
+  scene.add(new THREE.DirectionalLight(0xffffff, 1))
+  const extraLights = createWorldLights(scene, {
+    pointLights: [{ position: [0, 6, -30], intensity: 40 }],
+    spotLights: [{ position: [0, 12, -29], target: [0, 1.4, -32.3] }],
+  })
+  getSceneUserData(scene).worldLights = extraLights
+  const [pointLight, spotLight] = extraLights
+  return { ...owned, scene, pointLight, spotLight, spotTarget: (spotLight as THREE.SpotLight).target }
+}
+
+/** Lights still attached to a scene, whatever their kind. */
+function attachedLights(scene: THREE.Scene): THREE.Light[] {
+  const lights: THREE.Light[] = []
+  scene.traverse((child) => {
+    if ((child as THREE.Light).isLight) lights.push(child as THREE.Light)
+  })
+  return lights
+}
+
+// The three release paths (`sceneRuntimeSessionTeardown.ts:66`, `sceneRuntimeLoadResources.ts:30`,
+// `sceneRuntimeSession.ts:342`) plus the stale-load path (`sceneRuntimeSession.ts:392`) only differ
+// in which caller reaches `disposeWorldLights`; each test below deletes one call and goes red.
+describe('world light disposal on the scene release paths', () => {
+  it('disposes the point light, the spot light and its target on session teardown', async () => {
+    const first = litOwnershipLoadResult()
+    const second = litOwnershipLoadResult()
+    const loadWorld = vi.fn().mockResolvedValueOnce(first.result).mockResolvedValueOnce(second.result)
+    const deps = createSessionTestDeps(loadWorld as never)
+    const { session, host, handles, container } = createOwnershipSession(deps)
+    session.start()
+    await vi.waitFor(() => expect(host.setScene).toHaveBeenCalledWith(first.scene))
+    await settleOwnershipContinuations()
+    expect(attachedLights(first.scene)).toHaveLength(4) // ambient + directional + point + spot
+    expect(first.scene.children).toContain(first.spotTarget)
+    const pointDispose = vi.spyOn(first.pointLight, 'dispose')
+    const spotDispose = vi.spyOn(first.spotLight, 'dispose')
+
+    session.dispose()
+
+    // The extras and the spot target leave the graph; ambient + directional stay exactly as loaded.
+    expect(first.scene.children).not.toContain(first.pointLight)
+    expect(first.scene.children).not.toContain(first.spotLight)
+    expect(first.scene.children).not.toContain(first.spotTarget)
+    expect(first.spotTarget.parent).toBeNull()
+    expect(attachedLights(first.scene)).toHaveLength(2)
+    expect(pointDispose).toHaveBeenCalledTimes(1)
+    expect(spotDispose).toHaveBeenCalledTimes(1)
+    // The handle is cleared, so no later teardown path can double-dispose these lights.
+    expect(getSceneUserData(first.scene).worldLights).toBeUndefined()
+
+    // The next run on the same handle bag starts from the world's own count, not from 4 extras.
+    vi.mocked(host.setScene).mockClear()
+    const next = createSceneRuntimeSession({
+      world: minimalWorld, restartKey: 'ownership', host, container, handles,
+      runPhysics: false, runScripts: false, shadowsEnabled: true,
+    }, deps)
+    next.start()
+    await vi.waitFor(() => expect(host.setScene).toHaveBeenCalledWith(second.scene))
+    await settleOwnershipContinuations()
+    expect(getSceneUserData(second.scene).worldLights).toHaveLength(2)
+    expect(attachedLights(second.scene)).toHaveLength(4)
+    next.dispose()
+    expect(attachedLights(second.scene)).toHaveLength(2)
+  })
+
+  it('disposes the owned scene world lights when another owner replaced the effect id', async () => {
+    const owned = litOwnershipLoadResult()
+    const deps = createSessionTestDeps(vi.fn(async () => owned.result) as never)
+    const { session, host, handles } = createOwnershipSession(deps)
+    session.start()
+    await vi.waitFor(() => expect(host.setScene).toHaveBeenCalledWith(owned.scene))
+    await settleOwnershipContinuations()
+    expect(handles.registryRef.current).not.toBeNull()
+    const pointDispose = vi.spyOn(owned.pointLight, 'dispose')
+    const spotDispose = vi.spyOn(owned.spotLight, 'dispose')
+
+    // The shared effect id changed outside this session (`SceneView`'s own effect bump): this
+    // session must keep the newer generation's handles yet still release what it owns.
+    handles.effectIdRef.current += 1
+    session.dispose()
+
+    expect(owned.scene.children).not.toContain(owned.pointLight)
+    expect(owned.scene.children).not.toContain(owned.spotLight)
+    expect(owned.scene.children).not.toContain(owned.spotTarget)
+    expect(attachedLights(owned.scene)).toHaveLength(2)
+    expect(pointDispose).toHaveBeenCalledTimes(1)
+    expect(spotDispose).toHaveBeenCalledTimes(1)
+    expect(getSceneUserData(owned.scene).worldLights).toBeUndefined()
+  })
+
+  it('disposes the world lights of a load that resolves after the session was disposed', async () => {
+    const load = deferred<unknown>()
+    const deps = createSessionTestDeps(vi.fn(() => load.promise) as never)
+    const { session, host } = createOwnershipSession(deps)
+    const loadedScene = new THREE.Scene()
+    loadedScene.add(new THREE.AmbientLight(0xffffff, 1))
+    loadedScene.add(new THREE.DirectionalLight(0xffffff, 1))
+    const [pointLight, spotLight] = createWorldLights(loadedScene, {
+      pointLights: [{ position: [0, 6, -30], intensity: 40 }],
+      spotLights: [{ position: [0, 12, -29], target: [0, 1.4, -32.3] }],
+    })
+    getSceneUserData(loadedScene).worldLights = [pointLight, spotLight]
+    const spotTarget = (spotLight as THREE.SpotLight).target
+    const pointDispose = vi.spyOn(pointLight, 'dispose')
+    const spotDispose = vi.spyOn(spotLight, 'dispose')
+
+    session.start()
+    session.dispose()
+    load.resolve({
+      scene: loadedScene,
+      entities: [],
+      world: minimalWorld,
+      assetResolver: { dispose: vi.fn() },
+      warnings: [],
+    })
+    await settleOwnershipContinuations()
+
+    // The scene never reached the renderer or a registry, so this branch is its only release path.
+    expect(host.setScene).not.toHaveBeenCalledWith(loadedScene)
+    expect(loadedScene.children).not.toContain(pointLight)
+    expect(loadedScene.children).not.toContain(spotLight)
+    expect(loadedScene.children).not.toContain(spotTarget)
+    expect(attachedLights(loadedScene)).toHaveLength(2)
+    expect(pointDispose).toHaveBeenCalledTimes(1)
+    expect(spotDispose).toHaveBeenCalledTimes(1)
+    expect(getSceneUserData(loadedScene).worldLights).toBeUndefined()
+  })
+
+  it('disposes the world lights when a load that outlived the session finally releases its scene', async () => {
+    const rendererReady = deferred<unknown>()
+    const owned = litOwnershipLoadResult()
+    const rendererDispose = vi.fn()
+    const canvas = document.createElement('canvas')
+    vi.mocked(createSceneRenderer).mockImplementationOnce(() => rendererReady.promise as never)
+    const deps = createSessionTestDeps(vi.fn(async () => owned.result) as never)
+    const { session, host, container } = createOwnershipSession(deps)
+    session.start()
+    await vi.waitFor(() => expect(createSceneRenderer).toHaveBeenCalled())
+    const pointDispose = vi.spyOn(owned.pointLight, 'dispose')
+    const spotDispose = vi.spyOn(owned.spotLight, 'dispose')
+
+    // A pending renderer may still be compiling this scene, so teardown defers the release...
+    session.dispose()
+    expect(owned.scene.children).toContain(owned.pointLight)
+    expect(pointDispose).not.toHaveBeenCalled()
+
+    // ...and the load path's own `finally` (`releaseUnregisteredLoad`) must then dispose the scene.
+    container.appendChild(canvas)
+    rendererReady.resolve({
+      renderer: { domElement: canvas, dispose: rendererDispose },
+      backend: 'webgl',
+      meshlets: false,
+      fallbackReason: null,
+    })
+    await settleOwnershipContinuations()
+
+    expect(rendererDispose).toHaveBeenCalledTimes(1)
+    expect(owned.scene.children).not.toContain(owned.pointLight)
+    expect(owned.scene.children).not.toContain(owned.spotLight)
+    expect(owned.scene.children).not.toContain(owned.spotTarget)
+    expect(attachedLights(owned.scene)).toHaveLength(2)
+    expect(pointDispose).toHaveBeenCalledTimes(1)
+    expect(spotDispose).toHaveBeenCalledTimes(1)
+    expect(getSceneUserData(owned.scene).worldLights).toBeUndefined()
+    // The late renderer is disposed, never published (only teardown's `setRenderer(null)` ran).
+    expect(vi.mocked(host.setRenderer).mock.calls.every(([value]) => value === null)).toBe(true)
+  })
 })

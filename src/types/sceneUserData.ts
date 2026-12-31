@@ -8,6 +8,12 @@ import type { RennWorld, Vec3, CameraConfig } from './world'
 export interface SceneUserData {
   gravity?: Vec3
   directionalLight?: THREE.DirectionalLight
+  /**
+   * Lights created from `world.pointLights` / `world.spotLights`, in creation order. `undefined`
+   * (not an empty array) when the world lists neither, so worlds without them stay unchanged.
+   * Removed and disposed by `disposeWorldLights`.
+   */
+  worldLights?: THREE.Light[]
   camera?: CameraConfig
   world?: RennWorld
 }

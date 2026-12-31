@@ -47,6 +47,7 @@ import {
 import { disposeAssetResolverIfStaleLoadWorld, disposeUnregisteredSceneRuntimeLoad } from './sceneRuntimeLoadResources'
 import { disposeSceneRuntimeSession } from '@/runtime/sceneRuntimeSessionTeardown'
 import { disposeMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
+import { disposeWorldLights } from '@/loader/worldLights'
 import type { GameTesterFrameCaptureQueue, GameTesterFrameMetrics } from '@/gameTester/runtime/captureFrame'
 import type { GameTesterSnapshot, GameTesterRestoreResult } from '@/gameTester/snapshot'
 import { restoreBrowserSnapshot } from '@/gameTester/runtime/browserState'
@@ -336,7 +337,10 @@ export function createSceneRuntimeSession(
           if (ownedRegistry) {
             ownedRegistry.clear()
             if (handles.registryRef.current === ownedRegistry) handles.registryRef.current = null
-            if (sessionScene) disposeMobileVisualGeometry(sessionScene)
+            if (sessionScene) {
+              disposeMobileVisualGeometry(sessionScene)
+              disposeWorldLights(sessionScene)
+            }
             disposeAssetResolverIfStaleLoadWorld(ownedLoad?.assetResolver)
             if (handles.assetResolverRef.current === ownedLoad?.assetResolver) handles.assetResolverRef.current = null
             ownedLoad = null
@@ -385,7 +389,11 @@ export function createSceneRuntimeSession(
 
       deps.loadWorld(config.world, () => handles.assetsRef.current).then(async (loadResult) => {
         if (!isActiveGeneration()) {
-          disposeUnregisteredSceneRuntimeLoad(loadResult)
+          // World switched while this load was in flight: the scene never reached a registry or the
+          // renderer, so nothing else will release it. `loadWorld` always builds a fresh Scene, so
+          // its mobile geometry and world lights are safe to dispose here (entities are released
+          // separately, below, because other loads may share their cached assets).
+          disposeUnregisteredSceneRuntimeLoad(loadResult, loadResult.scene)
           return
         }
         sessionScene = loadResult.scene

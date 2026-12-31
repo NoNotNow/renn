@@ -3,6 +3,7 @@ import type { LoadedEntity } from '@/loader/loadWorld'
 import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { disposeMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
+import { disposeWorldLights } from '@/loader/worldLights'
 import type { SceneRuntimeHandleBag } from './sceneRuntimeSession'
 
 /** Disposes the resolver belonging to a load that lost its generation. */
@@ -24,7 +25,10 @@ export function disposeUnregisteredSceneRuntimeLoad(
   scene?: Scene | null,
   handles?: Pick<SceneRuntimeHandleBag, 'assetResolverRef' | 'entitiesRef'>,
 ): void {
-  if (scene) disposeMobileVisualGeometry(scene)
+  if (scene) {
+    disposeMobileVisualGeometry(scene)
+    disposeWorldLights(scene)
+  }
   disposeAssetResolverIfStaleLoadWorld(load.assetResolver)
   disposeStaleLoadWorldEntities(load.entities)
   if (handles?.assetResolverRef.current === load.assetResolver) handles.assetResolverRef.current = null

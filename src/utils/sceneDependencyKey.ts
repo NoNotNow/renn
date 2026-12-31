@@ -40,6 +40,9 @@ function getWorldLevelSceneKey(world: RennWorld): string {
     worldLights: {
       ambientLight: world.world.ambientLight,
       directionalLight: world.world.directionalLight,
+      // Omitted lists are dropped by JSON.stringify, so worlds without them keep the identical key.
+      pointLights: world.world.pointLights,
+      spotLights: world.world.spotLights,
     },
   }
   return JSON.stringify(payload)

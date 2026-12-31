@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { describe, it, expect, vi } from 'vitest'
 import { loadWorld } from '@/loader/loadWorld'
+import { disposeWorldLights } from '@/loader/worldLights'
 import { createDefaultEntity, type AddableShapeType } from '@/data/entityDefaults'
 import type { Entity, RennWorld } from '@/types/world'
 import { getSceneUserData } from '@/types/sceneUserData'
@@ -288,6 +289,236 @@ describe('loadWorld', () => {
     }
     const { scene } = await loadWorld(world)
     expect(scene.fog).toBeNull()
+  })
+})
+
+// -------------------------------------------------------------------------------------------------
+// `world.pointLights` / `world.spotLights` — optional extras, additive only
+// -------------------------------------------------------------------------------------------------
+
+/** Every light in the scene, in child order (the directional light's target is not a light). */
+function sceneLights(scene: THREE.Scene): THREE.Light[] {
+  const lights: THREE.Light[] = []
+  scene.traverse((child) => {
+    if ((child as THREE.Light).isLight) lights.push(child as THREE.Light)
+  })
+  return lights
+}
+
+/** A world with the `ambientLight` + `directionalLight` every lit world sets today. */
+function litWorld(settings: Partial<RennWorld['world']> = {}): RennWorld {
+  return {
+    version: '1.0',
+    world: {
+      gravity: [0, -9.81, 0],
+      ambientLight: [0.3, 0.3, 0.35],
+      directionalLight: { direction: [1, 2, 1], color: [1, 0.98, 0.9], intensity: 1.2 },
+      ...settings,
+    },
+    entities: [createDefaultEntity('box')],
+  }
+}
+
+describe('world point and spot lights', () => {
+  it('creates no extra light for a world that omits pointLights and spotLights', async () => {
+    const { scene } = await loadWorld(litWorld())
+
+    // Exactly the pre-existing set: one ambient + one directional, nothing else.
+    const lights = sceneLights(scene)
+    expect(lights).toHaveLength(2)
+    expect(lights.filter((light) => light instanceof THREE.AmbientLight)).toHaveLength(1)
+    expect(lights.filter((light) => light instanceof THREE.DirectionalLight)).toHaveLength(1)
+    // The new handle stays unset, so nothing in the runtime behaves differently.
+    expect(getSceneUserData(scene).worldLights).toBeUndefined()
+  })
+
+  it('creates one THREE.PointLight per entry with the given colour, intensity and falloff', async () => {
+    const { scene } = await loadWorld(
+      litWorld({
+        pointLights: [
+          { position: [0, 6, -30], color: [1, 0.7, 0.4], intensity: 40, distance: 18, decay: 1.5 },
+          { position: [3, 2, -10] },
+        ],
+      }),
+    )
+
+    const pointLights = sceneLights(scene).filter(
+      (light): light is THREE.PointLight => light instanceof THREE.PointLight,
+    )
+    expect(pointLights).toHaveLength(2)
+
+    const [altar, bare] = pointLights
+    expect(altar.position.toArray()).toEqual([0, 6, -30])
+    expect(altar.color.getHex()).toBe(new THREE.Color(1, 0.7, 0.4).getHex())
+    expect(altar.intensity).toBe(40)
+    expect(altar.distance).toBe(18)
+    expect(altar.decay).toBe(1.5)
+    expect(altar.castShadow).toBe(false)
+
+    // Omitted fields fall back to the three.js defaults: white, 1, no cutoff, decay 2.
+    expect(bare.position.toArray()).toEqual([3, 2, -10])
+    expect(bare.color.getHex()).toBe(new THREE.Color(1, 1, 1).getHex())
+    expect(bare.intensity).toBe(1)
+    expect(bare.distance).toBe(0)
+    expect(bare.decay).toBe(2)
+
+    expect(getSceneUserData(scene).worldLights).toHaveLength(2)
+  })
+
+  it('aims a spot light at its target and points it straight down when no target is given', async () => {
+    const { scene } = await loadWorld(
+      litWorld({
+        spotLights: [
+          { position: [0, 12, -29], target: [0, 1.4, -32.3], color: [1, 0.95, 0.8], intensity: 60 },
+          { position: [5, 8, 0] },
+        ],
+      }),
+    )
+
+    const spotLights = sceneLights(scene).filter(
+      (light): light is THREE.SpotLight => light instanceof THREE.SpotLight,
+    )
+    expect(spotLights).toHaveLength(2)
+
+    const [altarSpot, bareSpot] = spotLights
+    expect(altarSpot.position.toArray()).toEqual([0, 12, -29])
+    expect(altarSpot.target.position.toArray()).toEqual([0, 1.4, -32.3])
+    expect(altarSpot.target.parent).toBe(scene)
+    expect(altarSpot.intensity).toBe(60)
+    expect(altarSpot.angle).toBeCloseTo(Math.PI / 3)
+    expect(altarSpot.penumbra).toBe(0)
+    expect(altarSpot.castShadow).toBe(false)
+
+    // No target: straight down from the light.
+    expect(bareSpot.target.position.toArray()).toEqual([5, 7, 0])
+    expect(bareSpot.color.getHex()).toBe(new THREE.Color(1, 1, 1).getHex())
+    expect(bareSpot.intensity).toBe(1)
+  })
+
+  it('removes and disposes the extra lights on teardown, and reloads do not accumulate', async () => {
+    const world = litWorld({
+      pointLights: [
+        { position: [0, 6, -30], intensity: 40 },
+        { position: [0, 6, 10], intensity: 40 },
+      ],
+      spotLights: [{ position: [0, 12, -29], target: [0, 1.4, -32.3] }],
+    })
+
+    const first = await loadWorld(world)
+    const lights = [...getSceneUserData(first.scene).worldLights!]
+    expect(lights).toHaveLength(3)
+    const spotTarget = (lights[2] as THREE.SpotLight).target
+    const disposed = lights.map((light) => vi.spyOn(light, 'dispose'))
+
+    disposeWorldLights(first.scene)
+
+    // Only the extras go: ambient + directional stay exactly as the loader created them.
+    const remaining = sceneLights(first.scene)
+    expect(remaining).toHaveLength(2)
+    expect(remaining.every((light) => light instanceof THREE.AmbientLight || light instanceof THREE.DirectionalLight)).toBe(true)
+    expect(first.scene.children).not.toContain(spotTarget)
+    for (const spy of disposed) expect(spy).toHaveBeenCalledTimes(1)
+    expect(getSceneUserData(first.scene).worldLights).toBeUndefined()
+    // Idempotent: a second teardown path finds nothing to do.
+    disposeWorldLights(first.scene)
+
+    // A reload builds a fresh scene: it starts with three lights again, not six.
+    const second = await loadWorld(world)
+    expect(getSceneUserData(second.scene).worldLights).toHaveLength(3)
+    expect(sceneLights(second.scene)).toHaveLength(5) // 2 point + 1 spot + ambient + directional
+    disposeWorldLights(second.scene)
+  })
+
+  it('treats a pointLights or spotLights edit as a scene-rebuilding edit, so it reaches loadWorld', () => {
+    const before = litWorld()
+    const after = structuredClone(before)
+    after.world.pointLights = [{ position: [0, 6, -30], intensity: 40 }]
+    after.world.spotLights = [{ position: [0, 12, -29], target: [0, 1.4, -32.3] }]
+
+    expect(worldChangesRequireSceneRebuild(before, after)).toBe(true)
+    // Unchanged worlds (both sides omit the lists) keep the identical key.
+    expect(worldChangesRequireSceneRebuild(litWorld(), litWorld())).toBe(false)
+  })
+
+  it('schema accepts the light lists and rejects malformed entries', async () => {
+    const base = (settings: Record<string, unknown>): Record<string, unknown> => ({
+      version: '1.0',
+      world: { gravity: [0, -9.81, 0], ...settings },
+      entities: [],
+    })
+
+    expect(() => validateWorldDocument(base({}))).not.toThrow()
+    expect(() =>
+      validateWorldDocument(
+        base({
+          pointLights: [{ position: [0, 6, -30], color: [1, 0.7, 0.4], intensity: 40, distance: 18, decay: 1.5 }],
+          spotLights: [
+            { position: [0, 12, -29], target: [0, 1.4, -32.3], angle: 0.6, penumbra: 0.4 },
+          ],
+        }),
+      ),
+    ).not.toThrow()
+
+    // A light needs a position; unknown keys, negative intensity and an over-wide cone are rejected.
+    expect(() => validateWorldDocument(base({ pointLights: [{ intensity: 4 }] }))).toThrow()
+    expect(() =>
+      validateWorldDocument(base({ pointLights: [{ position: [0, 6, -30], shadow: true }] })),
+    ).toThrow()
+    expect(() => validateWorldDocument(base({ pointLights: [{ position: [0, 6, -30], intensity: -1 }] }))).toThrow()
+    expect(() => validateWorldDocument(base({ spotLights: [{ position: [0, 6, -30], angle: 2 }] }))).toThrow()
+    expect(() => validateWorldDocument(base({ spotLights: [{ position: [0, 6, -30], penumbra: 2 }] }))).toThrow()
+
+    // Tolerant load path strips the unknown key (and warns), so a world with lights still loads.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const tolerant = base({ pointLights: [{ position: [0, 6, -30], shadow: true }] })
+      const { scene } = await loadWorld(tolerant)
+      expect(sceneLights(scene).filter((light) => light instanceof THREE.PointLight)).toHaveLength(1)
+      expect(warn.mock.calls.flat().join('\n')).toContain('additionalProperty: shadow')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('rejects a light list over the 32-light budget and loads a world exactly at the budget', async () => {
+    const lamps = (count: number) =>
+      Array.from({ length: count }, (_unused, index) => ({
+        position: [index - 16, 6, 0] as [number, number, number],
+      }))
+    const base = (settings: Record<string, unknown>): Record<string, unknown> => ({
+      version: '1.0',
+      world: { gravity: [0, -9.81, 0], ...settings },
+      entities: [],
+    })
+
+    // One lamp over the budget is a schema violation, never a silently truncated list.
+    expect(() => validateWorldDocument(base({ pointLights: lamps(33) }))).toThrow(
+      /must NOT have more than 32 items/,
+    )
+    expect(() => validateWorldDocument(base({ spotLights: lamps(33) }))).toThrow(
+      /must NOT have more than 32 items/,
+    )
+    // The load path (tolerant of unknown keys, not of value violations) fails the whole world.
+    await expect(loadWorld(base({ pointLights: lamps(33) }) as unknown as RennWorld)).rejects.toThrow(
+      /must NOT have more than 32 items/,
+    )
+
+    // Exactly at the budget: every entry becomes a light, and nothing is dropped.
+    const { scene } = await loadWorld(
+      litWorld({
+        pointLights: lamps(32),
+        spotLights: lamps(32).map((lamp) => ({
+          ...lamp,
+          target: [lamp.position[0], 1, 4] as [number, number, number],
+        })),
+      }),
+    )
+    const created = getSceneUserData(scene).worldLights!
+    expect(created).toHaveLength(64)
+    const attached = sceneLights(scene)
+    expect(attached.filter((light) => light instanceof THREE.PointLight)).toHaveLength(32)
+    expect(attached.filter((light) => light instanceof THREE.SpotLight)).toHaveLength(32)
+    expect(attached).toHaveLength(2 + 64) // ambient + directional + the 64 extras
   })
 })
 

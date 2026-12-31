@@ -37,6 +37,7 @@ import {
 } from '@/utils/shadowBounds'
 import { ensureMeshoptSimplifierReady } from '@/utils/meshSimplifier'
 import { applySceneFog } from '@/utils/sceneFog'
+import { createWorldLights } from './worldLights'
 
 export interface LoadedEntity {
   entity: Entity
@@ -143,6 +144,11 @@ export async function loadWorld(
   userData.directionalLight = dirLight
   // Settings for `syncDirectionalLightShadowFocusToCamera` (per-frame fit), resolved and clamped once.
   writeDirectionalShadowSettings(scene, shadowSettings)
+
+  // Extra world-space lights (`world.pointLights` / `world.spotLights`), additive and optional.
+  // A world that lists neither creates nothing here, so its light set stays ambient + directional.
+  const extraLights = createWorldLights(scene, world.world)
+  if (extraLights.length > 0) userData.worldLights = extraLights
 
   const skyColor = world.world.skyColor
   if (skyColor) {

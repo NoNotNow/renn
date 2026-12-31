@@ -9,6 +9,7 @@ import { setVariableOverlayFn } from '@/runtime/variableOverlayBridge'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
 import type { PrefetchDisposer } from '@/loader/prefetchMaterialTextures'
 import { disposeMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
+import { disposeWorldLights } from '@/loader/worldLights'
 import type {
   SceneRuntimeHandleBag,
   SceneRuntimeHostCallbacks,
@@ -60,7 +61,10 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
   markCancelled()
   handles.gameTesterCaptureQueue?.cancelPending()
   handles.gameTesterFrameMetrics?.clear()
-  if (gpu.loadedScene && !args.deferOwnedLoadRelease) disposeMobileVisualGeometry(gpu.loadedScene)
+  if (gpu.loadedScene && !args.deferOwnedLoadRelease) {
+    disposeMobileVisualGeometry(gpu.loadedScene)
+    disposeWorldLights(gpu.loadedScene)
+  }
   args.prefetchDisposer?.cancel()
 
   setTransformerSnackbarFn(null)
