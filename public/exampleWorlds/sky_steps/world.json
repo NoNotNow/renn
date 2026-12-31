@@ -377,6 +377,36 @@
         "intensity": 60,
         "distance": 20,
         "decay": 2
+      },
+      {
+        "position": [
+          -9.5,
+          24,
+          -6
+        ],
+        "color": [
+          1,
+          0.8,
+          0.56
+        ],
+        "intensity": 70,
+        "distance": 20,
+        "decay": 2
+      },
+      {
+        "position": [
+          9.5,
+          24,
+          -6
+        ],
+        "color": [
+          1,
+          0.8,
+          0.56
+        ],
+        "intensity": 70,
+        "distance": 20,
+        "decay": 2
       }
     ],
     "camera": {
@@ -18513,12 +18543,128 @@
       }
     },
     {
+      "id": "close-parapet-n-w",
+      "bodyType": "static",
+      "position": [
+        -13.000000000000002,
+        0.69,
+        26.950000000000003
+      ],
+      "shape": {
+        "type": "box",
+        "width": 22.400000000000002,
+        "height": 1.4,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          27,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "close-terrace-parapet-n-w",
+      "bodyType": "static",
+      "position": [
+        -13.000000000000002,
+        0.19,
+        29.950000000000003
+      ],
+      "shape": {
+        "type": "box",
+        "width": 22.400000000000002,
+        "height": 2.4,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          27,
+          1.2,
+          0
+        ]
+      }
+    },
+    {
       "id": "close-parapet-n",
+      "bodyType": "static",
+      "position": [
+        30,
+        0.69,
+        26.950000000000003
+      ],
+      "shape": {
+        "type": "box",
+        "width": 56.400000000000006,
+        "height": 1.4,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          27,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "close-terrace-parapet-n",
+      "bodyType": "static",
+      "position": [
+        30,
+        0.19,
+        29.950000000000003
+      ],
+      "shape": {
+        "type": "box",
+        "width": 56.400000000000006,
+        "height": 2.4,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          27,
+          1.2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "close-parapet-s",
       "bodyType": "static",
       "position": [
         17,
         0.69,
-        26.95
+        -41.95
       ],
       "shape": {
         "type": "box",
@@ -18542,12 +18688,157 @@
       }
     },
     {
+      "id": "close-terrace-parapet-s",
+      "bodyType": "static",
+      "position": [
+        17,
+        0.19,
+        -44.95
+      ],
+      "shape": {
+        "type": "box",
+        "width": 82.4,
+        "height": 2.4,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          27,
+          1.2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "close-parapet-w",
+      "bodyType": "static",
+      "position": [
+        -23.950000000000003,
+        0.69,
+        -7.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 1.4,
+        "depth": 69.4
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          27,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "close-terrace-parapet-w",
+      "bodyType": "static",
+      "position": [
+        -26.950000000000003,
+        0.19,
+        -7.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 2.4,
+        "depth": 69.4
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          27,
+          1.2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "close-parapet-e",
+      "bodyType": "static",
+      "position": [
+        57.95,
+        0.69,
+        -7.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 1.4,
+        "depth": 69.4
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          27,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "close-terrace-parapet-e",
+      "bodyType": "static",
+      "position": [
+        60.95,
+        0.19,
+        -7.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 2.4,
+        "depth": 69.4
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          27,
+          1.2,
+          0
+        ]
+      }
+    },
+    {
       "id": "close-terrace-n",
       "bodyType": "static",
       "position": [
         17,
         -1.26,
-        28.7
+        28.700000000000003
       ],
       "shape": {
         "type": "box",
@@ -18566,35 +18857,6 @@
         "mapRepeat": [
           27.5,
           1,
-          0
-        ]
-      }
-    },
-    {
-      "id": "close-terrace-parapet-n",
-      "bodyType": "static",
-      "position": [
-        17,
-        -0.31,
-        29.95
-      ],
-      "shape": {
-        "type": "box",
-        "width": 82.4,
-        "height": 1.4,
-        "depth": 0.5
-      },
-      "material": {
-        "color": [
-          0.93,
-          0.9,
-          0.82
-        ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          27,
-          0.5,
           0
         ]
       }
@@ -18624,41 +18886,12 @@
       "colliderEnabled": false
     },
     {
-      "id": "close-parapet-s",
-      "bodyType": "static",
-      "position": [
-        17,
-        0.69,
-        -26.95
-      ],
-      "shape": {
-        "type": "box",
-        "width": 82.4,
-        "height": 1.4,
-        "depth": 0.5
-      },
-      "material": {
-        "color": [
-          0.93,
-          0.9,
-          0.82
-        ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          27,
-          0.5,
-          0
-        ]
-      }
-    },
-    {
       "id": "close-terrace-s",
       "bodyType": "static",
       "position": [
         17,
         -1.26,
-        -28.7
+        -43.7
       ],
       "shape": {
         "type": "box",
@@ -18682,41 +18915,12 @@
       }
     },
     {
-      "id": "close-terrace-parapet-s",
-      "bodyType": "static",
-      "position": [
-        17,
-        -0.31,
-        -29.95
-      ],
-      "shape": {
-        "type": "box",
-        "width": 82.4,
-        "height": 1.4,
-        "depth": 0.5
-      },
-      "material": {
-        "color": [
-          0.93,
-          0.9,
-          0.82
-        ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          27,
-          0.5,
-          0
-        ]
-      }
-    },
-    {
       "id": "close-inlay-s",
       "bodyType": "static",
       "position": [
         17,
         0,
-        -26.1
+        -41.1
       ],
       "shape": {
         "type": "box",
@@ -18735,39 +18939,10 @@
       "colliderEnabled": false
     },
     {
-      "id": "close-parapet-e",
-      "bodyType": "static",
-      "position": [
-        23.95,
-        0.69,
-        -7.5
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.5,
-        "height": 1.4,
-        "depth": 69.4
-      },
-      "material": {
-        "color": [
-          0.93,
-          0.9,
-          0.82
-        ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          27,
-          0.5,
-          0
-        ]
-      }
-    },
-    {
       "id": "close-terrace-e",
       "bodyType": "static",
       "position": [
-        25.7,
+        59.7,
         -1.26,
         -7.5
       ],
@@ -18788,64 +18963,6 @@
         "mapRepeat": [
           1,
           23,
-          0
-        ]
-      }
-    },
-    {
-      "id": "close-terrace-parapet-e",
-      "bodyType": "static",
-      "position": [
-        26.95,
-        -0.31,
-        -7.5
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.5,
-        "height": 1.4,
-        "depth": 69.4
-      },
-      "material": {
-        "color": [
-          0.93,
-          0.9,
-          0.82
-        ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          27,
-          0.5,
-          0
-        ]
-      }
-    },
-    {
-      "id": "close-parapet-w",
-      "bodyType": "static",
-      "position": [
-        -23.95,
-        0.69,
-        -7.5
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.5,
-        "height": 1.4,
-        "depth": 69.4
-      },
-      "material": {
-        "color": [
-          0.93,
-          0.9,
-          0.82
-        ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          27,
-          0.5,
           0
         ]
       }
@@ -18854,7 +18971,7 @@
       "id": "close-terrace-w",
       "bodyType": "static",
       "position": [
-        -25.7,
+        -25.700000000000003,
         -1.26,
         -7.5
       ],
@@ -18880,149 +18997,2051 @@
       }
     },
     {
-      "id": "close-terrace-parapet-w",
+      "id": "precinct-step-0",
       "bodyType": "static",
       "position": [
-        -26.95,
-        -0.31,
+        0,
+        -0.8400000000000001,
+        29.6
+      ],
+      "shape": {
+        "type": "box",
+        "width": 3.2,
+        "height": 0.33999999999999997,
+        "depth": 0.8000000000000007
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.33999999999999997,
+          0
+        ]
+      }
+    },
+    {
+      "id": "precinct-step-1",
+      "bodyType": "static",
+      "position": [
+        0,
+        -0.67,
+        28.799999999999997
+      ],
+      "shape": {
+        "type": "box",
+        "width": 3.2,
+        "height": 0.6799999999999999,
+        "depth": 0.8000000000000007
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.6799999999999999,
+          0
+        ]
+      }
+    },
+    {
+      "id": "precinct-step-2",
+      "bodyType": "static",
+      "position": [
+        0,
+        -0.51,
+        27.799999999999997
+      ],
+      "shape": {
+        "type": "box",
+        "width": 3.2,
+        "height": 1,
+        "depth": 1.1999999999999993
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "ground-plain",
+      "bodyType": "static",
+      "position": [
+        17,
+        -3.03,
         -7.5
       ],
       "shape": {
         "type": "box",
+        "width": 400,
+        "height": 4,
+        "depth": 420
+      },
+      "material": {
+        "color": [
+          0.34,
+          0.4,
+          0.3
+        ],
+        "roughness": 0.95,
+        "map": "vault_ceiling",
+        "mapRepeat": [
+          40,
+          42,
+          0
+        ]
+      }
+    },
+    {
+      "id": "ground-road",
+      "bodyType": "static",
+      "position": [
+        0,
+        -1,
+        78
+      ],
+      "shape": {
+        "type": "box",
+        "width": 3.4,
+        "height": 0.06,
+        "depth": 96
+      },
+      "material": {
+        "color": [
+          0.62,
+          0.6,
+          0.55
+        ],
+        "roughness": 0.94,
+        "map": "nave_floor",
+        "mapRepeat": [
+          1,
+          30,
+          0
+        ]
+      }
+    },
+    {
+      "id": "ground-road-fork",
+      "bodyType": "static",
+      "position": [
+        9,
+        -1,
+        62
+      ],
+      "shape": {
+        "type": "box",
+        "width": 18,
+        "height": 0.06,
+        "depth": 3.2
+      },
+      "material": {
+        "color": [
+          0.62,
+          0.6,
+          0.55
+        ],
+        "roughness": 0.94,
+        "map": "nave_floor",
+        "mapRepeat": [
+          4,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "ground-road-court",
+      "bodyType": "static",
+      "position": [
+        0,
+        -1,
+        33
+      ],
+      "shape": {
+        "type": "box",
+        "width": 8,
+        "height": 0.06,
+        "depth": 6
+      },
+      "material": {
+        "color": [
+          0.62,
+          0.6,
+          0.55
+        ],
+        "roughness": 0.94,
+        "map": "nave_floor",
+        "mapRepeat": [
+          4,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "tree-0-trunk",
+      "bodyType": "static",
+      "position": [
+        -7.6,
+        -0.030000000000000027,
+        44
+      ],
+      "shape": {
+        "type": "box",
         "width": 0.5,
-        "height": 1.4,
-        "depth": 69.4
+        "height": 2,
+        "depth": 0.5
       },
       "material": {
         "color": [
-          0.93,
-          0.9,
-          0.82
+          0.09,
+          0.1,
+          0.125
         ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          27,
-          0.5,
-          0
-        ]
-      }
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
     },
     {
-      "id": "close-step-w-0",
+      "id": "tree-0-crown-low",
       "bodyType": "static",
       "position": [
-        -25.1,
-        -0.76,
-        -4
+        -7.6,
+        3.9699999999999998,
+        44
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 6,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-0-crown-top",
+      "bodyType": "static",
+      "position": [
+        -7.6,
+        7.97,
+        44
       ],
       "shape": {
         "type": "box",
         "width": 0.9,
-        "height": 0.5,
-        "depth": 2.4
+        "height": 2,
+        "depth": 0.9
       },
       "material": {
         "color": [
-          0.93,
-          0.9,
-          0.82
+          0.085,
+          0.1,
+          0.075
         ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          0.5,
-          0.5,
-          0
-        ]
-      }
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
     },
     {
-      "id": "close-step-w-1",
+      "id": "tree-1-trunk",
       "bodyType": "static",
       "position": [
-        -26,
-        -0.26,
-        -4
+        8.4,
+        -0.17999999999999994,
+        48
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 1.7000000000000002,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-1-crown-low",
+      "bodyType": "static",
+      "position": [
+        8.4,
+        3.2199999999999998,
+        48
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 5.1,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-1-crown-top",
+      "bodyType": "static",
+      "position": [
+        8.4,
+        6.620000000000001,
+        48
       ],
       "shape": {
         "type": "box",
         "width": 0.9,
-        "height": 1,
-        "depth": 2.4
+        "height": 1.7000000000000002,
+        "depth": 0.9
       },
       "material": {
         "color": [
-          0.93,
-          0.9,
-          0.82
+          0.085,
+          0.1,
+          0.075
         ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          0.5,
-          0.5,
-          0
-        ]
-      }
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
     },
     {
-      "id": "close-step-e-0",
+      "id": "tree-2-trunk",
       "bodyType": "static",
       "position": [
-        25.1,
-        -0.76,
-        -4
+        -13,
+        0.17000000000000015,
+        55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 2.4000000000000004,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-2-crown-low",
+      "bodyType": "static",
+      "position": [
+        -13,
+        4.97,
+        55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 7.199999999999999,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-2-crown-top",
+      "bodyType": "static",
+      "position": [
+        -13,
+        9.770000000000003,
+        55
       ],
       "shape": {
         "type": "box",
         "width": 0.9,
-        "height": 0.5,
-        "depth": 2.4
+        "height": 2.4000000000000004,
+        "depth": 0.9
       },
       "material": {
         "color": [
-          0.93,
-          0.9,
-          0.82
+          0.085,
+          0.1,
+          0.075
         ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          0.5,
-          0.5,
-          0
-        ]
-      }
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
     },
     {
-      "id": "close-step-e-1",
+      "id": "tree-3-trunk",
       "bodyType": "static",
       "position": [
-        26,
-        -0.26,
-        -4
+        15,
+        -0.13,
+        57
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 1.8,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-3-crown-low",
+      "bodyType": "static",
+      "position": [
+        15,
+        3.4699999999999998,
+        57
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 5.3999999999999995,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-3-crown-top",
+      "bodyType": "static",
+      "position": [
+        15,
+        7.07,
+        57
       ],
       "shape": {
         "type": "box",
         "width": 0.9,
-        "height": 1,
-        "depth": 2.4
+        "height": 1.8,
+        "depth": 0.9
       },
       "material": {
         "color": [
-          0.93,
-          0.9,
-          0.82
+          0.085,
+          0.1,
+          0.075
         ],
-        "roughness": 0.9,
-        "map": "ashlar_wall",
-        "mapRepeat": [
-          0.5,
-          0.5,
-          0
-        ]
-      }
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-4-trunk",
+      "bodyType": "static",
+      "position": [
+        -30,
+        -0.13,
+        -50
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 1.8,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-4-crown-low",
+      "bodyType": "static",
+      "position": [
+        -30,
+        3.4699999999999998,
+        -50
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 5.3999999999999995,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-4-crown-top",
+      "bodyType": "static",
+      "position": [
+        -30,
+        7.07,
+        -50
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 1.8,
+        "depth": 0.9
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-5-trunk",
+      "bodyType": "static",
+      "position": [
+        -23,
+        0.07000000000000006,
+        -55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 2.2,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-5-crown-low",
+      "bodyType": "static",
+      "position": [
+        -23,
+        4.47,
+        -55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 6.6,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-5-crown-top",
+      "bodyType": "static",
+      "position": [
+        -23,
+        8.870000000000001,
+        -55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 2.2,
+        "depth": 0.9
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-6-trunk",
+      "bodyType": "static",
+      "position": [
+        52,
+        -0.030000000000000027,
+        -48
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 2,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-6-crown-low",
+      "bodyType": "static",
+      "position": [
+        52,
+        3.9699999999999998,
+        -48
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 6,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-6-crown-top",
+      "bodyType": "static",
+      "position": [
+        52,
+        7.97,
+        -48
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 2,
+        "depth": 0.9
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-7-trunk",
+      "bodyType": "static",
+      "position": [
+        58,
+        -0.13,
+        32
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.5,
+        "height": 1.8,
+        "depth": 0.5
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-7-crown-low",
+      "bodyType": "static",
+      "position": [
+        58,
+        3.4699999999999998,
+        32
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 5.3999999999999995,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "tree-7-crown-top",
+      "bodyType": "static",
+      "position": [
+        58,
+        7.07,
+        32
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.9,
+        "height": 1.8,
+        "depth": 0.9
+      },
+      "material": {
+        "color": [
+          0.085,
+          0.1,
+          0.075
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "hamlet-0-wall",
+      "bodyType": "static",
+      "position": [
+        -22,
+        1.07,
+        52
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7,
+        "height": 4.2,
+        "depth": 5.5
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "hamlet-0-roof--1",
+      "bodyType": "static",
+      "position": [
+        -22,
+        3.784037251141318,
+        50.625
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7.5,
+        "height": 0.3,
+        "depth": 3.0117548013005218
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-0-roof-1",
+      "bodyType": "static",
+      "position": [
+        -22,
+        3.784037251141318,
+        53.375
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7.5,
+        "height": 0.3,
+        "depth": 3.0117548013005218
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-1-wall",
+      "bodyType": "static",
+      "position": [
+        -11,
+        0.77,
+        60
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6,
+        "height": 3.6,
+        "depth": 5
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "hamlet-1-roof--1",
+      "bodyType": "static",
+      "position": [
+        -11,
+        3.1282156828557444,
+        58.75
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.5,
+        "height": 0.3,
+        "depth": 2.7379589102732016
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-1-roof-1",
+      "bodyType": "static",
+      "position": [
+        -11,
+        3.1282156828557444,
+        61.25
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.5,
+        "height": 0.3,
+        "depth": 2.7379589102732016
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-2-wall",
+      "bodyType": "static",
+      "position": [
+        24,
+        1.2699999999999998,
+        46
+      ],
+      "shape": {
+        "type": "box",
+        "width": 8,
+        "height": 4.6,
+        "depth": 6
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "hamlet-2-roof--1",
+      "bodyType": "static",
+      "position": [
+        24,
+        4.2398588194268925,
+        44.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 8.5,
+        "height": 0.3,
+        "depth": 3.285550692327842
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-2-roof-1",
+      "bodyType": "static",
+      "position": [
+        24,
+        4.2398588194268925,
+        47.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 8.5,
+        "height": 0.3,
+        "depth": 3.285550692327842
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-3-wall",
+      "bodyType": "static",
+      "position": [
+        32,
+        0.8699999999999999,
+        54
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.5,
+        "height": 3.8,
+        "depth": 5
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "hamlet-3-roof--1",
+      "bodyType": "static",
+      "position": [
+        32,
+        3.3282156828557437,
+        52.75
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7,
+        "height": 0.3,
+        "depth": 2.7379589102732016
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-3-roof-1",
+      "bodyType": "static",
+      "position": [
+        32,
+        3.3282156828557437,
+        55.25
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7,
+        "height": 0.3,
+        "depth": 2.7379589102732016
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-4-wall",
+      "bodyType": "static",
+      "position": [
+        -40,
+        0.97,
+        -56
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7,
+        "height": 4,
+        "depth": 5.5
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "hamlet-4-roof--1",
+      "bodyType": "static",
+      "position": [
+        -40,
+        3.584037251141318,
+        -57.375
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7.5,
+        "height": 0.3,
+        "depth": 3.0117548013005218
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-4-roof-1",
+      "bodyType": "static",
+      "position": [
+        -40,
+        3.584037251141318,
+        -54.625
+      ],
+      "shape": {
+        "type": "box",
+        "width": 7.5,
+        "height": 0.3,
+        "depth": 3.0117548013005218
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-5-wall",
+      "bodyType": "static",
+      "position": [
+        34,
+        1.1700000000000002,
+        -58
+      ],
+      "shape": {
+        "type": "box",
+        "width": 8,
+        "height": 4.4,
+        "depth": 6
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "hamlet-5-roof--1",
+      "bodyType": "static",
+      "position": [
+        34,
+        4.039858819426893,
+        -59.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 8.5,
+        "height": 0.3,
+        "depth": 3.285550692327842
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "hamlet-5-roof-1",
+      "bodyType": "static",
+      "position": [
+        34,
+        4.039858819426893,
+        -56.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 8.5,
+        "height": 0.3,
+        "depth": 3.285550692327842
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.42,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-0",
+      "bodyType": "static",
+      "position": [
+        -52,
+        1.9949999999999999,
+        58
+      ],
+      "shape": {
+        "type": "box",
+        "width": 52,
+        "height": 6.05,
+        "depth": 26
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "ridge-0-shoulder--1",
+      "bodyType": "static",
+      "position": [
+        -52,
+        7.495000000000001,
+        51.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 52,
+        "height": 0.45,
+        "depth": 13.910517603597645
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.3638190076946294,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-0-shoulder-1",
+      "bodyType": "static",
+      "position": [
+        -52,
+        7.495000000000001,
+        64.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 52,
+        "height": 0.45,
+        "depth": 13.910517603597645
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.3638190076946294,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-1",
+      "bodyType": "static",
+      "position": [
+        8,
+        3.0949999999999998,
+        68
+      ],
+      "shape": {
+        "type": "box",
+        "width": 66,
+        "height": 8.25,
+        "depth": 30
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "ridge-1-shoulder--1",
+      "bodyType": "static",
+      "position": [
+        8,
+        10.595,
+        60.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 66,
+        "height": 0.45,
+        "depth": 16.448784149595983
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.4228539261329407,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-1-shoulder-1",
+      "bodyType": "static",
+      "position": [
+        8,
+        10.595,
+        75.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 66,
+        "height": 0.45,
+        "depth": 16.448784149595983
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.4228539261329407,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-2",
+      "bodyType": "static",
+      "position": [
+        74,
+        1.445,
+        52
+      ],
+      "shape": {
+        "type": "box",
+        "width": 40,
+        "height": 4.95,
+        "depth": 24
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "ridge-2-shoulder--1",
+      "bodyType": "static",
+      "position": [
+        74,
+        5.945,
+        46
+      ],
+      "shape": {
+        "type": "box",
+        "width": 40,
+        "height": 0.45,
+        "depth": 12.665010856687015
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.325495855236478,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-2-shoulder-1",
+      "bodyType": "static",
+      "position": [
+        74,
+        5.945,
+        58
+      ],
+      "shape": {
+        "type": "box",
+        "width": 40,
+        "height": 0.45,
+        "depth": 12.665010856687015
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.325495855236478,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-3",
+      "bodyType": "static",
+      "position": [
+        -62,
+        1.72,
+        -60
+      ],
+      "shape": {
+        "type": "box",
+        "width": 46,
+        "height": 5.5,
+        "depth": 26
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "ridge-3-shoulder--1",
+      "bodyType": "static",
+      "position": [
+        -62,
+        6.720000000000001,
+        -66.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 46,
+        "height": 0.45,
+        "depth": 13.756816492197604
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.3332443011116727,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-3-shoulder-1",
+      "bodyType": "static",
+      "position": [
+        -62,
+        6.720000000000001,
+        -53.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 46,
+        "height": 0.45,
+        "depth": 13.756816492197604
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.3332443011116727,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-4",
+      "bodyType": "static",
+      "position": [
+        4,
+        2.8200000000000003,
+        -64
+      ],
+      "shape": {
+        "type": "box",
+        "width": 70,
+        "height": 7.7,
+        "depth": 30
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "ridge-4-shoulder--1",
+      "bodyType": "static",
+      "position": [
+        4,
+        9.82,
+        -71.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 70,
+        "height": 0.45,
+        "depth": 16.2692962355475
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.3976279915221293,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-4-shoulder-1",
+      "bodyType": "static",
+      "position": [
+        4,
+        9.82,
+        -56.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 70,
+        "height": 0.45,
+        "depth": 16.2692962355475
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.3976279915221293,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-5",
+      "bodyType": "static",
+      "position": [
+        74,
+        1.1700000000000002,
+        -50
+      ],
+      "shape": {
+        "type": "box",
+        "width": 34,
+        "height": 4.4,
+        "depth": 22
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "ridge-5-shoulder--1",
+      "bodyType": "static",
+      "position": [
+        74,
+        5.17,
+        -55.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 34,
+        "height": 0.45,
+        "depth": 11.574109036984229
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.3162861279121545,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "ridge-5-shoulder-1",
+      "bodyType": "static",
+      "position": [
+        74,
+        5.17,
+        -44.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 34,
+        "height": 0.45,
+        "depth": 11.574109036984229
+      },
+      "material": {
+        "color": [
+          0.09,
+          0.1,
+          0.125
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0.3162861279121545,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "spire-0-shaft",
+      "bodyType": "static",
+      "position": [
+        -30,
+        8.47,
+        64
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.2,
+        "height": 19,
+        "depth": 2.2
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "spire-0-roof",
+      "bodyType": "static",
+      "position": [
+        -30,
+        20.97,
+        64
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 6,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ]
+    },
+    {
+      "id": "spire-1-shaft",
+      "bodyType": "static",
+      "position": [
+        2,
+        10.97,
+        71
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.2,
+        "height": 24,
+        "depth": 2.2
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "spire-1-roof",
+      "bodyType": "static",
+      "position": [
+        2,
+        25.97,
+        71
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 6,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ]
+    },
+    {
+      "id": "spire-2-shaft",
+      "bodyType": "static",
+      "position": [
+        46,
+        6.97,
+        56
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.2,
+        "height": 16,
+        "depth": 2.2
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "spire-2-roof",
+      "bodyType": "static",
+      "position": [
+        46,
+        17.97,
+        56
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 6,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ]
+    },
+    {
+      "id": "spire-3-shaft",
+      "bodyType": "static",
+      "position": [
+        56,
+        8.97,
+        -58
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.2,
+        "height": 20,
+        "depth": 2.2
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "spire-3-roof",
+      "bodyType": "static",
+      "position": [
+        56,
+        21.97,
+        -58
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 6,
+        "depth": 1.5
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ]
+    },
+    {
+      "id": "ruin-0",
+      "bodyType": "static",
+      "position": [
+        -4.6,
+        -0.28,
+        38
+      ],
+      "shape": {
+        "type": "box",
+        "width": 5.4,
+        "height": 1.5,
+        "depth": 0.6
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "ruin-1",
+      "bodyType": "static",
+      "position": [
+        4.9,
+        -0.48,
+        41
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.2,
+        "height": 1.1,
+        "depth": 0.6
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "ruin-2",
+      "bodyType": "static",
+      "position": [
+        -6.2,
+        -0.68,
+        47
+      ],
+      "shape": {
+        "type": "box",
+        "width": 3,
+        "height": 0.7,
+        "depth": 0.6
+      },
+      "material": {
+        "color": [
+          0.12,
+          0.125,
+          0.135
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
     },
     {
       "id": "front-base-w",
@@ -19395,7 +21414,7 @@
       "id": "portal-jamb--1",
       "bodyType": "static",
       "position": [
-        -1.45,
+        -1.3,
         2.1,
         18.6
       ],
@@ -19420,7 +21439,7 @@
       "id": "portal-jamb-1",
       "bodyType": "static",
       "position": [
-        1.45,
+        1.3,
         2.1,
         18.6
       ],
@@ -19710,11 +21729,40 @@
       }
     },
     {
+      "id": "gable-step-3",
+      "bodyType": "static",
+      "position": [
+        0,
+        29.15,
+        18.6
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.1,
+        "height": 0.9,
+        "depth": 1.25
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
       "id": "gable-cross-upright",
       "bodyType": "static",
       "position": [
         0,
-        29.25,
+        30.15,
         18.6
       ],
       "shape": {
@@ -19739,7 +21787,7 @@
       "bodyType": "static",
       "position": [
         0,
-        29.45,
+        30.35,
         18.6
       ],
       "shape": {
@@ -21557,6 +23605,35 @@
       }
     },
     {
+      "id": "bt-high-upper--8.5",
+      "bodyType": "static",
+      "position": [
+        -16.9,
+        12.2,
+        -8.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.4,
+        "height": 1.4,
+        "depth": 1.2
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
       "id": "bt-high--8.5",
       "bodyType": "static",
       "position": [
@@ -21702,6 +23779,35 @@
       }
     },
     {
+      "id": "bt-high-upper--13.5",
+      "bodyType": "static",
+      "position": [
+        -16.9,
+        12.2,
+        -13.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.4,
+        "height": 1.4,
+        "depth": 1.2
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
       "id": "bt-high--13.5",
       "bodyType": "static",
       "position": [
@@ -21800,7 +23906,7 @@
         "type": "box",
         "width": 4.35,
         "height": 5.2,
-        "depth": 2.4
+        "depth": 2.396
       },
       "material": {
         "color": [
@@ -21829,7 +23935,7 @@
         "type": "box",
         "width": 3.3,
         "height": 7.8,
-        "depth": 2.4
+        "depth": 2.392
       },
       "material": {
         "color": [
@@ -21858,7 +23964,7 @@
         "type": "box",
         "width": 2.25,
         "height": 10.4,
-        "depth": 2.4
+        "depth": 2.388
       },
       "material": {
         "color": [
@@ -21887,7 +23993,7 @@
         "type": "box",
         "width": 1.2,
         "height": 13.2,
-        "depth": 2.4
+        "depth": 2.384
       },
       "material": {
         "color": [
@@ -22781,7 +24887,8 @@
           0.44
         ],
         "roughness": 0.78
-      }
+      },
+      "colliderEnabled": false
     },
     {
       "id": "gargoyle-back--1--17",
@@ -22833,7 +24940,8 @@
           0.44
         ],
         "roughness": 0.78
-      }
+      },
+      "colliderEnabled": false
     },
     {
       "id": "nave-face-1",
@@ -23083,7 +25191,8 @@
           0.44
         ],
         "roughness": 0.78
-      }
+      },
+      "colliderEnabled": false
     },
     {
       "id": "gargoyle-back-1--17",
@@ -23135,7 +25244,8 @@
           0.44
         ],
         "roughness": 0.78
-      }
+      },
+      "colliderEnabled": false
     },
     {
       "id": "crest-coping--1--25",
@@ -26535,17 +28645,17 @@
       }
     },
     {
-      "id": "flyer--8.5",
+      "id": "flyer--8.5-plank-0",
       "bodyType": "static",
       "position": [
-        -10.697217533598584,
-        20.41562158535099,
+        -12.704875928855625,
+        19.247213603352254,
         -8.5
       ],
       "shape": {
         "type": "box",
-        "width": 6.968299649125317,
-        "height": 0.7,
+        "width": 2.322766549708439,
+        "height": 0.55,
         "depth": 0.8
       },
       "material": {
@@ -26557,7 +28667,109 @@
         "roughness": 0.9,
         "map": "ashlar_wall",
         "mapRepeat": [
-          2,
+          1.4517290935677742,
+          0.62,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--8.5-plank-1",
+      "bodyType": "static",
+      "position": [
+        -10.684875928855625,
+        20.39388027001892,
+        -8.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.322766549708439,
+        "height": 0.55,
+        "depth": 0.8
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1.4517290935677742,
+          0.62,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--8.5-plank-2",
+      "bodyType": "static",
+      "position": [
+        -8.664875928855624,
+        21.540546936685587,
+        -8.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.3227665497084393,
+        "height": 0.55,
+        "depth": 0.8
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1.4517290935677742,
+          0.62,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--8.5-tread-0",
+      "bodyType": "static",
+      "position": [
+        -10.845316790514085,
+        20.676517369335855,
+        -8.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.968299649125317,
+        "height": 0.1,
+        "depth": 0.68
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          2.1775936403516614,
           0.5,
           0
         ]
@@ -26569,29 +28781,125 @@
       ]
     },
     {
-      "id": "flyer--8.5-gild",
+      "id": "flyer--8.5-nosing--1",
       "bodyType": "static",
       "position": [
-        -10.677470966009851,
-        20.380835480819677,
-        -8.4
+        -10.864076029723382,
+        20.709564168640604,
+        -8.79
       ],
       "shape": {
         "type": "box",
-        "width": 6.968299649125317,
-        "height": 0.06,
-        "depth": 0.08
+        "width": 6.848299649125317,
+        "height": 0.016,
+        "depth": 0.06
       },
       "material": {
         "color": [
-          0.98,
-          0.74,
-          0.24
+          1,
+          0.62,
+          0.12
         ],
-        "roughness": 0.32,
-        "metalness": 0.55
+        "roughness": 0.85
       },
       "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--8.5-nosing-1",
+      "bodyType": "static",
+      "position": [
+        -10.864076029723382,
+        20.709564168640604,
+        -8.21
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.848299649125317,
+        "height": 0.016,
+        "depth": 0.06
+      },
+      "material": {
+        "color": [
+          1,
+          0.62,
+          0.12
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--8.5-haunch-0",
+      "bodyType": "static",
+      "position": [
+        -8.402834579091657,
+        20.798136048090857,
+        -8.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.5999999999999996,
+        "height": 1,
+        "depth": 0.7000000000000001
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1,
+          0.5,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--8.5-haunch step-0",
+      "bodyType": "static",
+      "position": [
+        -10.004660069102135,
+        20.176320078890406,
+        -8.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.8000000000000003,
+        "height": 0.5,
+        "depth": 0.56
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      },
       "rotation": [
         0,
         0,
@@ -26918,17 +29226,17 @@
       }
     },
     {
-      "id": "flyer--13.5",
+      "id": "flyer--13.5-plank-0",
       "bodyType": "static",
       "position": [
-        -10.697217533598584,
-        20.41562158535099,
+        -12.704875928855625,
+        19.247213603352254,
         -13.5
       ],
       "shape": {
         "type": "box",
-        "width": 6.968299649125317,
-        "height": 0.7,
+        "width": 2.322766549708439,
+        "height": 0.55,
         "depth": 0.8
       },
       "material": {
@@ -26940,7 +29248,109 @@
         "roughness": 0.9,
         "map": "ashlar_wall",
         "mapRepeat": [
-          2,
+          1.4517290935677742,
+          0.62,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--13.5-plank-1",
+      "bodyType": "static",
+      "position": [
+        -10.684875928855625,
+        20.39388027001892,
+        -13.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.322766549708439,
+        "height": 0.55,
+        "depth": 0.8
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1.4517290935677742,
+          0.62,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--13.5-plank-2",
+      "bodyType": "static",
+      "position": [
+        -8.664875928855624,
+        21.540546936685587,
+        -13.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.3227665497084393,
+        "height": 0.55,
+        "depth": 0.8
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1.4517290935677742,
+          0.62,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--13.5-tread-0",
+      "bodyType": "static",
+      "position": [
+        -10.845316790514085,
+        20.676517369335855,
+        -13.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.968299649125317,
+        "height": 0.1,
+        "depth": 0.68
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          2.1775936403516614,
           0.5,
           0
         ]
@@ -26952,29 +29362,125 @@
       ]
     },
     {
-      "id": "flyer--13.5-gild",
+      "id": "flyer--13.5-nosing--1",
       "bodyType": "static",
       "position": [
-        -10.677470966009851,
-        20.380835480819677,
-        -13.4
+        -10.864076029723382,
+        20.709564168640604,
+        -13.79
       ],
       "shape": {
         "type": "box",
-        "width": 6.968299649125317,
-        "height": 0.06,
-        "depth": 0.08
+        "width": 6.848299649125317,
+        "height": 0.016,
+        "depth": 0.06
       },
       "material": {
         "color": [
-          0.98,
-          0.74,
-          0.24
+          1,
+          0.62,
+          0.12
         ],
-        "roughness": 0.32,
-        "metalness": 0.55
+        "roughness": 0.85
       },
       "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--13.5-nosing-1",
+      "bodyType": "static",
+      "position": [
+        -10.864076029723382,
+        20.709564168640604,
+        -13.21
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.848299649125317,
+        "height": 0.016,
+        "depth": 0.06
+      },
+      "material": {
+        "color": [
+          1,
+          0.62,
+          0.12
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--13.5-haunch-0",
+      "bodyType": "static",
+      "position": [
+        -8.402834579091657,
+        20.798136048090857,
+        -13.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.5999999999999996,
+        "height": 1,
+        "depth": 0.7000000000000001
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1,
+          0.5,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.5162981333384891
+      ]
+    },
+    {
+      "id": "flyer--13.5-haunch step-0",
+      "bodyType": "static",
+      "position": [
+        -10.004660069102135,
+        20.176320078890406,
+        -13.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.8000000000000003,
+        "height": 0.5,
+        "depth": 0.56
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      },
       "rotation": [
         0,
         0,
@@ -27272,17 +29778,17 @@
       "colliderEnabled": false
     },
     {
-      "id": "flyer-blind",
+      "id": "flyer-blind-plank-0",
       "bodyType": "static",
       "position": [
-        -11.493475241575014,
-        18.41195048315003,
+        -12.982294901687515,
+        17.63958980337503,
         4.7
       ],
       "shape": {
         "type": "box",
-        "width": 5.031152949374527,
-        "height": 0.7,
+        "width": 1.6770509831248424,
+        "height": 0.55,
         "depth": 0.8
       },
       "material": {
@@ -27294,7 +29800,109 @@
         "roughness": 0.9,
         "map": "ashlar_wall",
         "mapRepeat": [
-          2,
+          1.0481568644530264,
+          0.62,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.4636476090008061
+      ]
+    },
+    {
+      "id": "flyer-blind-plank-1",
+      "bodyType": "static",
+      "position": [
+        -11.482294901687515,
+        18.38958980337503,
+        4.7
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.6770509831248424,
+        "height": 0.55,
+        "depth": 0.8
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1.0481568644530264,
+          0.62,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.4636476090008061
+      ]
+    },
+    {
+      "id": "flyer-blind-plank-2",
+      "bodyType": "static",
+      "position": [
+        -9.982294901687515,
+        19.13958980337503,
+        4.7
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.6770509831248424,
+        "height": 0.55,
+        "depth": 0.8
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1.0481568644530264,
+          0.62,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.4636476090008061
+      ]
+    },
+    {
+      "id": "flyer-blind-tread-0",
+      "bodyType": "static",
+      "position": [
+        -11.627639320225002,
+        18.680278640450005,
+        4.7
+      ],
+      "shape": {
+        "type": "box",
+        "width": 5.031152949374527,
+        "height": 0.1,
+        "depth": 0.68
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1.5722352966795397,
           0.5,
           0
         ]
@@ -27306,29 +29914,125 @@
       ]
     },
     {
-      "id": "flyer-blind-gild",
+      "id": "flyer-blind-nosing--1",
       "bodyType": "static",
       "position": [
-        -11.475586697755016,
-        18.376173395510033,
-        4.8
+        -11.644633436854,
+        18.714266873708002,
+        4.41
       ],
       "shape": {
         "type": "box",
-        "width": 5.031152949374527,
-        "height": 0.06,
-        "depth": 0.08
+        "width": 4.911152949374527,
+        "height": 0.016,
+        "depth": 0.06
       },
       "material": {
         "color": [
-          0.98,
-          0.74,
-          0.24
+          1,
+          0.62,
+          0.12
         ],
-        "roughness": 0.32,
-        "metalness": 0.55
+        "roughness": 0.85
       },
       "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.4636476090008061
+      ]
+    },
+    {
+      "id": "flyer-blind-nosing-1",
+      "bodyType": "static",
+      "position": [
+        -11.644633436854,
+        18.714266873708002,
+        4.99
+      ],
+      "shape": {
+        "type": "box",
+        "width": 4.911152949374527,
+        "height": 0.016,
+        "depth": 0.06
+      },
+      "material": {
+        "color": [
+          1,
+          0.62,
+          0.12
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0,
+        0.4636476090008061
+      ]
+    },
+    {
+      "id": "flyer-blind-haunch-0",
+      "bodyType": "static",
+      "position": [
+        -10.048459713474939,
+        18.240031056200152,
+        4.7
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.6,
+        "height": 1,
+        "depth": 0.7000000000000001
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1,
+          0.5,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.4636476090008061
+      ]
+    },
+    {
+      "id": "flyer-blind-haunch step-0",
+      "bodyType": "static",
+      "position": [
+        -11.680789337049786,
+        17.703374741600204,
+        4.7
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.7999999999999998,
+        "height": 0.5,
+        "depth": 0.56
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      },
       "rotation": [
         0,
         0,
@@ -30466,18 +33170,18 @@
       "colliderEnabled": false
     },
     {
-      "id": "crest-deck",
+      "id": "roof-slope--1",
       "bodyType": "static",
       "position": [
-        0,
-        27.43,
+        -3.2080448313445546,
+        28.17787105906519,
         -7.5
       ],
       "shape": {
         "type": "box",
-        "width": 13.06,
-        "height": 0.06,
-        "depth": 51
+        "width": 6.784283307763614,
+        "height": 0.42,
+        "depth": 51.8
       },
       "material": {
         "color": [
@@ -30488,8 +33192,76 @@
         "roughness": 0.92,
         "map": "vault_ceiling",
         "mapRepeat": [
-          4.5,
-          17,
+          2.5,
+          17.5,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        0.2746552126985723
+      ]
+    },
+    {
+      "id": "roof-slope-1",
+      "bodyType": "static",
+      "position": [
+        3.2080448313445546,
+        28.17787105906519,
+        -7.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.784283307763614,
+        "height": 0.42,
+        "depth": 51.8
+      },
+      "material": {
+        "color": [
+          0.2,
+          0.22,
+          0.44
+        ],
+        "roughness": 0.92,
+        "map": "vault_ceiling",
+        "mapRepeat": [
+          2.5,
+          17.5,
+          0
+        ]
+      },
+      "rotation": [
+        0,
+        0,
+        2.866937440891221
+      ]
+    },
+    {
+      "id": "crest-deck",
+      "bodyType": "static",
+      "position": [
+        0,
+        29.39,
+        -7.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.12,
+        "height": 0.42,
+        "depth": 51.8
+      },
+      "material": {
+        "color": [
+          0.2,
+          0.22,
+          0.44
+        ],
+        "roughness": 0.92,
+        "map": "vault_ceiling",
+        "mapRepeat": [
+          0.5,
+          17.5,
           0
         ]
       }
@@ -30498,15 +33270,15 @@
       "id": "crest-ridge-gild",
       "bodyType": "static",
       "position": [
-        0,
-        27.61,
+        0.9800000000000001,
+        29.73,
         -7.5
       ],
       "shape": {
         "type": "box",
-        "width": 0.3,
-        "height": 0.3,
-        "depth": 51
+        "width": 0.16,
+        "height": 0.26,
+        "depth": 51.8
       },
       "material": {
         "color": [
@@ -30520,30 +33292,142 @@
       "colliderEnabled": false
     },
     {
-      "id": "crest-ridge",
+      "id": "crest-ridge-gild-w",
       "bodyType": "static",
       "position": [
-        0,
-        27.55,
+        -0.9800000000000001,
+        29.73,
         -7.5
       ],
       "shape": {
         "type": "box",
-        "width": 0.44,
-        "height": 0.18,
-        "depth": 51
+        "width": 0.16,
+        "height": 0.26,
+        "depth": 51.8
       },
       "material": {
         "color": [
-          0.34,
-          0.62,
-          0.52
+          0.98,
+          0.74,
+          0.24
         ],
-        "roughness": 0.92,
-        "map": "vault_ceiling",
+        "roughness": 0.32,
+        "metalness": 0.55
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "choir-gable-0",
+      "bodyType": "static",
+      "position": [
+        0,
+        26.45,
+        -33.3
+      ],
+      "shape": {
+        "type": "box",
+        "width": 6.5,
+        "height": 0.9,
+        "depth": 0.6
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
         "mapRepeat": [
           0.5,
-          5.5,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "choir-gable-1",
+      "bodyType": "static",
+      "position": [
+        0,
+        27.35,
+        -33.3
+      ],
+      "shape": {
+        "type": "box",
+        "width": 4.3,
+        "height": 0.9,
+        "depth": 0.6
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "choir-gable-2",
+      "bodyType": "static",
+      "position": [
+        0,
+        28.25,
+        -33.3
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.1,
+        "height": 0.9,
+        "depth": 0.6
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "choir-gable-3",
+      "bodyType": "static",
+      "position": [
+        0,
+        29.15,
+        -33.3
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.1,
+        "height": 0.9,
+        "depth": 0.6
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
           0
         ]
       }

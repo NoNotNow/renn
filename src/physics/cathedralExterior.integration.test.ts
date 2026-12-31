@@ -45,6 +45,21 @@ function find(world: RennWorld, id: string): Entity {
   return entity!
 }
 
+/** Axis-aligned extent of an unrotated box entity. */
+function extent(entity: Entity) {
+  const shape = entity.shape as { width?: number; height?: number; depth?: number }
+  const [x, y, z] = entity.position!
+  const w = shape.width ?? 0, h = shape.height ?? 0, d = shape.depth ?? 0
+  return { minX: x - w / 2, maxX: x + w / 2, minY: y - h / 2, maxY: y + h / 2, minZ: z - d / 2, maxZ: z + d / 2 }
+}
+
+/** Delete every entity whose id matches `pattern` (in-memory variant, no files written). */
+function dropMatching(world: RennWorld, pattern: RegExp) {
+  const before = world.entities.length
+  world.entities = world.entities.filter((e) => !pattern.test(e.id))
+  expect(world.entities.length, 'entities removed by ' + pattern).toBeLessThan(before)
+}
+
 async function controls(world: RennWorld, entity: Entity) {
   const loaded = world.entities.map((e) => ({ entity: e, mesh: new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()) }))
   const controlled = { current: entity.id as string | null }
@@ -147,21 +162,39 @@ describe('Sky Steps exterior: the close and the west front', () => {
     } finally { back.physics.dispose() }
   })
 
-  it('lands on the close when dropping off the 13.2 ring, and the precinct terrace is a step back', async () => {
-    const world = loadWorld()
-    const terrace = world.entities.find((e) => e.id === 'close-terrace-w')!
-    expect(terrace, 'the precinct terrace exists').toBeTruthy()
-    expect(terrace.position![1]).toBeLessThan(-1)
-    const course13 = await course([-15.6, 14.125, 10], 0)
+  // The shipped version of this test asserted only `feet < 14 && y > -2`, which the *starting*
+  // surface satisfies: it stayed green with the 13.2 walk deleted and with the whole precinct ledge
+  // deleted (`geo-audit.md` §3). It now asserts the concrete landing, and the red check below
+  // removes the walk it is named after.
+  it('drops off the 13.2 ring and lands on the close, 14 m below', async () => {
+    const c = await course([-15.6, 14.125, 10], 0)
     try {
-      course13.raw.keys.w = false
-      course13.raw.keys.arrowLeft = true
-      for (let i = 0; i < 40; i++) course13.tick()
-      course13.raw.keys.arrowLeft = false
-      course13.until(() => course13.state().grounded, 260, 'landed after stepping off the ring')
-      expect(feetOf(course13.pose().y)).toBeLessThan(14)
-      expect(course13.pose().y).toBeGreaterThan(-2)
-    } finally { course13.physics.dispose() }
+      c.raw.keys.arrowLeft = true // strafe west, clear of the buttress pads
+      let lowest = Infinity
+      for (let i = 0; i < 260; i++) { c.tick(); lowest = Math.min(lowest, c.pose().y) }
+      c.raw.keys.arrowLeft = false
+      c.until(() => c.state().grounded, 160, 'landed on the close')
+      expect(lowest, 'the body actually left the 13.2 walk').toBeLessThan(13)
+      expect(feetOf(c.pose().y), 'standing on the close pavement').toBeCloseTo(-0.01, 1)
+      expect(c.pose().x, 'landed out on the plaza, not on the wall').toBeLessThan(-17)
+    } finally { c.physics.dispose() }
+  })
+
+  // The ground entrance: outer ground -> precinct gate -> gate stair -> close. Without the stair
+  // the body is walled onto the ledge (red check 1) and without the ground it falls out of the
+  // world (red check 2), so this one walk proves both the soft-lock rule and the ground plane.
+  it('walks in from the ground through the precinct gate and up the gate stair onto the close', async () => {
+    const c = await course([0, -0.105, 34], 0)
+    try {
+      expect(c.state().grounded, 'standing on the ground outside the precinct').toBe(true)
+      expect(feetOf(c.pose().y), 'the ground is 1.0 m under the close').toBeLessThan(-0.9)
+      c.raw.keys.w = true
+      c.until(() => c.pose().z < 27.4 && c.state().grounded, 420, 'through the gate onto the close')
+      c.raw.keys.w = false
+      for (let i = 0; i < 10; i++) c.tick()
+      expect(feetOf(c.pose().y), 'on the close, not on the ledge').toBeCloseTo(-0.01, 1)
+      expect(c.state().grounded).toBe(true)
+    } finally { c.physics.dispose() }
   })
 })
 
@@ -214,8 +247,12 @@ describe('Sky Steps exterior: route B, the flyer ascent', () => {
   })
 
   it('walks the flyer ramp from the pier top onto the 22.6 gallery', async () => {
-    const c = await course([-13.6, 19.925, -8.5], -Math.PI / 2)
+    // x -14.6 is the pier's centre line (it spans -15.3..-13.9). The shipped pose, -13.6, started
+    // 0.30 m past the pier where the ramp surface already reads 19.17: the pier -> ramp handover
+    // this test is named after was skipped (`geo-audit.md` §3).
+    const c = await course([-14.6, 19.925, -8.5], -Math.PI / 2)
     try {
+      expect(feetOf(c.pose().y), 'standing on the pier top').toBeCloseTo(19.0, 0)
       c.raw.keys.w = true
       c.until(() => c.pose().x > -7.9 && c.state().grounded, 400, 'up the ramp')
       c.raw.keys.w = false
@@ -238,8 +275,10 @@ describe('Sky Steps exterior: route B, the flyer ascent', () => {
     } finally { c.physics.dispose() }
   })
 
-  it('walks the crest from z 12 to the choir end without leaving 27.46', async () => {
-    const c = await course([0, 28.385, 12], 0)
+  // The nave roof is pitched now: the walk is the 2.12 m ridge deck at 29.6, with an 18.2 deg
+  // slope falling away to the 27.46 eave on both sides. Same leg, same 51 m, new datum.
+  it('walks the ridge from z 12 to the choir end without leaving 29.6', async () => {
+    const c = await course([0, 30.525, 12], 0)
     try {
       c.raw.keys.w = true
       let lowest = Infinity
@@ -249,7 +288,7 @@ describe('Sky Steps exterior: route B, the flyer ascent', () => {
       }
       c.raw.keys.w = false
       expect(c.pose().z).toBeLessThan(-20)
-      expect(lowest).toBeGreaterThan(28.3)
+      expect(lowest, 'never steps off the ridge onto a slope').toBeGreaterThan(30.4)
       expect(c.state().grounded).toBe(true)
     } finally { c.physics.dispose() }
   })
@@ -302,7 +341,7 @@ describe('Sky Steps exterior: route C, the corbel shelves', () => {
     } finally { c.physics.dispose() }
   })
 
-  it('steps from the shelf onto the 26.2 crest step and then onto the 27.46 crest', async () => {
+  it('climbs the 26.2 crest step onto the 27.46 eave and up the pitched roof to the ridge', async () => {
     const shelf = await course([-7.3, 26.325, -8.3], 0)
     try {
       shelf.raw.keys.w = true
@@ -311,13 +350,20 @@ describe('Sky Steps exterior: route C, the corbel shelves', () => {
       expect(feetOf(shelf.pose().y)).toBeCloseTo(26.2, 0)
     } finally { shelf.physics.dispose() }
 
+    // The crest steps are re-seated against the new roof: their tops (26.2) and the eave datum
+    // (27.46) are unchanged, so the measured 1.26 m jump-onto still lands in the same place; what
+    // is new is that the landing is the foot of a slope, and the slope has to be walkable.
     const crest = await course([-6.9, 27.125, -9.35], 0)
     try {
       crest.raw.keys.arrowRight = true
       crest.tap()
-      crest.until(() => crest.state().grounded && crest.pose().y > 28.1, 200, 'onto the crest')
+      crest.until(() => crest.state().grounded && crest.pose().y > 28.1, 200, 'onto the eave')
+      const eave = feetOf(crest.pose().y)
+      expect(eave, 'landed at the eave').toBeGreaterThan(27.3)
+      expect(eave, 'landed at the eave, not on the ridge').toBeLessThan(27.7)
+      crest.until(() => crest.pose().y > 30.4, 240, 'up the roof slope to the ridge')
       crest.raw.keys.arrowRight = false
-      expect(feetOf(crest.pose().y)).toBeCloseTo(27.46, 0)
+      expect(feetOf(crest.pose().y), 'standing on the ridge walk').toBeCloseTo(29.6, 0)
     } finally { crest.physics.dispose() }
   })
 })
@@ -429,6 +475,55 @@ describe('Sky Steps exterior: interior to exterior links', () => {
   })
 })
 
+// The registry of the close: `geo-audit.md` §1 found the whole ring built about the church's
+// centre line instead of the pavement's, which left two aprons unguarded AND ran two 1.39 m
+// colliders through the nave and the transept. This is the regression test for that class of bug:
+// every run has to sit on a pavement edge, and none may enter an interior floor plan.
+describe('Sky Steps exterior: the precinct ring is derived from the pavement', () => {
+  it('puts every parapet on a pavement edge and none inside the church', () => {
+    const world = loadWorld()
+    const pave = extent(find(world, 'close-pavement'))
+    const ring = world.entities.filter((e) => /^close-(terrace-)?parapet-[nsew]/.test(e.id))
+    expect(ring.length, 'four sides, the north one split by the gate').toBe(10)
+    const interior = [
+      { name: 'nave', minX: -15, maxX: 15, minZ: -33, maxZ: 18 },
+      { name: 'transept', minX: 15, maxX: 49, minZ: -16, maxZ: 10 },
+    ]
+    for (const entity of ring) {
+      const box = extent(entity)
+      const side = /parapet-([nsew])/.exec(entity.id)![1]
+      // The plaza parapet's outer face is flush with the pavement's outer face (it stands on the
+      // pavement); the ledge's own wall stands one 3.0 m ledge further out, on the ledge's edge.
+      const ledge = entity.id.startsWith('close-terrace-') ? 3.0 : 0
+      const outward = side === 'n' ? box.maxZ - pave.maxZ : side === 's' ? pave.minZ - box.minZ
+        : side === 'e' ? box.maxX - pave.maxX : pave.minX - box.minX
+      expect(Math.abs(outward - ledge), entity.id + ' sits on its edge of the precinct ring').toBeLessThan(0.02)
+      if (side === 'n' || side === 's') {
+        expect(box.minX, entity.id + ' stays within the pavement').toBeGreaterThan(pave.minX - 0.02)
+        expect(box.maxX, entity.id + ' stays within the pavement').toBeLessThan(pave.maxX + 0.02)
+      } else {
+        expect(box.minZ, entity.id + ' stays within the pavement').toBeGreaterThan(pave.minZ - 0.02)
+        expect(box.maxZ, entity.id + ' stays within the pavement').toBeLessThan(pave.maxZ + 0.02)
+      }
+      for (const room of interior) {
+        const crosses = box.maxX > room.minX && box.minX < room.maxX && box.maxZ > room.minZ && box.minZ < room.maxZ
+        expect(crosses, entity.id + ' must not cross the ' + room.name).toBe(false)
+      }
+    }
+  })
+
+  it('leaves the pavement surrounded by ground on every side', () => {
+    const world = loadWorld()
+    const ground = extent(find(world, 'ground-plain'))
+    const pave = extent(find(world, 'close-pavement'))
+    expect(ground.minX, 'ground west of the pavement').toBeLessThan(pave.minX - 40)
+    expect(ground.maxX, 'ground east of the pavement').toBeGreaterThan(pave.maxX + 40)
+    expect(ground.minZ, 'ground south of the pavement').toBeLessThan(pave.minZ - 40)
+    expect(ground.maxZ, 'ground north of the pavement').toBeGreaterThan(pave.maxZ + 40)
+    expect(ground.maxY, 'the ground sits under the close, not over it').toBeLessThan(-1)
+  })
+})
+
 // --- Red checks: each mutation removes exactly the leg a green test depends on. -----------
 describe('Sky Steps exterior: the legs are load-bearing', () => {
   it('loses the shelf grab when the shelf is stacked back over the gallery (canopy)', async () => {
@@ -463,6 +558,44 @@ describe('Sky Steps exterior: the legs are load-bearing', () => {
       c.raw.keys.w = false
       // A 1.0 m step needs the half-step: without it the body stays on the 26.0 wall walk.
       expect(feetOf(c.pose().y), 'without the half-step the choir-bay roof is out of reach').toBeLessThan(26.9)
+    } finally { c.physics.dispose() }
+  })
+
+  it('never reaches the close when the 13.2 walk it drops from is deleted', async () => {
+    const world = variant((w) => { drop(w, 'wall-west-lower-head') })
+    const c = await course([-15.6, 14.125, 10], 0, world)
+    try {
+      c.raw.keys.arrowLeft = true
+      for (let i = 0; i < 260; i++) c.tick()
+      c.raw.keys.arrowLeft = false
+      for (let i = 0; i < 160; i++) c.tick()
+      // Without the head band the body drops onto the window band 3.2 m below the walk and never
+      // sees the plaza. The shipped assertion (`feet < 14 && y > -2`) passed here.
+      expect(feetOf(c.pose().y), 'stuck on the wall, not on the close').toBeGreaterThan(5)
+    } finally { c.physics.dispose() }
+  })
+
+  it('cannot climb out of the precinct ledge when the gate stair is deleted', async () => {
+    const world = variant((w) => { dropMatching(w, /^precinct-step-/) })
+    const c = await course([0, -0.105, 34], 0, world)
+    try {
+      c.raw.keys.w = true
+      for (let i = 0; i < 420; i++) c.tick()
+      c.raw.keys.w = false
+      for (let i = 0; i < 20; i++) c.tick()
+      expect(feetOf(c.pose().y), 'walled onto the ledge').toBeLessThan(-0.5)
+      expect(c.state().grounded).toBe(true)
+    } finally { c.physics.dispose() }
+  })
+
+  it('falls out of the world when the ground plane is deleted', async () => {
+    // x 12 / z 50 is open ground, 20 m outside the precinct ring and clear of the road.
+    const world = variant((w) => { drop(w, 'ground-plain') })
+    const c = await course([12, -0.105, 50], 0, world)
+    try {
+      for (let i = 0; i < 180; i++) c.tick()
+      expect(c.state().grounded, 'nothing to stand on' + JSON.stringify(c.pose())).toBe(false)
+      expect(feetOf(c.pose().y), 'fallen clear of the precinct').toBeLessThan(-3)
     } finally { c.physics.dispose() }
   })
 

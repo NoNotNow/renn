@@ -365,32 +365,115 @@ const CLAD_IN = 6.62, CLAD_OUT = 6.86
 const boneRep = (u, v) => ({ color: bone, roughness: 0.9, map: 'ashlar_wall', mapRepeat: [u, v, 0] })
 const stone = (u = 0.5, v = 0.5) => ({ material: boneRep(u, v) })
 
-// --- F1: the close, the precinct terrace, the inlay ------------------------------------
-// The building floated: no ground outside, so any fall outward was an infinite fall with no
-// respawn (`grep respawn src/` -> nothing). The plaza is the floor every exterior route lands on,
-// and the 1.01 m terrace just outside the parapet turns the one bad fall into a step back up.
-box('close-pavement', [17, -0.51, -7.5], 82.4, 1, 69.4, limestone,
-  { material: { ...floorStone(82.4, 69.4), color: [0.86, 0.88, 0.84] } })
+// --- F1: the close, the precinct, the ground it stands in ------------------------------
+// The plaza is the floor every exterior route lands on, so the whole precinct is derived from
+// ONE rectangle instead of from the church's centre line. The shipped ring was centred on (0,0):
+// that left the east apron 34 m and the south apron 15 m bare and ran two 1.39 m colliders
+// through the nave and the transept (`geo-audit.md` §1). Half extents are 41.2 x 34.7 about
+// (17, -7.5); every number below is that rectangle plus a constant.
+const PAVE = { x: 17, z: -7.5, w: 82.4, d: 69.4, top: -0.01, thick: 1 }
+const PAVE_HW = PAVE.w / 2, PAVE_HD = PAVE.d / 2 // 41.2, 34.7
+const GATE_HALF = 1.8 // the gate is 3.6 m wide, on the portal axis (x 0)
+const LEDGE_TOP = -1.01, LEDGE_W = 3.0
+box('close-pavement', [PAVE.x, PAVE.top - PAVE.thick / 2, PAVE.z], PAVE.w, PAVE.thick, PAVE.d, limestone,
+  { material: { ...floorStone(PAVE.w, PAVE.d), color: [0.86, 0.88, 0.84] } })
+// The four sides. The north side is split by the gate; the shipped id stays on its long run.
+// Each side is: a 1.4 m parapet on the plaza edge, a 3.0 m ledge 1.01 m below it, and the ledge's
+// own wall, which now stands 2.4 m above the ledge (top 1.39, the same line as the plaza parapet)
+// so the ledge is a shelf with a wall on both sides and never a lip over nothing.
+// The gate is on the portal axis (x 0), which is 17 m west of the pavement's centre.
+const GATE_X = 0
+const NORTH = [[PAVE.x - PAVE_HW, GATE_X - GATE_HALF, '-w'], [GATE_X + GATE_HALF, PAVE.x + PAVE_HW, '']]
+for (const [from, to, suffix] of NORTH) {
+  const length = to - from, mid = (from + to) / 2
+  box('close-parapet-n' + suffix, [mid, 0.69, PAVE.z + PAVE_HD - 0.25], length, 1.4, 0.5, bone, stone(27, 0.5))
+  box('close-terrace-parapet-n' + suffix, [mid, 0.19, PAVE.z + PAVE_HD + 2.75], length, 2.4, 0.5, bone, stone(27, 1.2))
+}
+box('close-parapet-s', [PAVE.x, 0.69, PAVE.z - PAVE_HD + 0.25], PAVE.w, 1.4, 0.5, bone, stone(27, 0.5))
+box('close-terrace-parapet-s', [PAVE.x, 0.19, PAVE.z - PAVE_HD - 2.75], PAVE.w, 2.4, 0.5, bone, stone(27, 1.2))
+box('close-parapet-w', [PAVE.x - PAVE_HW + 0.25, 0.69, PAVE.z], 0.5, 1.4, PAVE.d, bone, stone(27, 0.5))
+box('close-terrace-parapet-w', [PAVE.x - PAVE_HW - 2.75, 0.19, PAVE.z], 0.5, 2.4, PAVE.d, bone, stone(27, 1.2))
+box('close-parapet-e', [PAVE.x + PAVE_HW - 0.25, 0.69, PAVE.z], 0.5, 1.4, PAVE.d, bone, stone(27, 0.5))
+box('close-terrace-parapet-e', [PAVE.x + PAVE_HW + 2.75, 0.19, PAVE.z], 0.5, 2.4, PAVE.d, bone, stone(27, 1.2))
 for (const side of ['n', 's', 'e', 'w']) {
   const along = side === 'n' || side === 's'
   const sign = side === 'n' || side === 'e' ? 1 : -1
-  // 1.4 m parapet on the plaza edge, a 3.0 m precinct terrace one metre below it, and the
-  // terrace's own parapet: fall over, land on stone, jump back (J+ 1.01, 0 gap).
-  const parapet = along ? [17, 0.69, sign * 26.95] : [sign * 23.95, 0.69, -7.5]
-  box('close-parapet-' + side, parapet, along ? 82.4 : 0.5, 1.4, along ? 0.5 : 69.4, bone, stone(27, 0.5))
-  const terrace = along ? [17, -1.26, sign * 28.7] : [sign * 25.7, -1.26, -7.5]
-  box('close-terrace-' + side, terrace, along ? 82.4 : 3.0, 0.5, along ? 3.0 : 69.4, slate, { material: vaultStone(along ? 82.4 : 3.0, along ? 3.0 : 69.4) })
-  const outer = along ? [17, -0.31, sign * 29.95] : [sign * 26.95, -0.31, -7.5]
-  box('close-terrace-parapet-' + side, outer, along ? 82.4 : 0.5, 1.4, along ? 0.5 : 69.4, bone, stone(27, 0.5))
-  if (along) box('close-inlay-' + side, [17, 0.0, sign * 26.1], 60, 0.02, 0.9, side === 'n' ? gold : teal, detail)
+  const place = along ? [PAVE.x, -1.26, PAVE.z + sign * (PAVE_HD + LEDGE_W / 2)]
+    : [PAVE.x + sign * (PAVE_HW + LEDGE_W / 2), -1.26, PAVE.z]
+  box('close-terrace-' + side, place, along ? PAVE.w : LEDGE_W, 0.5, along ? LEDGE_W : PAVE.d, slate,
+    { material: vaultStone(along ? PAVE.w : LEDGE_W, along ? LEDGE_W : PAVE.d) })
+  if (along) box('close-inlay-' + side, [PAVE.x, 0.0, PAVE.z + sign * 33.6], 60, 0.02, 0.9,
+    side === 'n' ? gold : teal, detail)
 }
-// Two flights terrace -> plaza, so the 1.01 m step is a walk back, not a soft-lock.
-for (const [side, sign] of [['w', -1], ['e', 1]]) {
-  for (let i = 0; i < 2; i++) {
-    box('close-step-' + side + '-' + i, [sign * (25.1 + i * 0.9), -1.01 + (i + 1) * 0.5 - 0.25, -4],
-      0.9, (i + 1) * 0.5, 2.4, bone, { material: boneRep(0.5, 0.5) })
+// The gate stair: three risers of 0.34 m from the precinct ledge up to the plaza, ascending
+// toward the church, so someone who drops off the parapet walks back instead of being walled in
+// (`geo-audit.md` §2/§3). It fills the gate opening and lands flush with the plaza.
+for (const [i, top, z0, z1] of [[0, -0.67, 29.2, 30.0], [1, -0.33, 28.4, 29.2], [2, PAVE.top, 27.2, 28.4]])
+  box('precinct-step-' + i, [GATE_X, (top + LEDGE_TOP) / 2, (z0 + z1) / 2],
+    2 * GATE_HALF - 0.4, top - LEDGE_TOP, z1 - z0, bone, stone(0.5, top - LEDGE_TOP))
+// The ground. One slab, flush under the ledge ring and continuous under every outward face, out
+// past the fog far plane, so no outward fall can leave the world (no kill plane, no respawn).
+// 2 cm under the ledge top so the two top faces never share a plane.
+box('ground-plain', [PAVE.x, -3.03, PAVE.z], 400, 4, 420, [0.2, 0.235, 0.205],
+  { material: { map: 'vault_ceiling', mapRepeat: [40, 42, 0], color: [0.34, 0.4, 0.3], roughness: 0.95 } })
+// The road out of the gate, heading away from the west door: the one man-made line in the ground.
+box('ground-road', [0, -1.0, 78], 3.4, 0.06, 96, [0.3, 0.3, 0.27],
+  { material: { map: 'nave_floor', mapRepeat: [1, 30, 0], color: [0.62, 0.6, 0.55], roughness: 0.94 } })
+for (const [id, x, z, w, d] of [['ground-road-fork', 9, 62, 18, 3.2], ['ground-road-court', 0, 33, 8, 6]])
+  box(id, [x, -1.0, z], w, 0.06, d, [0.3, 0.3, 0.27], { material: { map: 'nave_floor', mapRepeat: [4, 2, 0], color: [0.62, 0.6, 0.55], roughness: 0.94 } })
+
+// --- The horizon: village, cypresses, ridge, spires --------------------------------------
+// The close was one slab in a flat void: without a horizon the church reads as a model on a
+// table. Everything here is `colliderEnabled: false` box vocabulary in three depth layers. The
+// fog (near 18 / far 85, violet) does the aerial perspective, so the layers are placed by their
+// fog fraction rather than by real distance: at 30 m a shape keeps 82% of its colour, at 55 m
+// 45%, at 75 m 15%, past 85 m it is the fog colour. So the RIDGE stands at 55-80 m where it is
+// darker than the fully hazed ground behind it and reads as a silhouette, and nothing is put
+// beyond ~95 m where it would dissolve into the haze. ~55 boxes, no colliders, three flat
+// materials (no maps), so the whole band costs three draw calls.
+const field = [0.085, 0.1, 0.075], slateFar = [0.09, 0.1, 0.125], stoneFar = [0.12, 0.125, 0.135]
+const silhouette = (id, x, z, w, h, d, colour) => box(id, [x, -1.03 + h / 2, z], w, h, d, colour, detail)
+// Cypresses and pines: a trunk and a two-stage crown, nearer than the village so they keep their
+// own colour and give the foreground a scale.
+for (const [i, x, z, h] of [[0, -7.6, 44, 10], [1, 8.4, 48, 8.5], [2, -13, 55, 12], [3, 15, 57, 9],
+  [4, -30, -50, 9], [5, -23, -55, 11], [6, 52, -48, 10], [7, 58, 32, 9]])
+  {
+    box('tree-' + i + '-trunk', [x, -1.03 + h * 0.1, z], 0.5, h * 0.2, 0.5, slateFar, detail)
+    box('tree-' + i + '-crown-low', [x, -1.03 + h * 0.2 + h * 0.3, z], 1.5, h * 0.6, 1.5, field, detail)
+    box('tree-' + i + '-crown-top', [x, -1.03 + h * 0.8 + h * 0.1, z], 0.9, h * 0.2, 0.9, field, detail)
   }
+// Village roofs: 3 boxes each (walls + a two-slab gable), 6 houses at 40-58 m.
+for (const [i, x, z, w, h, d, a] of [[0, -22, 52, 7, 4.2, 5.5, 0.42], [1, -11, 60, 6, 3.6, 5, 0.42],
+  [2, 24, 46, 8, 4.6, 6, 0.42], [3, 32, 54, 6.5, 3.8, 5, 0.42], [4, -40, -56, 7, 4, 5.5, 0.42],
+  [5, 34, -58, 8, 4.4, 6, 0.42]])
+  {
+    silhouette('hamlet-' + i + '-wall', x, z, w, h, d, stoneFar)
+    for (const side of [-1, 1]) {
+      const run = d / 2, rise = run * Math.tan(a)
+      box('hamlet-' + i + '-roof-' + side, [x, -1.03 + h + rise / 2, z + side * run / 2], w + 0.5, 0.3, Math.hypot(run, rise),
+        slateFar, { ...detail, rotation: [side * a, 0, 0] })
+    }
+  }
+// The ridge line: six long masses at 55-80 m, 7-15 m tall, plus four spires on the crest of the
+// band. These are the shapes that read against the sky.
+for (const [i, x, z, w, h, d] of [[0, -52, 58, 52, 11, 26], [1, 8, 68, 66, 15, 30],
+  [2, 74, 52, 40, 9, 24], [3, -62, -60, 46, 10, 26], [4, 4, -64, 70, 14, 30], [5, 74, -50, 34, 8, 22]])
+  {
+    // A hill, not a mesa: a body and two shoulders pitched toward a crest, so the far band's top
+    // edge is a broken line rather than a wall of rectangles.
+    const shoulder = h * 0.45, run = d / 2, a = Math.atan2(shoulder, run)
+    silhouette('ridge-' + i, x, z, w, h - shoulder, d, slateFar)
+    for (const side of [-1, 1])
+      box('ridge-' + i + '-shoulder-' + side, [x, -1.03 + h - shoulder + shoulder / 2, z + side * run / 2],
+        w, 0.45, Math.hypot(run, shoulder), slateFar, { ...detail, rotation: [side * a, 0, 0] })
+  }
+for (const [i, x, z, h] of [[0, -30, 64, 19], [1, 2, 71, 24], [2, 46, 56, 16], [3, 56, -58, 20]]) {
+  silhouette('spire-' + i + '-shaft', x, z, 2.2, h, 2.2, stoneFar)
+  box('spire-' + i + '-roof', [x, -1.03 + h + 3.0, z], 1.5, 6.0, 1.5, stoneFar, { ...detail, rotation: [0, Math.PI / 4, 0] })
 }
+// A broken precinct wall where the road leaves the gate, so the ground has one more landmark.
+for (const [i, x, z, w, h, d] of [[0, -4.6, 38, 5.4, 1.5, 0.6], [1, 4.9, 41, 6.2, 1.1, 0.6], [2, -6.2, 47, 3.0, 0.7, 0.6]])
+  silhouette('ruin-' + i, x, z, w, h, d, stoneFar)
 
 // --- F2: the west front — portal, lancets, gable, rose ------------------------------------
 // `wall()` cannot cut a doorway (its base band is one box), so the front is built explicitly.
@@ -412,7 +495,9 @@ box('front-rose-head', [0, 25.5, FRONT], 13, 1.0, FRONT_T, limestone, { material
 // void, and I3 uses it.
 box('portal-lintel', [0, 4.9, FRONT], 3.0, 1.4, FRONT_T, bone, stone(1, 0.5))
 for (const side of [-1, 1]) {
-  box('portal-jamb-' + side, [side * 1.45, 2.1, FRONT], 0.3, 4.2, 1.3, gold, { material: GOLD, colliderEnabled: false })
+  // x 1.15..1.45: 0.15 m proud of the reveal (at 1.30), so the gilded jamb is visible from the
+  // doorway instead of being a coplanar gold strip inside the wall (`geo-audit.md` §5).
+  box('portal-jamb-' + side, [side * 1.3, 2.1, FRONT], 0.3, 4.2, 1.3, gold, { material: GOLD, colliderEnabled: false })
 }
 box('portal-tympanum', [0, 5.9, FRONT], 3.4, 0.9, 1.25, indigo, INDIGO)
 box('portal-tracery', [0, 5.9, 19.28], 3.2, 0.7, 0.06, gold, { material: GOLD, colliderEnabled: false })
@@ -424,12 +509,15 @@ box('portal-threshold', [0, 0.02, FRONT], 2.6, 0.04, 1.3, amber, detail)
 box('front-mid', [0, 9.98, FRONT], 2.7, 7.3, FRONT_T, limestone, { material: boneRep(1, 2.4) })
 box('front-mid-rosette', [0, 10.6, 19.24], 1.1, 1.1, 0.1, gold, { ...GOLD, colliderEnabled: false, rotation: [0, 0, Math.PI / 4] })
 box('front-mid-band', [0, 7.3, 19.24], 2.2, 0.12, 0.1, gold, { ...GOLD, colliderEnabled: false })
-// Gable: 3 steps over the 26.0 head, gilded cross on top. From the crest (27.46) this is a
-// fourth summit: 0.4 up onto step 2, jump onto step 3 at 28.7.
-for (const [i, y, w] of [[0, 26.45, 6.5], [1, 27.35, 4.3], [2, 28.25, 2.1]])
+// Gable: 4 steps over the 26.0 head, gilded cross on top. The fourth step tops out at the ridge
+// (ROOF_RIDGE 29.6), so the west gable now terminates the pitched roof instead of standing in
+// front of a flat plane. From the crest (27.46) this is a fourth summit: 0.4 up onto step 2,
+// jump onto step 3 at 28.7, then step 4.
+const GABLE_STEPS = [[26.45, 6.5], [27.35, 4.3], [28.25, 2.1], [29.15, 1.1]]
+for (const [i, [y, w]] of GABLE_STEPS.entries())
   box('gable-step-' + i, [0, y, FRONT], w, 0.9, 1.25, bone, stone(0.5, 0.5))
-box('gable-cross-upright', [0, 29.25, FRONT], 0.18, 1.1, 0.18, gold, { material: GOLD, colliderEnabled: false })
-box('gable-cross-arm', [0, 29.45, FRONT], 0.7, 0.16, 0.18, gold, { material: GOLD, colliderEnabled: false })
+box('gable-cross-upright', [0, 30.15, FRONT], 0.18, 1.1, 0.18, gold, { material: GOLD, colliderEnabled: false })
+box('gable-cross-arm', [0, 30.35, FRONT], 0.7, 0.16, 0.18, gold, { material: GOLD, colliderEnabled: false })
 // Rose: 4.6 x 4.0 opening at y 21..25, masked to a circle, per-window rose tint.
 box('front-rose-glass', [0, 23.0, 18.72], 4.6, 4.6, 0.08, [1, 1, 1], { colliderEnabled: false, material: glass([2, 2, 0], ROSE) })
 for (let i = 0; i < 6; i++) {
@@ -468,6 +556,9 @@ for (const z of HIGH_BUTTRESS_Z) {
   box('bt-foot-' + z, [-17.0, 0.6, z], 1.6, 1.2, 1.6, bone, stone(0.5, 0.5))
   box('bt-shaft-' + z, [-16.9, 6.1, z], 1.4, 9.8, 1.2, bone, stone(0.5, 3.5))
   box('bt-weather-' + z, [-16.95, 11.25, z], 1.5, 0.5, 1.3, bone, stone(0.5, 0.5))
+  // The missing course: without it the high block floats 1.4 m above `bt-weather` with the
+  // route-A pad standing on it (`geo-audit.md` §6).
+  box('bt-high-upper-' + z, [-16.9, 12.2, z], 1.4, 1.4, 1.2, bone, stone(0.5, 0.5))
   box('bt-high-' + z, [-16.9, 13.55, z], 1.4, 1.3, 1.2, bone, stone(0.5, 0.5))
   // Pad top flush with the aisle roof deck (14.26): A8 lands here, A9 hops the 1.1 m slot.
   box('bt-high-pad-' + z, [-16.9, 13.99, z], 1.6, 0.54, 1.4, bone, stone(0.5, 0.5))
@@ -475,8 +566,11 @@ for (const z of HIGH_BUTTRESS_Z) {
 // Stair buttress (route A entry): five setbacks rising 2.6 m each. The design's 0.70 m setbacks
 // are below the measured 0.90 m grabbable-top floor (M11), so each tread exposes 1.05 m; the whole
 // mass moved out to x -21.6 so A1 has a 1.9 m stance between it and the precinct parapet.
+// Each setback gets its own z depth (2 mm apart): five full-height boxes on one 2.4 m depth carry
+// five coincident quads per flank with five different tile scales, which reads as a texture bug on
+// the first move of route A (`geo-audit.md` §4). Only the top faces are part of the route.
 for (const [i, top, depth] of [[0, 2.6, 5.4], [1, 5.2, 4.35], [2, 7.8, 3.3], [3, 10.4, 2.25], [4, AISLE_WALK, 1.2]])
-  box('stair-buttress-' + i, [-16.2 - depth / 2, top / 2, 16.5], depth, top, 2.4, bone, stone(0.5, 0.5))
+  box('stair-buttress-' + i, [-16.2 - depth / 2, top / 2, 16.5], depth, top, 2.4 - i * 0.004, bone, stone(0.5, 0.5))
 box('stair-buttress-gild', [-17.0, AISLE_WALK + 0.02, 16.5], 0.7, 0.04, 1.2, gold, { ...GOLD, colliderEnabled: false })
 // Pinnacles stand entirely outside the wall face, so they never block the 13.2 walk.
 for (const z of [-3.5, -18.5, -23.5]) {
@@ -506,7 +600,7 @@ for (const side of [-1, 1]) {
   // Gargoyles: the 0.70 m back is a walk-over step on the crest, the snout hangs over the void.
   for (const z of [2, -17]) {
     box('gargoyle-back-' + side + '-' + z, [side * 7.2, 27.9, z], 0.55, 0.7, 0.8, bone, stone(0.5, 0.5))
-    box('gargoyle-snout-' + side + '-' + z, [side * 8.0, 27.75, z], 1.3, 0.35, 0.45, indigo, INDIGO)
+    box('gargoyle-snout-' + side + '-' + z, [side * 8.0, 27.75, z], 1.3, 0.35, 0.45, indigo, { ...INDIGO, colliderEnabled: false })
   }
 }
 // Crest copings: 1.10 m, sitting on the cladding top at the very edge (13.06 m walk between).
@@ -560,17 +654,43 @@ function gallery(id, side, z0, z1, top, { depth = 1.12, inner = 6.72, corbels = 
   }
 }
 /**
- * Flyer ramp: places the *walkable top surface* from (x0,y0) to (x1,y1) — the box is the slab under
- * that line. Placing by the top surface is what keeps the low end flush with the pier top instead
- * of sinking a 0.7 m slab through it (measured: a ramp placed by its centre line put the body
- * inside the stone and it fell off the pier).
+ * Flyer: places the *walkable top surface* from (x0,y0) to (x1,y1) — every bar is a rotated box
+ * whose top face sits a fixed `drop` under that line. Placing by the top surface is what keeps the
+ * low end flush with the pier top instead of sinking a slab through it (measured: a ramp placed by
+ * its centre line put the body inside the stone and it fell off the pier).
+ *
+ * A flyer is masonry, not a plank (`frames-exterior/d5-flyer`), so it is built as three stones
+ * laid to the slope, each with its own ashlar repeat (the shipped single 6 m slab stretched one
+ * tile over its whole length), under a 0.1 m tread slab that is 0.12 m narrower than the stones
+ * so its nosing reads from below, with a haunch thickening toward the wall and amber nosings that
+ * say "this is a route" (the deck vocabulary).
  */
-function ramp(id, x0, y0, x1, y1, z, thickness = 0.7, depth = 0.8) {
+function ramp(id, x0, y0, x1, y1, z, depth = 0.8) {
   const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy), angle = Math.atan2(dy, dx)
-  box(id, [(x0 + x1) / 2 + Math.sin(angle) * thickness / 2, (y0 + y1) / 2 - Math.cos(angle) * thickness / 2, z],
-    len, thickness, depth, bone, { ...stone(2, 0.5), rotation: [0, 0, angle] })
-  box(id + '-gild', [(x0 + x1) / 2 + Math.sin(angle) * (thickness / 2 + 0.04), (y0 + y1) / 2 - Math.cos(angle) * (thickness / 2 + 0.04), z + 0.1],
-    len, 0.06, 0.08, gold, { ...GOLD, colliderEnabled: false, rotation: [0, 0, angle] })
+  const sin = Math.sin(angle), cos = Math.cos(angle)
+  const along = (d) => [x0 + dx * (d / len), y0 + dy * (d / len)]
+  // `down` is the normal that points away from the walkable side, for either rotation sign.
+  const up = [-sin, cos]
+  const down = up[1] <= 0 ? up : [-up[0], -up[1]]
+  const bar = (name, id2, d0, d1, drop, thickness, width, colour, options) => {
+    const [ax, ay] = along(d0), [bx, by] = along(d1)
+    const offset = drop + thickness / 2
+    box(name + id2, [(ax + bx) / 2 + down[0] * offset, (ay + by) / 2 + down[1] * offset, z],
+      d1 - d0, thickness, width, colour, { ...options, rotation: [0, 0, angle] })
+  }
+  for (let i = 0; i < 3; i++) {
+    bar(id + '-plank-', i, (len * i) / 3, (len * (i + 1)) / 3, 0.1, 0.55, depth, bone,
+      { material: boneRep(len / 3 / 1.6, 0.62) })
+  }
+  bar(id + '-tread-', 0, 0, len, 0, 0.1, depth - 0.12, limestone, { material: stone(len / 3.2, 0.5).material })
+  for (const side of [-1, 1]) {
+    const [ax, ay] = along(0), [bx, by] = along(len)
+    box(id + '-nosing-' + side, [(ax + bx) / 2 + down[0] * 0.012, (ay + by) / 2 + down[1] * 0.012, z + side * (depth / 2 - 0.11)],
+      len - 0.12, 0.016, 0.06, amber, { ...detail, rotation: [0, 0, angle] })
+  }
+  // The haunch: the stones thicken toward the wall, so the flyer springs instead of floating.
+  bar(id + '-haunch-', 0, len - 2.6, len, 0.65, 1.0, depth - 0.1, bone, { material: boneRep(1, 0.5) })
+  bar(id + '-haunch step-', 0, len - 3.4, len - 2.6, 0.65, 0.5, depth - 0.24, bone, { material: boneRep(0.5, 0.5) })
 }
 /** Ladder rig: the sensor plus the visible rails and rungs that make it legible from outside. */
 function ladderRig(id, x, z, bottom, top, width = 1.15, spacing = 0.5) {
@@ -703,9 +823,37 @@ box('aisle-roof-deck-w', [-10.75, 14.23, -3.5], 8.4, 0.06, 43, verdigris, { mate
 box('aisle-roof-deck-e', [10.75, 14.23, -7.5], 8.4, 0.06, 51, verdigris, { material: { ...vaultStone(8.4, 51), color: verdigris } })
 for (const z of [4, -16]) box('aisle-roll-w-' + z, [-10.75, 14.3, z], 8.4, 0.08, 0.14, slate, detail)
 for (const z of [0, -12, -28]) box('aisle-roll-e-' + z, [10.75, 14.3, z], 8.4, 0.08, 0.14, slate, detail)
-box('crest-deck', [0, 27.43, -7.5], 13.06, 0.06, 51, indigo, { material: { ...vaultStone(13.06, 51), color: indigo } })
-box('crest-ridge-gild', [0, CREST + 0.15, -7.5], 0.3, 0.3, 51, gold, { ...GOLD, colliderEnabled: false })
-box('crest-ridge', [0, CREST + 0.09, -7.5], 0.44, 0.18, 51, verdigris, { material: { ...vaultStone(1, 17), color: verdigris } })
+// The nave roof: a real gable with a walkable ridge (author's leftover #1).
+// The shipped crest was ONE 13.06 x 51 m flat plane at 27.46 with a decorative gold stripe down
+// its middle: from the crest it read as a roof deck (`frames-exterior/d4-crest`). It is now two
+// 18.2 deg slopes running from the eave (27.46, the wall head, unchanged) up to a 2.12 m flat
+// ridge walk at 29.6. The eave datum and the copings are untouched, so the crest steps (26.2),
+// the shelf stair (25.4) and the 1.26 m jump onto the eave keep every number route B/C measured;
+// what changes is that the walk is on the RIDGE, with the roof falling away on both sides.
+const ROOF_RIDGE_TOP = 29.6, ROOF_EDGE = 6.53, ROOF_DECK_HALF = 1.06
+const ROOF_Z0 = -33.4, ROOF_Z1 = 18.4, ROOF_MID = (ROOF_Z0 + ROOF_Z1) / 2, ROOF_LEN = ROOF_Z1 - ROOF_Z0
+for (const side of [-1, 1]) {
+  const x0 = side * ROOF_EDGE, x1 = 0, y0 = CREST, y1 = ROOF_RIDGE_TOP - 0.3
+  const angle = Math.atan2(y1 - y0, x1 - x0), len = Math.hypot(x1 - x0, y1 - y0), thick = 0.42
+  // The slab hangs UNDER the walkable line. The normal must be the one that points down: on the
+  // east side the rotation is > 90 deg, so local +y already points down and the naive
+  // `-cos(angle) * thick / 2` put the slab 0.42 m ABOVE its line (measured: a hairline of the
+  // east slab's underside poked through the ridge deck, `frames-polish` iteration 3).
+  const up = [-Math.sin(angle), Math.cos(angle)]
+  const down = up[1] <= 0 ? up : [-up[0], -up[1]]
+  const cx = (x0 + x1) / 2 + down[0] * thick / 2, cy = (y0 + y1) / 2 + down[1] * thick / 2
+  box('roof-slope-' + side, [cx, cy, ROOF_MID], len, thick, ROOF_LEN, indigo,
+    { material: { ...vaultStone(len, ROOF_LEN), color: indigo }, rotation: [0, 0, angle] })
+}
+// The ridge walk: a 2.12 m flat deck that caps both slopes, with gold cresting on its edges
+// where the shipped gold ridge stripe was. Same id, same gold, now on the apex.
+box('crest-deck', [0, ROOF_RIDGE_TOP - 0.21, ROOF_MID], 2 * ROOF_DECK_HALF, 0.42, ROOF_LEN, indigo,
+  { material: { ...vaultStone(2 * ROOF_DECK_HALF, ROOF_LEN), color: indigo } })
+box('crest-ridge-gild', [ROOF_DECK_HALF - 0.08, ROOF_RIDGE_TOP + 0.13, ROOF_MID], 0.16, 0.26, ROOF_LEN, gold, { ...GOLD, colliderEnabled: false })
+box('crest-ridge-gild-w', [-(ROOF_DECK_HALF - 0.08), ROOF_RIDGE_TOP + 0.13, ROOF_MID], 0.16, 0.26, ROOF_LEN, gold, { ...GOLD, colliderEnabled: false })
+// The east gable that closes the roof at the choir end, mirroring the west front's steps.
+for (const [i, [y, w]] of GABLE_STEPS.entries())
+  box('choir-gable-' + i, [0, y, -33.3], w, 0.9, 0.6, bone, stone(0.5, 0.5))
 
 // --- The choir-wall ladder: the 13.2 ring's second vertical artery -------------------------
 // The shipped `wall-west-upper` (13.2..26.0, z -33..-25) stands on the flank walk, so the 13.2 ring
@@ -808,6 +956,10 @@ const lighting = {
     { position: [-10.5, 12.5, -18], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
     { position: [10.5, 12.5, 6], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
     { position: [10.5, 12.5, -18], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
+    // Upper flank fills at gallery height: the clad and the shelf soffits at y 22-27 read as one
+    // flat violet band in every long shot (author's leftover #3). Two more lamps, 24 of 32.
+    { position: [-9.5, 24, -6], color: [1, 0.8, 0.56], intensity: 70, distance: 20, decay: 2 },
+    { position: [9.5, 24, -6], color: [1, 0.8, 0.56], intensity: 70, distance: 20, decay: 2 },
   ],
 }
 const world = {
