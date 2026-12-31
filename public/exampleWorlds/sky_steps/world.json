@@ -16758,18 +16758,47 @@
       ]
     },
     {
-      "id": "clerestory--1-base",
+      "id": "clerestory--1-base-left",
       "bodyType": "static",
       "position": [
         -6.5,
         13.5,
-        -7.5
+        -32.45
       ],
       "shape": {
         "type": "box",
         "width": 0.6,
         "height": 0.6000000000000014,
-        "depth": 51
+        "depth": 1.1000000000000014
+      },
+      "material": {
+        "color": [
+          1,
+          0.9,
+          0.76
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          17,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "clerestory--1-base-right",
+      "bodyType": "static",
+      "position": [
+        -6.5,
+        13.5,
+        -6.050000000000001
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.6,
+        "height": 0.6000000000000014,
+        "depth": 48.1
       },
       "material": {
         "color": [
@@ -16816,18 +16845,76 @@
       }
     },
     {
-      "id": "clerestory--1-pier-0",
+      "id": "clerestory--1-pier-0-left",
       "bodyType": "static",
       "position": [
         -6.5,
         16.700000000000003,
-        -30.95
+        -32.45
       ],
       "shape": {
         "type": "box",
         "width": 0.6,
-        "height": 5.800000000000001,
-        "depth": 4.100000000000001
+        "height": 5.799999999999999,
+        "depth": 1.1000000000000014
+      },
+      "material": {
+        "color": [
+          1,
+          0.9,
+          0.76
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1.5,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "clerestory--1-pier-0-right",
+      "bodyType": "static",
+      "position": [
+        -6.5,
+        16.700000000000003,
+        -29.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.6,
+        "height": 5.799999999999999,
+        "depth": 1.2000000000000028
+      },
+      "material": {
+        "color": [
+          1,
+          0.9,
+          0.76
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          1.5,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "id": "clerestory--1-pier-0-above",
+      "bodyType": "static",
+      "position": [
+        -6.5,
+        17.35,
+        -31
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.6,
+        "height": 4.500000000000002,
+        "depth": 1.7999999999999972
       },
       "material": {
         "color": [
@@ -17305,6 +17392,713 @@
         "roughness": 0.85
       },
       "colliderEnabled": false
+    },
+    {
+      "id": "tribune-passage-jamb--32",
+      "bodyType": "static",
+      "position": [
+        -6.5,
+        13.35,
+        -32
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.74,
+        "height": 3.5,
+        "depth": 0.16
+      },
+      "material": {
+        "color": [
+          0.85,
+          0.73,
+          0.56
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "tribune-passage-jamb--30",
+      "bodyType": "static",
+      "position": [
+        -6.5,
+        13.35,
+        -30
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.74,
+        "height": 3.5,
+        "depth": 0.16
+      },
+      "material": {
+        "color": [
+          0.85,
+          0.73,
+          0.56
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "tribune-passage-lintel",
+      "bodyType": "static",
+      "position": [
+        -6.5,
+        15.22,
+        -31
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.76,
+        "height": 0.24,
+        "depth": 2.15
+      },
+      "material": {
+        "color": [
+          0.85,
+          0.73,
+          0.56
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "tribune-passage-vow-shelter--1-0",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        15.650833333333335,
+        -31.191902777777777
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.416792377222958
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.4311047640036163,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter--1-1",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        15.910500000000003,
+        -31.440180555555557
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.34323833333333426
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.214297435588179,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter--1-2",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.170166666666667,
+        -31.58140277777778
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.29272997763239217
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.8964890421105314,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter--1-3",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.429833333333335,
+        -31.615569444444443
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.27904246206612016
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.4963726365093135,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter--1-4",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.689500000000002,
+        -31.542680555555556
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.30745934793972457
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.1177303334151678,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter--1-5",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.94916666666667,
+        -31.36273611111111
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.367848436832881
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.8384660734552415,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed--1-0",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        15.985120000000002,
+        -31.08528
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.24790149488995905
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.3961731773156316,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed--1-1",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.142560000000003,
+        -31.2132
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.19483815411910296
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.067219080199785,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed--1-2",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.3,
+        -31.25584
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.17322500000000113
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed--1-3",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.457440000000002,
+        -31.2132
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.1948381541191061
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.0743735733900177,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed--1-4",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.61488,
+        -31.08528
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.24790149488995653
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.7454194762741506,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter-1-0",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        15.650833333333335,
+        -30.808097222222223
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.416792377222958
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.7104878895861767,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter-1-1",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        15.910500000000003,
+        -30.559819444444443
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.34323833333333426
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.9272952180016144,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter-1-2",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.170166666666667,
+        -30.41859722222222
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.29272997763239217
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.245103611479262,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter-1-3",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.429833333333335,
+        -30.384430555555557
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.27904246206612016
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.6452200170804798,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter-1-4",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.689500000000002,
+        -30.457319444444444
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.30745934793972457
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.0238623201746258,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-shelter-1-5",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.94916666666667,
+        -30.63726388888889
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0533,
+        "depth": 0.367848436832881
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.3031265801345517,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed-1-0",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        15.985120000000002,
+        -30.91472
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.24790149488995905
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.7454194762741617,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed-1-1",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.142560000000003,
+        -30.7868
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.19483815411910296
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.0743735733900084,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed-1-2",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.3,
+        -30.74416
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.17322500000000113
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed-1-3",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.457440000000002,
+        -30.7868
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.1948381541191061
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.0672190801997754,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "tribune-passage-vow-seed-1-4",
+      "bodyType": "static",
+      "position": [
+        -6.1,
+        16.61488,
+        -30.91472
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.045099999999999994,
+        "depth": 0.24790149488995653
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.3961731773156427,
+        0,
+        0
+      ]
     },
     {
       "id": "arcade-column-1-14",
@@ -29189,30 +29983,6 @@
       }
     },
     {
-      "id": "clerestory-1-transom-5",
-      "bodyType": "static",
-      "position": [
-        6.5,
-        17.396,
-        12
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.6,
-        "height": 0.12,
-        "depth": 1.8
-      },
-      "material": {
-        "color": [
-          0.1,
-          0.2,
-          0.31
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false
-    },
-    {
       "id": "clerestory-1-pier-6",
       "bodyType": "static",
       "position": [
@@ -29240,30 +30010,6 @@
           0
         ]
       }
-    },
-    {
-      "id": "clerestory-mullion-1-12",
-      "bodyType": "static",
-      "position": [
-        6.5,
-        16.7,
-        12
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.75,
-        "height": 5.8,
-        "depth": 0.16
-      },
-      "material": {
-        "color": [
-          0.1,
-          0.2,
-          0.31
-        ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false
     },
     {
       "id": "clerestory-mullion-1-4",
@@ -29500,37 +30246,6 @@
         ],
         "roughness": 0.25,
         "map": "moon_glass",
-        "mapRepeat": [
-          1,
-          3,
-          0
-        ],
-        "opacity": 0.8
-      },
-      "colliderEnabled": false
-    },
-    {
-      "id": "clerestory-glass-1-12",
-      "bodyType": "static",
-      "position": [
-        6.5,
-        16.7,
-        12
-      ],
-      "shape": {
-        "type": "box",
-        "width": 0.08,
-        "height": 5.8,
-        "depth": 1.8
-      },
-      "material": {
-        "color": [
-          1,
-          1,
-          1
-        ],
-        "roughness": 0.25,
-        "map": "moon_ultramarine",
         "mapRepeat": [
           1,
           3,
@@ -56404,6 +57119,2570 @@
       ]
     },
     {
+      "id": "moon-window-inner-step-0",
+      "bodyType": "static",
+      "position": [
+        4.15,
+        19.67,
+        12.25
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.85,
+        "height": 0.36,
+        "depth": 1.1
+      },
+      "material": {
+        "color": [
+          0.045,
+          0.08,
+          0.32
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-inner-step-0-thread--1",
+      "bodyType": "static",
+      "position": [
+        3.7700000000000005,
+        19.856,
+        12.25
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.034
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-inner-step-0-thread-1",
+      "bodyType": "static",
+      "position": [
+        4.53,
+        19.856,
+        12.25
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.034
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-inner-step-1",
+      "bodyType": "static",
+      "position": [
+        4.95,
+        18.92,
+        12.25
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.36,
+        "depth": 1.1
+      },
+      "material": {
+        "color": [
+          0.045,
+          0.08,
+          0.32
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-inner-step-1-thread--1",
+      "bodyType": "static",
+      "position": [
+        4.595,
+        19.106,
+        12.25
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.034
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-inner-step-1-thread-1",
+      "bodyType": "static",
+      "position": [
+        5.305000000000001,
+        19.106,
+        12.25
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.034
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-inner-step-2",
+      "bodyType": "static",
+      "position": [
+        5.15,
+        18.12,
+        12.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.6,
+        "height": 0.36,
+        "depth": 1.1
+      },
+      "material": {
+        "color": [
+          0.045,
+          0.08,
+          0.32
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-inner-step-2-thread--1",
+      "bodyType": "static",
+      "position": [
+        4.8950000000000005,
+        18.306,
+        12.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.034
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-inner-step-2-thread-1",
+      "bodyType": "static",
+      "position": [
+        5.405,
+        18.306,
+        12.2
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.034
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-inner-step-3",
+      "bodyType": "static",
+      "position": [
+        5.75,
+        17.32,
+        12
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.8,
+        "height": 0.36,
+        "depth": 1.3
+      },
+      "material": {
+        "color": [
+          0.045,
+          0.08,
+          0.32
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-inner-step-3-thread--1",
+      "bodyType": "static",
+      "position": [
+        5.395,
+        17.506,
+        12
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.222
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-inner-step-3-thread-1",
+      "bodyType": "static",
+      "position": [
+        6.105,
+        17.506,
+        12
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.222
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-stair-rib-0-11.77",
+      "bodyType": "static",
+      "position": [
+        5.315,
+        18.795,
+        11.77
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.6928423644914683,
+        "height": 0.12,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      },
+      "rotation": [
+        0,
+        0,
+        -0.5251340666304363
+      ]
+    },
+    {
+      "id": "moon-window-stair-rib-0-12.68",
+      "bodyType": "static",
+      "position": [
+        5.315,
+        18.795,
+        12.68
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.6928423644914683,
+        "height": 0.12,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      },
+      "rotation": [
+        0,
+        0,
+        -0.5251340666304363
+      ]
+    },
+    {
+      "id": "moon-window-stair-rib-1-11.77",
+      "bodyType": "static",
+      "position": [
+        5.715,
+        18.045,
+        11.77
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.0404411287758344,
+        "height": 0.12,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      },
+      "rotation": [
+        0,
+        0,
+        -0.7229793534014909
+      ]
+    },
+    {
+      "id": "moon-window-stair-rib-1-12.68",
+      "bodyType": "static",
+      "position": [
+        5.715,
+        18.045,
+        12.68
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.0404411287758344,
+        "height": 0.12,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      },
+      "rotation": [
+        0,
+        0,
+        -0.7229793534014909
+      ]
+    },
+    {
+      "id": "moon-window-stair-rib-2-11.77",
+      "bodyType": "static",
+      "position": [
+        5.815,
+        17.245,
+        11.77
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.8950989420080422,
+        "height": 0.12,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      },
+      "rotation": [
+        0,
+        0,
+        -0.7928607114326973
+      ]
+    },
+    {
+      "id": "moon-window-stair-rib-2-12.68",
+      "bodyType": "static",
+      "position": [
+        5.815,
+        17.245,
+        12.68
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.8950989420080422,
+        "height": 0.12,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      },
+      "rotation": [
+        0,
+        0,
+        -0.7928607114326973
+      ]
+    },
+    {
+      "id": "moon-window-stair-rib-3-11.77",
+      "bodyType": "static",
+      "position": [
+        6.115,
+        16.445,
+        11.77
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.534731246831184,
+        "height": 0.12,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      },
+      "rotation": [
+        0,
+        0,
+        -1.0750897346426078
+      ]
+    },
+    {
+      "id": "moon-window-stair-rib-3-12.68",
+      "bodyType": "static",
+      "position": [
+        6.115,
+        16.445,
+        12.68
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.534731246831184,
+        "height": 0.12,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      },
+      "rotation": [
+        0,
+        0,
+        -1.0750897346426078
+      ]
+    },
+    {
+      "id": "moon-window-threshold",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        17.32,
+        12
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.36,
+        "depth": 1.32
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-threshold-thread--1",
+      "bodyType": "static",
+      "position": [
+        5.945,
+        17.506,
+        12
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.2408
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-threshold-thread-1",
+      "bodyType": "static",
+      "position": [
+        7.855,
+        17.506,
+        12
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.2408
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-outer-landing",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        17.32,
+        11.8
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2,
+        "height": 0.36,
+        "depth": 1.8
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-outer-landing-thread--1",
+      "bodyType": "static",
+      "position": [
+        7.345000000000001,
+        17.506,
+        11.8
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.692
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-outer-landing-thread-1",
+      "bodyType": "static",
+      "position": [
+        9.255,
+        17.506,
+        11.8
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.692
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-bracket-11.3",
+      "bodyType": "static",
+      "position": [
+        7.55,
+        17,
+        11.3
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.22,
+        "depth": 0.22
+      },
+      "material": {
+        "color": [
+          0.045,
+          0.08,
+          0.32
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-bracket-12.5",
+      "bodyType": "static",
+      "position": [
+        7.55,
+        17,
+        12.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 2.7,
+        "height": 0.22,
+        "depth": 0.22
+      },
+      "material": {
+        "color": [
+          0.045,
+          0.08,
+          0.32
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-ladder",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        20.05,
+        10.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.15,
+        "height": 5.100000000000001,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderSensor": true,
+      "ladder": true,
+      "visible": false
+    },
+    {
+      "id": "moon-window-ladder-rail--0.5049999999999999",
+      "bodyType": "static",
+      "position": [
+        7.795000000000001,
+        20.05,
+        10.54
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.09,
+        "height": 5.400000000000001,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.1,
+          0.2,
+          0.31
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rail-0.5049999999999999",
+      "bodyType": "static",
+      "position": [
+        8.805,
+        20.05,
+        10.54
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.09,
+        "height": 5.400000000000001,
+        "depth": 0.12
+      },
+      "material": {
+        "color": [
+          0.1,
+          0.2,
+          0.31
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-0",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        17.72,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-1",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        18.22,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-2",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        18.72,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-3",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        19.22,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-4",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        19.72,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-5",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        20.22,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-6",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        20.72,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-7",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        21.22,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-8",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        21.72,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-ladder-rung-9",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        22.22,
+        10.55
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.0099999999999998,
+        "height": 0.07,
+        "depth": 0.09
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-gallery-landing",
+      "bodyType": "static",
+      "position": [
+        8.3,
+        22.42,
+        9.7
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 0.36,
+        "depth": 1.3
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-gallery-landing-thread--1",
+      "bodyType": "static",
+      "position": [
+        7.595000000000001,
+        22.606,
+        9.7
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.222
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-gallery-landing-thread-1",
+      "bodyType": "static",
+      "position": [
+        9.005,
+        22.606,
+        9.7
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.055,
+        "height": 0.012,
+        "depth": 1.222
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-jamb-gilt-11.04",
+      "bodyType": "static",
+      "position": [
+        6.5,
+        16.7,
+        11.04
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.68,
+        "height": 5.8,
+        "depth": 0.07
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-jamb-gilt-12.96",
+      "bodyType": "static",
+      "position": [
+        6.5,
+        16.7,
+        12.96
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.68,
+        "height": 5.8,
+        "depth": 0.07
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-window-lintel",
+      "bodyType": "static",
+      "position": [
+        6.5,
+        19.67,
+        12
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.72,
+        "height": 0.18,
+        "depth": 2.15
+      },
+      "material": {
+        "color": [
+          0.018,
+          0.115,
+          0.17
+        ],
+        "roughness": 0.85
+      }
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter--1-0",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        19.88583333333333,
+        11.892347222222222
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.2338103579543421
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.4311047640036176,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter--1-1",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.0315,
+        11.753069444444444
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.19254833333333368
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.21429743558818,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter--1-2",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.177166666666665,
+        11.673847222222221
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.16421437769622166
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.8964890421105274,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter--1-3",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.322833333333335,
+        11.654680555555556
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.15653601530538422
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.4963726365093137,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter--1-4",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.4685,
+        11.695569444444445
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.17247719518569893
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.1177303334151674,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter--1-5",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.61416666666667,
+        11.796513888888889
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.20635400115015406
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.8384660734552473,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed--1-0",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.07336,
+        11.95216
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.13906669225534452
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.396173177315618,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed--1-1",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.161680000000004,
+        11.8804
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.10929945231071705
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.0672190801997807,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed--1-2",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.25,
+        11.85648
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.09717499999999596
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed--1-3",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.33832,
+        11.8804
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.10929945231072019
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.0743735733900293,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed--1-4",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.42664,
+        11.95216
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.13906669225534207
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.7454194762741555,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter-1-0",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        19.88583333333333,
+        12.107652777777778
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.2338103579543421
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.7104878895861757,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter-1-1",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.0315,
+        12.246930555555556
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.19254833333333368
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.9272952180016133,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter-1-2",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.177166666666665,
+        12.326152777777779
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.16421437769622166
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.245103611479266,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter-1-3",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.322833333333335,
+        12.345319444444444
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.15653601530538422
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.6452200170804796,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter-1-4",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.4685,
+        12.304430555555555
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.17247719518569893
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.0238623201746258,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-shelter-1-5",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.61416666666667,
+        12.203486111111111
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.20635400115015406
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.303126580134546,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed-1-0",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.07336,
+        12.04784
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.13906669225534452
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.7454194762741754,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed-1-1",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.161680000000004,
+        12.1196
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.10929945231071705
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.0743735733900126,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed-1-2",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.25,
+        12.14352
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.09717499999999596
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed-1-3",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.33832,
+        12.1196
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.10929945231072019
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.067219080199764,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.1-seed-1-4",
+      "bodyType": "static",
+      "position": [
+        6.1,
+        20.42664,
+        12.04784
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.13906669225534207
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.396173177315638,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter--1-0",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        19.88583333333333,
+        11.892347222222222
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.2338103579543421
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.4311047640036176,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter--1-1",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.0315,
+        11.753069444444444
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.19254833333333368
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.21429743558818,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter--1-2",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.177166666666665,
+        11.673847222222221
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.16421437769622166
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.8964890421105274,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter--1-3",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.322833333333335,
+        11.654680555555556
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.15653601530538422
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.4963726365093137,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter--1-4",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.4685,
+        11.695569444444445
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.17247719518569893
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.1177303334151674,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter--1-5",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.61416666666667,
+        11.796513888888889
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.20635400115015406
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.8384660734552473,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed--1-0",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.07336,
+        11.95216
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.13906669225534452
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.396173177315618,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed--1-1",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.161680000000004,
+        11.8804
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.10929945231071705
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.0672190801997807,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed--1-2",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.25,
+        11.85648
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.09717499999999596
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed--1-3",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.33832,
+        11.8804
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.10929945231072019
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.0743735733900293,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed--1-4",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.42664,
+        11.95216
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.13906669225534207
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.7454194762741555,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter-1-0",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        19.88583333333333,
+        12.107652777777778
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.2338103579543421
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.7104878895861757,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter-1-1",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.0315,
+        12.246930555555556
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.19254833333333368
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.9272952180016133,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter-1-2",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.177166666666665,
+        12.326152777777779
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.16421437769622166
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.245103611479266,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter-1-3",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.322833333333335,
+        12.345319444444444
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.15653601530538422
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.6452200170804796,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter-1-4",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.4685,
+        12.304430555555555
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.17247719518569893
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.0238623201746258,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-shelter-1-5",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.61416666666667,
+        12.203486111111111
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.029900000000000003,
+        "depth": 0.20635400115015406
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.303126580134546,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed-1-0",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.07336,
+        12.04784
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.13906669225534452
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -0.7454194762741754,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed-1-1",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.161680000000004,
+        12.1196
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.10929945231071705
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.0743735733900126,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed-1-2",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.25,
+        12.14352
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.09717499999999596
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -1.5707963267948966,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed-1-3",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.33832,
+        12.1196
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.10929945231072019
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.067219080199764,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-crown-6.9-seed-1-4",
+      "bodyType": "static",
+      "position": [
+        6.9,
+        20.42664,
+        12.04784
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.065,
+        "height": 0.0253,
+        "depth": 0.13906669225534207
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.85
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        -2.396173177315638,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-gallery-mark-11.3",
+      "bodyType": "static",
+      "position": [
+        7.28,
+        22.608,
+        11.3
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.24,
+        "height": 0.016,
+        "depth": 0.24
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-gallery-mark-4.7",
+      "bodyType": "static",
+      "position": [
+        7.28,
+        22.608,
+        4.7
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.24,
+        "height": 0.016,
+        "depth": 0.24
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-gallery-mark--1.9",
+      "bodyType": "static",
+      "position": [
+        7.28,
+        22.608,
+        -1.9
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.24,
+        "height": 0.016,
+        "depth": 0.24
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ]
+    },
+    {
+      "id": "moon-window-gallery-mark--8.5",
+      "bodyType": "static",
+      "position": [
+        7.28,
+        22.608,
+        -8.5
+      ],
+      "shape": {
+        "type": "box",
+        "width": 0.24,
+        "height": 0.016,
+        "depth": 0.24
+      },
+      "material": {
+        "color": [
+          1,
+          0.54,
+          0.065
+        ],
+        "roughness": 0.4,
+        "metalness": 0.45
+      },
+      "colliderEnabled": false,
+      "rotation": [
+        0,
+        0.7853981633974483,
+        0
+      ]
+    },
+    {
       "id": "side-route-approach-1",
       "bodyType": "static",
       "position": [
@@ -67974,13 +71253,13 @@
       "position": [
         6.755,
         27.95,
-        -15.950000000000001
+        -16.8
       ],
       "shape": {
         "type": "box",
         "width": 0.45,
         "height": 1.1,
-        "depth": 11.8
+        "depth": 10.100000000000001
       },
       "material": {
         "color": [
@@ -68327,6 +71606,114 @@
           0.065
         ],
         "roughness": 0.85
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-crest-return-tread-0",
+      "bodyType": "static",
+      "position": [
+        7.05,
+        26.115000000000002,
+        -10.18
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 1.4700000000000024,
+        "depth": 0.96
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "moon-crest-return-gilt-0",
+      "bodyType": "static",
+      "position": [
+        7.05,
+        26.76,
+        -9.69
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.46,
+        "height": 0.09,
+        "depth": 0.024
+      },
+      "material": {
+        "color": [
+          1,
+          0.56,
+          0.08
+        ],
+        "roughness": 0.32,
+        "metalness": 0.55
+      },
+      "colliderEnabled": false
+    },
+    {
+      "id": "moon-crest-return-tread-1",
+      "bodyType": "static",
+      "position": [
+        7.05,
+        26.42,
+        -11.12
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.5,
+        "height": 2.080000000000002,
+        "depth": 0.96
+      },
+      "material": {
+        "color": [
+          0.93,
+          0.9,
+          0.82
+        ],
+        "roughness": 0.9,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          0.5,
+          0.5,
+          0
+        ]
+      }
+    },
+    {
+      "id": "moon-crest-return-gilt-1",
+      "bodyType": "static",
+      "position": [
+        7.05,
+        27.37,
+        -10.629999999999999
+      ],
+      "shape": {
+        "type": "box",
+        "width": 1.46,
+        "height": 0.09,
+        "depth": 0.024
+      },
+      "material": {
+        "color": [
+          1,
+          0.56,
+          0.08
+        ],
+        "roughness": 0.32,
+        "metalness": 0.55
       },
       "colliderEnabled": false
     },

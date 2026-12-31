@@ -110,14 +110,33 @@ function walkway(id, wallX, z, width, depth, top, color) {
  * puts the thickness on x and the length on z; an x-run wall does the opposite). The transom is a
  * thin slate mullion and stays flat.
  */
-function wall(id, axis, center, length, thickness, y0, y1, slots, band, slotWidth) {
+function wall(id, axis, center, length, thickness, y0, y1, slots, band, slotWidth, doorway) {
   const [low, high] = band
   const [cx, cz] = center
   const axisCenter = axis === 'z' ? cz : cx
   const baseH = low - y0, headH = y1 - high, bandH = high - low
   const bar = (name, offset, width, y, h, colour, options) => {
-    const p = axis === 'z' ? [cx, y, cz + offset] : [cx + offset, y, cz]
-    box(id + '-' + name, p, axis === 'z' ? thickness : width, h, axis === 'z' ? width : thickness, colour, options)
+    const emit = (suffix, a, b, lowY, highY) => {
+      if (b - a < 0.001 || highY - lowY < 0.001) return
+      const along = (a + b) / 2, midY = (lowY + highY) / 2
+      const p = axis === 'z' ? [cx, midY, cz + along] : [cx + along, midY, cz]
+      box(id + '-' + name + suffix, p, axis === 'z' ? thickness : b - a, highY - lowY,
+        axis === 'z' ? b - a : thickness, colour, options)
+    }
+    const a = offset - width / 2, b = offset + width / 2, lowY = y - h / 2, highY = y + h / 2
+    const d0 = doorway ? doorway.along - axisCenter - doorway.width / 2 : Infinity
+    const d1 = doorway ? doorway.along - axisCenter + doorway.width / 2 : -Infinity
+    if (!doorway || b <= d0 || a >= d1 || highY <= doorway.bottom || lowY >= doorway.top) {
+      const p = axis === 'z' ? [cx, y, cz + offset] : [cx + offset, y, cz]
+      box(id + '-' + name, p, axis === 'z' ? thickness : width, h,
+        axis === 'z' ? width : thickness, colour, options)
+      return
+    }
+    const cut0 = Math.max(a, d0), cut1 = Math.min(b, d1)
+    emit('-left', a, cut0, lowY, highY)
+    emit('-right', cut1, b, lowY, highY)
+    emit('-below', cut0, cut1, lowY, Math.min(highY, doorway.bottom))
+    emit('-above', cut0, cut1, Math.max(lowY, doorway.top), highY)
   }
   bar('base', 0, length, (y0 + low) / 2, baseH, limestone, { material: wallStone(length, baseH) })
   bar('head', 0, length, (y1 + high) / 2, headH, limestone, { material: wallStone(length, headH) })
@@ -127,7 +146,8 @@ function wall(id, axis, center, length, thickness, y0, y1, slots, band, slotWidt
     const start = slot - slotWidth / 2
     const pierW = start - cursor
     if (pierW > 0.01) bar('pier-' + index, (cursor + start) / 2, pierW, (low + high) / 2, bandH, limestone, { material: wallStone(pierW, bandH) })
-    bar('transom-' + index, slot, slotWidth, low + bandH * 0.62, 0.12, slate, detail)
+    if (!(id === 'clerestory-1' && axisCenter + slot === 12))
+      bar('transom-' + index, slot, slotWidth, low + bandH * 0.62, 0.12, slate, detail)
     cursor = slot + slotWidth / 2
   })
   const lastPierW = length / 2 - cursor
@@ -278,9 +298,19 @@ for (const side of [-1, 1]) {
   }
   // Clerestory: tall lancets that show the bright sky above the aisle roofs.
   wall('clerestory-' + side, 'z', [side * HALF_NAVE, -7.5], 51, 0.6, AISLE_TOP, SPRING,
-    [12, 4, -4, -12, -20, -28], [13.8, 19.6], 1.8)
+    [12, 4, -4, -12, -20, -28], [13.8, 19.6], 1.8,
+    side < 0 ? { along: -31, width: 1.8, bottom: 11.6, top: 15.1 } : undefined)
   for (const z of [12, 4, -4, -12, -20, -28]) {
+    if (side > 0 && z === 12) continue
     box('clerestory-mullion-' + side + '-' + z, [side * HALF_NAVE, 16.7, z], 0.75, 5.8, 0.16, slate, detail)
+  }
+  if (side < 0) {
+    // A real passage through the west clerestory base joins the high tribune
+    // to the Moon Gallery. Its jambs sit outside the clear 1.8 m opening.
+    for (const z of [-32.0, -30.0])
+      box('tribune-passage-jamb-' + z, [-6.5, 13.35, z], 0.74, 3.5, 0.16, limestone)
+    box('tribune-passage-lintel', [-6.5, 15.22, -31], 0.76, 0.24, 2.15, limestone)
+    sideMoonVow('tribune-passage-vow', -6.1, 16.3, -31, 0.82)
   }
 }
 // --- Stained glass ----------------------------------------------------------------
@@ -303,6 +333,7 @@ const BROKEN_LIGHT_Z = [4, -20]
 for (const side of [-1, 1]) {
   [12, 4, -4, -12, -20, -28].forEach((z, index) => {
     if (side === -1 && BROKEN_LIGHT_Z.includes(z)) return
+    if (side === 1 && z === 12) return
     box('clerestory-glass-' + side + '-' + z, [side * HALF_NAVE, 16.7, z], 0.08, 5.8, 1.8, [1, 1, 1],
       { colliderEnabled: false, material: glass([1, 3, 0], JEWEL[(index + (side > 0 ? 2 : 0)) % 4]) })
   })
@@ -542,6 +573,44 @@ for (const x of [1.05, 4.35]) {
   box('moon-lantern-post-cap-' + x, [x, 23.51, 11.35], 0.27, 0.16, 0.27, amber)
 }
 moonVow('moon-lantern-end-vow', 2.7, 23.05, 11.35, 1.03)
+// The lantern's east stair descends through the open clerestory light. The
+// threshold and outer landing are solid, with room for the explorer's capsule.
+for (const [i, x, z, width, depth, top] of [
+  [0, 4.15, 12.25, 0.85, 1.1, 19.85],
+  [1, 4.95, 12.25, 0.8, 1.1, 19.1],
+  [2, 5.15, 12.2, 0.6, 1.1, 18.3],
+  [3, 5.75, 12.0, 0.8, 1.3, 17.5],
+]) {
+  galleryBeam('moon-window-inner-step-' + i, x, z, width, depth, top, beamBlue)
+}
+// Paired ribs carry the suspended stair back to the clerestory stone.
+for (const [i, x, top] of [[0, 4.15, 19.85], [1, 4.95, 19.1], [2, 5.15, 18.3], [3, 5.75, 17.5]]) {
+  for (const z of [11.77, 12.68]) {
+    const dx = 6.48 - x, dy = -1.35
+    box('moon-window-stair-rib-' + i + '-' + z, [x + dx / 2, top - 0.38 + dy / 2, z],
+      Math.hypot(dx, dy), 0.12, 0.12, beamStone,
+      { rotation: [0, 0, Math.atan2(dy, dx)] })
+  }
+}
+galleryBeam('moon-window-threshold', 6.9, 12, 2.0, 1.32, 17.5, beamStone)
+galleryBeam('moon-window-outer-landing', 8.3, 11.8, 2.0, 1.8, 17.5, beamStone)
+for (const z of [11.3, 12.5]) {
+  box('moon-window-bracket-' + z, [7.55, 17.0, z], 2.7, 0.22, 0.22, beamBlue)
+}
+// The ladder faces north (-z). Its landing overlaps the existing east gallery.
+ladderRig('moon-window-ladder', 8.3, 10.5, 17.5, 22.6, 1.15, 0.5)
+galleryBeam('moon-window-gallery-landing', 8.3, 9.7, 1.5, 1.3, 22.6, beamStone)
+for (const z of [11.04, 12.96]) {
+  box('moon-window-jamb-gilt-' + z, [6.5, 16.7, z], 0.68, 5.8, 0.07, amber, beamGilt)
+}
+// The open light is crowned with the paired moons of the vow.
+box('moon-window-lintel', [6.5, 19.67, 12], 0.72, 0.18, 2.15, beamStone)
+for (const x of [6.1, 6.9]) sideMoonVow('moon-window-crown-' + x, x, 20.25, 12, 0.46)
+// Flush seed marks lead from the ladder to the existing gallery and shelf.
+for (const z of [11.3, 4.7, -1.9, -8.5]) {
+  box('moon-window-gallery-mark-' + z, [7.28, 22.608, z], 0.24, 0.016, 0.24, amber,
+    { ...beamGilt, rotation: [0, Math.PI / 4, 0] })
+}
 // --- Side route: staggered cinematic route inside the east transept ------------------
 box('side-route-approach-1', [18.75, 0.25, 4], 1.5, 0.5, 3, teal)
 box('side-route-approach-2', [20, 0.5, 4], 1, 1, 3, teal)
@@ -860,9 +929,9 @@ for (const side of [-1, 1]) {
 // Two 1.8 m notches per side where the crest steps arrive, and the west coping stops at z -25 so
 // the crest can step down onto the choir-bay roof (27.0).
 const CREST_GAP = [[-10.05, -8.65], [-23.25, -21.85]]
-const copingRun = (from, to) => {
+const copingRun = (from, to, side) => {
   const cuts = [[from, to]]
-  for (const [a, b] of CREST_GAP) {
+  for (const [a, b] of (side === 1 ? [[-11.75, -8.65], CREST_GAP[1]] : CREST_GAP)) {
     const next = []
     for (const [lo, hi] of cuts) {
       if (b <= lo || a >= hi) next.push([lo, hi])
@@ -874,7 +943,7 @@ const copingRun = (from, to) => {
   return cuts
 }
 for (const [side, from] of [[-1, -25], [1, -33]])
-  for (const [lo, hi] of copingRun(from, 18)) {
+  for (const [lo, hi] of copingRun(from, 18, side)) {
     box('crest-coping-' + side + '-' + lo, [side * 6.755, 27.95, (lo + hi) / 2], 0.45, 1.1, hi - lo, bone, stone(17, 0.5))
   }
 // Crest steps: 0.80 above their shelf, standing ON the shelf near its middle, so the last climb is
@@ -887,6 +956,13 @@ for (const z of [-9.35, -22.55]) {
     box('crest-step-corbel-' + side + '-' + z, [side * 6.95, SHELF_TOP - 0.304, z], 0.7, 0.6, 1.0, indigo, INDIGO)
     box('crest-step-lip-' + side + '-' + z, [side * 7.46, CREST_STEP + 0.008, z], 0.05, 0.016, 1.2, amber, detail)
   }
+}
+
+// Two descending-depth treads make a continuous approach around the window-side crest.
+for (const [i, z, top] of [[0, -10.18, 26.85], [1, -11.12, 27.46]]) {
+  box('moon-crest-return-tread-' + i, [7.05, (25.38 + top) / 2, z], 1.50, top - 25.38, 0.96, bone, stone(0.5, 0.5))
+  box('moon-crest-return-gilt-' + i, [7.05, top - 0.09, z + 0.49], 1.46, 0.09, 0.024, amber,
+    { ...GOLD, colliderEnabled: false })
 }
 
 // --- Shared route geometry: galleries, shelves, ladders -----------------------------------
