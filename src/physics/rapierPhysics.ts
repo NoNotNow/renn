@@ -354,6 +354,7 @@ export class PhysicsWorld {
           : undefined,
         velocity: { x: 0, y: 0, z: 0 }, angularVelocity: { x: 0, y: 0, z: 0 }, grounded: false,
         verticalMotion,
+        maxStepHeight: entity.characterController?.maxStepHeight ?? 0.3,
         ladders: verticalMotion?.traversal ? this.ladders : undefined,
         mantle: verticalMotion ? new CharacterMantle(verticalMotion, entity.characterController?.maxStepHeight ?? 0.3) : undefined,
         posture: verticalMotion ? CharacterPosture.create(collider,

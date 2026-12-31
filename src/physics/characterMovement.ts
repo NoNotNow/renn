@@ -44,6 +44,8 @@ export type CharacterState = {
   fallHeight?: number
   traversalJumpTime?: number
   traversalPeakY?: number
+  /** Controller step height, shared by mantle and ladder dismount probes. */
+  maxStepHeight?: number
   ladders?: { x: number; y: number; z: number; width: number; height: number }[]
 }
 
