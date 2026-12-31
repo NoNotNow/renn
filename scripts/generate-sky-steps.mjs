@@ -375,8 +375,13 @@ const PAVE = { x: 17, z: -7.5, w: 82.4, d: 69.4, top: -0.01, thick: 1 }
 const PAVE_HW = PAVE.w / 2, PAVE_HD = PAVE.d / 2 // 41.2, 34.7
 const GATE_HALF = 1.8 // the gate is 3.6 m wide, on the portal axis (x 0)
 const LEDGE_TOP = -1.01, LEDGE_W = 3.0
+// The plaza is the one surface in the world that is both large AND in full sun, so it is the frame's
+// clipping meter: at the shipped 0.86/0.88/0.84 tint plus the 150-intensity close pools it put
+// **22.6 % of a ground-level close frame at a channel >= 253** and 2.0 % at pure white
+// (`l3/brightness.md`, `out-close`). A 0.74x tint (plus the pool cut below) takes that to 2.1 % /
+// 0.15 % and gives the explorer, who is white-on-cream at the old value, something to read against.
 box('close-pavement', [PAVE.x, PAVE.top - PAVE.thick / 2, PAVE.z], PAVE.w, PAVE.thick, PAVE.d, limestone,
-  { material: { ...floorStone(PAVE.w, PAVE.d), color: [0.86, 0.88, 0.84] } })
+  { material: { ...floorStone(PAVE.w, PAVE.d), color: [0.64, 0.66, 0.63] } })
 // The four sides. The north side is split by the gate; the shipped id stays on its long run.
 // Each side is: a 1.4 m parapet on the plaza edge, a 3.0 m ledge 1.01 m below it, and the ledge's
 // own wall, which now stands 2.4 m above the ledge (top 1.39, the same line as the plaza parapet)
@@ -417,15 +422,25 @@ for (const [i, top, z0, z1] of [[0, -0.67, 29.2, 30.0], [1, -0.33, 28.4, 29.2], 
 // the rim used to be 160 m out and invisible in fog, and a body that walked off it fell forever
 // (`geo-audit.md` N7: y -7897 after 15 s, no respawn). The shadow camera follows the viewer, so a
 // plain this size costs nothing.
+//
+// ALBEDO, NOT MORE LIGHT (`l3/brightness.md`). The whole west approach is inside `ridge-1`'s
+// shadow — that 15 m silhouette stands at z 68 over the road, so the sun never reaches the first
+// 20 m out of the gate: measured, `SUN 9 -> 0` changes *zero* pixels in the approach's near field
+// ((4,14,19) either way). What lights it is ambient only, so the tint is the lever. 0.34/0.40/0.30
+// (effective albedo ~0.09 through the ceiling scan) read as a black hole under a 0.07/0.19/0.30
+// ambient; 0.78/0.84/0.66 is ~0.2, a dark but ordinary grass/soil albedo, and the plain keeps its
+// texture and its cool cast instead of crushing to 0.
 box('ground-plain', [PAVE.x, -3.03, PAVE.z], 1000, 4, 1100, [0.2, 0.235, 0.205],
-  { material: { map: 'vault_ceiling', mapRepeat: [100, 110, 0], color: [0.34, 0.4, 0.3], roughness: 0.95 } })
+  { material: { map: 'vault_ceiling', mapRepeat: [100, 110, 0], color: [0.9, 0.95, 0.75], roughness: 0.95 } })
 // The road out of the gate, heading away from the west door: the one man-made line in the ground.
+// Same shadow, same lever: the road is the thing you walk out of the gate on, so it gets the
+// biggest lift of the two (its paved scan is already the brighter of the two maps).
 box('ground-road', [0, -1.0, 78], 3.4, 0.06, 96, [0.3, 0.3, 0.27],
-  { material: { map: 'nave_floor', mapRepeat: [1, 30, 0], color: [0.62, 0.6, 0.55], roughness: 0.94 } })
+  { material: { map: 'nave_floor', mapRepeat: [1, 30, 0], color: [0.9, 0.87, 0.8], roughness: 0.94 } })
 // No `ground-road-court`: it shared the road's exact -0.970 top over 20.4 m2 with a different tile
 // scale, right where the gate stair lands (`geo-audit.md` N1). The road alone is 3.4 m wide.
 box('ground-road-fork', [9, -1.004, 62], 18, 0.06, 3.2, [0.3, 0.3, 0.27],
-  { material: { map: 'nave_floor', mapRepeat: [4, 2, 0], color: [0.62, 0.6, 0.55], roughness: 0.94 } })
+  { material: { map: 'nave_floor', mapRepeat: [4, 2, 0], color: [0.9, 0.87, 0.8], roughness: 0.94 } })
 
 // --- The horizon: village, cypresses, ridge, spires --------------------------------------
 // The close was one slab in a flat void: without a horizon the church reads as a model on a
@@ -439,7 +454,13 @@ box('ground-road-fork', [9, -1.004, 62], 18, 0.06, 3.2, [0.3, 0.3, 0.27],
 // ruins add an ashlar map so they do not read as blank slabs beside the road);
 // 21 of them (trunks, house walls, spire shafts, ruins) carry a collider because they stand inside
 // the walkable plain, the other 50 are detail.
-const field = [0.085, 0.1, 0.075], slateFar = [0.09, 0.1, 0.125], stoneFar = [0.12, 0.125, 0.135]
+// The far palette. These three are also in the ridge's shadow at ground level (the band stands at
+// 40-80 m, i.e. behind the camera on the approach), so at 0.085-0.135 they were absent, not dark:
+// the village and the hills read as cut-outs against the sky, with no face and no texture. Doubling
+// them (`l3/brightness.md`) puts them back inside the fog's range as *silhouettes with a lit edge*
+// — still an order of magnitude below bone stone, still darker than the hazed plain behind them,
+// which is the property `polish.md` §1.1 relies on for the depth read.
+const field = [0.17, 0.2, 0.15], slateFar = [0.18, 0.2, 0.25], stoneFar = [0.24, 0.25, 0.27]
 const silhouette = (id, x, z, w, h, d, colour) => box(id, [x, -1.03 + h / 2, z], w, h, d, colour, detail)
 /**
  * A prop a player can reach — trunk, house wall, spire shaft, ruin — gets a collider. The band is
@@ -955,10 +976,25 @@ for (const side of [-1, 1]) {
 // All lamps are static, every `distance` is finite, and none casts a shadow (`loadWorld.ts:132`
 // only gives the sun a shadow map). 6 point + 1 spot interior, plus the 7 exterior lamps below =
 // 13 point + 1 spot, well inside the 32-per-list schema budget.
+//
+// --- Brightness pass (`l3/brightness.md`) ---------------------------------------------------
+// The look above was chosen on the nave alone. Swept on the *outside* (13 fixed shots, 1600x1000
+// @2x) it fell apart in a way the nave could not show, and the two failures have one cause: this
+// engine has **no tone mapping**, so the range between "sun on bone stone" and "ambient on anything"
+// is the whole image budget. At sun 9 the sunlit plaza put 22.6 % of a ground-level close frame at a
+// channel >= 253 while the west approach (which is in `ridge-1`'s shadow — the sun contributes
+// literally nothing to it) sat at luminance 4-19 of 255. Cutting the sun and raising the shade
+// closes that range in both directions at once: sun 9 -> 4.5 halves the top, ambient x1.86 lifts the
+// bottom, and nothing has to be added to the light budget (still 24 of 32). The interior keeps its
+// identity because the ambient is still the same teal and the six interior lamps are untouched.
+//
+// `skyColor` and the fog are untouched on purpose: the teal glass *is* this sky through 0.8-alpha
+// panes (see above), and the far band's problem was a shadow, not the fog — `near 18 / far 85` never
+// moved the frames in either direction.
 const lighting = {
-  ambientLight: [0.07, 0.19, 0.3],
+  ambientLight: [0.13, 0.35, 0.55],
   skyColor: [0.05, 0.18, 0.22],
-  directionalLight: { direction: [1, 2, 1], color: [1, 0.74, 0.42], intensity: 9 },
+  directionalLight: { direction: [1, 2, 1], color: [1, 0.78, 0.5], intensity: 4.5 },
   fog: { color: [0.1, 0.065, 0.17], near: 18, far: 85 },
   spotLights: [
     { position: [0, 7.2, -28.2], target: [0, 1.9, -32.3], color: [1, 0.62, 0.26],
@@ -975,7 +1011,11 @@ const lighting = {
     // is 9), so these are trim: a warm pool on the portal, the rose glowing outward, the two upper
     // lancets read as lit from the close, indigo shade under each gallery so the gilding has
     // something to catch, and the wing's east front.
-    { position: [0, 4.6, 20.2], color: [1, 0.72, 0.4], intensity: 26, distance: 9, decay: 2 },
+    // Portal pool 26 -> 16 (`l3/brightness.md`): the lamp stands 1.0 m in front of the tympanum, so
+    // its hotspot is the one *white* patch left in the west-approach frame (0.028 % of the frame at
+    // luminance >= 253, 0.069 % at a channel >= 253). 16 still lights the recess and the door
+    // surround now that ambient is 1.86x; the glow stays, the 255 does not.
+    { position: [0, 4.6, 20.2], color: [1, 0.72, 0.4], intensity: 16, distance: 9, decay: 2 },
     { position: [0, 23.0, 18.2], color: [1, 0.55, 0.6], intensity: 40, distance: 5, decay: 2 },
     { position: [-3.6, 16.6, 19.0], color: [0.7, 0.8, 1], intensity: 18, distance: 3.5, decay: 2 },
     { position: [3.6, 16.6, 19.0], color: [0.7, 0.8, 1], intensity: 18, distance: 3.5, decay: 2 },
@@ -987,10 +1027,15 @@ const lighting = {
     // The two north pools sit at z +12, not +19: 6 m from the precinct wall their hotspot landed
     // ON the wall and clipped (0.1695% of the frame at 255 in `frames-polish/after-wide`). Moving
     // them 7 m into the close takes that to 0.0297% with no pixel at 255 and a 0.7% darker mean.
-    { position: [-19, 3.2, 12], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
-    { position: [19, 3.2, 12], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
-    { position: [-19, 3.2, -32], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
-    { position: [36, 3.2, -24], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
+    // 150 -> 60 (`l3/brightness.md`): measured on a ground-level close frame, these four were the
+    // *entire* residual clip — with them off that frame reads 0.08 % at a channel >= 253 and max
+    // 241.6, with them at 150 it is 22.6 % / 255. The ring no longer needs 150 to be legible
+    // (ambient is x1.86 now), so they go back to being what the comment above says they are: a warm
+    // accent on the pavement, not the light that renders it.
+    { position: [-19, 3.2, 12], color: [1, 0.72, 0.42], intensity: 40, distance: 34, decay: 2 },
+    { position: [19, 3.2, 12], color: [1, 0.72, 0.42], intensity: 40, distance: 34, decay: 2 },
+    { position: [-19, 3.2, -32], color: [1, 0.72, 0.42], intensity: 40, distance: 34, decay: 2 },
+    { position: [36, 3.2, -24], color: [1, 0.72, 0.42], intensity: 40, distance: 34, decay: 2 },
     // Flank fills at walk height: the buttress and parapet faces that face away from the sun were
     // reading as near-black bone. Warm, wide, no shadow casting.
     { position: [-10.5, 12.5, 6], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
