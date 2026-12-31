@@ -26,6 +26,7 @@ type LedgeGrabState = {
   handTargets?: { left: RAPIER.Vector; right: RAPIER.Vector }
   gripMoves?: { left?: GripMove; right?: GripMove }
   corner?: CornerState
+  rotation?: { x: number; y: number; z: number; w: number }
 }
 
 type GripMove = { from: RAPIER.Vector; to: RAPIER.Vector; progress: number }
@@ -67,13 +68,15 @@ type LedgeTarget = {
   arm: number
   landingY?: number
   landingSupport?: number
+  landing?: { x: number; z: number }
+  reverse?: boolean
 }
 
 /** Search the jump envelope once, at takeoff. Ledges are fixed in world space. */
 function findCharacterLedgeTarget(
   world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, rig: LedgeGrabRig,
   stepHeight: number, jumpHeight: number, forwardTravel: number,
-  probeOffset: RAPIER.Vector = { x: 0, y: 0, z: 0 }, reachableOnly = false, stepped = false,
+  probeOffset: RAPIER.Vector = { x: 0, y: 0, z: 0 }, reachableOnly = false, stepped = false, reverse = false,
 ): LedgeTarget | null {
   const shape = collider.shape
   if (!(shape instanceof RAPIER.Capsule) && !(shape instanceof RAPIER.Cuboid)) return null
@@ -90,12 +93,13 @@ function findCharacterLedgeTarget(
   const fx = -2 * (r.x * r.z + r.w * r.y), fz = -(1 - 2 * (r.x * r.x + r.y * r.y))
   const length = Math.hypot(fx, fz)
   if (length < 0.9) return null
-  const x = fx / length, z = fz / length
+  const direction = reverse ? -1 : 1
+  const x = direction * fx / length, z = direction * fz / length
   const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC
   const groups = collider.collisionGroups()
   const reach = radius + arm + Math.max(0, forwardTravel)
   const ceiling = bottom + shoulder + arm + Math.max(0, jumpHeight) + 0.04
-  const floor = bottom + Math.max(stepHeight + 0.04, shoulder - arm)
+  const floor = bottom + Math.max(stepHeight + 0.04, shoulder - arm, reverse ? 2 * half + 0.02 : 0)
   const stride = Math.max(0.10, radius * 0.65)
   const samples = Math.min(128, Math.max(1, Math.ceil(reach / stride)))
   let best: LedgeTarget | null = null, nearest = Infinity
@@ -117,28 +121,44 @@ function findCharacterLedgeTarget(
     const handTarget = { x: wall.x + wallX * 0.06, y: topY, z: wall.z + wallZ * 0.06 }
     if (reachableOnly && (face.timeOfImpact + 0.06 < radius ||
       Math.hypot(handTarget.x - c.x, topY - (bottom + shoulder), handTarget.z - c.z, 2 * half * 0.04) > arm)) continue
-    const landingX = wall.x + wallX * (radius + 0.10), landingZ = wall.z + wallZ * (radius + 0.10)
-    let supported = true
+    // Thin walls can support an upright capsule with its centre over the
+    // lip even when a full-radius footprint cannot fit on the top.
+    const landingOptions = stepped
+      ? [{ distance: radius + 0.10, footprint: radius * 0.98 },
+        { distance: radius * 0.8, footprint: radius * 0.35 }]
+      : [{ distance: radius + 0.10, footprint: radius * 0.5 }]
+    let landing: { x: number; z: number } | undefined
     let landingY = topY, landingSupport = top.collider.handle
-    const footprint = radius * (stepped ? 0.98 : 0.5)
-    for (const [along, side] of [[0, 0], [footprint, 0], [-footprint, 0], [0, footprint], [0, -footprint]]) {
-      const sample = world.castRayAndGetNormal(new RAPIER.Ray({
-        x: landingX + wallX * along! - wallZ * side!, y: topY + (stepped ? 0.30 : 0.08), z: landingZ + wallZ * along! + wallX * side!,
-      }, { x: 0, y: -1, z: 0 }), stepped ? 0.60 : 0.16, true, flags, groups, collider, body)
-      const tolerance = stepped ? 0.30 : 0.08
-      if (!sample || sample.normal.y < 0.75 ||
-        (!stepped && sample.collider.handle !== top.collider.handle) ||
-        Math.abs(sample.timeOfImpact - tolerance) > (stepped ? 0.26 : 0.06)) {
-        supported = false; break
+    for (const option of landingOptions) {
+      const landingX = wall.x + wallX * option.distance, landingZ = wall.z + wallZ * option.distance
+      let supported = true
+      let optionY = topY, optionSupport = top.collider.handle
+      const footprint = option.footprint
+      for (const [along, side] of [[0, 0], [footprint, 0], [-footprint, 0], [0, footprint], [0, -footprint]]) {
+        const sample = world.castRayAndGetNormal(new RAPIER.Ray({
+          x: landingX + wallX * along! - wallZ * side!, y: topY + (stepped ? 0.30 : 0.08), z: landingZ + wallZ * along! + wallX * side!,
+        }, { x: 0, y: -1, z: 0 }), stepped ? 0.60 : 0.16, true, flags, groups, collider, body)
+        const tolerance = stepped ? 0.30 : 0.08
+        if (!sample || sample.normal.y < 0.75 ||
+          (!stepped && sample.collider.handle !== top.collider.handle) ||
+          Math.abs(sample.timeOfImpact - tolerance) > (stepped ? 0.26 : 0.06)) {
+          supported = false; break
+        }
+        const sampleY = topY + tolerance - sample.timeOfImpact
+        if (sampleY > optionY) { optionY = sampleY; optionSupport = sample.collider.handle }
       }
-      const sampleY = topY + tolerance - sample.timeOfImpact
-      if (sampleY > landingY) { landingY = sampleY; landingSupport = sample.collider.handle }
+      if (supported) {
+        landing = { x: landingX, z: landingZ }
+        landingY = optionY
+        landingSupport = optionSupport
+        break
+      }
     }
-    if (!supported) continue
+    if (!landing) continue
     nearest = face.timeOfImpact
     best = { handTarget,
       wall, forward: { x: wallX, z: wallZ }, support: top.collider.handle, radius, half, shoulder, arm,
-      landingY, landingSupport }
+      landingY, landingSupport, landing, ...(reverse ? { reverse: true } : {}) }
     if (reachableOnly) return best
   }
   return best
@@ -152,7 +172,7 @@ function ledgeTargetInReach(body: RAPIER.RigidBody, collider: RAPIER.Collider, t
   const dx = target.handTarget.x - c.x - offset.x, dz = target.handTarget.z - c.z - offset.z
   const ahead = dx * target.forward.x + dz * target.forward.z
   const lateral = 2 * target.half * 0.04
-  return fx * target.forward.x + fz * target.forward.z >= 0.75 && ahead >= target.radius &&
+  return (fx * target.forward.x + fz * target.forward.z) * (target.reverse ? -1 : 1) >= 0.75 && ahead >= target.radius &&
     Math.hypot(dx, dz, target.handTarget.y - (c.y + offset.y - target.half + target.shoulder), lateral) <= target.arm
 }
 
@@ -205,7 +225,8 @@ function beginCharacterLedgeGrab(
   const hangDistance = radius + 0.025
   const verticalReach = Math.sqrt(Math.max(0, arm * arm - (hangDistance + 0.06) ** 2 - lateral ** 2)) * 0.92
   const hangCenter = { x: wall.x - x * hangDistance, y: gripY - shoulder - verticalReach + half, z: wall.z - z * hangDistance }
-  const landingX = wall.x + x * (radius + 0.10), landingZ = wall.z + z * (radius + 0.10)
+  const landingX = target.landing?.x ?? wall.x + x * (radius + 0.10)
+  const landingZ = target.landing?.z ?? wall.z + z * (radius + 0.10)
   const hang = { x: p.x + hangCenter.x - current.x, y: p.y + hangCenter.y - current.y, z: p.z + hangCenter.z - current.z }
   const end = { x: p.x + landingX - current.x, y: p.y + (target.landingY ?? handTarget.y) + half + 0.025 - current.y, z: p.z + landingZ - current.z }
   const climb: MantleState = {
@@ -220,6 +241,7 @@ function beginCharacterLedgeGrab(
     !clear(hangCenter, { x: 0, y: lift, z: 0 }) ||
     !clear(raised, { x: end.x - hang.x, y: 0, z: end.z - hang.z })) return null
   return { phase: 'catch', elapsed: 0, start: { x: p.x, y: p.y, z: p.z }, hang, climb,
+    ...(target.reverse ? { rotation: yawQuaternion(Math.atan2(-x, -z)) } : {}),
     ...(handTargets ? { handTargets } : {}) }
 }
 
@@ -697,6 +719,11 @@ export class CharacterMantle {
 
   constructor(private readonly vertical: CharacterVerticalMotionSettings, private readonly stepHeight: number) {}
 
+  /** A rear overhead lip takes priority over the default forward jump impulse. */
+  get reverseJumpDirection(): { x: number; z: number } | undefined {
+    return this.target?.reverse ? this.target.forward : undefined
+  }
+
   get motionState(): CharacterMantleMotion | undefined {
     const grab = this.grab
     if (grab) return { phase: grab.phase,
@@ -751,6 +778,10 @@ export class CharacterMantle {
       const flightTime = gravityY > 0 ? 2 * jumpSpeed / gravityY : 0
       this.target = findCharacterLedgeTarget(world, body, collider, rig,
         this.stepHeight, jumpHeight, forwardSpeed * flightTime, undefined, false, vertical.traversal === true) ?? undefined
+      if (!this.target && vertical.traversal === true) {
+        this.target = findCharacterLedgeTarget(world, body, collider, rig,
+          this.stepHeight, jumpHeight, 0, undefined, false, true, true) ?? undefined
+      }
     }
     if (this.target && !this.grab) {
       const target = this.target
@@ -868,7 +899,9 @@ export class CharacterMantle {
             else if (grab.phase === 'hang') { grab.phase = 'climb'; grab.elapsed = 0 }
             else { this.grab = undefined; this.clearSearch(); grounded = true }
           }
-          return { position: next, grounded }
+          const rotation = grab.rotation
+          grab.rotation = undefined
+          return { position: next, grounded, ...(rotation ? { rotation } : {}) }
         }
         this.grab = undefined
         this.clearSearch()

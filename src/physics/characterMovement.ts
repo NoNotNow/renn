@@ -253,8 +253,9 @@ export function stepCharacterMovement(
     if (traversal && Math.hypot(delta.x, delta.z) < 0.3 * dt) {
       const q = body.rotation()
       const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z))
-      velocity.x = -Math.sin(yaw) * 2.4
-      velocity.z = -Math.cos(yaw) * 2.4
+      const rear = character.mantle?.reverseJumpDirection
+      velocity.x = (rear?.x ?? -Math.sin(yaw)) * 2.4
+      velocity.z = (rear?.z ?? -Math.cos(yaw)) * 2.4
       delta.x += velocity.x * dt
       delta.z += velocity.z * dt
     }

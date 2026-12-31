@@ -43,6 +43,53 @@ function strafe(world: PhysicsWorld, speed: number, jump = false) {
 }
 
 describe('opt-in character traversal', () => {
+  it('catches and climbs a thin parapet after a high jump', () => {
+    const world = new PhysicsWorld([0, -60, 0])
+    try {
+      world.addEntity(box('floor', [0, -0.5, 0], [20, 1, 20]), mesh())
+      world.addEntity(box('parapet', [0, 1.2, -1.25], [5, 2.4, 0.5]), mesh())
+      world.addEntity({ id: 'actor', bodyType: 'kinematic', position: [0, 0.94, -0.45],
+        shape: { type: 'capsule', radius: 0.28, height: 1.85 },
+        characterController: { maxStepHeight: 0.45, verticalMotion: { jumpSpeed: 14, traversal: true,
+          ledgeGrab: { shoulderHeightRatio: 0.7784, armLengthRatio: 0.2791 } } } }, mesh())
+      for (let i = 0; i < 10; i++) world.step(dt)
+      tick(world, true, false, 1.8)
+      let caught = false
+      for (let i = 0; i < 90; i++) {
+        if (tick(world, false, false, 1.8).mantle?.phase === 'hang') { caught = true; break }
+      }
+      expect(caught).toBe(true)
+      expect(tick(world, true).mantle?.phase).toBe('climb')
+      for (let i = 0; i < 90; i++) world.step(dt)
+      expect(world.getCharacterMotionState('actor')!.grounded).toBe(true)
+      expect(world.getBody('actor')!.translation().y).toBeGreaterThan(3.2)
+    } finally { world.dispose() }
+  })
+
+  it('turns to catch a reachable overhead lip behind the player', () => {
+    const world = new PhysicsWorld([0, -60, 0])
+    try {
+      world.addEntity(box('floor', [0, -0.5, 0], [20, 1, 20]), mesh())
+      world.addEntity(box('rear-parapet', [0, 1.2, 0.7], [5, 2.4, 0.5]), mesh())
+      world.addEntity({ id: 'actor', bodyType: 'kinematic', position: [0, 0.94, 0],
+        shape: { type: 'capsule', radius: 0.28, height: 1.85 },
+        characterController: { maxStepHeight: 0.45, verticalMotion: { jumpSpeed: 14, traversal: true,
+          ledgeGrab: { shoulderHeightRatio: 0.7784, armLengthRatio: 0.2791 } } } }, mesh())
+      for (let i = 0; i < 10; i++) world.step(dt)
+      tick(world, true)
+      let caught = false
+      for (let i = 0; i < 60; i++) {
+        if (tick(world).mantle?.phase === 'hang') { caught = true; break }
+      }
+      expect(caught).toBe(true)
+      expect(Math.abs(world.getBody('actor')!.rotation().y)).toBeGreaterThan(0.99)
+      expect(tick(world, true).mantle?.phase).toBe('climb')
+      for (let i = 0; i < 90; i++) world.step(dt)
+      expect(world.getCharacterMotionState('actor')!.grounded).toBe(true)
+      expect(world.getBody('actor')!.translation().y).toBeGreaterThan(3.2)
+    } finally { world.dispose() }
+  })
+
   it('shimmies along a supported ledge and stops at its end', () => {
     const world = setup()
     try {
