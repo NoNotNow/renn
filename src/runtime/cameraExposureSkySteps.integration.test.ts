@@ -89,6 +89,15 @@ function pump(target: Player, seconds: number, dt = 0.1): void {
 }
 
 describe('sky_steps camera exposure', () => {
+  it('uses warm neutral fill in the nave while retaining warm sunlight', () => {
+    const ambient = world.world.ambientLight!
+    const sun = world.world.directionalLight!.color!
+    // The shaded nave should retain the warm limestone palette of the sunlit close.
+    expect(ambient[0]).toBeGreaterThan(ambient[2] * 1.15)
+    expect(ambient[1]).toBeGreaterThan(ambient[2])
+    expect(sun[0]).toBeGreaterThan(sun[2])
+  })
+
   it('ships an exposure block with a wake-up', () => {
     expect(world.world.exposure).toMatchObject({
       referenceLuminance: 4.2,

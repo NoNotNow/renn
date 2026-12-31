@@ -992,7 +992,9 @@ for (const side of [-1, 1]) {
 // panes (see above), and the far band's problem was a shadow, not the fog — `near 18 / far 85` never
 // moved the frames in either direction.
 const lighting = {
-  ambientLight: [0.13, 0.35, 0.55],
+  // Warm neutral fill keeps shaded limestone close to its sunlit colour. Its luminance stays
+  // close to the previous blue fill so the exposure meter and exterior contrast stay stable.
+  ambientLight: [0.33, 0.31, 0.27],
   skyColor: [0.05, 0.18, 0.22],
   directionalLight: { direction: [1, 2, 1], color: [1, 0.78, 0.5], intensity: 4.5 },
   fog: { color: [0.1, 0.065, 0.17], near: 18, far: 85 },
@@ -1001,8 +1003,8 @@ const lighting = {
       intensity: 140, distance: 20, angle: 0.5, penumbra: 0.55, decay: 2 },
   ],
   pointLights: [
-    { position: [0, 12, 8], color: [0.25, 0.45, 0.9], intensity: 30, distance: 16, decay: 2 },
-    { position: [0, 12, -8], color: [0.25, 0.45, 0.9], intensity: 30, distance: 16, decay: 2 },
+    { position: [0, 12, 8], color: [0.76, 0.74, 0.71], intensity: 30, distance: 16, decay: 2 },
+    { position: [0, 12, -8], color: [0.76, 0.74, 0.71], intensity: 30, distance: 16, decay: 2 },
     { position: [-5, 2.6, 4], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
     { position: [5, 2.6, -4], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
     { position: [-5, 2.6, -12], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
