@@ -4,7 +4,7 @@ import { MobileKeyboardControls } from './MobileKeyboardControls'
 import { emptyKeyboardState } from '@/input/keyboardState'
 import { getRawInputSnapshot } from '@/input/rawInput'
 import { applyInputMapping } from '@/input/inputMapping'
-import { getMobileKeyboardLayout } from '@/input/mobileKeyboard'
+import { getMobileKeyboardLayout, MOBILE_PAD_TRAVEL } from '@/input/mobileKeyboard'
 import type { RennWorld } from '@/types/world'
 
 const world = {
@@ -160,5 +160,69 @@ describe('mobile keyboard controls', () => {
     expect(screen.queryByTestId('mobile-pad-wasd')).toBeNull()
     unmount()
     expect(screen.queryByTestId('mobile-keyboard-controls')).toBeNull()
+  })
+  it('scales pad diameter, glyphs, insets, gaps and buttons with the control size factor', () => {
+    const keysRef = { current: emptyKeyboardState() }
+    const { rerender } = render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
+    const container = screen.getByTestId('mobile-keyboard-controls')
+    const pad = screen.getByTestId('mobile-pad-wasd')
+    const glyph = pad.firstElementChild as HTMLElement
+    const knob = pad.lastElementChild as HTMLElement
+    const space = screen.getByRole('button', { name: 'Space' })
+    // The action row sits above the pads; its lift scales like every other gap.
+    const actionRow = container.firstElementChild as HTMLElement
+    expect(container.dataset.controlScale).toBe('1')
+    expect(container).toHaveStyle({ gap: '20px' })
+    expect(actionRow.style.bottom).toBe('calc(100% + 10px)')
+    expect(pad).toHaveStyle({ width: '64px', height: '64px' })
+    expect(glyph).toHaveStyle({ fontSize: '10px', lineHeight: '12px' })
+    expect(glyph.style.top).toBe('3px')
+    expect(knob).toHaveStyle({ width: '19px', height: '19px' })
+    expect(space).toHaveStyle({ width: '44px', height: '44px', fontSize: '10px' })
+
+    rerender(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} scale={1.8} />)
+    expect(container.dataset.controlScale).toBe('1.8')
+    expect(container).toHaveStyle({ gap: '36px' })
+    expect(actionRow.style.bottom).toBe('calc(100% + 18px)')
+    expect(pad).toHaveStyle({ width: '115.2px', height: '115.2px' })
+    expect(glyph).toHaveStyle({ fontSize: '18px', lineHeight: '21.6px' })
+    expect(glyph.style.top).toBe('5.4px')
+    expect(knob).toHaveStyle({ width: '34.2px', height: '34.2px' })
+    expect(space).toHaveStyle({ width: '79.2px', height: '79.2px', fontSize: '18px' })
+
+    rerender(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} scale={0.8} />)
+    expect(container.dataset.controlScale).toBe('0.8')
+    expect(container).toHaveStyle({ gap: '16px' })
+    expect(pad).toHaveStyle({ width: '51.2px', height: '51.2px' })
+    expect(glyph).toHaveStyle({ fontSize: '8px', lineHeight: '9.6px' })
+  })
+
+  it('scales stick travel with the pad so a bigger rim still reaches full deflection', () => {
+    const deflection = (scale: number, dy: number) => {
+      const keysRef = { current: emptyKeyboardState() }
+      const physical = { current: emptyKeyboardState() }
+      const { unmount } = render(
+        <MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} scale={scale} />,
+      )
+      const pad = screen.getByTestId('mobile-pad-wasd')
+      fireEvent.pointerDown(pad, pointer(1, 100, 100))
+      fireEvent.pointerMove(pad, pointer(1, 100, 100 + dy))
+      const strengths = getRawInputSnapshot(physical, wheel(), null, keysRef.current).keyStrengths
+      unmount()
+      return strengths?.s ?? 0
+    }
+    const smallTravel = MOBILE_PAD_TRAVEL * 0.8
+    const largeTravel = MOBILE_PAD_TRAVEL * 1.8
+    // The rim is full deflection for every factor: the knob travel scales with the pad.
+    expect(deflection(0.8, smallTravel)).toBeCloseTo(1, 6)
+    expect(deflection(1.8, largeTravel)).toBeCloseTo(1, 6)
+    expect(deflection(1.8, 1000)).toBe(1)
+    // The same finger travel saturates a small pad sooner than a large one.
+    expect(deflection(0.8, 13)).toBeCloseTo((13 - smallTravel * 4 / MOBILE_PAD_TRAVEL) / (smallTravel - smallTravel * 4 / MOBILE_PAD_TRAVEL), 4)
+    expect(deflection(1.8, 13)).toBeCloseTo((13 - largeTravel * 4 / MOBILE_PAD_TRAVEL) / (largeTravel - largeTravel * 4 / MOBILE_PAD_TRAVEL), 4)
+    expect(deflection(1.8, 13)).toBeLessThan(deflection(0.8, 13))
+    // The dead zone follows the pad too, so a small nudge does not move a big pad at all.
+    expect(deflection(1.8, 6)).toBe(0)
+    expect(deflection(0.8, 6)).toBeGreaterThan(0)
   })
 })

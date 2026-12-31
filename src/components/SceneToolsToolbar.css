@@ -55,6 +55,39 @@
   font-size: 19px;
 }
 
+/* Touch control size stepper. The pads read the same persisted factor. */
+.scene-tools-control-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding-left: 3px;
+  border-left: 1px solid var(--tools-border, rgba(255, 255, 255, 0.25));
+}
+
+.scene-tools-toolbar .scene-tools-control-size button {
+  min-width: 22px;
+  padding: 0 2px;
+  font-size: 13px;
+}
+
+.scene-tools-toolbar .scene-tools-control-size button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.scene-tools-toolbar .scene-tools-control-size button:disabled:hover {
+  background: transparent;
+}
+
+.scene-tools-control-size-value {
+  min-width: 28px;
+  text-align: center;
+  font: 11px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .scene-frame-stats-button {
   position: absolute;
   top: max(8px, env(safe-area-inset-top, 0px));
@@ -65,4 +98,5 @@
 @media (pointer: coarse) {
   .scene-tools-toolbar button, .scene-frame-stats-button { min-height: 36px; }
   .scene-tools-toolbar .scene-tools-disclosure { min-width: 32px; }
+  .scene-tools-toolbar .scene-tools-control-size button { min-width: 30px; }
 }

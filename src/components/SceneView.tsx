@@ -22,6 +22,7 @@ import { resolveMobileRenderSettings } from '@/runtime/mobilePerformance'
 import { setMobileTextureQuality } from '@/runtime/mobileTextureQuality'
 import { setMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import { useMobilePerformance } from '@/hooks/useMobilePerformance'
+import { useMobileControlScale } from '@/hooks/useMobileControlScale'
 import { theme } from '@/config/theme'
 import { applySceneFog } from '@/utils/sceneFog'
 import { eulerToQuaternion } from '@/utils/rotationUtils'
@@ -402,6 +403,8 @@ function SceneViewInner({
   const [localMinimap, setLocalMinimap] = useState<boolean | null>(null)
   const minimapVisible = showMinimap ?? localMinimap ?? (showGameHud && hudVisibility.minimap)
   const toggleMinimap = onToggleMinimap ?? (() => setLocalMinimap(!minimapVisible))
+  // One persisted factor drives the toolbar stepper and every dimension of the on-screen pads.
+  const mobileControlScale = useMobileControlScale()
   const mobilePerformanceRef = useRef(performanceModeEnabled)
   mobilePerformanceRef.current = performanceModeEnabled
   const { shadowsEnabled, pixelRatio } = resolveMobileRenderSettings(world.world, performanceModeEnabled)
@@ -1363,7 +1366,8 @@ function SceneViewInner({
       )}
       <SceneToolsToolbar performanceEnabled={performanceModeEnabled}
         onTogglePerformance={() => performance.setPreference(!performance.preference)}
-        minimapVisible={minimapVisible} onToggleMinimap={toggleMinimap} />
+        minimapVisible={minimapVisible} onToggleMinimap={toggleMinimap}
+        controlScale={mobileControlScale.scale} onControlScaleChange={mobileControlScale.setScale} />
       {showGameHud && <GameHud score={hudScore} damage={hudDamage} speedMs={hudDrive.speedMs} wheelAngle={hudDrive.wheelAngle} visibility={hudVisibility} />}
       {minimapVisible && <GameWorldMap entities={world.entities} readPose={readMapPose} readEntityPosition={readMapEntityPosition} reserveTopRight />}
       <MobileKeyboardControls
@@ -1371,6 +1375,7 @@ function SceneViewInner({
         keysRef={mobileKeysRef}
         onActivity={handleMobileActivity} onInteract={handleMobileInteract}
         onCycleAvatar={handleMobileCycleAvatar} avatarCount={avatarCount}
+        scale={mobileControlScale.scale}
       />
       {showFrameStatsOverlay ? (
         <FrameStatsOverlay

@@ -36,18 +36,58 @@ export function getMobileKeyboardLayout(world: RennWorld, avatarId: string | nul
   return keyboardLayoutForConfigs(configs)
 }
 
+/** Base pad diameter in CSS px at the default control size factor. */
+export const MOBILE_PAD_SIZE = 64
+/** Base finger travel (CSS px) from the pad center to full deflection. */
 export const MOBILE_PAD_TRAVEL = 19
 const MOBILE_PAD_DEAD_ZONE = 4
 const DIGITAL_PAD_TRAVEL = 9
+/** Digital keys engage at a fraction of full deflection, so the threshold is scale-invariant. */
+const DIGITAL_PAD_THRESHOLD = (DIGITAL_PAD_TRAVEL - MOBILE_PAD_DEAD_ZONE) / (MOBILE_PAD_TRAVEL - MOBILE_PAD_DEAD_ZONE)
 
-/** Radial pad displacement maps continuously to directional strengths. */
-export function strengthsForStick(group: MobileKeyGroup, dx: number, dy: number): KeyStrengths {
+/** Persisted control size factor shared by the scene-tools toolbar and the on-screen pads. */
+export const MOBILE_CONTROL_SCALE_STORAGE_KEY = 'mobileControlScale'
+export const MOBILE_CONTROL_SCALE_MIN = 0.8
+export const MOBILE_CONTROL_SCALE_MAX = 1.8
+export const MOBILE_CONTROL_SCALE_STEP = 0.1
+/** One means today's look; every dimension below is multiplied by the factor. */
+export const MOBILE_CONTROL_SCALE_DEFAULT = 1
+
+const SCALE_STEP_DECIMALS = 1
+
+/**
+ * Snap a stored or requested factor onto the offered stepped range, so the pads never render
+ * between steps and a corrupt stored value cannot collapse or explode them.
+ */
+export function clampMobileControlScale(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return MOBILE_CONTROL_SCALE_DEFAULT
+  const snapped = Number(value.toFixed(SCALE_STEP_DECIMALS))
+  return Math.min(MOBILE_CONTROL_SCALE_MAX, Math.max(MOBILE_CONTROL_SCALE_MIN, snapped))
+}
+
+/** Step the factor by a delta, staying inside the offered range. */
+export function nextMobileControlScale(scale: number, delta: number): number {
+  return clampMobileControlScale(clampMobileControlScale(scale) + delta)
+}
+
+/**
+ * Radial pad displacement maps continuously to directional strengths.
+ * `travel` is the full-deflection distance, so a scaled pad keeps the same feel: dead zone and
+ * saturation distance both follow the pad instead of the other way round.
+ */
+export function strengthsForStick(
+  group: MobileKeyGroup,
+  dx: number,
+  dy: number,
+  travel = MOBILE_PAD_TRAVEL,
+): KeyStrengths {
   const [up, left, down, right] = group === 'wasd'
     ? ['w', 'a', 's', 'd'] as const
     : ['arrowUp', 'arrowLeft', 'arrowDown', 'arrowRight'] as const
+  const deadZone = travel * (MOBILE_PAD_DEAD_ZONE / MOBILE_PAD_TRAVEL)
   const distance = Math.hypot(dx, dy)
-  if (distance <= MOBILE_PAD_DEAD_ZONE) return {}
-  const magnitude = Math.min(1, (distance - MOBILE_PAD_DEAD_ZONE) / (MOBILE_PAD_TRAVEL - MOBILE_PAD_DEAD_ZONE))
+  if (distance <= deadZone) return {}
+  const magnitude = Math.min(1, (distance - deadZone) / Math.max(travel - deadZone, Number.EPSILON))
   const x = dx / distance * magnitude
   const y = dy / distance * magnitude
   return {
@@ -60,7 +100,7 @@ export function setMobileDirection(state: MobileKeyboardState, group: MobileKeyG
   const values = state.strengths ??= {}
   const keys = group === 'wasd' ? WASD_KEYS : ARROW_KEYS
   const magnitude = Math.hypot(...keys.map((key) => strengths[key] ?? 0))
-  const digitalActive = magnitude >= (DIGITAL_PAD_TRAVEL - MOBILE_PAD_DEAD_ZONE) / (MOBILE_PAD_TRAVEL - MOBILE_PAD_DEAD_ZONE)
+  const digitalActive = magnitude >= DIGITAL_PAD_THRESHOLD
   for (const key of keys) {
     const value = strengths[key] ?? 0
     // Free-camera keyboard navigation retains its eight-direction threshold.

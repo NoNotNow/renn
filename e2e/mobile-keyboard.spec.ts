@@ -118,3 +118,50 @@ test('mobile controls remain available in Builder edit navigation', async ({ pag
   await expect(editStatus).toBeVisible()
   await expect(pad).toBeVisible()
 })
+
+test.describe('touch control size', () => {
+  test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true })
+
+  test('scales the pads from the scene-tools stepper and persists the factor', async ({ page }) => {
+    await page.goto('/renn/play?world=' + encodeURIComponent(JSON.stringify(world)))
+    const controls = page.getByTestId('mobile-keyboard-controls')
+    const wasd = page.getByTestId('mobile-pad-wasd')
+    await expect(wasd).toHaveCSS('width', '64px')
+    await expect(controls).toHaveAttribute('data-control-scale', '1')
+    await expect(page.getByRole('button', { name: 'Smaller touch controls' })).toBeEnabled()
+
+    const larger = page.getByRole('button', { name: 'Larger touch controls' })
+    for (let i = 0; i < 8; i += 1) await larger.tap()
+    await expect(controls).toHaveAttribute('data-control-scale', '1.8')
+    await expect(larger).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Smaller touch controls' })).toBeEnabled()
+
+    // The largest factor must still fit: both pads inside the viewport, clear of the scene tools.
+    const wasdBounds = (await wasd.boundingBox())!
+    const arrowsBounds = (await page.getByTestId('mobile-pad-arrows').boundingBox())!
+    const controlsBounds = (await controls.boundingBox())!
+    const toolbarBounds = (await page.getByRole('toolbar', { name: 'Scene tools' }).boundingBox())!
+    // Chromium lays out in 1/64 px, so compare the box instead of the computed CSS string.
+    expect(wasdBounds.width).toBeCloseTo(115.2, 1)
+    expect(controlsBounds.x).toBeGreaterThanOrEqual(0)
+    expect(controlsBounds.x + controlsBounds.width).toBeLessThanOrEqual(390)
+    expect(controlsBounds.y + controlsBounds.height).toBeLessThanOrEqual(664)
+    expect(wasdBounds.x + wasdBounds.width).toBeLessThan(arrowsBounds.x)
+    expect(controlsBounds.y).toBeGreaterThan(toolbarBounds.y + toolbarBounds.height)
+
+    // A reload keeps the factor: it is persisted, not component state.
+    await page.reload()
+    await expect(page.getByTestId('mobile-keyboard-controls')).toHaveAttribute('data-control-scale', '1.8')
+    expect((await page.getByTestId('mobile-pad-wasd').boundingBox())!.width).toBeCloseTo(115.2, 1)
+  })
+
+  test('offers no control-size stepper without touch input', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, hasTouch: false, isMobile: false })
+    const page = await context.newPage()
+    await page.goto('/renn/play?world=' + encodeURIComponent(JSON.stringify(world)))
+    await expect(page.getByRole('toolbar', { name: 'Scene tools' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Touch controls size' })).toHaveCount(0)
+    await expect(page.getByTestId('mobile-pad-wasd')).toHaveCount(0)
+    await context.close()
+  })
+})

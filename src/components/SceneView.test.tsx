@@ -144,6 +144,38 @@ describe('SceneView', () => {
     }
   })
 
+  it('offers the touch control size only with touch input and renders the pads from it', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints')
+    // jsdom in this repo sees Node's experimental localStorage stub, so persist through a test double.
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    const world = {
+      ...minimalWorld,
+      entities: [{ ...minimalWorld.entities[0], transformers: ['input'] }],
+      transformers: { input: { type: 'input', inputMapping: { keyboard: { w: 'forward' } } } },
+    } as unknown as RennWorld
+    try {
+      Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 0 })
+      const desktop = render(<SceneView world={world} runPhysics={false} runScripts={false} />)
+      expect(desktop.queryByRole('group', { name: 'Touch controls size' })).toBeNull()
+      expect(desktop.queryByTestId('mobile-keyboard-controls')).toBeNull()
+      desktop.unmount()
+
+      Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 2 })
+      const mobile = render(<SceneView world={world} runPhysics={false} runScripts={false} />)
+      const controls = mobile.getByTestId('mobile-keyboard-controls')
+      expect(controls).toHaveAttribute('data-control-scale', '1')
+      fireEvent.click(mobile.getByRole('button', { name: 'Larger touch controls' }))
+      expect(controls).toHaveAttribute('data-control-scale', '1.1')
+      expect(mobile.getByTestId('mobile-pad-wasd')).toHaveStyle({ width: '70.4px', height: '70.4px' })
+      fireEvent.click(mobile.getByRole('button', { name: 'Smaller touch controls' }))
+      expect(controls).toHaveAttribute('data-control-scale', '1')
+      mobile.unmount()
+    } finally {
+      if (descriptor) Object.defineProperty(navigator, 'maxTouchPoints', descriptor)
+      else Reflect.deleteProperty(navigator, 'maxTouchPoints')
+    }
+  })
+
   it('hides scene bootstrap overlay after loadWorld completes', async () => {
     render(<SceneView world={minimalWorld} runPhysics={false} runScripts={false} />)
     const container = document.querySelector('div[style*="width: 100%"]')
