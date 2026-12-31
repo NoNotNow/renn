@@ -412,11 +412,11 @@
     "exposure": {
       "referenceLuminance": 4.2,
       "minExposure": 0.62,
-      "maxExposure": 1.38,
+      "maxExposure": 2.6,
       "adaptSeconds": 0.9,
       "adaptToDarkSeconds": 2.6,
       "coverDistance": 40,
-      "toneMapping": "linear",
+      "toneMapping": "aces",
       "wakeUp": {
         "from": 0.06,
         "seconds": 3.4

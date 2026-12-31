@@ -93,7 +93,8 @@ describe('sky_steps camera exposure', () => {
     expect(world.world.exposure).toMatchObject({
       referenceLuminance: 4.2,
       minExposure: 0.62,
-      maxExposure: 1.38,
+      maxExposure: 2.6,
+      toneMapping: 'aces',
     })
     const exposure = world.world.exposure as { wakeUp?: { seconds: number } }
     expect(exposure.wakeUp?.seconds).toBeGreaterThan(1)
@@ -102,19 +103,21 @@ describe('sky_steps camera exposure', () => {
   it('opens the exposure from the wake-up frame instead of cutting to the room', () => {
     const inside = player(NAVE_SPAWN)
     pump(inside, 0.2)
-    expect(inside.renderer.toneMappingExposure).toBeLessThan(0.3)
+    const early = inside.renderer.toneMappingExposure
     pump(inside, 6)
-    expect(inside.renderer.toneMappingExposure).toBeGreaterThan(1.2)
+    const settled = inside.renderer.toneMappingExposure
+    expect(settled).toBeGreaterThan(2)
+    expect(early).toBeLessThan(settled * 0.25)
   })
 
-  // Measured on this document (dt 0.1, settled): nave 1.380 (max clamp), west porch 1.000,
+  // Measured on this document (dt 0.1, settled): nave 2.600 (max clamp), west porch 1.000,
   // west close 0.620 (the four close lamps read 40-51 luminance), flank deck 0.814.
   it('lifts the nave to the top of the range and sits lower outside', () => {
     const inside = player(NAVE_SPAWN)
     pump(inside, 8)
     const outside = player(WEST_PORCH)
     pump(outside, 8)
-    expect(inside.renderer.toneMappingExposure).toBeCloseTo(1.38, 2)
+    expect(inside.renderer.toneMappingExposure).toBeCloseTo(2.6, 2)
     expect(readCameraExposureState(inside.scene)!.skyVisibility).toBeCloseTo(0, 2)
     expect(readCameraExposureState(outside.scene)!.skyVisibility).toBeCloseTo(1, 2)
     expect(outside.renderer.toneMappingExposure).toBeLessThan(inside.renderer.toneMappingExposure * 0.85)
