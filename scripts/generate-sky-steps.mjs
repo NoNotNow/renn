@@ -279,7 +279,7 @@ for (let i = 0; i < 6; i++) {
 // --- Chancel: raised altar platform at the far end ------------------------------------
 box('chancel-step-1', [0, 0.15, -29.7], 14, 0.3, 1, limestone)
 box('chancel-step-2', [0, 0.3, -30.7], 14, 0.6, 1, limestone)
-box('chancel-step-3', [0, 0.45, -31.7], 14, 0.9, 1, limestone)
+box('chancel-step-3', [0, 0.448, -31.7], 14, 0.896, 1, limestone)
 box('chancel-floor', [0, 0.45, -32.4], 14, 0.9, 1.4, clay)
 box('altar', [0, 1.4, -32.3], 2.8, 1, 1, limestone, { material: wallStone(2.8, 1) })
 box('altar-cloth', [0, 1.92, -32.3], 2.9, 0.06, 1.1, amber, detail)
@@ -410,44 +410,62 @@ for (const side of ['n', 's', 'e', 'w']) {
 // (`geo-audit.md` §2/§3). It fills the gate opening and lands flush with the plaza.
 for (const [i, top, z0, z1] of [[0, -0.67, 29.2, 30.0], [1, -0.33, 28.4, 29.2], [2, PAVE.top, 27.2, 28.4]])
   box('precinct-step-' + i, [GATE_X, (top + LEDGE_TOP) / 2, (z0 + z1) / 2],
-    2 * GATE_HALF - 0.4, top - LEDGE_TOP, z1 - z0, bone, stone(0.5, top - LEDGE_TOP))
+    2 * GATE_HALF - 0.04, top - LEDGE_TOP, z1 - z0, bone, stone(0.5, top - LEDGE_TOP))
 // The ground. One slab, flush under the ledge ring and continuous under every outward face, out
 // past the fog far plane, so no outward fall can leave the world (no kill plane, no respawn).
-// 2 cm under the ledge top so the two top faces never share a plane.
-box('ground-plain', [PAVE.x, -3.03, PAVE.z], 400, 4, 420, [0.2, 0.235, 0.205],
-  { material: { map: 'vault_ceiling', mapRepeat: [40, 42, 0], color: [0.34, 0.4, 0.3], roughness: 0.95 } })
+// 2 cm under the ledge top so the two top faces never share a plane. 1000 x 1100, not 400 x 420:
+// the rim used to be 160 m out and invisible in fog, and a body that walked off it fell forever
+// (`geo-audit.md` N7: y -7897 after 15 s, no respawn). The shadow camera follows the viewer, so a
+// plain this size costs nothing.
+box('ground-plain', [PAVE.x, -3.03, PAVE.z], 1000, 4, 1100, [0.2, 0.235, 0.205],
+  { material: { map: 'vault_ceiling', mapRepeat: [100, 110, 0], color: [0.34, 0.4, 0.3], roughness: 0.95 } })
 // The road out of the gate, heading away from the west door: the one man-made line in the ground.
 box('ground-road', [0, -1.0, 78], 3.4, 0.06, 96, [0.3, 0.3, 0.27],
   { material: { map: 'nave_floor', mapRepeat: [1, 30, 0], color: [0.62, 0.6, 0.55], roughness: 0.94 } })
-for (const [id, x, z, w, d] of [['ground-road-fork', 9, 62, 18, 3.2], ['ground-road-court', 0, 33, 8, 6]])
-  box(id, [x, -1.0, z], w, 0.06, d, [0.3, 0.3, 0.27], { material: { map: 'nave_floor', mapRepeat: [4, 2, 0], color: [0.62, 0.6, 0.55], roughness: 0.94 } })
+// No `ground-road-court`: it shared the road's exact -0.970 top over 20.4 m2 with a different tile
+// scale, right where the gate stair lands (`geo-audit.md` N1). The road alone is 3.4 m wide.
+box('ground-road-fork', [9, -1.004, 62], 18, 0.06, 3.2, [0.3, 0.3, 0.27],
+  { material: { map: 'nave_floor', mapRepeat: [4, 2, 0], color: [0.62, 0.6, 0.55], roughness: 0.94 } })
 
 // --- The horizon: village, cypresses, ridge, spires --------------------------------------
 // The close was one slab in a flat void: without a horizon the church reads as a model on a
-// table. Everything here is `colliderEnabled: false` box vocabulary in three depth layers. The
+// table. Everything here is box vocabulary in three depth layers, colliders on the 21 solids a
+// player can reach and `detail` on everything above them. The
 // fog (near 18 / far 85, violet) does the aerial perspective, so the layers are placed by their
 // fog fraction rather than by real distance: at 30 m a shape keeps 82% of its colour, at 55 m
 // 45%, at 75 m 15%, past 85 m it is the fog colour. So the RIDGE stands at 55-80 m where it is
 // darker than the fully hazed ground behind it and reads as a silhouette, and nothing is put
-// beyond ~95 m where it would dissolve into the haze. ~55 boxes, no colliders, three flat
-// materials (no maps), so the whole band costs three draw calls.
+// beyond ~95 m where it would dissolve into the haze. 71 boxes on three flat far colours (the three
+// ruins add an ashlar map so they do not read as blank slabs beside the road);
+// 21 of them (trunks, house walls, spire shafts, ruins) carry a collider because they stand inside
+// the walkable plain, the other 50 are detail.
 const field = [0.085, 0.1, 0.075], slateFar = [0.09, 0.1, 0.125], stoneFar = [0.12, 0.125, 0.135]
 const silhouette = (id, x, z, w, h, d, colour) => box(id, [x, -1.03 + h / 2, z], w, h, d, colour, detail)
+/**
+ * A prop a player can reach — trunk, house wall, spire shaft, ruin — gets a collider. The band is
+ * 17 m from the gate and stands inside the walkable plain, and `geo-audit.md` N2 drove straight
+ * through a 10 m cypress, a 7 m house and the ruin (grounded the whole way). A painted backdrop
+ * has no collider; scenery you can run into must have one. Crowns, roofs, caps and shoulders stay
+ * detail: nothing can reach them.
+ */
+const prop = (id, x, z, w, h, d, colour) => box(id, [x, -1.03 + h / 2, z], w, h, d, colour)
 // Cypresses and pines: a trunk and a two-stage crown, nearer than the village so they keep their
 // own colour and give the foreground a scale.
 for (const [i, x, z, h] of [[0, -7.6, 44, 10], [1, 8.4, 48, 8.5], [2, -13, 55, 12], [3, 15, 57, 9],
   [4, -30, -50, 9], [5, -23, -55, 11], [6, 52, -48, 10], [7, 58, 32, 9]])
   {
-    box('tree-' + i + '-trunk', [x, -1.03 + h * 0.1, z], 0.5, h * 0.2, 0.5, slateFar, detail)
-    box('tree-' + i + '-crown-low', [x, -1.03 + h * 0.2 + h * 0.3, z], 1.5, h * 0.6, 1.5, field, detail)
-    box('tree-' + i + '-crown-top', [x, -1.03 + h * 0.8 + h * 0.1, z], 0.9, h * 0.2, 0.9, field, detail)
+    prop('tree-' + i + '-trunk', x, z, 0.5, h * 0.2, 0.5, slateFar)
+    // 1.05 / 0.65, not 1.5 / 0.9: at 1.5 m the two nearest cypresses read as olive pillars framing
+    // the west front in `frames-polish/after-wide`; a cypress is under a fifth of its height wide.
+    box('tree-' + i + '-crown-low', [x, -1.03 + h * 0.2 + h * 0.3, z], 1.05, h * 0.6, 1.05, field, detail)
+    box('tree-' + i + '-crown-top', [x, -1.03 + h * 0.8 + h * 0.1, z], 0.65, h * 0.2, 0.65, field, detail)
   }
 // Village roofs: 3 boxes each (walls + a two-slab gable), 6 houses at 40-58 m.
 for (const [i, x, z, w, h, d, a] of [[0, -22, 52, 7, 4.2, 5.5, 0.42], [1, -11, 60, 6, 3.6, 5, 0.42],
   [2, 24, 46, 8, 4.6, 6, 0.42], [3, 32, 54, 6.5, 3.8, 5, 0.42], [4, -40, -56, 7, 4, 5.5, 0.42],
   [5, 34, -58, 8, 4.4, 6, 0.42]])
   {
-    silhouette('hamlet-' + i + '-wall', x, z, w, h, d, stoneFar)
+    prop('hamlet-' + i + '-wall', x, z, w, h, d, stoneFar)
     for (const side of [-1, 1]) {
       const run = d / 2, rise = run * Math.tan(a)
       box('hamlet-' + i + '-roof-' + side, [x, -1.03 + h + rise / 2, z + side * run / 2], w + 0.5, 0.3, Math.hypot(run, rise),
@@ -468,12 +486,16 @@ for (const [i, x, z, w, h, d] of [[0, -52, 58, 52, 11, 26], [1, 8, 68, 66, 15, 3
         w, 0.45, Math.hypot(run, shoulder), slateFar, { ...detail, rotation: [side * a, 0, 0] })
   }
 for (const [i, x, z, h] of [[0, -30, 64, 19], [1, 2, 71, 24], [2, 46, 56, 16], [3, 56, -58, 20]]) {
-  silhouette('spire-' + i + '-shaft', x, z, 2.2, h, 2.2, stoneFar)
+  prop('spire-' + i + '-shaft', x, z, 2.2, h, 2.2, stoneFar)
   box('spire-' + i + '-roof', [x, -1.03 + h + 3.0, z], 1.5, 6.0, 1.5, stoneFar, { ...detail, rotation: [0, Math.PI / 4, 0] })
 }
 // A broken precinct wall where the road leaves the gate, so the ground has one more landmark.
+// Ashlar on the ruins: bare `stoneFar` made three blank concrete slabs beside the road, the largest
+// 6.2 m wide and the nearest 12 m from the camera (`frames-polish/after-westfront-far`). The tint
+// stays in the far palette; the map is what makes them read as masonry.
 for (const [i, x, z, w, h, d] of [[0, -4.6, 38, 5.4, 1.5, 0.6], [1, 4.9, 41, 6.2, 1.1, 0.6], [2, -6.2, 47, 3.0, 0.7, 0.6]])
-  silhouette('ruin-' + i, x, z, w, h, d, stoneFar)
+  box('ruin-' + i, [x, -1.03 + h / 2, z], w, h, d, stoneFar,
+    { material: { color: stoneFar, roughness: 0.94, map: 'ashlar_wall', mapRepeat: tiles(w, h, 1.2) } })
 
 // --- F2: the west front — portal, lancets, gable, rose ------------------------------------
 // `wall()` cannot cut a doorway (its base band is one box), so the front is built explicitly.
@@ -515,7 +537,7 @@ box('front-mid-band', [0, 7.3, 19.24], 2.2, 0.12, 0.1, gold, { ...GOLD, collider
 // jump onto step 3 at 28.7, then step 4.
 const GABLE_STEPS = [[26.45, 6.5], [27.35, 4.3], [28.25, 2.1], [29.15, 1.1]]
 for (const [i, [y, w]] of GABLE_STEPS.entries())
-  box('gable-step-' + i, [0, y, FRONT], w, 0.9, 1.25, bone, stone(0.5, 0.5))
+  box('gable-step-' + i, [0, y - 0.004, FRONT], w, 0.9, 1.25, bone, stone(0.5, 0.5))
 box('gable-cross-upright', [0, 30.15, FRONT], 0.18, 1.1, 0.18, gold, { material: GOLD, colliderEnabled: false })
 box('gable-cross-arm', [0, 30.35, FRONT], 0.7, 0.16, 0.18, gold, { material: GOLD, colliderEnabled: false })
 // Rose: 4.6 x 4.0 opening at y 21..25, masked to a circle, per-window rose tint.
@@ -631,7 +653,7 @@ for (const [side, from] of [[-1, -25], [1, -33]])
 for (const z of [-9.35, -22.55]) {
   for (const side of [-1, 1]) {
     box('crest-step-' + side + '-' + z, [side * 7.0, (SHELF_TOP + CREST_STEP) / 2, z], 0.9, CREST_STEP - SHELF_TOP, 1.2, bone, stone(0.5, 0.5))
-    box('crest-step-corbel-' + side + '-' + z, [side * 6.95, SHELF_TOP - 0.3, z], 0.7, 0.6, 1.0, indigo, INDIGO)
+    box('crest-step-corbel-' + side + '-' + z, [side * 6.95, SHELF_TOP - 0.304, z], 0.7, 0.6, 1.0, indigo, INDIGO)
     box('crest-step-lip-' + side + '-' + z, [side * 7.46, CREST_STEP + 0.008, z], 0.05, 0.016, 1.2, amber, detail)
   }
 }
@@ -842,18 +864,34 @@ for (const side of [-1, 1]) {
   const up = [-Math.sin(angle), Math.cos(angle)]
   const down = up[1] <= 0 ? up : [-up[0], -up[1]]
   const cx = (x0 + x1) / 2 + down[0] * thick / 2, cy = (y0 + y1) / 2 + down[1] * thick / 2
+  // 0.62x the deck's indigo: with one tint for both, the 18.2 deg planes and the flat 2.12 m walk
+  // rendered as the same value and the pitched roof still read as one slab from the crest
+  // (`frames-polish/after-crest` iteration 1). The deck keeps `indigo`, so the walk reads as the
+  // lighter band between the two darker planes and the pitch is legible without any new geometry.
   box('roof-slope-' + side, [cx, cy, ROOF_MID], len, thick, ROOF_LEN, indigo,
-    { material: { ...vaultStone(len, ROOF_LEN), color: indigo }, rotation: [0, 0, angle] })
+    { material: { ...vaultStone(len, ROOF_LEN), color: [indigo[0] * 0.62, indigo[1] * 0.62, indigo[2] * 0.62] },
+      rotation: [0, 0, angle] })
 }
 // The ridge walk: a 2.12 m flat deck that caps both slopes, with gold cresting on its edges
 // where the shipped gold ridge stripe was. Same id, same gold, now on the apex.
-box('crest-deck', [0, ROOF_RIDGE_TOP - 0.21, ROOF_MID], 2 * ROOF_DECK_HALF, 0.42, ROOF_LEN, indigo,
+// 0.66 m thick, not 0.42: its underside is 28.94, below the slope line at the deck edge (29.00), so
+// the plate is buried in the roof along its whole width instead of hovering 0.18 m over it
+// (`geo-audit.md` N4 measured an open wedge slot under both edges for the full 51.8 m).
+box('crest-deck', [0, ROOF_RIDGE_TOP - 0.33, ROOF_MID], 2 * ROOF_DECK_HALF, 0.66, ROOF_LEN, indigo,
   { material: { ...vaultStone(2 * ROOF_DECK_HALF, ROOF_LEN), color: indigo } })
-box('crest-ridge-gild', [ROOF_DECK_HALF - 0.08, ROOF_RIDGE_TOP + 0.13, ROOF_MID], 0.16, 0.26, ROOF_LEN, gold, { ...GOLD, colliderEnabled: false })
-box('crest-ridge-gild-w', [-(ROOF_DECK_HALF - 0.08), ROOF_RIDGE_TOP + 0.13, ROOF_MID], 0.16, 0.26, ROOF_LEN, gold, { ...GOLD, colliderEnabled: false })
+// The gild is a plate on the deck's SIDE faces, not a bar on its top: a 0.26 m bar standing on the
+// walking surface passes through the character's shins (design TR9 bans ornament within 2 m above a
+// walk; `geo-audit.md` re-audit §5 measured feet 29.61 inside a 29.60-29.86 band). Vertical, proud
+// by 0.04, 0.18 tall and below the walk plane, it still reads as the gold ridge line from the
+// ground and never touches the route.
+for (const side of [-1, 1])
+  box('crest-ridge-gild' + (side < 0 ? '-w' : ''), [side * (ROOF_DECK_HALF + 0.02), ROOF_RIDGE_TOP - 0.13, ROOF_MID],
+    0.04, 0.18, ROOF_LEN, gold, { ...GOLD, colliderEnabled: false })
 // The east gable that closes the roof at the choir end, mirroring the west front's steps.
+// 4 mm under the ridge deck: the two top steps sit at the end of the walk and shared its exact
+// 29.600 plane, which cost 0.91 m2 of z-fighting right where the player stands (`geo-audit.md` N3).
 for (const [i, [y, w]] of GABLE_STEPS.entries())
-  box('choir-gable-' + i, [0, y, -33.3], w, 0.9, 0.6, bone, stone(0.5, 0.5))
+  box('choir-gable-' + i, [0, y - 0.004, -33.3], w, 0.9, 0.6, bone, stone(0.5, 0.5))
 
 // --- The choir-wall ladder: the 13.2 ring's second vertical artery -------------------------
 // The shipped `wall-west-upper` (13.2..26.0, z -33..-25) stands on the flank walk, so the 13.2 ring
@@ -946,8 +984,11 @@ const lighting = {
     { position: [52.5, 17.0, -3], color: [1, 0.6, 0.5], intensity: 30, distance: 8, decay: 2 },
     // The close itself: the building throws the whole precinct into shadow and the blue ambient
     // turns bone stone violet. Four broad warm pools (no shadow casting) keep the ring legible.
-    { position: [-19, 3.2, 19], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
-    { position: [19, 3.2, 19], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
+    // The two north pools sit at z +12, not +19: 6 m from the precinct wall their hotspot landed
+    // ON the wall and clipped (0.1695% of the frame at 255 in `frames-polish/after-wide`). Moving
+    // them 7 m into the close takes that to 0.0297% with no pixel at 255 and a 0.7% darker mean.
+    { position: [-19, 3.2, 12], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
+    { position: [19, 3.2, 12], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
     { position: [-19, 3.2, -32], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
     { position: [36, 3.2, -24], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
     // Flank fills at walk height: the buttress and parapet faces that face away from the sun were
@@ -958,8 +999,11 @@ const lighting = {
     { position: [10.5, 12.5, -18], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
     // Upper flank fills at gallery height: the clad and the shelf soffits at y 22-27 read as one
     // flat violet band in every long shot (author's leftover #3). Two more lamps, 24 of 32.
-    { position: [-9.5, 24, -6], color: [1, 0.8, 0.56], intensity: 70, distance: 20, decay: 2 },
-    { position: [9.5, 24, -6], color: [1, 0.8, 0.56], intensity: 70, distance: 20, decay: 2 },
+    // They sit at z +9, not z -6: the two existing cold gallery shades are at (∓9.5, 24.5, -6)
+    // with intensity 90 / distance 16, and stacking a second lamp 0.5 m below them made one
+    // 160-intensity composite at the wall (`geo-audit.md` N6). 15 m apart, no surface sees both.
+    { position: [-9.5, 24, 9], color: [1, 0.8, 0.56], intensity: 70, distance: 20, decay: 2 },
+    { position: [9.5, 24, 9], color: [1, 0.8, 0.56], intensity: 70, distance: 20, decay: 2 },
   ],
 }
 const world = {

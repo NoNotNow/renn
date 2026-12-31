@@ -262,7 +262,7 @@
         "position": [
           -19,
           3.2,
-          19
+          12
         ],
         "color": [
           1,
@@ -277,7 +277,7 @@
         "position": [
           19,
           3.2,
-          19
+          12
         ],
         "color": [
           1,
@@ -382,7 +382,7 @@
         "position": [
           -9.5,
           24,
-          -6
+          9
         ],
         "color": [
           1,
@@ -397,7 +397,7 @@
         "position": [
           9.5,
           24,
-          -6
+          9
         ],
         "color": [
           1,
@@ -14873,13 +14873,13 @@
       "bodyType": "static",
       "position": [
         0,
-        0.45,
+        0.448,
         -31.7
       ],
       "shape": {
         "type": "box",
         "width": 14,
-        "height": 0.9,
+        "height": 0.896,
         "depth": 1
       },
       "material": {
@@ -19006,7 +19006,7 @@
       ],
       "shape": {
         "type": "box",
-        "width": 3.2,
+        "width": 3.56,
         "height": 0.33999999999999997,
         "depth": 0.8000000000000007
       },
@@ -19035,7 +19035,7 @@
       ],
       "shape": {
         "type": "box",
-        "width": 3.2,
+        "width": 3.56,
         "height": 0.6799999999999999,
         "depth": 0.8000000000000007
       },
@@ -19064,7 +19064,7 @@
       ],
       "shape": {
         "type": "box",
-        "width": 3.2,
+        "width": 3.56,
         "height": 1,
         "depth": 1.1999999999999993
       },
@@ -19093,9 +19093,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 400,
+        "width": 1000,
         "height": 4,
-        "depth": 420
+        "depth": 1100
       },
       "material": {
         "color": [
@@ -19106,8 +19106,8 @@
         "roughness": 0.95,
         "map": "vault_ceiling",
         "mapRepeat": [
-          40,
-          42,
+          100,
+          110,
           0
         ]
       }
@@ -19146,7 +19146,7 @@
       "bodyType": "static",
       "position": [
         9,
-        -1,
+        -1.004,
         62
       ],
       "shape": {
@@ -19154,35 +19154,6 @@
         "width": 18,
         "height": 0.06,
         "depth": 3.2
-      },
-      "material": {
-        "color": [
-          0.62,
-          0.6,
-          0.55
-        ],
-        "roughness": 0.94,
-        "map": "nave_floor",
-        "mapRepeat": [
-          4,
-          2,
-          0
-        ]
-      }
-    },
-    {
-      "id": "ground-road-court",
-      "bodyType": "static",
-      "position": [
-        0,
-        -1,
-        33
-      ],
-      "shape": {
-        "type": "box",
-        "width": 8,
-        "height": 0.06,
-        "depth": 6
       },
       "material": {
         "color": [
@@ -19220,8 +19191,7 @@
           0.125
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "tree-0-crown-low",
@@ -19233,9 +19203,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 1.5,
+        "width": 1.05,
         "height": 6,
-        "depth": 1.5
+        "depth": 1.05
       },
       "material": {
         "color": [
@@ -19257,9 +19227,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.9,
+        "width": 0.65,
         "height": 2,
-        "depth": 0.9
+        "depth": 0.65
       },
       "material": {
         "color": [
@@ -19292,8 +19262,7 @@
           0.125
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "tree-1-crown-low",
@@ -19305,9 +19274,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 1.5,
+        "width": 1.05,
         "height": 5.1,
-        "depth": 1.5
+        "depth": 1.05
       },
       "material": {
         "color": [
@@ -19329,9 +19298,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.9,
+        "width": 0.65,
         "height": 1.7000000000000002,
-        "depth": 0.9
+        "depth": 0.65
       },
       "material": {
         "color": [
@@ -19364,8 +19333,7 @@
           0.125
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "tree-2-crown-low",
@@ -19377,9 +19345,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 1.5,
+        "width": 1.05,
         "height": 7.199999999999999,
-        "depth": 1.5
+        "depth": 1.05
       },
       "material": {
         "color": [
@@ -19401,9 +19369,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.9,
+        "width": 0.65,
         "height": 2.4000000000000004,
-        "depth": 0.9
+        "depth": 0.65
       },
       "material": {
         "color": [
@@ -19436,8 +19404,7 @@
           0.125
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "tree-3-crown-low",
@@ -19449,9 +19416,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 1.5,
+        "width": 1.05,
         "height": 5.3999999999999995,
-        "depth": 1.5
+        "depth": 1.05
       },
       "material": {
         "color": [
@@ -19473,9 +19440,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.9,
+        "width": 0.65,
         "height": 1.8,
-        "depth": 0.9
+        "depth": 0.65
       },
       "material": {
         "color": [
@@ -19508,8 +19475,7 @@
           0.125
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "tree-4-crown-low",
@@ -19521,9 +19487,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 1.5,
+        "width": 1.05,
         "height": 5.3999999999999995,
-        "depth": 1.5
+        "depth": 1.05
       },
       "material": {
         "color": [
@@ -19545,9 +19511,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.9,
+        "width": 0.65,
         "height": 1.8,
-        "depth": 0.9
+        "depth": 0.65
       },
       "material": {
         "color": [
@@ -19580,8 +19546,7 @@
           0.125
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "tree-5-crown-low",
@@ -19593,9 +19558,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 1.5,
+        "width": 1.05,
         "height": 6.6,
-        "depth": 1.5
+        "depth": 1.05
       },
       "material": {
         "color": [
@@ -19617,9 +19582,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.9,
+        "width": 0.65,
         "height": 2.2,
-        "depth": 0.9
+        "depth": 0.65
       },
       "material": {
         "color": [
@@ -19652,8 +19617,7 @@
           0.125
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "tree-6-crown-low",
@@ -19665,9 +19629,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 1.5,
+        "width": 1.05,
         "height": 6,
-        "depth": 1.5
+        "depth": 1.05
       },
       "material": {
         "color": [
@@ -19689,9 +19653,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.9,
+        "width": 0.65,
         "height": 2,
-        "depth": 0.9
+        "depth": 0.65
       },
       "material": {
         "color": [
@@ -19724,8 +19688,7 @@
           0.125
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "tree-7-crown-low",
@@ -19737,9 +19700,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 1.5,
+        "width": 1.05,
         "height": 5.3999999999999995,
-        "depth": 1.5
+        "depth": 1.05
       },
       "material": {
         "color": [
@@ -19761,9 +19724,9 @@
       ],
       "shape": {
         "type": "box",
-        "width": 0.9,
+        "width": 0.65,
         "height": 1.8,
-        "depth": 0.9
+        "depth": 0.65
       },
       "material": {
         "color": [
@@ -19796,8 +19759,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "hamlet-0-roof--1",
@@ -19878,8 +19840,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "hamlet-1-roof--1",
@@ -19960,8 +19921,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "hamlet-2-roof--1",
@@ -20042,8 +20002,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "hamlet-3-roof--1",
@@ -20124,8 +20083,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "hamlet-4-roof--1",
@@ -20206,8 +20164,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "hamlet-5-roof--1",
@@ -20780,8 +20737,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "spire-0-roof",
@@ -20833,8 +20789,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "spire-1-roof",
@@ -20886,8 +20841,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "spire-2-roof",
@@ -20939,8 +20893,7 @@
           0.135
         ],
         "roughness": 0.85
-      },
-      "colliderEnabled": false
+      }
     },
     {
       "id": "spire-3-roof",
@@ -20991,9 +20944,14 @@
           0.125,
           0.135
         ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false
+        "roughness": 0.94,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          4.5,
+          1.5,
+          0
+        ]
+      }
     },
     {
       "id": "ruin-1",
@@ -21015,9 +20973,14 @@
           0.125,
           0.135
         ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false
+        "roughness": 0.94,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          5,
+          1,
+          0
+        ]
+      }
     },
     {
       "id": "ruin-2",
@@ -21039,9 +21002,14 @@
           0.125,
           0.135
         ],
-        "roughness": 0.85
-      },
-      "colliderEnabled": false
+        "roughness": 0.94,
+        "map": "ashlar_wall",
+        "mapRepeat": [
+          2.5,
+          0.5,
+          0
+        ]
+      }
     },
     {
       "id": "front-base-w",
@@ -21646,7 +21614,7 @@
       "bodyType": "static",
       "position": [
         0,
-        26.45,
+        26.445999999999998,
         18.6
       ],
       "shape": {
@@ -21675,7 +21643,7 @@
       "bodyType": "static",
       "position": [
         0,
-        27.35,
+        27.346,
         18.6
       ],
       "shape": {
@@ -21704,7 +21672,7 @@
       "bodyType": "static",
       "position": [
         0,
-        28.25,
+        28.246,
         18.6
       ],
       "shape": {
@@ -21733,7 +21701,7 @@
       "bodyType": "static",
       "position": [
         0,
-        29.15,
+        29.145999999999997,
         18.6
       ],
       "shape": {
@@ -25455,7 +25423,7 @@
       "bodyType": "static",
       "position": [
         -6.95,
-        25.099999999999998,
+        25.096,
         -9.35
       ],
       "shape": {
@@ -25531,7 +25499,7 @@
       "bodyType": "static",
       "position": [
         6.95,
-        25.099999999999998,
+        25.096,
         -9.35
       ],
       "shape": {
@@ -25607,7 +25575,7 @@
       "bodyType": "static",
       "position": [
         -6.95,
-        25.099999999999998,
+        25.096,
         -22.55
       ],
       "shape": {
@@ -25683,7 +25651,7 @@
       "bodyType": "static",
       "position": [
         6.95,
-        25.099999999999998,
+        25.096,
         -22.55
       ],
       "shape": {
@@ -33185,9 +33153,9 @@
       },
       "material": {
         "color": [
-          0.2,
-          0.22,
-          0.44
+          0.124,
+          0.1364,
+          0.2728
         ],
         "roughness": 0.92,
         "map": "vault_ceiling",
@@ -33219,9 +33187,9 @@
       },
       "material": {
         "color": [
-          0.2,
-          0.22,
-          0.44
+          0.124,
+          0.1364,
+          0.2728
         ],
         "roughness": 0.92,
         "map": "vault_ceiling",
@@ -33242,13 +33210,13 @@
       "bodyType": "static",
       "position": [
         0,
-        29.39,
+        29.270000000000003,
         -7.5
       ],
       "shape": {
         "type": "box",
         "width": 2.12,
-        "height": 0.42,
+        "height": 0.66,
         "depth": 51.8
       },
       "material": {
@@ -33267,17 +33235,17 @@
       }
     },
     {
-      "id": "crest-ridge-gild",
+      "id": "crest-ridge-gild-w",
       "bodyType": "static",
       "position": [
-        0.9800000000000001,
-        29.73,
+        -1.08,
+        29.470000000000002,
         -7.5
       ],
       "shape": {
         "type": "box",
-        "width": 0.16,
-        "height": 0.26,
+        "width": 0.04,
+        "height": 0.18,
         "depth": 51.8
       },
       "material": {
@@ -33292,17 +33260,17 @@
       "colliderEnabled": false
     },
     {
-      "id": "crest-ridge-gild-w",
+      "id": "crest-ridge-gild",
       "bodyType": "static",
       "position": [
-        -0.9800000000000001,
-        29.73,
+        1.08,
+        29.470000000000002,
         -7.5
       ],
       "shape": {
         "type": "box",
-        "width": 0.16,
-        "height": 0.26,
+        "width": 0.04,
+        "height": 0.18,
         "depth": 51.8
       },
       "material": {
@@ -33321,7 +33289,7 @@
       "bodyType": "static",
       "position": [
         0,
-        26.45,
+        26.445999999999998,
         -33.3
       ],
       "shape": {
@@ -33350,7 +33318,7 @@
       "bodyType": "static",
       "position": [
         0,
-        27.35,
+        27.346,
         -33.3
       ],
       "shape": {
@@ -33379,7 +33347,7 @@
       "bodyType": "static",
       "position": [
         0,
-        28.25,
+        28.246,
         -33.3
       ],
       "shape": {
@@ -33408,7 +33376,7 @@
       "bodyType": "static",
       "position": [
         0,
-        29.15,
+        29.145999999999997,
         -33.3
       ],
       "shape": {

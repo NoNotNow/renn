@@ -277,18 +277,39 @@ describe('Sky Steps exterior: route B, the flyer ascent', () => {
 
   // The nave roof is pitched now: the walk is the 2.12 m ridge deck at 29.6, with an 18.2 deg
   // slope falling away to the 27.46 eave on both sides. Same leg, same 51 m, new datum.
-  it('walks the ridge from z 12 to the choir end without leaving 29.6', async () => {
-    const c = await course([0, 30.525, 12], 0)
+  //
+  // Audit N5: this test used to SPAWN on the ridge (feet 29.6), so it passed whatever the route did
+  // and could not fail. It now starts at the pose the route hands a player - the 26.2 crest step off
+  // the deck's south-west corner - climbs the slope, and only then walks the deck. The red check
+  // lives in "the legs are load-bearing" below.
+  it('reaches the 29.6 ridge from the 26.2 crest step and walks it to the choir end', async () => {
+    const c = await course([-6.9, 27.125, -9.35], 0)
     try {
+      c.raw.keys.arrowRight = true
+      c.tap()
+      c.until(() => c.state().grounded && c.pose().y > 28.1, 200, 'onto the eave')
+      const eave = feetOf(c.pose().y)
+      expect(eave, 'landed at the eave').toBeGreaterThan(27.3)
+      expect(eave, 'landed at the eave, not on the ridge').toBeLessThan(27.7)
+      c.until(() => c.pose().y > 30.4, 240, 'up the roof slope to the ridge')
+      c.raw.keys.arrowRight = false
+      expect(feetOf(c.pose().y), 'standing on the ridge walk').toBeCloseTo(29.6, 0)
+      // Measured: the climb leaves the body on the deck at x -1.31, yaw 0 (facing the choir end),
+      // so the only thing between here and the 51.8 m walk is the walk itself.
+      expect(Math.abs(c.yawOf()), 'facing the choir end ' + JSON.stringify({ yaw: c.yawOf() })).toBeLessThan(0.15)
+      // Deck half-width is 1.06 (generator `ROOF_DECK_HALF`), so |x| < 2.12 is still on the plate.
+      expect(Math.abs(c.pose().x), 'on the 2.12 m deck, not the slope').toBeLessThan(2.12)
       c.raw.keys.w = true
       let lowest = Infinity
-      for (let i = 0; i < 460; i++) {
+      let walked = 0
+      for (; walked < 400 && c.pose().z > -31; walked++) {
         c.tick()
         lowest = Math.min(lowest, c.pose().y)
       }
       c.raw.keys.w = false
-      expect(c.pose().z).toBeLessThan(-20)
+      expect(c.pose().z, 'walked 21 m of deck to the choir end in ' + walked + ' frames').toBeLessThan(-31)
       expect(lowest, 'never steps off the ridge onto a slope').toBeGreaterThan(30.4)
+      expect(feetOf(c.pose().y), 'still on the 29.6 ridge at the choir end').toBeCloseTo(29.6, 0)
       expect(c.state().grounded).toBe(true)
     } finally { c.physics.dispose() }
   })
@@ -524,6 +545,65 @@ describe('Sky Steps exterior: the precinct ring is derived from the pavement', (
   })
 })
 
+// --- The ground plain and the horizon band, checked in the data before any body moves. ------
+describe('Sky Steps exterior: the plain and the horizon are solid', () => {
+  const SOLID = /^(tree-\d+-trunk|hamlet-\d+-wall|spire-\d+-shaft|ruin-\d+)$/
+  const TOP = /^(tree-\d+-crown-(low|top)|hamlet-\d+-roof--?1|spire-\d+-roof|ridge-\d+(-shoulder--?1)?)$/
+
+  it('collides the 21 horizon props a player can reach and nothing they cannot', () => {
+    // `geo-audit.md` N2 drove through a 10 m cypress, a 7 m house wall and the ruin, grounded the
+    // whole way: the band stands 17 m outside the gate, inside the walkable plain. A painted
+    // backdrop has no collider; scenery you can run into must have one.
+    const world = loadWorld()
+    const solid = world.entities.filter((e) => SOLID.test(e.id))
+    expect(solid.map((e) => e.id).sort()).toEqual([
+      'hamlet-0-wall', 'hamlet-1-wall', 'hamlet-2-wall', 'hamlet-3-wall', 'hamlet-4-wall', 'hamlet-5-wall',
+      'ruin-0', 'ruin-1', 'ruin-2',
+      'spire-0-shaft', 'spire-1-shaft', 'spire-2-shaft', 'spire-3-shaft',
+      'tree-0-trunk', 'tree-1-trunk', 'tree-2-trunk', 'tree-3-trunk',
+      'tree-4-trunk', 'tree-5-trunk', 'tree-6-trunk', 'tree-7-trunk',
+    ])
+    for (const e of solid) expect(e.colliderEnabled, 'solid horizon prop has a collider: ' + e.id).not.toBe(false)
+    const tops = world.entities.filter((e) => TOP.test(e.id))
+    expect(tops.length, 'crowns, roofs, caps and shoulders are all present').toBe(50)
+    for (const e of tops) expect(e.colliderEnabled, 'unreachable top is detail: ' + e.id).toBe(false)
+  })
+
+  it('stops a body at a cypress trunk outside the gate instead of walking through it', async () => {
+    const c = await course([-7.6, -0.105, 50], 0)
+    try {
+      c.raw.keys.w = true
+      for (let i = 0; i < 300; i++) c.tick()
+      c.raw.keys.w = false
+      const z = c.pose().z
+      expect(z, 'held off the 0.5 m trunk at z 44 ' + JSON.stringify(c.pose())).toBeGreaterThan(44.1)
+      expect(c.state().grounded).toBe(true)
+      expect(feetOf(c.pose().y)).toBeCloseTo(-1.03, 1)
+    } finally { c.physics.dispose() }
+  })
+
+  it('extends the ground plain past every collider with a 200 m margin (N7)', () => {
+    // The rim used to be 160 m out: a body that walked off was at y -7897 after 15 s, fog far is
+    // 85, so the margin is free. Every collider footprint, inflated by its own half-diagonal so
+    // rotated slabs are covered too, has to sit 200 m inside the plain on all four sides.
+    const world = loadWorld()
+    const ground = extent(find(world, 'ground-plain'))
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+    for (const e of world.entities) {
+      if (e.colliderEnabled === false || e.id.startsWith('ground-') || !e.shape) continue
+      const shape = e.shape as { width?: number; height?: number; depth?: number }
+      const [x, , z] = e.position!
+      const r = Math.hypot(shape.width ?? 0, shape.height ?? 0, shape.depth ?? 0) / 2
+      minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r)
+      minZ = Math.min(minZ, z - r); maxZ = Math.max(maxZ, z + r)
+    }
+    expect(ground.minX, 'ground west of every collider').toBeLessThan(minX - 200)
+    expect(ground.maxX, 'ground east of every collider').toBeGreaterThan(maxX + 200)
+    expect(ground.minZ, 'ground south of every collider').toBeLessThan(minZ - 200)
+    expect(ground.maxZ, 'ground north of every collider').toBeGreaterThan(maxZ + 200)
+  })
+})
+
 // --- Red checks: each mutation removes exactly the leg a green test depends on. -----------
 describe('Sky Steps exterior: the legs are load-bearing', () => {
   it('loses the shelf grab when the shelf is stacked back over the gallery (canopy)', async () => {
@@ -558,6 +638,38 @@ describe('Sky Steps exterior: the legs are load-bearing', () => {
       c.raw.keys.w = false
       // A 1.0 m step needs the half-step: without it the body stays on the 26.0 wall walk.
       expect(feetOf(c.pose().y), 'without the half-step the choir-bay roof is out of reach').toBeLessThan(26.9)
+    } finally { c.physics.dispose() }
+  })
+
+  it('walks straight through the cypress when its trunk collider is turned off (N2 red check)', async () => {
+    const world = variant((w) => { find(w, 'tree-0-trunk').colliderEnabled = false })
+    const c = await course([-7.6, -0.105, 50], 0, world)
+    try {
+      c.raw.keys.w = true
+      for (let i = 0; i < 300; i++) c.tick()
+      c.raw.keys.w = false
+      // Same course, same frames: with the collider the body stops at the trunk's +z face (z 44.25
+      // + the 0.28 capsule); without it the body is 6 m past it, which is the audit's N2 defect.
+      expect(c.pose().z, 'no collider, no stop: through the trunk at z 44').toBeLessThan(43.5)
+    } finally { c.physics.dispose() }
+  })
+
+  it('never gets onto the 29.6 ridge when the crest deck is deleted (N5 red check)', async () => {
+    const world = variant((w) => { drop(w, 'crest-deck') })
+    const c = await course([-6.9, 27.125, -9.35], 0, world)
+    try {
+      c.raw.keys.arrowRight = true
+      c.tap()
+      c.until(() => c.state().grounded && c.pose().y > 28.1, 200, 'onto the eave')
+      let highest = 0
+      for (let i = 0; i < 300; i++) {
+        c.tick()
+        highest = Math.max(highest, c.pose().y)
+      }
+      c.raw.keys.arrowRight = false
+      // The bare slope tops out at 29.30, i.e. body centre 30.225. The deck is what puts a player
+      // at 30.525, so the green test's 30.4 threshold is exactly the deck and fails without it.
+      expect(highest, 'never reaches the ridge without the deck').toBeLessThan(30.4)
     } finally { c.physics.dispose() }
   })
 
