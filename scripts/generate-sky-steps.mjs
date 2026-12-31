@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs'
+import { appendMoonwalk } from './sky-steps-moonwalk.mjs'
 
 // Sky Steps is a closed basilica. A tall, narrow nave (x -6.5..6.5, 26 m to the ridge)
 // runs between two arcades; lower aisles (ceiling 13.2) flank it and carry the parkour
@@ -176,18 +177,18 @@ function filament(id, z, a, b, c, thickness, color, steps = 10) {
       { ...detail, rotation: [0, 0, Math.atan2(y1 - y0, x1 - x0)] })
   }
 }
-function moonVow(id, x, y, z, scale, color = amber) {
+function moonVow(id, x, y, z, scale, color = amber, segments = 10) {
   const p = (a, b) => [x + a * scale, y + b * scale]
   for (const side of [-1, 1]) {
     filament(id + '-shelter-' + side, z, p(side * 0.05, -0.95),
-      p(side * 1.35, 0.0), p(side * 0.3, 0.95), scale * 0.065, color)
+      p(side * 1.35, 0.0), p(side * 0.3, 0.95), scale * 0.065, color, segments)
     filament(id + '-seed-' + side, z, p(0, -0.48),
-      p(side * 0.65, 0.0), p(0, 0.48), scale * 0.055, color, 8)
+      p(side * 0.65, 0.0), p(0, 0.48), scale * 0.055, color, Math.max(3, Math.round(segments * 0.8)))
   }
 }
 function sideMoonVow(id, x, y, z, scale) {
   const start = entities.length
-  moonVow(id, 0, y, 0, scale)
+  moonVow(id, 0, y, 0, scale, amber, 6)
   for (const e of entities.slice(start)) {
     const [u, v] = e.position, angle = e.rotation[2]
     const { width, depth } = e.shape
@@ -306,8 +307,7 @@ for (const side of [-1, 1]) {
       { colliderEnabled: false, material: glass([1, 3, 0], JEWEL[(index + (side > 0 ? 2 : 0)) % 4]) })
   })
 }
-// Choir rose window: a real opening in the chancel wall, masked to a circle by slate
-// plates and crossed by amber tracery, so the light through it is the brightest surface.
+// The circular choir window frames the paired Moon Vow arcs in coloured glass.
 box('rose-glass', [0, 16.6, -33.75], 6.2, 6.2, 0.08, [1, 1, 1],
   { colliderEnabled: false, material: glass([2, 2, 0]) })
 for (let i = 0; i < 16; i++) {
@@ -482,6 +482,66 @@ platform('high-tribune', -5, -31, 16, 4, 11.6, deepPetrol)
 for (const x of [-12.6, -8.2, -3.8, 0.6, 2.4]) box('tribune-corbel-' + x, [x, 11.2, -31], 0.6, 0.6, 0.6, limestone, detail)
 for (const x of [0.4, 1.3, 2.2]) box('tribune-baluster-' + x, [x, 12.1, -29.2], 0.16, 1, 0.16, limestone, detail)
 box('tribune-rail', [1.3, 12.6, -29.2], 2.4, 0.14, 0.2, amber, detail)
+// The suspended Moon Gallery climbs from the tribune to the vault. Its narrow
+// steps are carried by brackets anchored to the east arcade.
+const beamStone = [0.018, 0.115, 0.17], beamBlue = [0.045, 0.08, 0.32]
+const beamGilt = { ...detail, roughness: 0.4, metalness: 0.45 }
+function galleryBeam(id, x, z, width, depth, top, color = beamStone) {
+  box(id, [x, top - 0.18, z], width, 0.36, depth, color)
+  for (const side of [-1, 1]) {
+    box(id + '-thread-' + side, [x + side * (width / 2 - 0.045), top + 0.006, z],
+      0.055, 0.012, depth * 0.94, amber, beamGilt)
+  }
+}
+for (let i = 0; i < 13; i++) {
+  const z = -28.5 + i * 0.85, x = 2.05 - i * 0.045 + Math.sin(i * 1.5) * 0.16
+  const top = 12 + i * 0.42
+  galleryBeam('moon-gallery-step-' + i, x, z, 1.45, 0.94, top, i % 2 ? beamStone : beamBlue)
+  box('moon-gallery-bracket-' + i, [(x + 5.55) / 2, top - 0.44, z], 5.55 - x, 0.18, 0.22, beamStone)
+}
+galleryBeam('moon-gallery-launch', 1.45, -16.7, 2.0, 1.5, 17.04)
+// One continuous collider gives both hands a continuous lip. The low canopy
+// prevents standing along the middle 5 m. The two open ends allow the catch
+// and the final pull-up. The canopy is too high to jump onto from the lip.
+galleryBeam('moon-gallery-hang-lip', 3.825, -13.0, 1.55, 9.3, 19.44)
+box('moon-gallery-hang-canopy', [3.825, (20.24 + 23.5) / 2, -12.5], 1.55, 23.5 - 20.24, 5, beamBlue)
+// Inlaid glass panels mark the hand traverse from below. They sit flush on the
+// canopy face and leave the grip and its clearance untouched.
+for (const z of [-14.1, -12.5, -10.9]) {
+  box('moon-gallery-canopy-panel-' + z, [3.025, 21.87, z], 0.035, 2.72, 1.38, beamBlue,
+    { ...detail, material: { color: [1, 1, 1], map: 'moon_ultramarine', mapRepeat: [1, 2, 0], roughness: 0.6 } })
+  sideMoonVow('moon-gallery-canopy-vow-' + z, 2.985, 21.87, z, 0.65)
+}
+for (const z of [-14.9, -13.3, -11.7, -10.1]) {
+  box('moon-gallery-canopy-seam-' + z, [2.985, 21.87, z], 0.045, 3.15, 0.07, amber, beamGilt)
+}
+box('moon-gallery-lip-gilt', [3.025, 19.25, -13], 0.035, 0.10, 9.25, amber, beamGilt)
+for (const z of [-17.2, -8.8]) {
+  box('moon-gallery-hanger-' + z, [4.42, 21.42, z], 0.13, 3.96, 0.13, amber)
+}
+// Alternating narrow beams lead upward from the far opening to the lantern.
+for (const [i, x, z, top] of [
+  [0, 3.7, -6.5, 19.84], [1, 3.35, -3.4, 20.26], [2, 3.75, -0.3, 20.68],
+  [3, 3.25, 2.8, 21.10], [4, 3.5, 5.9, 21.52],
+]) {
+  galleryBeam('moon-gallery-balance-' + i, x, z, 1.05, 2.0, top, i % 2 ? beamBlue : beamStone)
+  box('moon-gallery-suspension-' + i, [x + 0.72, (top + 23.8) / 2, z],
+    0.10, 23.8 - top, 0.10, amber)
+  box('moon-gallery-suspension-arm-' + i, [x + 0.36, top - 0.20, z], 0.82, 0.16, 0.18, beamStone)
+}
+galleryBeam('moon-lantern-deck', 2.7, 9.7, 3.8, 4.0, 21.94, beamStone)
+// The lantern hangs above the deck, leaving headroom at the landing.
+box('moon-lantern-stem', [2.7, 25.05, 9.7], 0.13, 0.75, 0.13, amber)
+for (let i = 0; i < 7; i++) {
+  const width = 0.12 + 0.52 * Math.sin(Math.PI * (i + 0.5) / 7)
+  box('moon-lantern-pearl-' + i, [2.7, 24.02 + i * 0.12, 9.7], width, 0.13, width, bonePearl)
+}
+moonVow('moon-lantern-vow', 2.7, 24.4, 10.1, 0.74)
+for (const x of [1.05, 4.35]) {
+  box('moon-lantern-post-' + x, [x, 22.72, 11.35], 0.18, 1.56, 0.18, beamStone)
+  box('moon-lantern-post-cap-' + x, [x, 23.51, 11.35], 0.27, 0.16, 0.27, amber)
+}
+moonVow('moon-lantern-end-vow', 2.7, 23.05, 11.35, 1.03)
 // --- Side route: staggered cinematic route inside the east transept ------------------
 box('side-route-approach-1', [18.75, 0.25, 4], 1.5, 0.5, 3, teal)
 box('side-route-approach-2', [20, 0.5, 4], 1, 1, 3, teal)
@@ -706,7 +766,7 @@ box('portal-threshold', [0, 0.02, FRONT], 2.6, 0.04, 1.3, amber, detail)
 box('front-mid', [0, 9.98, FRONT], 2.7, 7.3, FRONT_T, limestone, { material: boneRep(1, 2.4) })
 moonVow('front-mid-vow', 0, 10.6, 19.30, 0.8, gold)
 box('front-mid-band', [0, 7.3, 19.24], 2.2, 0.12, 0.1, gold, { ...GOLD, colliderEnabled: false })
-// Gable: 4 steps over the 26.0 head, gilded cross on top. The fourth step tops out at the ridge
+// Gable: 4 steps over the 26.0 head, with a gilded Moon Vow on top. The fourth step tops out at the ridge
 // (ROOF_RIDGE 29.6), so the west gable now terminates the pitched roof instead of standing in
 // front of a flat plane. From the crest (27.46) this is a fourth summit: 0.4 up onto step 2,
 // jump onto step 3 at 28.7, then step 4.
@@ -772,8 +832,7 @@ for (const z of [-3.5, -18.5, -23.5]) {
   box('pin-cap-' + z, [-16.9, 15.95, z], 1.3, 0.7, 1.1, bone, stone(0.5, 0.5))
   box('pin-quatrefoil-' + z, [-17.56, 14.4, z], 0.04, 0.6, 0.6, gold, { ...GOLD, colliderEnabled: false, rotation: [Math.PI / 4, 0, 0] })
 }
-box('pin-finial-upright', [-16.9, 16.75, -23.5], 0.14, 0.9, 0.14, gold, { ...GOLD, colliderEnabled: false })
-box('pin-finial-arm', [-16.9, 16.95, -23.5], 0.55, 0.13, 0.14, gold, { ...GOLD, colliderEnabled: false })
+moonVow('pin-finial-vow', -16.9, 16.9, -23.5, 0.52, gold, 6)
 for (const y of [4.4, 10.7]) box('string-' + y, [-16.4, y, -7.5], 0.4, 0.4, 51, bone, stone(17, 0.5))
 box('corbel-band', [-16.45, 12.75, -7.5], 0.5, 0.35, 51, bone, stone(17, 0.5))
 for (const z of [14, 9, 4, -6, -11, -16, -21]) box('corbel-' + z, [-16.55, 12.45, z], 0.7, 0.5, 0.9, bone, stone(0.5, 0.5))
@@ -967,8 +1026,7 @@ box('turret-cap', [-18.3, 26.25, -30.3], 4.2, 0.5, 5.4, slate, { material: vault
 box('turret-cap-band', [-18.3, 26.5, -30.3], 4.4, 0.1, 5.6, gold, { ...GOLD, colliderEnabled: false })
 // The finial sits on the cap's outer corner: on the centre line it stands in the walk from the
 // north-east landing to the west upper wall walk (measured: the body spawned inside it).
-box('turret-finial-upright', [-19.9, 27.2, -32.5], 0.18, 1.4, 0.18, gold, { ...GOLD, colliderEnabled: false })
-box('turret-finial-arm', [-19.9, 27.5, -32.5], 0.8, 0.16, 0.18, gold, { ...GOLD, colliderEnabled: false })
+moonVow('turret-finial-vow', -19.9, 27.3, -32.5, 0.77, gold, 6)
 
 // --- F9/F10: the chapel wing and the east flank trim --------------------------------------
 // The design's wing buttresses at z 10.6 would sit inside the wall (10.0..11.2); moved out to
@@ -1001,7 +1059,7 @@ for (const x of [48.6, 16.4]) for (const z of [10.4, -16.4]) {
   box('pinnacle-' + x + '-' + z + '-1', [x, (15 + 16.4) / 2, z], 2.2, 1.4, 2.2, bone, stone(0.5, 0.5))
   box('pinnacle-' + x + '-' + z + '-2', [x, (16.4 + 17.8) / 2, z], 1.5, 1.4, 1.5, bone, stone(0.5, 0.5))
   box('pinnacle-' + x + '-' + z + '-3', [x, (17.8 + 19.2) / 2, z], 0.8, 1.4, 0.8, bone, stone(0.5, 0.5))
-  box('pinnacle-finial-' + x + '-' + z, [x, 19.85, z], 0.14, 1.3, 0.14, gold, { ...GOLD, colliderEnabled: false })
+  moonVow('pinnacle-finial-vow-' + x + '-' + z, x, 19.8, z, 0.58, gold, 6)
 }
 // Wing stair (E1/E2): three 0.60 m walk-ups from the east aisle roof, 0.8 m treads, so the
 // "forgiving" line needs no jump at all.
@@ -1157,6 +1215,9 @@ const lighting = {
       intensity: 90, distance: 14, angle: 0.72, penumbra: 0.8, decay: 2 },
   ],
   pointLights: [
+    { position: [2.4, 22.8, 9.7], color: [1, 0.68, 0.32], intensity: 22, distance: 6, decay: 2 },
+    { position: [2.4, 21.8, -12.5], color: [0.42, 0.65, 1], intensity: 18, distance: 6, decay: 2 },
+    { position: [0, 42.8, -18.7], color: [0.65, 0.87, 1], intensity: 24, distance: 8, decay: 2 },
     { position: [0, 12, 8], color: [0.76, 0.74, 0.71], intensity: 30, distance: 16, decay: 2 },
     { position: [0, 12, -8], color: [0.76, 0.74, 0.71], intensity: 30, distance: 16, decay: 2 },
     { position: [-5, 2.6, 4], color: [0.42, 0.74, 1], intensity: 20, distance: 7, decay: 2 },
@@ -1237,4 +1298,5 @@ const world = {
   camera: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4.5, height: 2, targetVerticalAngle: 3 },
   showFrameStats: false,
 }
+appendMoonwalk({ box })
 writeFileSync('public/exampleWorlds/sky_steps/world.json', JSON.stringify({ version: '1.0', world, assets, entities }, null, 2) + '\n')
