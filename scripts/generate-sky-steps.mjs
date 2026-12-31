@@ -51,10 +51,18 @@ const vaultStone = (width, depth) => ({ color: [1, 1, 1], roughness: 0.92, map: 
  * caller can add a `map`/`mapRepeat` (or tint/roughen a single surface) without having to restate
  * colour and roughness. Caller keys win, which is what lets `wallStone()` etc. set a tint.
  */
+const MATERIAL_KEYS = ['color', 'roughness', 'metalness', 'map', 'mapRepeat']
 function box(id, position, width, height, depth, color, options = {}) {
   const { material, ...rest } = options
+  // A caller may hand in a whole material (`GOLD`, `INDIGO`) as the options argument. Its material
+  // fields belong inside `material`, not on the entity: the schema rejects extras and `loadWorld`
+  // would strip them, so fold them in here instead of forcing every caller to wrap them.
+  const own = {}
+  for (const key of MATERIAL_KEYS) {
+    if (key in rest) { own[key] = rest[key]; delete rest[key] }
+  }
   entities.push({ id, bodyType: 'static', position, shape: { type: 'box', width, height, depth },
-    material: { color, roughness: 0.85, ...material }, ...rest })
+    material: { color, roughness: 0.85, ...own, ...material }, ...rest })
 }
 function deck(id, near, far, top, color) {
   box(id, [0, top / 2, (near + far) / 2], 4, top, near - far, color)
@@ -150,7 +158,8 @@ wall('wall-west-lower', 'z', [-15.6, -7.5], 51, 1.2, 0, AISLE_TOP, [14, 9, 4, -1
 wall('wall-west-upper', 'z', [-15.6, -29], 8, 1.2, AISLE_TOP, RIDGE, [-29], [15, 20], 2)
 wall('wall-entrance-aisle-w', 'x', [-10.75, 18.6], 8.5, 1.2, 0, AISLE_TOP, [-10.75], [5, 10.5], 1.8)
 wall('wall-entrance-aisle-e', 'x', [10.75, 18.6], 8.5, 1.2, 0, AISLE_TOP, [10.75], [5, 10.5], 1.8)
-wall('wall-entrance-nave', 'x', [0, 18.6], 13, 1.2, 0, RIDGE, [-3.6, 3.6], [13.6, 19.6], 2.2)
+// The west front is built explicitly in the exterior block below (portal + rose): `wall()` always
+// emits a full-height base band, so a doorway cannot be cut with it.
 wall('wall-chancel-aisle-w', 'x', [-10.75, -33.6], 8.5, 1.2, 0, AISLE_TOP, [-10.75], [5, 10.5], 1.8)
 wall('wall-chancel-aisle-e', 'x', [10.75, -33.6], 8.5, 1.2, 0, AISLE_TOP, [10.75], [5, 10.5], 1.8)
 wall('wall-chancel-nave', 'x', [0, -33.6], 13, 1.2, 0, RIDGE, [0], [13.5, 19.7], 6.2)
@@ -222,13 +231,21 @@ for (const side of [-1, 1]) {
 // volume are exactly as they were, and the pane sits 12-20 m above the climb. Opacity < 1 keeps
 // the sky behind the pane contributing, which is what makes a 0.15-linear-albedo scan read as
 // luminous glass in a dim interior without an emissive slot.
-const glass = (repeat) => ({ color: [1, 1, 1], roughness: 0.25, map: 'stained_glass',
+// `tint` multiplies the scan per window, so one jewel scheme comes out of a single map
+// (`design-exterior.md` §2 "the only asset that should be tinted per window").
+const glass = (repeat, tint = [1, 1, 1]) => ({ color: tint, roughness: 0.25, map: 'stained_glass',
   mapRepeat: repeat, opacity: 0.8 })
+// Ruby / emerald / lapis / rose by bay, mirrored so facing windows never repeat the same colour
+// across the nave. The two "broken lights" (west side at z = 4 and z = -20) keep no pane: they are
+// the interior↔exterior link I2, and the opening must be walkable.
+const JEWEL = [[0.78, 0.16, 0.26], [0.10, 0.66, 0.42], [0.16, 0.34, 0.72], [0.92, 0.42, 0.48]]
+const BROKEN_LIGHT_Z = [4, -20]
 for (const side of [-1, 1]) {
-  for (const z of [12, 4, -4, -12, -20, -28]) {
+  [12, 4, -4, -12, -20, -28].forEach((z, index) => {
+    if (side === -1 && BROKEN_LIGHT_Z.includes(z)) return
     box('clerestory-glass-' + side + '-' + z, [side * HALF_NAVE, 16.7, z], 0.08, 5.8, 1.8, [1, 1, 1],
-      { colliderEnabled: false, material: glass([1, 3, 0]) })
-  }
+      { colliderEnabled: false, material: glass([1, 3, 0], JEWEL[(index + (side > 0 ? 2 : 0)) % 4]) })
+  })
 }
 // Choir rose window: a real opening in the chancel wall, masked to a circle by slate
 // plates and crossed by amber tracery, so the light through it is the brightest surface.
@@ -322,55 +339,481 @@ box('side-route-hang-edge', [33.85, 3.05, -4.5], 0.18, 0.18, 4, amber, detail)
 box('side-route-upper-island', [39, 1.8, -7], 3.5, 3.6, 4, [0.18, 0.4, 0.46])
 box('side-route-upper-lip', [37.2, 3.62, -7], 0.16, 0.16, 4, amber, detail)
 box('side-route-finish', [44, 2.25, -10.5], 5, 4.5, 5, teal)
-// --- Lighting -------------------------------------------------------------------------
-// A closed basilica needs its own light; the world-level `pointLights` / `spotLights` lists are the
-// engine's only way to add real lamps (see agent-context/feature-world-update-reload.md). One warm
-// lamp over the altar, two cool "daylight" pools down the nave, one over the west ascent galleries
-// and one in the east transept. All are static, all cast no shadows, and every `distance` is finite
-// (9-16 m).
+// =====================================================================================
+// EXTERIOR — the close, the facade and the high routes
+// Implements `.orchestrate/20261231-0100-explorer-parkour/l3/design-exterior.md` §3.3 (F1-F12)
+// and §4 (routes A-E, links I1-I3). Coordinates are the design's unless a measurement forced a
+// retune; every retune is listed with its number in `l3/exterior-impl.md`.
 //
-// What the numbers actually do (measured against this world, script + frames in
-// `.orchestrate/20261231-0100-explorer-parkour/l3/textures-integration.md` §lights):
-//  - A finite `distance` is a falloff window, not a wall. Each reach sphere contains 12-353 entity
-//    boxes, and nothing stops a lamp at a wall face: the nave points at y = 10 sit under the
-//    triforium band and spill onto the aisle side of walls up to 16 m away, which reads as room
-//    spill rather than as a second lamp.
-//  - Near a surface a lamp is brighter than the sun. At its nearest surface each lamp delivers
-//    4.2-5.5 (nave / aisle points), 2.5 in-cone for the altar spot, 0.8 for the transept point,
-//    against the sun's `directionalLight` 3.2. The sun is still the brightest thing in every frame
-//    because the lamps hang in mid-air and lose it to 1/d^2 before they reach a surface.
-//  - The renderer runs `NoToneMapping`, so radiance clips at 1.0 per channel rather than rolling
-//    off. The altar spot's worst in-cone bound is the amber altar cloth at ~1.26 linear before
-//    N.L, i.e. a clipped cloth is possible in principle; no frame shows it (peak channel 242/255
-//    in `07-choir-altar.png`). Values below are kept as measured - see the report before changing.
+// Walk datums (all read out of this file, not guessed):
+//   close plaza -0.01 · precinct terrace -1.01 · aisle wall walk 13.2 · aisle roof 14.26
+//   wing roof 16.06 · lower gallery 22.6 · upper shelf 25.4 · crest step 26.2
+//   choir-bay roof 27.0 · nave crest 27.46 · turret landings 8.7 / 17.4 / 26.0
+// =====================================================================================
+const bone = [0.93, 0.90, 0.82], gold = [0.98, 0.74, 0.24], indigo = [0.20, 0.22, 0.44]
+const verdigris = [0.34, 0.62, 0.52], violet = [0.42, 0.26, 0.60]
+const RUBY = [0.78, 0.16, 0.26], EMERALD = [0.10, 0.66, 0.42], LAPIS = [0.16, 0.34, 0.72], ROSE = [0.92, 0.42, 0.48]
+const GOLD = { color: gold, roughness: 0.32, metalness: 0.55 }
+const INDIGO = { color: indigo, roughness: 0.78 }
+const AISLE_WALK = 13.2, AISLE_ROOF = 14.26, WING_ROOF = 16.06
+const GALLERY_TOP = 22.6, SHELF_TOP = 25.4, CREST = 27.46, CREST_STEP = 26.2
+const CLAD_IN = 6.62, CLAD_OUT = 6.86
+/**
+ * Bone-tinted dressed stone at an explicit tile count. The design's batching rule: six repeats
+ * for every new ashlar surface, never one material per box (`ashlar_wall` already carries 31).
+ */
+const boneRep = (u, v) => ({ color: bone, roughness: 0.9, map: 'ashlar_wall', mapRepeat: [u, v, 0] })
+const stone = (u = 0.5, v = 0.5) => ({ material: boneRep(u, v) })
+
+// --- F1: the close, the precinct terrace, the inlay ------------------------------------
+// The building floated: no ground outside, so any fall outward was an infinite fall with no
+// respawn (`grep respawn src/` -> nothing). The plaza is the floor every exterior route lands on,
+// and the 1.01 m terrace just outside the parapet turns the one bad fall into a step back up.
+box('close-pavement', [17, -0.51, -7.5], 82.4, 1, 69.4, limestone,
+  { material: { ...floorStone(82.4, 69.4), color: [0.86, 0.88, 0.84] } })
+for (const side of ['n', 's', 'e', 'w']) {
+  const along = side === 'n' || side === 's'
+  const sign = side === 'n' || side === 'e' ? 1 : -1
+  // 1.4 m parapet on the plaza edge, a 3.0 m precinct terrace one metre below it, and the
+  // terrace's own parapet: fall over, land on stone, jump back (J+ 1.01, 0 gap).
+  const parapet = along ? [17, 0.69, sign * 26.95] : [sign * 23.95, 0.69, -7.5]
+  box('close-parapet-' + side, parapet, along ? 82.4 : 0.5, 1.4, along ? 0.5 : 69.4, bone, stone(27, 0.5))
+  const terrace = along ? [17, -1.26, sign * 28.7] : [sign * 25.7, -1.26, -7.5]
+  box('close-terrace-' + side, terrace, along ? 82.4 : 3.0, 0.5, along ? 3.0 : 69.4, slate, { material: vaultStone(along ? 82.4 : 3.0, along ? 3.0 : 69.4) })
+  const outer = along ? [17, -0.31, sign * 29.95] : [sign * 26.95, -0.31, -7.5]
+  box('close-terrace-parapet-' + side, outer, along ? 82.4 : 0.5, 1.4, along ? 0.5 : 69.4, bone, stone(27, 0.5))
+  if (along) box('close-inlay-' + side, [17, 0.0, sign * 26.1], 60, 0.02, 0.9, side === 'n' ? gold : teal, detail)
+}
+// Two flights terrace -> plaza, so the 1.01 m step is a walk back, not a soft-lock.
+for (const [side, sign] of [['w', -1], ['e', 1]]) {
+  for (let i = 0; i < 2; i++) {
+    box('close-step-' + side + '-' + i, [sign * (25.1 + i * 0.9), -1.01 + (i + 1) * 0.5 - 0.25, -4],
+      0.9, (i + 1) * 0.5, 2.4, bone, { material: boneRep(0.5, 0.5) })
+  }
+}
+
+// --- F2: the west front — portal, lancets, gable, rose ------------------------------------
+// `wall()` cannot cut a doorway (its base band is one box), so the front is built explicitly.
+// The shipped window openings (x -4.7..-2.5 and 2.5..4.7, y 13.6..19.6) are kept: the interior
+// frames read them, and the design's own pier coordinates contradict its lancet coordinates.
+const FRONT = 18.6, FRONT_T = 1.2
+box('front-base-w', [-3.9, 6.8, FRONT], 5.2, 13.6, FRONT_T, limestone, { material: boneRep(2.6, 6.8) })
+box('front-base-e', [3.9, 6.8, FRONT], 5.2, 13.6, FRONT_T, limestone, { material: boneRep(2.6, 6.8) })
+for (const [name, x, w] of [['w1', -5.6, 1.8], ['w2', -1.9, 1.2], ['e1', 1.9, 1.2], ['e2', 5.6, 1.8]])
+  box('front-pier-' + name, [x, 16.6, FRONT], w, 6.0, FRONT_T, limestone, { material: boneRep(w / 2, 3) })
+box('front-transom-w', [-3.6, 17.32, FRONT], 2.2, 0.12, 1.3, slate, detail)
+box('front-transom-e', [3.6, 17.32, FRONT], 2.2, 0.12, 1.3, slate, detail)
+box('front-rose-base', [0, 20.3, FRONT], 13, 1.4, FRONT_T, limestone, { material: boneRep(4, 0.5) })
+box('front-rose-pier-w', [-4.4, 23.0, FRONT], 4.2, 4.0, FRONT_T, limestone, { material: boneRep(1.5, 1.5) })
+box('front-rose-pier-e', [4.4, 23.0, FRONT], 4.2, 4.0, FRONT_T, limestone, { material: boneRep(1.5, 1.5) })
+box('front-rose-head', [0, 25.5, FRONT], 13, 1.0, FRONT_T, limestone, { material: boneRep(4, 0.5) })
+// Portal: 2.6 x 4.2 door void, gilded jambs, indigo tympanum, gilded hood. No door leaves —
+// `colliderEnabled: false` leaves would read as a closed door you walk through. The route is the
+// void, and I3 uses it.
+box('portal-lintel', [0, 4.9, FRONT], 3.0, 1.4, FRONT_T, bone, stone(1, 0.5))
+for (const side of [-1, 1]) {
+  box('portal-jamb-' + side, [side * 1.45, 2.1, FRONT], 0.3, 4.2, 1.3, gold, { material: GOLD, colliderEnabled: false })
+}
+box('portal-tympanum', [0, 5.9, FRONT], 3.4, 0.9, 1.25, indigo, INDIGO)
+box('portal-tracery', [0, 5.9, 19.28], 3.2, 0.7, 0.06, gold, { material: GOLD, colliderEnabled: false })
+box('portal-hood', [0, 6.6, 19.15], 4.2, 0.35, 1.0, gold, { material: GOLD, colliderEnabled: false })
+box('portal-threshold', [0, 0.02, FRONT], 2.6, 0.04, 1.3, amber, detail)
+// The 2.6 m strip between the two base walls was left open from 6.35 to 13.6: from the close it
+// read as a 7 m slot of dark interior cut into the front. Close it and hang a gilded quatrefoil on
+// it (the design's tracery band; the piece is 0.03 proud so it never reads as a foothold).
+box('front-mid', [0, 9.98, FRONT], 2.7, 7.3, FRONT_T, limestone, { material: boneRep(1, 2.4) })
+box('front-mid-rosette', [0, 10.6, 19.24], 1.1, 1.1, 0.1, gold, { ...GOLD, colliderEnabled: false, rotation: [0, 0, Math.PI / 4] })
+box('front-mid-band', [0, 7.3, 19.24], 2.2, 0.12, 0.1, gold, { ...GOLD, colliderEnabled: false })
+// Gable: 3 steps over the 26.0 head, gilded cross on top. From the crest (27.46) this is a
+// fourth summit: 0.4 up onto step 2, jump onto step 3 at 28.7.
+for (const [i, y, w] of [[0, 26.45, 6.5], [1, 27.35, 4.3], [2, 28.25, 2.1]])
+  box('gable-step-' + i, [0, y, FRONT], w, 0.9, 1.25, bone, stone(0.5, 0.5))
+box('gable-cross-upright', [0, 29.25, FRONT], 0.18, 1.1, 0.18, gold, { material: GOLD, colliderEnabled: false })
+box('gable-cross-arm', [0, 29.45, FRONT], 0.7, 0.16, 0.18, gold, { material: GOLD, colliderEnabled: false })
+// Rose: 4.6 x 4.0 opening at y 21..25, masked to a circle, per-window rose tint.
+box('front-rose-glass', [0, 23.0, 18.72], 4.6, 4.6, 0.08, [1, 1, 1], { colliderEnabled: false, material: glass([2, 2, 0], ROSE) })
+for (let i = 0; i < 6; i++) {
+  const angle = i * Math.PI / 3 + Math.PI / 6
+  box('front-rose-mask-' + i, [Math.cos(angle) * 2.35, 23.0 + Math.sin(angle) * 2.35, 18.78],
+    1.35, 1.2, 0.16, indigo, { colliderEnabled: false, rotation: [0, 0, angle] })
+}
+for (let i = 0; i < 4; i++)
+  box('front-rose-spoke-' + i, [0, 23.0, 18.7], 0.16, 4.2, 0.14, gold, { colliderEnabled: false, rotation: [0, 0, i * Math.PI / 4] })
+box('front-rose-ring', [0, 23.0, 18.66], 0.34, 4.2, 0.14, gold, { colliderEnabled: false })
+// Upper lancets: the two openings, lapis and emerald, with a gilded sill.
+// The strip between `front-pier-w2` and `front-pier-e1` (2.6 wide, 13.6..19.6) was open to the nave
+// and read from the close as a purple slot between the two glass lancets. It becomes the blind
+// central lancet: stone, 0.06 recessed, gilded quatrefoil. No new lip above the pier tops.
+box('front-lancet-mid', [0, 16.6, 18.74], 2.5, 5.9, 0.12, limestone, { material: boneRep(1, 2) })
+box('front-lancet-mid-quatrefoil', [0, 17.1, 19.06], 0.8, 0.8, 0.08, gold, { ...GOLD, colliderEnabled: false, rotation: [0, 0, Math.PI / 4] })
+box('lancet-glass-w', [-3.6, 16.6, 18.72], 2.2, 5.8, 0.08, [1, 1, 1], { colliderEnabled: false, material: glass([1, 3, 0], LAPIS) })
+box('lancet-glass-e', [3.6, 16.6, 18.72], 2.2, 5.8, 0.08, [1, 1, 1], { colliderEnabled: false, material: glass([1, 3, 0], EMERALD) })
+for (const x of [-3.6, 3.6]) box('lancet-sill-' + x, [x, 13.66, 19.16], 2.4, 0.16, 0.3, gold, { ...GOLD, colliderEnabled: false })
+
+// --- F3: the west flank — nine buttresses, the stair buttress, pinnacles, corbel table ----
+// Shafts sit between the shipped aisle windows (slots at z 14, 9, 4, -1, -6, -11, -16, -21,
+// 1.8 wide) on a 5 m rhythm: 1.2 / 1.5 m clear of every opening.
+const BUTTRESS_Z = [11.5, 6.5, 1.5, -3.5, -18.5, -23.5]
+const HIGH_BUTTRESS_Z = [-8.5, -13.5]
+for (const z of BUTTRESS_Z) {
+  box('bt-foot-' + z, [-17.0, 0.6, z], 1.6, 1.2, 1.6, bone, stone(0.5, 0.5))
+  box('bt-shaft-' + z, [-16.9, 6.1, z], 1.4, 9.8, 1.2, bone, stone(0.5, 3.5))
+  box('bt-weather-' + z, [-16.95, 11.25, z], 1.5, 0.5, 1.3, bone, stone(0.5, 0.5))
+  box('bt-upper-' + z, [-16.7, 12.1, z], 1.0, 1.2, 1.0, bone, stone(0.5, 0.5))
+  box('bt-cap-' + z, [-16.75, 12.83, z], 1.1, 0.25, 1.1, bone, stone(0.5, 0.5))
+  box('bt-pad-' + z, [-16.9, 13.08, z], 1.4, 0.25, 1.2, bone, stone(0.5, 0.5))
+  box('bt-gild-' + z, [-16.9, 13.24, z], 0.5, 0.06, 0.45, gold, { ...GOLD, colliderEnabled: false })
+}
+for (const z of HIGH_BUTTRESS_Z) {
+  box('bt-foot-' + z, [-17.0, 0.6, z], 1.6, 1.2, 1.6, bone, stone(0.5, 0.5))
+  box('bt-shaft-' + z, [-16.9, 6.1, z], 1.4, 9.8, 1.2, bone, stone(0.5, 3.5))
+  box('bt-weather-' + z, [-16.95, 11.25, z], 1.5, 0.5, 1.3, bone, stone(0.5, 0.5))
+  box('bt-high-' + z, [-16.9, 13.55, z], 1.4, 1.3, 1.2, bone, stone(0.5, 0.5))
+  // Pad top flush with the aisle roof deck (14.26): A8 lands here, A9 hops the 1.1 m slot.
+  box('bt-high-pad-' + z, [-16.9, 13.99, z], 1.6, 0.54, 1.4, bone, stone(0.5, 0.5))
+}
+// Stair buttress (route A entry): five setbacks rising 2.6 m each. The design's 0.70 m setbacks
+// are below the measured 0.90 m grabbable-top floor (M11), so each tread exposes 1.05 m; the whole
+// mass moved out to x -21.6 so A1 has a 1.9 m stance between it and the precinct parapet.
+for (const [i, top, depth] of [[0, 2.6, 5.4], [1, 5.2, 4.35], [2, 7.8, 3.3], [3, 10.4, 2.25], [4, AISLE_WALK, 1.2]])
+  box('stair-buttress-' + i, [-16.2 - depth / 2, top / 2, 16.5], depth, top, 2.4, bone, stone(0.5, 0.5))
+box('stair-buttress-gild', [-17.0, AISLE_WALK + 0.02, 16.5], 0.7, 0.04, 1.2, gold, { ...GOLD, colliderEnabled: false })
+// Pinnacles stand entirely outside the wall face, so they never block the 13.2 walk.
+for (const z of [-3.5, -18.5, -23.5]) {
+  box('pin-shaft-' + z, [-16.9, 14.4, z], 1.0, 2.4, 0.8, bone, stone(0.5, 0.5))
+  box('pin-cap-' + z, [-16.9, 15.95, z], 1.3, 0.7, 1.1, bone, stone(0.5, 0.5))
+  box('pin-quatrefoil-' + z, [-17.56, 14.4, z], 0.04, 0.6, 0.6, gold, { ...GOLD, colliderEnabled: false, rotation: [Math.PI / 4, 0, 0] })
+}
+box('pin-finial-upright', [-16.9, 16.75, -23.5], 0.14, 0.9, 0.14, gold, { ...GOLD, colliderEnabled: false })
+box('pin-finial-arm', [-16.9, 16.95, -23.5], 0.55, 0.13, 0.14, gold, { ...GOLD, colliderEnabled: false })
+for (const y of [4.4, 10.7]) box('string-' + y, [-16.4, y, -7.5], 0.4, 0.4, 51, bone, stone(17, 0.5))
+box('corbel-band', [-16.45, 12.75, -7.5], 0.5, 0.35, 51, bone, stone(17, 0.5))
+for (const z of [14, 9, 4, -6, -11, -16, -21]) box('corbel-' + z, [-16.55, 12.45, z], 0.7, 0.5, 0.9, bone, stone(0.5, 0.5))
+
+// --- F4: the nave upper wall 21.0 -> 27.4 -------------------------------------------------
+// The back of the vault courses was dark rubble, the biggest facade failure in the file. Clad it
+// in bone ashlar. Relief is forbidden at 22.0-27.4 (both galleries walk within 0.28 m of the face
+// there: a 0.30 m pilaster leaves a 0.18 m lane and blocks the route), so the vertical rhythm is
+// flat indigo panel work at 0.03 proud plus the gilded band under the upper shelf's soffit.
+for (const side of [-1, 1]) {
+  box('nave-face-' + side, [side * (CLAD_IN + CLAD_OUT) / 2, 24.2, -7.5], CLAD_OUT - CLAD_IN, 6.4, 51, bone,
+    { material: boneRep(26, 3) })
+  for (const z of [14, 7, 0, -7, -14, -21])
+    box('pilaster-' + side + '-' + z, [side * (CLAD_OUT + 0.015), 24.2, z], 0.03, 6.0, 0.7, indigo,
+      { ...INDIGO, colliderEnabled: false })
+  box('crest-gild-' + side, [side * (CLAD_OUT + 0.07), 24.81, -7.5], 0.14, 0.18, 51, gold,
+    { ...GOLD, colliderEnabled: false })
+  // Gargoyles: the 0.70 m back is a walk-over step on the crest, the snout hangs over the void.
+  for (const z of [2, -17]) {
+    box('gargoyle-back-' + side + '-' + z, [side * 7.2, 27.9, z], 0.55, 0.7, 0.8, bone, stone(0.5, 0.5))
+    box('gargoyle-snout-' + side + '-' + z, [side * 8.0, 27.75, z], 1.3, 0.35, 0.45, indigo, INDIGO)
+  }
+}
+// Crest copings: 1.10 m, sitting on the cladding top at the very edge (13.06 m walk between).
+// Two 1.8 m notches per side where the crest steps arrive, and the west coping stops at z -25 so
+// the crest can step down onto the choir-bay roof (27.0).
+const CREST_GAP = [[-10.05, -8.65], [-23.25, -21.85]]
+const copingRun = (from, to) => {
+  const cuts = [[from, to]]
+  for (const [a, b] of CREST_GAP) {
+    const next = []
+    for (const [lo, hi] of cuts) {
+      if (b <= lo || a >= hi) next.push([lo, hi])
+      else { if (a > lo) next.push([lo, a]); if (b < hi) next.push([b, hi]) }
+    }
+    cuts.length = 0
+    cuts.push(...next)
+  }
+  return cuts
+}
+for (const [side, from] of [[-1, -25], [1, -33]])
+  for (const [lo, hi] of copingRun(from, 18)) {
+    box('crest-coping-' + side + '-' + lo, [side * 6.755, 27.95, (lo + hi) / 2], 0.45, 1.1, hi - lo, bone, stone(17, 0.5))
+  }
+// Crest steps: 0.80 above their shelf, standing ON the shelf near its middle, so the last climb is
+// 0.80 (W) then 1.26 (J+) and never a 2.0 grab with a gap, which sits in the measured dead band
+// (2.05-2.20). They sit on the shelf rather than hanging beside it: a step cantilevered over the
+// gallery gap at z -11.0 clipped the next gap jump's arc (measured, cap 0.95 m).
+for (const z of [-9.35, -22.55]) {
+  for (const side of [-1, 1]) {
+    box('crest-step-' + side + '-' + z, [side * 7.0, (SHELF_TOP + CREST_STEP) / 2, z], 0.9, CREST_STEP - SHELF_TOP, 1.2, bone, stone(0.5, 0.5))
+    box('crest-step-corbel-' + side + '-' + z, [side * 6.95, SHELF_TOP - 0.3, z], 0.7, 0.6, 1.0, indigo, INDIGO)
+    box('crest-step-lip-' + side + '-' + z, [side * 7.46, CREST_STEP + 0.008, z], 0.05, 0.016, 1.2, amber, detail)
+  }
+}
+
+// --- Shared route geometry: galleries, shelves, ladders -----------------------------------
+/**
+ * Corbel gallery / shelf: a flat teal deck (the route surface, per the readability rule) with an
+ * amber lip on its exposed outer edge, carried on bone corbels against the nave face. One collider.
+ * `side` +1 = east flank, -1 = west; `z0`/`z1` are the ends (inclusive), `top` the walk surface.
+ */
+function gallery(id, side, z0, z1, top, { depth = 1.12, inner = 6.72, corbels = 2 } = {}) {
+  const length = Math.abs(z0 - z1), centre = (z0 + z1) / 2
+  const mid = side * (inner + depth / 2), outer = side * (inner + depth)
+  box(id, [mid, top - 0.25, centre], depth, 0.5, length, teal, { roughness: 0.8 })
+  box(id + '-lip', [outer + side * 0.02, top + 0.008, centre], 0.05, 0.016, length, amber, detail)
+  box(id + '-soffit', [side * (inner + 0.34), top - 0.52, centre], 0.76, 0.1, length - 0.3, indigo, { ...INDIGO, colliderEnabled: false })
+  for (let i = 0; i < corbels; i++) {
+    const z = z0 - (z0 - z1) * (i + 0.5) / corbels
+    box(id + '-corbel-' + i, [side * (inner + 0.34), top - 0.78, z], 0.68, 0.56, 0.9, bone, { ...stone(0.5, 0.5), colliderEnabled: false })
+  }
+}
+/**
+ * Flyer ramp: places the *walkable top surface* from (x0,y0) to (x1,y1) — the box is the slab under
+ * that line. Placing by the top surface is what keeps the low end flush with the pier top instead
+ * of sinking a 0.7 m slab through it (measured: a ramp placed by its centre line put the body
+ * inside the stone and it fell off the pier).
+ */
+function ramp(id, x0, y0, x1, y1, z, thickness = 0.7, depth = 0.8) {
+  const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy), angle = Math.atan2(dy, dx)
+  box(id, [(x0 + x1) / 2 + Math.sin(angle) * thickness / 2, (y0 + y1) / 2 - Math.cos(angle) * thickness / 2, z],
+    len, thickness, depth, bone, { ...stone(2, 0.5), rotation: [0, 0, angle] })
+  box(id + '-gild', [(x0 + x1) / 2 + Math.sin(angle) * (thickness / 2 + 0.04), (y0 + y1) / 2 - Math.cos(angle) * (thickness / 2 + 0.04), z + 0.1],
+    len, 0.06, 0.08, gold, { ...GOLD, colliderEnabled: false, rotation: [0, 0, angle] })
+}
+/** Ladder rig: the sensor plus the visible rails and rungs that make it legible from outside. */
+function ladderRig(id, x, z, bottom, top, width = 1.15, spacing = 0.5) {
+  const height = top - bottom, mid = (bottom + top) / 2
+  box(id, [x, mid, z], width, height, 0.12, amber, { colliderSensor: true, ladder: true, visible: false })
+  for (const dx of [-width / 2 + 0.07, width / 2 - 0.07])
+    box(id + '-rail-' + dx, [x + dx, mid, z + 0.04], 0.09, height + 0.3, 0.12, slate, detail)
+  const rungs = Math.max(2, Math.round(height / spacing))
+  for (let i = 0; i < rungs; i++)
+    box(id + '-rung-' + i, [x, bottom + 0.22 + i * spacing, z + 0.05], width - 0.14, 0.07, 0.09, amber, detail)
+}
+
+// --- F5/F6: the corbel galleries (22.6) and the shelf stair (25.4) ------------------------
+// 5.0 m segments on a 6.6 m pitch: 1.6 m running gaps (M17). Segment 4 is centred on the flyers'
+// z = -8.5 so the ramp lands on deck, and every upper shelf starts exactly 0.55 m beyond the
+// south end of the segment below it (M18; flush stacking is a canopy, never a grab).
+const SEGMENTS = [[13.8, 8.8], [7.2, 2.2], [0.6, -4.4], [-6.0, -11.0], [-12.6, -17.6], [-19.2, -23.88]]
+// The shelf stair. Its north end is 0.55 m beyond the matching segment's south lip (M18) AND the
+// shelf runs away from the segment, not back over it: a shelf that overhangs the takeoff puts a
+// 2.3 m ceiling over the jump, so the body is capped 0.45 m up and its hands never reach a 2.8 m
+// lip (measured: no grab at all, the body simply ran off the lip and fell 8 m). With the shelf
+// extending south the takeoff is under open sky and the grab is a clean 0.55 m / 2.8 m case.
+const SHELVES = [[-4.95, -9.95], [-18.15, -23.15]]
+for (const side of [-1, 1]) {
+  for (const [z0, z1] of SEGMENTS) gallery('gallery-' + side + '-' + z0, side, z0, z1, GALLERY_TOP)
+  for (const [z0, z1] of SHELVES) gallery('shelf-' + side + '-' + z0, side, z0, z1, SHELF_TOP, { corbels: 3 })
+  // Gargoyle shoulders on the lower gallery: 0.55 m walk-over steps (W), the named rests. They sit
+  // flush with the outer lip and are only 0.30 m wide: a 0.50 m block centred in the 1.12 m lane
+  // leaves 0.24 m on one side and 0.38 m on the other, so it would pinch the lane shut (measured:
+  // the body rode up on the first shoulder at z -4 and stopped).
+  for (const z of [6, -4, -14]) {
+    box('shoulder-' + side + '-' + z, [side * 7.69, GALLERY_TOP + 0.275, z], 0.3, 0.55, 0.7, bone, stone(0.5, 0.5))
+    box('shoulder-snout-' + side + '-' + z, [side * 8.05, GALLERY_TOP + 0.16, z], 0.8, 0.32, 0.4, indigo, { ...INDIGO, colliderEnabled: false })
+  }
+  for (const z of [5.2, -5.2]) box('banner-' + side + '-' + z, [side * 7.4, GALLERY_TOP - 1.6, z], 0.04, 2.4, 0.8, z > 0 ? violet : RUBY, detail)
+}
+// The choir-bay gallery: a 7.16 m cantilever round the bay's north face onto the choir-bay corner
+// pad, which closes the 1.12 x 1.12 notch onto the bay roof walk (13.2 m down if it were missing).
+for (const side of [-1, 1]) {
+  box('bay-gallery-' + side, [side * 11.42, GALLERY_TOP - 0.25, -24.44], 7.16, 0.5, 1.12, teal, { roughness: 0.8 })
+  box('bay-gallery-lip-' + side, [side * 11.42, GALLERY_TOP + 0.008, -25.0], 7.16, 0.016, 0.05, amber, detail)
+  for (const x of [9.2, 13.6]) box('bay-gallery-corbel-' + side + '-' + x, [side * x, GALLERY_TOP - 0.78, -24.9], 0.9, 0.56, 0.68, bone, { ...stone(0.5, 0.5), colliderEnabled: false })
+  box('gallery-corner-pad-' + side, [side * 7.28, GALLERY_TOP - 0.25, -24.44], 1.12, 0.5, 1.12, teal, { roughness: 0.8 })
+}
+
+// --- F7: flyer piers and flyers ------------------------------------------------------------
+// Pier x -15.3..-13.9 leaves a 0.9 m lane on the 13.2 walk (you step round it, the walk stays
+// continuous) and leaves a 1.1 m attach lane on the aisle roof for the ladder at x -14.6.
+// The ramp is the measured 31.7 deg: axis (-15.30,17.25) -> (-7.20,22.24), top surface 0.15 above
+// the pier and 0.34 under the gallery tread, so both ends are walk-ups, not grabs.
+// The pier top is 19.0, not 17.4: the ramp must leave the pier's *east* edge with its surface at
+// the pier top, and 5.0 m of rise over a 6.1 m run is 39 deg. 19.0 gives 3.44 m over 6.06 m =
+// 29.6 deg, and a 4.74 m ladder (2.2 s) instead of 3.14 m.
+for (const z of [-8.5, -13.5]) {
+  box('flyer-pier-' + z, [-14.6, 16.63, z], 1.4, 4.74, 1.3, bone, stone(0.5, 2))
+  ramp('flyer-' + z, -13.9, 19.0, -7.84, 22.44, z)
+  ladderRig('pier-ladder-' + z, -14.6, z + 0.71, AISLE_ROOF, 19.0)
+}
+// A blind flyer for rhythm: shorter, no pier, no ladder — it visibly stops short of the gallery.
+ramp('flyer-blind', -13.9, 17.6, -9.4, 19.85, 4.7)
+box('flyer-blind-corbel', [-14.4, 15.6, 4.7], 0.9, 2.6, 1.8, bone, stone(0.5, 0.5))
+
+// --- F8: the turret ----------------------------------------------------------------------
+// Against the west upper wall (top 26.0, z -33..-25), so landing 3 is flush with the wall walk.
+// Stacked ladders need each plane +z of the landing it climbs onto and its stance on the landing
+// below: hence the receding balconies 1.8 / 2.4 / 3.0 m (characterLadder.ts `atFront`).
+const TURRET_Z = -27.6
+box('turret-shaft', [-18.3, 13.0, -30.3], 4.2, 26.0, 5.4, bone, { material: boneRep(1.5, 8.5) })
+const TURRET = [[8.7, 3.0, -24.54], [17.4, 2.4, -25.14], [26.0, 1.8, -25.74]]
+for (const [top, depth, ladderZ] of TURRET) {
+  box('turret-landing-' + top, [-18.3, top - 0.25, TURRET_Z + depth / 2], 4.2, 0.5, depth, bone, stone(0.5, 0.5))
+  for (const x of [-17.2, -19.4])
+    box('turret-corbel-' + top + '-' + x, [x, top - 0.7, TURRET_Z + depth / 2], 1.0, 0.6, depth - 0.3, bone, stone(0.5, 0.5))
+}
+ladderRig('turret-ladder-1', -18.3, -24.54, 0.0, 8.7, 1.15, 1.2)
+ladderRig('turret-ladder-2', -18.3, -25.14, 8.7, 17.4, 1.15, 1.2)
+ladderRig('turret-ladder-3', -18.3, -25.74, 17.4, 26.0, 1.15, 1.2)
+box('turret-cap', [-18.3, 26.25, -30.3], 4.2, 0.5, 5.4, slate, { material: vaultStone(4.2, 5.4) })
+box('turret-cap-band', [-18.3, 26.5, -30.3], 4.4, 0.1, 5.6, gold, { ...GOLD, colliderEnabled: false })
+// The finial sits on the cap's outer corner: on the centre line it stands in the walk from the
+// north-east landing to the west upper wall walk (measured: the body spawned inside it).
+box('turret-finial-upright', [-19.9, 27.2, -32.5], 0.18, 1.4, 0.18, gold, { ...GOLD, colliderEnabled: false })
+box('turret-finial-arm', [-19.9, 27.5, -32.5], 0.8, 0.16, 0.18, gold, { ...GOLD, colliderEnabled: false })
+
+// --- F9/F10: the chapel wing and the east flank trim --------------------------------------
+// The design's wing buttresses at z 10.6 would sit inside the wall (10.0..11.2); moved out to
+// z 11.9 / -17.9. The design's 3-box stack left the pad floating 3.75 m above the shaft, so the
+// shaft runs 1.2 -> 14.75 (one new size, reused 10x) and the pad tops the wing walk at 15.0.
+for (const flank of [11.9, -17.9]) for (const x of [19, 26.5, 33.5, 42]) {
+  box('wing-bt-foot-' + flank + '-' + x, [x, 0.6, flank], 1.6, 1.2, 1.6, bone, stone(0.5, 0.5))
+  box('wing-bt-shaft-' + flank + '-' + x, [x, 7.975, flank], 1.4, 13.55, 1.2, bone, stone(0.5, 3.5))
+  box('wing-bt-pad-' + flank + '-' + x, [x, 14.875, flank], 1.4, 0.25, 1.4, bone, stone(0.5, 0.5))
+}
+box('wing-deck', [32, 16.03, -3], 34, 0.06, 26, verdigris, { material: { ...vaultStone(34, 26), color: verdigris } })
+for (const z of [-8, 2]) box('wing-lead-roll-' + z, [32, 16.1, z], 32, 0.08, 0.14, slate, detail)
+box('wing-ridge', [32, 16.3, -3], 34, 0.48, 1.2, verdigris, { material: { ...vaultStone(25, 1), color: verdigris } })
+box('wing-ridge-gild', [32, 16.56, -3], 34, 0.06, 0.14, gold, { ...GOLD, colliderEnabled: false })
+// Parapets: 1.2 m, at the roof edges, with the stair opening on the west line. (The design's
+// west parapet at x 16.0 would stand 1 m inside the roof and cut the stair it is next to.)
+box('wing-parapet-n', [32, WING_ROOF + 0.6, 9.775], 34, 1.2, 0.45, bone, stone(11.5, 0.5))
+box('wing-parapet-s', [32, WING_ROOF + 0.6, -15.775], 34, 1.2, 0.45, bone, stone(11.5, 0.5))
+box('wing-parapet-w-a', [15.225, WING_ROOF + 0.6, -6.55], 0.45, 1.2, 18.9, bone, stone(6, 0.5))
+box('wing-parapet-w-b', [15.225, WING_ROOF + 0.6, 7.55], 0.45, 1.2, 4.9, bone, stone(1.5, 0.5))
+// East gable: three 0.44 m steps, each offset in x (not stacked), so each is a plain walk-up inside
+// `maxStepHeight` 0.45. Stacking them at one x makes the tallest the obstacle: measured, the body
+// stopped dead against the 0.88 m stack and never climbed. The gable replaces the east parapet.
+for (const [i, top, x, depth] of [[0, 16.5, 47.95, 8.0], [1, 16.94, 48.9, 5.2], [2, 17.38, 49.6, 2.4]])
+  box('wing-gable-' + i, [x, (WING_ROOF + top) / 2, -3], i === 0 ? 1.1 : i === 1 ? 0.8 : 0.6, top - WING_ROOF, depth, bone, stone(0.5, 0.5))
+for (const z of [-3, 4, -10]) box('wing-glass-' + z, [50.14, 9.5, z], 0.08, 5.0, 2.2, [1, 1, 1],
+  { colliderEnabled: false, material: glass([1, 3, 0], z === 4 ? RUBY : z === -3 ? EMERALD : LAPIS) })
+// Corner pinnacles. Stages separated by 1.4 m so each is a jump-onto (M8) onto a standable cap.
+for (const x of [48.6, 16.4]) for (const z of [10.4, -16.4]) {
+  box('pinnacle-' + x + '-' + z + '-1', [x, (15 + 16.4) / 2, z], 2.2, 1.4, 2.2, bone, stone(0.5, 0.5))
+  box('pinnacle-' + x + '-' + z + '-2', [x, (16.4 + 17.8) / 2, z], 1.5, 1.4, 1.5, bone, stone(0.5, 0.5))
+  box('pinnacle-' + x + '-' + z + '-3', [x, (17.8 + 19.2) / 2, z], 0.8, 1.4, 0.8, bone, stone(0.5, 0.5))
+  box('pinnacle-finial-' + x + '-' + z, [x, 19.85, z], 0.14, 1.3, 0.14, gold, { ...GOLD, colliderEnabled: false })
+}
+// Wing stair (E1/E2): three 0.60 m walk-ups from the east aisle roof, 0.8 m treads, so the
+// "forgiving" line needs no jump at all.
+for (const [i, top] of [[0, 14.86], [1, 15.46], [2, WING_ROOF]])
+  box('wing-stair-' + i, [12.6 + i * 0.8 + 0.4, (AISLE_ROOF + top) / 2, 4], 0.8, top - AISLE_ROOF, 2.4, bone, stone(0.5, 0.5))
+for (const top of [4.4, 10.7]) box('string-east-' + top, [16.4, top, -7.5], 0.4, 0.4, 51, bone, stone(17, 0.5))
+box('corbel-band-east', [16.45, 12.75, -7.5], 0.5, 0.35, 51, bone, stone(17, 0.5))
+for (const z of [-27, 14]) box('east-corbel-' + z, [16.55, 12.45, z], 0.7, 0.5, 0.9, bone, stone(0.5, 0.5))
+
+// --- Roof decks: verdigris valleys, indigo crest, lead rolls ------------------------------
+// Tinting the aisle vault boxes would turn the interior aisle ceilings green, so the roofs get a
+// 0.06 m deck of their own: the route surface is 14.26 / 16.06 / 27.46, the interior unchanged.
+box('aisle-roof-deck-w', [-10.75, 14.23, -3.5], 8.4, 0.06, 43, verdigris, { material: { ...vaultStone(8.4, 43), color: verdigris } })
+box('aisle-roof-deck-e', [10.75, 14.23, -7.5], 8.4, 0.06, 51, verdigris, { material: { ...vaultStone(8.4, 51), color: verdigris } })
+for (const z of [4, -16]) box('aisle-roll-w-' + z, [-10.75, 14.3, z], 8.4, 0.08, 0.14, slate, detail)
+for (const z of [0, -12, -28]) box('aisle-roll-e-' + z, [10.75, 14.3, z], 8.4, 0.08, 0.14, slate, detail)
+box('crest-deck', [0, 27.43, -7.5], 13.06, 0.06, 51, indigo, { material: { ...vaultStone(13.06, 51), color: indigo } })
+box('crest-ridge-gild', [0, CREST + 0.15, -7.5], 0.3, 0.3, 51, gold, { ...GOLD, colliderEnabled: false })
+box('crest-ridge', [0, CREST + 0.09, -7.5], 0.44, 0.18, 51, verdigris, { material: { ...vaultStone(1, 17), color: verdigris } })
+
+// --- The choir-wall ladder: the 13.2 ring's second vertical artery -------------------------
+// The shipped `wall-west-upper` (13.2..26.0, z -33..-25) stands on the flank walk, so the 13.2 ring
+// stops dead at z -25: the design's A10/A11 ("walk to the chancel front, then the rose sill") is not
+// walkable on the shipped file, and the chancel-aisle walks + rose sill are a walled ledge reachable
+// only from inside (I1). Two ladder stages up the wall's +z face reconnect the ring to the 26.0
+// wall walk, which is the second way onto the crest.
+// Ladder 1 hangs just north of the landing's lip: a ladder *under* a landing is blocked by it
+// (measured, the climb stalled at feet 17.23 against the landing underside). Ladder 1's exit moves
+// the body -z, i.e. south, onto the landing.
+ladderRig('choir-ladder-1', -15.6, -23.54, AISLE_WALK, 19.6, 1.15, 0.55)
+box('choir-landing', [-15.6, 19.35, -24.3], 1.4, 0.5, 1.4, bone, stone(0.5, 0.5))
+for (const z of [-24.9, -23.95]) box('choir-landing-corbel-' + z, [-15.6, 18.9, z], 1.0, 0.4, 0.5, bone, { ...stone(0.5, 0.5), colliderEnabled: false })
+ladderRig('choir-ladder-2', -15.6, -24.8, 19.6, 26.0, 1.15, 0.55)
+// Two 0.50 half-steps onto the choir-bay roof (27.0) at the wall walk's south end. A 1.0 m
+// jump-onto at a 0 gap does not land here (measured: the body rises at the face, has no horizontal
+// speed left at the apex and drops back); two 0.5 walk-ups do.
+box('bay-roof-step', [-15.3, 26.25, -29.8], 0.6, 0.5, 2.4, bone, stone(0.5, 0.5))
+
+// --- F11: links and the four corner pads --------------------------------------------------
+// The four 1.2 x 1.2 notches where the flank walks meet the front/rear aisle walks: a 13.2 m trap
+// without them. T3 and its red check assert one.
+for (const x of [-15.6, 15.6]) for (const z of [18.6, -33.6])
+  box('corner-pad-' + x + '-' + z, [x, 13.0, z], 1.2, 0.4, 1.2, teal, { roughness: 0.8 })
+// Exterior rose sill, I1: 13.0 m wide so it adjoins both chancel-aisle walks (the design's 7.0 m
+// sill left a 3.0 m gap to x -6.5, and no move covers 3.0 m: J is 2.40). Top 13.5 = the sill the
+// tribune grab already reaches from inside (M19).
+box('rose-sill', [0, 13.25, -34.76], 13.0, 0.5, 1.12, bone, stone(4, 0.5))
+for (const x of [-4.5, 1.5]) box('rose-sill-corbel-' + x, [x, 12.7, -34.6], 0.6, 0.6, 0.7, bone, { ...stone(0.5, 0.5), colliderEnabled: false })
+box('rose-sill-lip', [0, 13.51, -35.3], 13.0, 0.016, 0.05, amber, detail)
+// I2: the two broken lights. The west panes at z 4 and -20 are gone (see the glass loop); the
+// interior sill turns stepping in from the aisle roof into a stance, not a 14.26 m drop.
+for (const z of BROKEN_LIGHT_Z) {
+  box('clerestory-sill--1-' + z, [-6.05, 14.16, z], 1.5, 0.2, 1.8, bone, stone(0.5, 0.5))
+  box('clerestory-sill-lip--1-' + z, [-5.3, 14.27, z], 0.06, 0.016, 1.8, amber, detail)
+  box('clerestory-jamb-w--1-' + z, [-6.5, 16.7, z - 0.94], 0.7, 5.8, 0.12, bone, { material: boneRep(0.5, 2), colliderEnabled: false })
+  box('clerestory-jamb-e--1-' + z, [-6.5, 16.7, z + 0.94], 0.7, 5.8, 0.12, bone, { material: boneRep(0.5, 2), colliderEnabled: false })
+}
+
+// --- F12: ornament pass ------------------------------------------------------------------
+// Chevron copings and quatrefoil plaques, all `colliderEnabled: false`, all clear of every route
+// lip by >= 0.6 m so gold never reads as a foothold.
+for (const side of [-1, 1]) {
+  for (const [i, z] of [12.5, -5.5, -22.5].entries()) {
+    box('chevron-' + side + '-' + i, [side * 7.02, 28.56, z], 0.4, 0.06, 1.6, gold, { ...GOLD, colliderEnabled: false })
+  }
+  for (const z of [-30.5]) box('turret-quatrefoil-' + side + '-' + z, [side * 16.24, 20.0, z], 0.06, 0.7, 0.7, gold, { ...GOLD, colliderEnabled: false, rotation: [Math.PI / 4, 0, 0] })
+  for (const z of [4]) box('wing-rosette-' + side + '-' + z, [side * 19.5, 7.2, z > 0 ? 11.24 : -17.24], 0.7, 0.7, 0.06, gold, { ...GOLD, colliderEnabled: false, rotation: [0, 0, Math.PI / 4] })
+}
+
+// --- Lighting -------------------------------------------------------------------------
+// Replaced wholesale by the measured lighting lab verdict
+// (`.orchestrate/20261231-0100-explorer-parkour/l3/lighting-fog.md`): 39 variants swept on the
+// nave, this one wins at nave mean 57.34, p99 162.0, 0.000 % white clipping, max 233. A stronger
+// sun was rejected by measurement (91.6 -> 93.8 mean while 0.49 % of the frame clips), and the
+// milky fog (near 10 / far 74.3) was rejected for desaturating the far band to lavender.
+//
+// The teal glass works *because* the 0.8-opacity panes show `skyColor` through them: do not add a
+// `skybox` and do not lighten `skyColor`, or the clerestory turns into white holes.
+//
+// All lamps are static, every `distance` is finite, and none casts a shadow (`loadWorld.ts:132`
+// only gives the sun a shadow map). 6 point + 1 spot interior, plus the 7 exterior lamps below =
+// 13 point + 1 spot, well inside the 32-per-list schema budget.
 const lighting = {
+  ambientLight: [0.07, 0.19, 0.3],
+  skyColor: [0.05, 0.18, 0.22],
+  directionalLight: { direction: [1, 2, 1], color: [1, 0.74, 0.42], intensity: 9 },
+  fog: { color: [0.1, 0.065, 0.17], near: 18, far: 85 },
   spotLights: [
-    // Warm altar lamp in the choir, hung clear of the high tribune (slab at 11.2, z -33..-29) so
-    // the cone lands on the altar, the chancel floor and the chancel wall below the rose (the cone
-    // axis is 45 deg down with a 0.5 rad half-angle: 16-74 deg below horizontal). In-cone irradiance
-    // tops out at 2.51 on the altar cloth 6.3 m away; the tribune underside 4.1 m above the lamp is
-    // outside the cone, which is why the lamp can hang that close to it.
-    { position: [0, 7.2, -28.2], target: [0, 1.9, -32.3], color: [1, 0.76, 0.45],
-      intensity: 110, distance: 14, angle: 0.5, penumbra: 0.55, decay: 2 },
+    { position: [0, 7.2, -28.2], target: [0, 1.9, -32.3], color: [1, 0.62, 0.26],
+      intensity: 140, distance: 20, angle: 0.5, penumbra: 0.55, decay: 2 },
   ],
   pointLights: [
-    // Clerestory daylight pooling on the nave floor, north and south half. Reach 16 from y = 10
-    // does pass the vault springing (21) and touches the ridge (26): the ribbed ceiling is the
-    // darkest surface because the vault map's albedo is 0.09 linear, not because it is unlit.
-    { position: [0, 10, 8], color: [0.7, 0.82, 1], intensity: 170, distance: 16, decay: 2 },
-    { position: [0, 10, -8], color: [0.7, 0.82, 1], intensity: 170, distance: 16, decay: 2 },
-    // Aisle pools from the tall aisle windows (band 5-10.5): one over the west ascent galleries,
-    // one in the east transept over the side route. Low intensity, but small apertures: the west
-    // lamp's nearest surface (a gallery lip 2 m away) gets 5.49, the brightest local irradiance in
-    // the level, so it reads as a bright lip and a soft wall wash rather than as a dim fill.
-    { position: [-11.5, 8.5, -16], color: [0.66, 0.79, 1], intensity: 22, distance: 9, decay: 2 },
-    { position: [31, 9, -3], color: [0.66, 0.79, 1], intensity: 34, distance: 12, decay: 2 },
+    { position: [0, 12, 8], color: [0.25, 0.45, 0.9], intensity: 30, distance: 16, decay: 2 },
+    { position: [0, 12, -8], color: [0.25, 0.45, 0.9], intensity: 30, distance: 16, decay: 2 },
+    { position: [-5, 2.6, 4], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
+    { position: [5, 2.6, -4], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
+    { position: [-5, 2.6, -12], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
+    { position: [5, 2.6, 12], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
+    // Exterior (`design-exterior.md` §3.4). The outside is now far brighter than the nave (the sun
+    // is 9), so these are trim: a warm pool on the portal, the rose glowing outward, the two upper
+    // lancets read as lit from the close, indigo shade under each gallery so the gilding has
+    // something to catch, and the wing's east front.
+    { position: [0, 4.6, 20.2], color: [1, 0.72, 0.4], intensity: 26, distance: 9, decay: 2 },
+    { position: [0, 23.0, 18.2], color: [1, 0.55, 0.6], intensity: 40, distance: 5, decay: 2 },
+    { position: [-3.6, 16.6, 19.0], color: [0.7, 0.8, 1], intensity: 18, distance: 3.5, decay: 2 },
+    { position: [3.6, 16.6, 19.0], color: [0.7, 0.8, 1], intensity: 18, distance: 3.5, decay: 2 },
+    { position: [-9.5, 24.5, -6], color: [0.55, 0.62, 1], intensity: 90, distance: 16, decay: 2 },
+    { position: [9.5, 24.5, -6], color: [0.55, 0.62, 1], intensity: 90, distance: 16, decay: 2 },
+    { position: [52.5, 17.0, -3], color: [1, 0.6, 0.5], intensity: 30, distance: 8, decay: 2 },
+    // The close itself: the building throws the whole precinct into shadow and the blue ambient
+    // turns bone stone violet. Four broad warm pools (no shadow casting) keep the ring legible.
+    { position: [-19, 3.2, 19], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
+    { position: [19, 3.2, 19], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
+    { position: [-19, 3.2, -32], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
+    { position: [36, 3.2, -24], color: [1, 0.72, 0.42], intensity: 150, distance: 34, decay: 2 },
+    // Flank fills at walk height: the buttress and parapet faces that face away from the sun were
+    // reading as near-black bone. Warm, wide, no shadow casting.
+    { position: [-10.5, 12.5, 6], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
+    { position: [-10.5, 12.5, -18], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
+    { position: [10.5, 12.5, 6], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
+    { position: [10.5, 12.5, -18], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
   ],
 }
 const world = {
-  gravity: [0, -60, 0], ambientLight: [0.44, 0.46, 0.52], skyColor: [0.86, 0.9, 0.95],
-  directionalLight: { direction: [1, 2, 1], color: [1, 0.9, 0.74], intensity: 3.2 },
+  gravity: [0, -60, 0],
   ...lighting,
   camera: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4.5, height: 2, targetVerticalAngle: 3 },
+  showFrameStats: false,
 }
 writeFileSync('public/exampleWorlds/sky_steps/world.json', JSON.stringify({ version: '1.0', world, assets, entities }, null, 2) + '\n')
