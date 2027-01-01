@@ -228,6 +228,31 @@ function stepDeckPath(world: RAPIER.World, body: RAPIER.RigidBody, collider: RAP
   return true
 }
 
+/** Clip ordinary movement at the rung plane until the character attaches.
+ * Only ladders with deliberate transitions participate. */
+export function clipLadderApproach(collider: RAPIER.Collider, character: CharacterState, delta: Point): void {
+  const shape = collider.shape
+  if (!(shape instanceof RAPIER.Capsule) && !(shape instanceof RAPIER.Cuboid)) return
+  const radius = shape instanceof RAPIER.Capsule ? shape.radius : Math.max(shape.halfExtents.x, shape.halfExtents.z)
+  const half = shape instanceof RAPIER.Capsule ? shape.halfHeight + shape.radius : shape.halfExtents.y
+  const c = collider.translation()
+  for (const ladder of character.ladders ?? []) {
+    if (!ladder.geometry?.transitions || Math.abs(delta.z) < 1e-8) continue
+    const side = Math.sign(c.z - ladder.z)
+    const limit = ladder.z + side * (radius + 0.07)
+    // Only stop a crossing from outside the plane. A character already beside
+    // the ladder can move away or slide around its side.
+    if (!side || side * delta.z >= 0 || side * (c.z - limit) < -1e-4 ||
+      side * (c.z + delta.z - limit) >= 0) continue
+    const t = (limit - c.z) / delta.z
+    const x = c.x + delta.x * t, y = c.y + delta.y * t
+    if (Math.abs(x - ladder.x) > ladder.width / 2 + radius ||
+      y - half >= ladder.y + ladder.height / 2 - 0.02 ||
+      y + half <= ladder.y - ladder.height / 2) continue
+    delta.z = limit - c.z
+  }
+}
+
 /** Arrow Down is a crouch away from ladders. Near a deliberate ladder,
  * release the crouch early so the standing capsule can reach the deck. */
 export function ladderControlNear(character: CharacterState, body: RAPIER.RigidBody): boolean {
@@ -273,7 +298,8 @@ export function stepLadder(world: RAPIER.World, body: RAPIER.RigidBody, collider
       if (l.width <= 0 || l.height <= 0 || Math.abs(c.x - l.x) > l.width / 2 + radius / 2 ||
         c.y + half < l.y - l.height / 2 || c.y - half > top + 0.3) return false
       if (l.geometry?.transitions) {
-        const front = fz < -0.75 && motion?.ladderUp && c.z >= l.z && c.z - l.z <= radius + 0.65 && c.y - half < top - 0.2
+        const front = fz < -0.75 && motion?.ladderUp && c.z >= l.z && c.z - l.z <= radius + 0.65 &&
+          c.y - half < top - TRANSITION_DEPTH
         if (front) return true
         if (motion?.ladderDown && Math.abs(c.y - half - top) <= 0.16) {
           const edge = findDeck(world, body, collider, l)
@@ -322,7 +348,7 @@ export function stepLadder(world: RAPIER.World, body: RAPIER.RigidBody, collider
   // A probe runs only while no exit is pending, so a started move keeps its goal
   // even when the key is released. No surface found means no change at all: the
   // ladder must never let go of a player by itself.
-  if (!dismounting.has(character)) {
+  if (!dismounting.has(character) && !(deliberate && (up || down))) {
     const intent = lateralIntent(character, c, fx, fz, dt)
     if (Math.abs(intent) >= INTENT_SPEED) {
       const exit = findLateralExit(world, body, collider, character, ladder, Math.sign(intent), c, half)

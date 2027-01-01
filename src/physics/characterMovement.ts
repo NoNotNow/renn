@@ -5,7 +5,7 @@ import type { CharacterPosture } from './characterPosture'
 import type { CharacterMantle } from './characterMantle'
 import { characterAngularVelocity, integrateCharacterRotation } from './characterAngularMotion'
 import { distanceToTraversalEdge, trackTraversalFall } from './characterTraversal'
-import { ladderControlNear, stepLadder } from './characterLadder'
+import { clipLadderApproach, ladderControlNear, stepLadder } from './characterLadder'
 import { findCharacterSeat, type SeatPose } from './characterSeat'
 
 export type CharacterMotionInput = { jump: boolean; crouch: boolean; sit?: boolean; ladderUp?: boolean; ladderDown?: boolean }
@@ -215,6 +215,7 @@ export function stepCharacterMovement(
       return
     }
   }
+  if (traversal) clipLadderApproach(collider, character, delta)
   let result = character.controller.computeMovement(collider, delta, filter)
   let climbed = false
   let nearLedge = false
@@ -266,6 +267,7 @@ export function stepCharacterMovement(
     }
     character.mantle?.startJump()
     delta.y += jumpSpeed * dt
+    if (traversal) clipLadderApproach(collider, character, delta)
     result = character.controller.computeMovement(collider, delta, filter)
     character.pendingJumpTime = undefined
   }

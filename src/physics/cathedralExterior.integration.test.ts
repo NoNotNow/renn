@@ -102,15 +102,7 @@ async function course(position: [number, number, number], yaw = 0, world: RennWo
   }
   const until = (ready: () => boolean, frames = 400, label = 'step') => {
     let used = 0
-    for (; used < frames && !ready(); used++) {
-      if (label.endsWith(' attach')) {
-        const p = pose()
-        raw.keys.arrowUp = resolved.entities.some(e => e.ladder && e.position &&
-          Math.abs(p.x - e.position[0]) < 0.65 && p.z >= e.position[2] && p.z - e.position[2] < 0.9 &&
-          Math.abs(p.y - e.position[1]) < (e.shape?.type === 'box' ? e.shape.height / 2 : 0) + 1)
-      }
-      tick()
-    }
+    for (; used < frames && !ready(); used++) tick()
     expect(ready(), label + ' ' + JSON.stringify({ position: pose(), motion: state() })).toBe(true)
     return used
   }
@@ -133,7 +125,16 @@ async function course(position: [number, number, number], yaw = 0, world: RennWo
    * so the ladder is proven by where the feet land, not by the flag.
    */
   const climbLadder = (label: string, top: number, frames = 600) => {
-    until(() => state().ladderPhase !== undefined, 220, label + ' attach')
+    const ladderId = label.startsWith('turret ladder ') ? label.replace('turret ladder ', 'turret-ladder-')
+      : label === 'pier ladder' ? 'pier-ladder--8.5' : label.replace('choir ladder ', 'choir-ladder-')
+    const target = resolved.entities.find(e => e.id === ladderId)!.position!
+    for (let i = 0; i < 220 && state().ladderPhase === undefined; i++) {
+      const p = pose()
+      raw.keys.arrowUp = Math.abs(p.x - target[0]) < 0.65 && p.z >= target[2] && p.z - target[2] < 0.9
+      tick()
+    }
+    expect(state().ladderPhase, label + ' attach ' + JSON.stringify(pose())).toBeDefined()
+    raw.keys.w = false
     raw.keys.arrowUp = true
     let used = 0
     for (; used < frames; used++) {
@@ -409,10 +410,16 @@ describe('Sky Steps exterior: route D, the turret', () => {
           // The next ladder starts on the front edge of this landing.
           // Back toward its rungs while keeping the character facing them.
           c.raw.keys.w = false
+          c.raw.keys.arrowRight = true
+          c.until(() => c.pose().x > -17.2, 120, 'around the next ladder')
+          c.raw.keys.arrowRight = false
           c.raw.keys.s = true
-          const nextFront = stage === 1 ? -24.8 : -25.4
+          const nextFront = stage === 1 ? -25.05 : -25.65
           c.until(() => c.pose().z >= nextFront, 120, 'next turret ladder approach')
           c.raw.keys.s = false
+          c.raw.keys.arrowLeft = true
+          c.until(() => c.pose().x <= -18.3, 120, 'align with the next ladder')
+          c.raw.keys.arrowLeft = false
         }
       }
     } finally { c.physics.dispose() }
