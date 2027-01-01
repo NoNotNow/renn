@@ -38,6 +38,7 @@ export type CharacterMotionState = {
   traversal?: boolean
   ladder?: ReturnType<typeof ladderContactGeometry>
   fallHeight?: number
+  standingJump?: { phase: 'prepare' | 'flight'; progress: number }
   mantle?: CharacterMantleMotion
 }
 
@@ -398,6 +399,7 @@ export class PhysicsWorld {
     if (character?.verticalMotion) character.motion = {
       jump: input.jump === true, crouch: input.crouch === true, sit: input.sit === true,
       ladderUp: input.ladderUp === true, ladderDown: input.ladderDown === true,
+      standingJumpForward: input.standingJumpForward === true,
     }
   }
 
@@ -410,6 +412,10 @@ export class PhysicsWorld {
       airborne: !character.grounded,
       crouch: character.posture?.crouch ?? 0,
       verticalVelocity: character.velocity.y,
+      ...(character.standingJump ? { standingJump: {
+        phase: character.standingJump.phase,
+        progress: Math.min(1, character.standingJump.elapsed / character.standingJump.duration),
+      } } : {}),
       ...(character.verticalMotion.traversal ? {
         traversal: true, sitting: character.sitting, seatPose: character.seatPose, ladderPhase: character.ladderPhase, ladder: ladderContactGeometry(character),
         fallHeight: character.fallHeight,
@@ -440,6 +446,7 @@ export class PhysicsWorld {
     character.grounded = saved.grounded
     character.jumpHeld = saved.jumpHeld
     character.pendingJumpTime = saved.pendingJumpTime
+    character.standingJump = character.standingJumpRecovery = undefined
     character.target = undefined
     character.targetRotation = undefined
     character.targetYaw = undefined
@@ -597,6 +604,7 @@ export class PhysicsWorld {
     character.target = character.targetRotation = character.targetYaw = undefined
     character.motion = undefined
     character.pendingJumpTime = undefined
+    character.standingJump = character.standingJumpRecovery = undefined
     character.mantle?.reset()
     if (character.verticalMotion?.traversal) resetTraversal(character)
   }
@@ -691,6 +699,7 @@ export class PhysicsWorld {
       character.motion = undefined
       character.jumpHeld = false
       character.pendingJumpTime = undefined
+      character.standingJump = character.standingJumpRecovery = undefined
       character.mantle?.reset()
       if (character.verticalMotion?.traversal) resetTraversal(character)
     }
@@ -1216,6 +1225,8 @@ export class PhysicsWorld {
   setPosition(entityId: string, x: number, y: number, z: number): void {
     const body = this.bodyMap.get(entityId)
     if (body) {
+      const character = this.characters.get(entityId)
+      if (character) character.standingJump = character.standingJumpRecovery = undefined
       body.setTranslation({ x, y, z }, true)
       this.punchQueryDirty.add(entityId)
     }
@@ -1248,6 +1259,7 @@ export class PhysicsWorld {
       character.motion = undefined
       if (this.culledForDistance.has(id) || this.isGrabbed(id)) {
         character.jumpHeld = false
+        character.standingJump = character.standingJumpRecovery = undefined
         character.mantle?.reset()
         if (character.verticalMotion?.traversal) resetTraversal(character)
         continue

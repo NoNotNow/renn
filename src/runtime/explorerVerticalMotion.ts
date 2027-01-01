@@ -8,6 +8,7 @@ export interface ExplorerVerticalInput {
   verticalSpeed: number
   lateral?: number
   forwardSpeed?: number
+  standingJump?: { phase: 'prepare' | 'flight'; progress: number }
   traversal?: boolean
   sitting?: boolean
   seatPose?: { x: number; y: number; z: number; surface: { x: number; y: number; z: number } }
@@ -40,6 +41,8 @@ export class ExplorerVerticalMotion {
   private lastVerticalSpeed = 0
   private landingTime = 1
   private landingStrength = 0
+  private wasStandingFlight = false
+  private standingLandingTime = 1
   private readonly seatOffset = new THREE.Vector3()
   private hasSeatOffset = false
   private applied = false
@@ -123,6 +126,8 @@ export class ExplorerVerticalMotion {
     this.crouch = this.air = this.airPitch = this.lateral = this.seated = this.ladder = 0
     this.wasAirborne = this.runningLeap = this.wasMantling = false
     this.landingTime = 1
+    this.standingLandingTime = 1
+    this.wasStandingFlight = false
     this.landingStrength = this.lastVerticalSpeed = 0
     this.hasSeatOffset = false
   }
@@ -139,6 +144,18 @@ export class ExplorerVerticalMotion {
     const crossingProgress = crossing && Number.isFinite(crossing.progress)
       ? THREE.MathUtils.clamp(crossing.kind === 'enter' ? 1 - crossing.progress : crossing.progress, 0, 1) : 0
     const airborne = input.airborne && !mantle && !input.sitting && ladderPhase === undefined
+    const jump = !mantle && !input.sitting && ladderPhase === undefined &&
+      input.standingJump && Number.isFinite(input.standingJump.progress) ? input.standingJump : undefined
+    const jumpProgress = jump ? THREE.MathUtils.clamp(jump.progress, 0, 1) : 0
+    const preparing = jump?.phase === 'prepare' && !airborne
+    const standingFlight = jump?.phase === 'flight' && airborne
+    if (this.wasStandingFlight && !airborne && !mantle && !input.sitting && ladderPhase === undefined) {
+      this.standingLandingTime = 0
+    }
+    this.wasStandingFlight = standingFlight
+    const standingLand = !airborne && !jump && this.standingLandingTime < 0.14
+      ? 1 - THREE.MathUtils.smoothstep(this.standingLandingTime, 0, 0.14) : 0
+    this.standingLandingTime += dt
     if (input.sitting || ladderPhase !== undefined) {
       this.landingTime = 1
       this.landingStrength = 0
@@ -172,7 +189,7 @@ export class ExplorerVerticalMotion {
     this.lateral = approach(this.lateral, THREE.MathUtils.clamp(input.lateral ?? 0, 0, 1))
     const forwardSpeed = Number.isFinite(input.forwardSpeed) ? input.forwardSpeed! : 0
     if (airborne && !this.wasAirborne) {
-      this.runningLeap = input.verticalSpeed > 0.5 && Math.abs(forwardSpeed) > 2.4
+      this.runningLeap = !standingFlight && input.verticalSpeed > 0.5 && Math.abs(forwardSpeed) > 2.4
       this.landingTime = 1
       if (this.runningLeap) {
         this.leapDirection = Math.sign(forwardSpeed)
@@ -196,7 +213,11 @@ export class ExplorerVerticalMotion {
       ? Math.sin(Math.PI * this.landingTime / landingDuration) * this.landingStrength : 0
     this.landingTime += dt
     if (!airborne && this.air < 0.005) this.runningLeap = false
-    const crouch = this.crouch * (1 - this.air) * (1 - this.seated)
+    // Load the hips as the arms swing back, then extend through takeoff.
+    const jumpLoad = preparing
+      ? THREE.MathUtils.smoothstep(jumpProgress, 0, 0.60) *
+        (1 - THREE.MathUtils.smoothstep(jumpProgress, 0.60, 1)) : 0
+    const crouch = Math.max(this.crouch * (1 - this.air) * (1 - this.seated), jumpLoad)
     this.hips.position.y = this.hipPosition.y - 0.66 * this.seated - 0.18 * crouch -
       0.12 * (mantle ? 0 : this.lateral) * (1 - this.air) * (1 - crouch) * (1 - this.seated) - 0.075 * landing
     if (input.traversal && input.seatPose) {
@@ -274,6 +295,20 @@ export class ExplorerVerticalMotion {
       rotate(this.leftArm, -0.22 * crouch + 0.35 * this.airPitch, 0, 0.18 * this.air)
       rotate(this.rightArm, -0.22 * crouch + 0.35 * this.airPitch, 0, -0.18 * this.air)
     }
+    if (preparing || standingFlight || standingLand > 0) {
+      for (const arm of [this.leftArm, this.rightArm]) {
+        const neutral = this.angles.setFromQuaternion(arm.rotation).x
+        const back = THREE.MathUtils.lerp(neutral, 0.95, THREE.MathUtils.smoothstep(jumpProgress, 0, 0.60))
+        const swing = THREE.MathUtils.lerp(back, -2.55, THREE.MathUtils.smoothstep(jumpProgress, 0.60, 1))
+        const flight = THREE.MathUtils.lerp(-2.55, -0.55, THREE.MathUtils.smoothstep(jumpProgress, 0, 0.82))
+        const target = preparing ? swing : standingFlight ? flight : -0.55
+        // Retain the normal pose as the landing blend releases.
+        const normal = arm.node.quaternion.clone()
+        rotate(arm, 0)
+        aim(arm, target, 1)
+        if (standingLand > 0) arm.node.quaternion.slerp(normal, 1 - standingLand)
+      }
+    }
     const ladderStep = Math.sin(ladderPhase ?? 0)
     if (this.ladder > 0.001) {
       for (const [index, arm] of this.arms.entries()) {
@@ -324,6 +359,20 @@ export class ExplorerVerticalMotion {
         aim(leg.thigh, (lead ? -0.95 + 0.12 * descent : 0.48 - 0.36 * descent) * this.leapDirection, this.air)
         aim(leg.shin, lead ? 0.85 - 0.50 * descent : 0.25 + 0.85 * descent, this.air)
         aim(leg.foot, lead ? -0.12 : 0.70 - 0.25 * descent, this.air)
+        continue
+      }
+      if (standingFlight || standingLand > 0) {
+        const tuck = THREE.MathUtils.smoothstep(jumpProgress, 0, 0.45)
+        const reach = THREE.MathUtils.smoothstep(jumpProgress, 0.45, 1)
+        const thigh = standingFlight
+          ? THREE.MathUtils.lerp(THREE.MathUtils.lerp(-0.12, -0.65, tuck), -1.0, reach) : -1.0
+        const shin = standingFlight
+          ? THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.22, 1.08, tuck), 0.45, reach) : 0.45
+        const foot = standingFlight
+          ? THREE.MathUtils.lerp(THREE.MathUtils.lerp(-0.10, 0.25, tuck), -0.05, reach) : -0.05
+        rotate(leg.thigh, THREE.MathUtils.lerp(-0.72 * crouch - 0.22 * landing, thigh, standingFlight ? 1 : standingLand))
+        rotate(leg.shin, THREE.MathUtils.lerp(1.40 * crouch + 0.44 * landing, shin, standingFlight ? 1 : standingLand))
+        rotate(leg.foot, THREE.MathUtils.lerp(-0.68 * crouch - 0.22 * landing, foot, standingFlight ? 1 : standingLand))
         continue
       }
       const thigh = -0.72 * crouch - 0.34 * this.air

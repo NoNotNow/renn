@@ -204,8 +204,14 @@ lean toward the centre of the turn. Reversing travel reverses the lean.
 Crouch and airborne poses are layered before foot constraints.
 The character controller owns movement and collision resolution. The explorer
 opts into `verticalMotion.automaticClimb` to step onto reachable ledges while
-walking or running. Up jumps immediately from the ground, including near a
-ledge. Ordinary steps and descents use autostep, ground snapping and gravity.
+walking or running. Up alone jumps immediately from the ground, including near a
+ledge. From rest, press W and Up together for a standing long jump. The Explorer
+lowers its hips and swings both arms back, then drives them forward and up.
+The walking transformer signals forward intent with `characterMotion.standingJumpForward`;
+the controller pairs it with a fresh jump press.
+At the gesture the controller checks for a nearby lip and samples static landing
+surfaces ahead. It moves to the lip during preparation and aims the jump at a
+reachable patch with room for the capsule. A tap commits to the jump. Ordinary steps and descents use autostep, ground snapping and gravity.
 The configured `climbHeight` limits the higher automatic steps. Controllers
 without `automaticClimb` retain the existing Up-to-climb behavior.
 Up jumps when no ledge is within reach. During the jump the explorer can catch
@@ -241,7 +247,7 @@ leading leg from its takeoff pose. The airborne animation extends the trailing
 foot, brings the leading knee forward and swings the arms in opposition.
 The pose changes during descent and blends into a short landing compression
 before returning to the distance-driven gait. A held Up key does not repeat
-the jump. Walking and stationary jumps retain their existing posture.
+the jump. Walking jumps and Up alone retain their existing posture.
 Moving support targets follow the support's physics transform. Reach limits can
 still prevent exact contact, especially at running speeds.
 
@@ -300,7 +306,7 @@ The regular Explorer keeps its original controls. The variant enables
 `characterController.verticalMotion.traversal` alongside the existing
 `ledgeGrab` rig. Reachable lips are measured from solid collision geometry.
 
-- W/S move, A/D turn, Shift walks. Up jumps forward from rest. In a run,
+- W/S move, A/D turn, Shift walks. Up jumps forward from rest. W+Up from rest prepares a long jump. In a run,
   tap Up within 0.18 seconds of a drop to delay takeoff to the lip.
 - Jump toward the first wall. Keep W or Up held to pull up after the catch.
   Release forward and jump input to hang, use brief W/S inputs to swing,

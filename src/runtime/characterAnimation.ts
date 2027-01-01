@@ -440,7 +440,7 @@ export class CharacterAnimation {
         verticalSpeed: posture?.verticalVelocity ?? 0, lateral, forwardSpeed, mantle: posture?.mantle,
         traversal: posture?.traversal, sitting: posture?.sitting, seatPose: posture?.seatPose,
         ladderPhase: posture?.ladderPhase, ladder: posture?.ladder,
-        fallHeight: posture?.fallHeight }, Math.min(dt, 0.25))
+        fallHeight: posture?.fallHeight, standingJump: posture?.standingJump }, Math.min(dt, 0.25))
     }
     // The controller holds the body on the landing while it turns toward the
     // ladder. Keep the planted-foot turn active until the first step begins.
