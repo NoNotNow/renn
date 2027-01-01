@@ -21,7 +21,7 @@ import { geometryCacheKey, materialCacheKey } from '@/loader/sharedAssets'
  * A batch of one is strictly worse than the entity's own mesh - same draw call, plus a 64-slot
  * instance buffer - so a key held by a single eligible entity stays a detail mesh. That is also what
  * makes "identical props batch, unique props do not" exact instead of best-effort: the census runs
- * over the whole eligible set every frame, so the decision never depends on iteration order.
+ * over the whole eligible set after structural changes, so the decision never depends on iteration order.
  */
 export const MIN_INSTANCES_PER_BATCH = 2
 
@@ -82,6 +82,23 @@ export class RenderItemInstancing {
   private readonly _batchList: InstanceBatch[] = []
   /** Per-frame census of batch-key frequency, reused between frames (`clear` keeps the capacity). */
   private readonly _instanceKeyCounts = new Map<string, number>()
+  /** Structural edits require a fresh eligibility census. Pose edits only touch their own slots. */
+  private _structureDirty = true
+  private readonly _dirtyPoses = new Set<RenderItem>()
+  private readonly _details = new Set<RenderItem>()
+
+  markStructureDirty(): void {
+    this._structureDirty = true
+  }
+
+  markPoseDirty(item: RenderItem): void {
+    if (item.instanceBatch) this._dirtyPoses.add(item)
+    else if (item.instanceEligible && item.instanceKey &&
+      (this._instanceKeyCounts.get(item.instanceKey) ?? 0) >= MIN_INSTANCES_PER_BATCH) {
+      this._structureDirty = true
+    }
+  }
+
   /** Frame counter behind the periodic forced bounds recompute ({@link BATCH_BOUNDS_REFRESH_FRAMES}). */
   private _batchBoundsFrame = 0
 
@@ -106,6 +123,10 @@ export class RenderItemInstancing {
    * the next {@link syncInstanceBatches} cannot silently re-batch the id while it stays in this list.
    */
   setInstancingExclusions(ids: readonly string[]): void {
+    const next = new Set(ids.filter(id => typeof id === 'string' && id.length > 0))
+    if (next.size === this._instancingExcluded.size &&
+      [...next].every(id => this._instancingExcluded.has(id))) return
+    this._structureDirty = true
     this._instancingExcluded.clear()
     for (const id of ids) {
       if (typeof id === 'string' && id.length > 0) this._instancingExcluded.add(id)
@@ -122,6 +143,8 @@ export class RenderItemInstancing {
    */
   setMustDrawAlone(id: string, value: boolean): void {
     if (typeof id !== 'string' || id.length === 0) return
+    if (this._mustDrawAlone.has(id) === value) return
+    this._structureDirty = true
     if (!value) {
       this._mustDrawAlone.delete(id)
       return
@@ -140,49 +163,53 @@ export class RenderItemInstancing {
   }
 
   /**
-   * One instancing pass. Call once per frame after the pose sync and the culling pass, before render.
-   *
-   * Attention, in order:
-   * 1. **Eligibility census.** Refresh the cached batch key of items whose drawn state changed, then
-   *    count how many eligible entities hold each key. A key needs {@link MIN_INSTANCES_PER_BATCH}
-   *    holders to become a batch; everything below that stays a detail mesh.
-   * 2. **Join / leave.** Each eligible item gets a slot in the batch of its key and its pose written
-   *    from `position`/`quaternion`/`scale` - not `matrixWorld`, because the scene graph traversal for
-   *    this frame has not run yet. Everything else is handed back to its own mesh.
-   * 3. **Bounds and stats.** Empty batches are disposed, the rest get their bounding sphere refreshed
-   *    (forced every {@link BATCH_BOUNDS_REFRESH_FRAMES} frames), and the instanced/detail split is
-   *    written into `stats`.
-   *
-   * Allocation-free per entity: the key string is cached, the pose goes through one module-level
-   * `Matrix4`, and a slot is only written when its row actually changed.
+   * Flush structural changes and queued poses after culling, before rendering.
+   * A structural change rebuilds the eligibility census. Quiet frames visit only batches and,
+   * when diagnostics are requested, the meshes that draw individually. Pose edits enqueue only
+   * their own instances. Culling writes visibility directly through the batch manager.
    */
   syncInstanceBatches(stats?: RenderStats, mobilePerformance = false): void {
-    const counts = this._instanceKeyCounts
-    counts.clear()
-    const excluded = this._instancingExcluded
-    const alone = this._mustDrawAlone
+    if (this._structureDirty) {
+      const counts = this._instanceKeyCounts
+      counts.clear()
+      const excluded = this._instancingExcluded
+      const alone = this._mustDrawAlone
 
-    // 1. Eligibility + key census.
-    for (const item of this.items.values()) {
-      if (item.instanceDirty) this.refreshInstanceEligibility(item)
-      const key = item.instanceKey
-      const eligible =
-        key !== null && !excluded.has(item.entity.id) && !alone.has(item.entity.id)
-      item.instanceEligible = eligible
-      if (!eligible) continue
-      counts.set(key, (counts.get(key) ?? 0) + 1)
-    }
-
-    // 2. Join / leave the batch of the item's key.
-    let detailMeshes = 0
-    for (const item of this.items.values()) {
-      if (item.instanceEligible && (counts.get(item.instanceKey as string) ?? 0) >= MIN_INSTANCES_PER_BATCH) {
-        this.batchItem(item)
-        continue
+      // 1. Eligibility + key census.
+      for (const item of this.items.values()) {
+        if (item.instanceDirty) this.refreshInstanceEligibility(item)
+        const key = item.instanceKey
+        const eligible =
+          key !== null && !excluded.has(item.entity.id) && !alone.has(item.entity.id)
+        item.instanceEligible = eligible
+        if (!eligible) continue
+        counts.set(key, (counts.get(key) ?? 0) + 1)
       }
-      if (item.instanceBatch) this.releaseItem(item, 'caller')
-      // Visibly drawn as its own mesh: the authored `visible` flag and this frame's cull decision.
-      if (item.entity.visible !== false && !item.renderCulled) detailMeshes += 1
+
+      // 2. Join / leave the batch of the item's key.
+      this._details.clear()
+      for (const item of this.items.values()) {
+        if (item.instanceEligible && (counts.get(item.instanceKey as string) ?? 0) >= MIN_INSTANCES_PER_BATCH) {
+          this.batchItem(item)
+          continue
+        }
+        if (item.instanceBatch) this.releaseItem(item, 'caller')
+        // Visibly drawn as its own mesh: the authored `visible` flag and this frame's cull decision.
+        this._details.add(item)
+      }
+
+      this._structureDirty = false
+    } else {
+      for (const item of this._dirtyPoses) {
+        if (item.instanceBatch) this.batchItem(item)
+      }
+    }
+    this._dirtyPoses.clear()
+    let detailMeshes = 0
+    if (stats) {
+      for (const item of this._details) {
+        if (item.entity.visible !== false && !item.renderCulled) detailMeshes += 1
+      }
     }
 
     // 3. Bounds, empty-batch pruning and the frame-stats split.
@@ -328,6 +355,7 @@ export class RenderItemInstancing {
    */
   releaseItem(item: RenderItem, reason: PromotionReason): void {
     const batch = item.instanceBatch
+    this._structureDirty = true
     item.instanceBatch = null
     item.instanceEligible = false
     if (batch) this.manager.promote(item.entity.id, reason)
@@ -343,6 +371,7 @@ export class RenderItemInstancing {
   promoteForAppearanceWrite(item: RenderItem, reason: PromotionReason): void {
     if (item.instanceBatch) this.releaseItem(item, reason)
     item.instanceDirty = true
+    this._structureDirty = true
   }
 
   /** Drop the cached whole-batch bounds (scale changes move instance corners, not just centres). */
@@ -352,6 +381,9 @@ export class RenderItemInstancing {
 
   /** Release the slot and its pick mapping while the removed item's mesh is still live. */
   removeItem(item: RenderItem): void {
+    this._structureDirty = true
+    this._dirtyPoses.delete(item)
+    this._details.delete(item)
     if (item.instanceBatch) this.releaseItem(item, 'caller')
     this.manager.unregisterEntity(item.entity.id)
   }
@@ -361,6 +393,9 @@ export class RenderItemInstancing {
     this.manager.disposeAll()
     this._batchList.length = 0
     this._instanceKeyCounts.clear()
+    this._dirtyPoses.clear()
+    this._details.clear()
+    this._structureDirty = true
     this._instancingExcluded.clear()
     this._mustDrawAlone.clear()
   }

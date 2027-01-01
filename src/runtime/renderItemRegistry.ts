@@ -304,6 +304,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     }
 
     this.items.set(entity.id, item)
+    this.instancing.markStructureDirty()
     if (typeof mesh.userData.modelId === 'string') this.modelsWithoutAttention.delete(mesh.userData.modelId)
     this.attentionActorsDirty = true
     this._tfEntityIdsDirty = true
@@ -677,7 +678,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
 
   /** Hot path: no `Vec3` allocation (e.g. scripts / game API). */
   setPositionXYZ(id: string, x: number, y: number, z: number): void {
-    this.items.get(id)?.setPositionXYZ(x, y, z)
+    const item = this.items.get(id)
+    item?.setPositionXYZ(x, y, z)
+    if (item) this.instancing.markPoseDirty(item)
     this.physicsWorld?.syncBodyToCache(id)
   }
 
@@ -731,7 +734,9 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
 
   /** Hot path: no `Rotation` array allocation. */
   setRotationEuler(id: string, rx: number, ry: number, rz: number): void {
-    this.items.get(id)?.setRotationEuler(rx, ry, rz)
+    const item = this.items.get(id)
+    item?.setRotationEuler(rx, ry, rz)
+    if (item) this.instancing.markPoseDirty(item)
     this.physicsWorld?.syncBodyToCache(id)
   }
 
@@ -755,6 +760,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       return
     }
     item.patchScale(v)
+    this.instancing.markPoseDirty(item)
     // Instance rows are refreshed by the next batch sync; the cached batch sphere also covers the
     // instance corners, which a scale change moves.
     this.instancing.invalidateInstanceBounds(item)
@@ -832,6 +838,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     // A model wrapper draws through children (never batchable), but a double-sided edit on a shared
     // material can still change which material the mesh ends up with.
     item.instanceDirty = true
+    this.instancing.markStructureDirty()
     this.instancing.invalidateInstanceBounds(item)
   }
 
@@ -844,6 +851,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
     patchEntityAppearanceSync(item, entity)
     this.refreshCullingWorldSize(item)
     item.instanceDirty = true
+    this.instancing.markStructureDirty()
     // Hiding an entity while it is batched has to leave the batch now, otherwise the batch keeps
     // drawing it and the write above (own `mesh.visible = false`) is overwritten on the next release.
     if (entity.visible === false && item.instanceBatch) this.instancing.releaseItem(item, 'caller')
@@ -996,6 +1004,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       // New geometry object (and possibly a new shadow flag): the batch key changes, so the next sync
       // moves the entity into the batch of the new key (or back to its own mesh).
       item.instanceDirty = true
+      this.instancing.markStructureDirty()
     }
     return applied
   }
@@ -1461,6 +1470,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       item.mesh.position.copy(state.currentPosition)
       item.mesh.quaternion.copy(state.currentRotation)
       applyVisualBase(item.mesh.quaternion, item.mesh)
+      this.instancing.markPoseDirty(item)
       if ((item.entity.bodyType ?? 'static') !== 'static' && item.modelMotion) {
         item.modelMotion.advance(state.currentPosition, dt, item.modelMotion.usesFootPlant
           ? point => this.physicsWorld?.sampleGround(point, id) ?? null : undefined)
@@ -1542,6 +1552,7 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
       item.mesh.position.copy(state.visualPosition)
       item.mesh.quaternion.copy(state.visualRotation)
       applyVisualBase(item.mesh.quaternion, item.mesh)
+      this.instancing.markPoseDirty(item)
       if (item.characterAnimation?.usesFootPlant) {
         item.characterAnimation.refreshFootPlant()
       }

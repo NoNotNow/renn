@@ -418,6 +418,107 @@ describe('instanced batching through RenderItemRegistry', () => {
     expect(stats).toMatchObject({ instancedEntities: 2, instancedBatches: 1, detailMeshes: 2 })
   })
 
+  it('does not compose instance poses again while the entities remain stationary', async () => {
+    const { registry } = await sharedPair()
+    registry.syncInstanceBatches()
+    const compose = vi.spyOn(THREE.Matrix4.prototype, 'compose')
+    try {
+      registry.syncInstanceBatches()
+      registry.syncInstanceBatches()
+      expect(compose).not.toHaveBeenCalled()
+    } finally {
+      compose.mockRestore()
+    }
+  })
+
+  it('updates only changed poses after position, rotation and scale edits', async () => {
+    const { registry } = await sharedPair()
+    registry.syncInstanceBatches()
+    const compose = vi.spyOn(THREE.Matrix4.prototype, 'compose')
+    try {
+      registry.setPosition('a', [5, 2, 1])
+      registry.setRotation('a', [0, 0.5, 0])
+      registry.patchScale('a', [2, 3, 4])
+      compose.mockClear()
+      registry.syncInstanceBatches()
+      expect(compose).toHaveBeenCalledTimes(1)
+      const batch = registry.instanceBatches.batches[0]!
+      const slot = batch.slotOf.get('a')!
+      const mesh = registry.get('a')!.mesh
+      const expected = new THREE.Matrix4().compose(mesh.position, mesh.quaternion, mesh.scale)
+      const actual = new THREE.Matrix4().fromArray(batch.pose, slot * 16)
+      actual.elements.forEach((value, i) => expect(value).toBeCloseTo(expected.elements[i]!, 6))
+    } finally {
+      compose.mockRestore()
+      registry.clear()
+    }
+  })
+
+  it.each(['dynamic', 'kinematic'] as const)('syncs %s and interpolated poses after a quiet frame', async (bodyType) => {
+    const meshes = await Promise.all([0, 1].map(() => createPrimitiveMesh(SHAPE, MATERIAL)))
+    const cached = { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }
+    const physics = {
+      getBody: () => ({}),
+      getMovingBodyIds: () => ['a'],
+      getCachedTransform: () => cached,
+    }
+    const registry = RenderItemRegistry.create(['a', 'b'].map((id, i) => ({
+      entity: { id, shape: SHAPE, material: MATERIAL, bodyType, position: [i * 2, 0, 0] } as Entity,
+      mesh: meshes[i]!,
+    })), physics as never)
+    try {
+      registry.syncInstanceBatches()
+      registry.syncInstanceBatches()
+      cached.position.x = 8
+      registry.syncFromPhysics()
+      registry.applyInterpolatedVisualPoses(1)
+      registry.syncInstanceBatches()
+      const batch = registry.instanceBatches.batches[0]!
+      const slot = batch.slotOf.get('a')!
+      expect(batch.pose[slot * 16 + 12]).toBe(8)
+    } finally {
+      registry.clear()
+    }
+  })
+
+  it('rebuilds membership after an entity is added or its visibility changes', async () => {
+    const { registry, first } = await sharedPair()
+    registry.syncInstanceBatches()
+    registry.patchEntityAppearance('a', { ...first, visible: false })
+    registry.syncInstanceBatches()
+    expect(registry.isInstanced('b')).toBe(false)
+    registry.patchEntityAppearance('a', { ...first, visible: true })
+    registry.syncInstanceBatches()
+    expect(registry.isInstanced('a')).toBe(true)
+    const entity: Entity = { id: 'c', shape: SHAPE, material: MATERIAL, position: [4, 0, 0] }
+    registry.addLoadedEntity(entity, await createPrimitiveMesh(SHAPE, MATERIAL))
+    registry.syncInstanceBatches()
+    expect(registry.isInstanced('c')).toBe(true)
+    registry.removeEntity('b')
+    registry.syncInstanceBatches()
+    expect(registry.isInstanced('a')).toBe(true)
+    expect(registry.isInstanced('c')).toBe(true)
+    registry.clear()
+  })
+
+  it('reconsiders batches after material changes on a stationary entity', async () => {
+    const { registry, first } = await sharedPair()
+    try {
+      registry.syncInstanceBatches()
+      registry.syncInstanceBatches()
+      await registry.updateMaterial('a', { ...first, material: { color: [1, 0, 0] } })
+      registry.syncInstanceBatches()
+      expect(registry.isInstanced('a')).toBe(false)
+      expect(registry.isInstanced('b')).toBe(false)
+      await registry.updateMaterial('a', first)
+      registry.syncInstanceBatches()
+      expect(registry.isInstanced('a')).toBe(true)
+      expect(registry.isInstanced('b')).toBe(true)
+    } finally {
+      registry.clear()
+    }
+  })
+
   it('re-writes nothing while a batched entity stands still', async () => {
     const { registry } = await sharedPair()
     const stats = createRenderStats()
