@@ -56,6 +56,7 @@ export interface DisposeSceneRuntimeSessionArgs {
 export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs): void {
   const { config, host, handles, deps, gpu, listeners, markCancelled } = args
   const { cam, rend, cameraCtrl } = gpu
+  cameraCtrl?.dispose?.()
 
   host.setSceneBootstrapPending(false)
   markCancelled()

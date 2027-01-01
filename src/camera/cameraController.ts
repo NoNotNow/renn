@@ -3,6 +3,7 @@ import type { AvatarFocusSnapshot, CameraConfig, CameraControl, Vec3 } from '@/t
 import { DEFAULT_FREE_FLY_KEYS, type FreeFlyKeys } from '@/types/camera'
 import { GameplayOrbit, ORBIT_SENSITIVITY } from './gameplayOrbit'
 import { FollowObstacles, springVector } from './safeFollow'
+import { FollowCharacterVisibility } from './followCharacterVisibility'
 
 export {
   FIRST_PERSON_DOLLY_SEAT,
@@ -64,6 +65,7 @@ export class CameraController {
   private getEntityTraversal: (entityId: string) => boolean
   private readonly orbit: GameplayOrbit
   private readonly followObstacles: FollowObstacles
+  private readonly characterVisibility: FollowCharacterVisibility
   private readonly safePosition = new THREE.Vector3()
   private readonly safeVelocity = new THREE.Vector3()
   private readonly safeGoal = new THREE.Vector3()
@@ -154,6 +156,7 @@ export class CameraController {
   constructor(options: CameraControllerOptions) {
     this.camera = options.camera
     this.followObstacles = new FollowObstacles(options.scene)
+    this.characterVisibility = new FollowCharacterVisibility(options.scene)
     this.getEntityPosition = options.getEntityPosition
     this.getEntityQuaternion = options.getEntityQuaternion ?? (() => null)
     this.getEntityTraversal = options.getEntityTraversal ?? (() => false)
@@ -334,6 +337,11 @@ export class CameraController {
 
   update(dt: number): void {
     this.updateBase(dt)
+    const config = this.config
+    const target = !this.forceFreeFlyNavigation && config.safeFollow && config.control === 'follow' &&
+      config.mode === 'thirdPerson' && config.target ? this.getEntityPosition(config.target) : null
+    if (target) this.characterVisibility.update(config.target, this.camera.position, target)
+    else this.characterVisibility.restore()
     if (this.forceFreeFlyNavigation) return
     this.vehicleShotRecent = Math.max(0, this.vehicleShotRecent - dt)
     if (this.vehicleShot) {
@@ -351,6 +359,11 @@ export class CameraController {
       this.camera.position.lerp(this.cameraBlendPosition, 1 - t)
       this.camera.quaternion.slerp(this.cameraBlendRotation, 1 - t)
     }
+  }
+
+  /** Restore view-local materials when the scene is released. */
+  dispose(): void {
+    this.characterVisibility.dispose()
   }
 
   private updateBase(dt: number): void {
