@@ -24,12 +24,15 @@ describe('safe follow camera', () => {
   it('retracts in front of a wall, then releases smoothly after clearing it', () => {
     const target = new THREE.Vector3()
     const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const scene = wallScene()
     const controller = new CameraController({
-      camera, scene: wallScene(), getEntityPosition: () => target,
+      camera, scene, getEntityPosition: () => target,
       cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1, safeFollow: true },
     })
     controller.update(1 / 60)
-    expect(camera.position.z).toBeLessThan(1.8)
+    const pivot = new THREE.Vector3(0, 0.35, 0)
+    const sight = pivot.distanceTo(camera.position)
+    expect(new FollowObstacles(scene).sweep(pivot, camera.position, 0.15, 'runner')).toBeGreaterThanOrEqual(sight - 0.001)
     expect(controller.getSafeFollowDiagnostics()).toMatchObject({ obstruction: true, visibility: true })
     target.x = 3
     controller.update(1 / 60)

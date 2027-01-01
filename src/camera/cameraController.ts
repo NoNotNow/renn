@@ -42,6 +42,7 @@ const EDIT_NAV_POLAR_EPS = 0.08
 /** Maps lag slider 1–5000 to catch-up rate (higher lag → slower / heavier). */
 const CAMERA_LAG_RESPONSE_SCALE = 800
 const FOLLOW_PREDICTION_SECONDS = [0.2, 0.45, 0.8] as const
+const FOLLOW_ALTERNATE_ANGLES = [Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, Math.PI] as const
 
 const FIRST_PERSON_EYE_HEIGHT = 1.6
 const IDENTITY_QUATERNION = new THREE.Quaternion()
@@ -77,6 +78,14 @@ export class CameraController {
   private readonly safeSlideEnd = new THREE.Vector3()
   private readonly safeFuturePivot = new THREE.Vector3()
   private readonly safeFutureGoal = new THREE.Vector3()
+  private readonly safeAlternate = new THREE.Vector3()
+  private readonly safeCandidate = new THREE.Vector3()
+  private readonly safeCandidateOffset = new THREE.Vector3()
+  private readonly safeGoalOffset = new THREE.Vector3()
+  private readonly safeGoalOffsetVelocity = new THREE.Vector3()
+  private readonly safeGoalOffsetTarget = new THREE.Vector3()
+  private readonly safeUp = new THREE.Vector3(0, 1, 0)
+  private safeAlternateIndex = -1
   private readonly safeOverviewAnchor = new THREE.Vector3()
   private readonly safeOverviewOrigin = new THREE.Vector3()
   private readonly safeOverviewCandidate = new THREE.Vector3()
@@ -222,12 +231,13 @@ export class CameraController {
     return this.config
   }
 
-  /** V in play toggles a fixed world-direction, elevated overview. */
+  /** V in play toggles an anchored, elevated overview. */
   toggleSafeFollowOverview(): boolean {
     if (!this.config.safeFollow || this.config.control !== 'follow' || this.config.mode !== 'thirdPerson') return false
     this.safeOverview = !this.safeOverview
     this.safeOverviewAnchorValid = false
     this.safeOverviewBlockedTime = 0
+    this.safeAlternateIndex = -1
     this.safeLimit = Infinity
     this.safeHold = 0
     return true
@@ -242,6 +252,7 @@ export class CameraController {
     this.safeTargetId = null
     this.safeVelocity.set(0, 0, 0)
     this.safeLookVelocity.set(0, 0, 0)
+    this.safeGoalOffsetVelocity.set(0, 0, 0)
     this.safeIntent.set(0, 0, 0)
     this.safeHold = 0
     this.safeLimit = Infinity
@@ -249,6 +260,7 @@ export class CameraController {
     this.safeVisibility = true
     this.safeOverviewAnchorValid = false
     this.safeOverviewBlockedTime = 0
+    this.safeAlternateIndex = -1
   }
 
   setFreeFlyInput(keys: Partial<FreeFlyKeys>): void {
@@ -452,12 +464,12 @@ export class CameraController {
       this.safeFutureGoal.copy(this.safeGoal).addScaledVector(this.safeIntent, horizon)
       const futureDistance = this.safeFuturePivot.distanceTo(this.safeFutureGoal)
       const futureFree = this.followObstacles.sweep(this.safeFuturePivot, this.safeFutureGoal, radius, targetId)
-      if (futureFree < futureDistance - 0.001) futureLimit = Math.min(futureLimit, futureFree - 0.035)
+      if (futureFree < futureDistance - 0.001) futureLimit = Math.min(futureLimit, Math.max(2.7, futureFree - 0.035))
       if (!first && !this.safeOverview) {
         this.safeFutureGoal.copy(this.camera.position).addScaledVector(this.safeIntent, 0.12)
         const corridorDistance = this.safeFuturePivot.distanceTo(this.safeFutureGoal)
         const corridorFree = this.followObstacles.sweep(this.safeFuturePivot, this.safeFutureGoal, radius, targetId)
-        if (corridorFree < corridorDistance - 0.001) corridorLimit = Math.min(corridorLimit, Math.max(1.0, corridorFree - 0.035))
+        if (corridorFree < corridorDistance - 0.001) corridorLimit = Math.min(corridorLimit, Math.max(2.7, corridorFree - 0.035))
       }
     }
     const available = Math.max(0, Math.min(
@@ -476,11 +488,25 @@ export class CameraController {
     }
     const distance = this.safeOverview ? desiredDistance : Math.min(desiredDistance, this.safeLimit)
     this.safeGoal.copy(this.safePivot).addScaledVector(this.safeDirection, distance)
+    if (!this.safeOverview) this.chooseFollowAngle(targetId, radius, desiredDistance, distance)
+    if (!this.safeOverview) {
+      this.safeGoalOffsetTarget.copy(this.safeGoal).sub(this.safePivot)
+      if (first) this.safeGoalOffset.copy(this.safeGoalOffsetTarget)
+      else springVector(this.safeGoalOffset, this.safeGoalOffsetVelocity, this.safeGoalOffsetTarget, 12, step)
+      this.safeGoal.copy(this.safePivot).add(this.safeGoalOffset)
+      const smoothDistance = this.safeGoalOffset.length()
+      const smoothFree = this.followObstacles.sweep(this.safePivot, this.safeGoal, radius, targetId)
+      if (smoothDistance > 1e-6 && smoothFree < smoothDistance) {
+        this.safeGoal.copy(this.safePivot).addScaledVector(this.safeGoalOffset, Math.max(0, smoothFree - 0.035) / smoothDistance)
+      }
+    }
     if (first) {
       this.safePosition.copy(this.safeGoal)
     } else {
-      const retract = THREE.MathUtils.clamp((this.safePivot.distanceTo(this.camera.position) - distance) / 2, 0, 1)
-      springVector(this.safePosition, this.safeVelocity, this.safeGoal, 8 + 4 * retract, step)
+      springVector(this.safePosition, this.safeVelocity, this.safeGoal, 9, step)
+      this.safeTravel.copy(this.safePosition).sub(this.camera.position).clampLength(0, 12 * step)
+      this.safePosition.copy(this.camera.position).add(this.safeTravel)
+      this.safeVelocity.clampLength(0, 12)
       // Sweep the actual movement. Slide along a contacted surface so the
       // camera can round a corner without snapping through the wall.
       this.safeTravel.copy(this.safePosition).sub(this.camera.position)
@@ -541,6 +567,52 @@ export class CameraController {
       if (free >= length - 0.001) break
     }
     this.safeOverviewAnchorValid = true
+  }
+
+  /** Prefer a nearby side or elevated view when the rear view gets too close. */
+  private chooseFollowAngle(targetId: string, radius: number, desiredDistance: number, rearDistance: number): void {
+    const threshold = Math.min(4.5, desiredDistance * 0.9)
+    if (rearDistance > threshold + (this.safeAlternateIndex >= 0 ? 0.6 : 0)) {
+      this.safeAlternateIndex = -1
+      return
+    }
+    let bestScore = -Infinity
+    let bestIndex = -1
+    // Alternate views retain the requested orbit distance and use a modest
+    // elevation where possible. Predicted clearance prevents edge flicker.
+    let bestClearance = 0
+    for (let i = 0; i < 10; i++) {
+      const angle = FOLLOW_ALTERNATE_ANGLES[i % 5]
+      this.safeCandidateOffset.copy(this.safeDirection)
+      this.safeCandidateOffset.applyAxisAngle(this.safeUp, angle)
+      if (i >= 5) this.safeCandidateOffset.y += desiredDistance * 0.6
+      this.safeCandidateOffset.setLength(desiredDistance)
+      this.safeCandidate.copy(this.safePivot).add(this.safeCandidateOffset)
+      let clearance = this.followObstacles.sweep(this.safePivot, this.safeCandidate, radius, targetId)
+      for (const horizon of [0.2, 0.45, 0.8]) {
+        this.safeFuturePivot.copy(this.safePivot).addScaledVector(this.safeIntent, horizon)
+        this.safeFutureGoal.copy(this.safeCandidate).addScaledVector(this.safeIntent, horizon)
+        clearance = Math.min(clearance, this.followObstacles.sweep(this.safeFuturePivot, this.safeFutureGoal, radius, targetId))
+      }
+      if (clearance < 1.4) continue
+      this.safeCandidate.copy(this.safePivot).addScaledVector(this.safeCandidateOffset, Math.max(0, clearance - 0.035) / desiredDistance)
+      const travel = this.camera.position.distanceTo(this.safeCandidate)
+      const reachable = this.followObstacles.sweep(this.camera.position, this.safeCandidate, radius, targetId)
+      const score = clearance - Math.abs(angle) * 0.18 - travel * 0.12 -
+        (travel - reachable) * 0.15 + (i === this.safeAlternateIndex ? 3 : 0)
+      if (score > bestScore) {
+        bestScore = score
+        bestIndex = i
+        bestClearance = clearance
+        this.safeAlternate.copy(this.safeCandidate)
+      }
+    }
+    if (bestIndex >= 0 && bestClearance > rearDistance + 0.35) {
+      this.safeAlternateIndex = bestIndex
+      this.safeGoal.copy(this.safeAlternate)
+    } else {
+      this.safeAlternateIndex = -1
+    }
   }
 
   private updateSmoothedFollowTarget(entityPos: THREE.Vector3, dt: number): void {
