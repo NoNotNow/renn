@@ -127,7 +127,8 @@ export class PhysicsWorld {
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
   /** Extra colliders that follow model nodes (see {@link Entity.modelColliders}). */
   private readonly modelColliderMap: Map<string, RAPIER.Collider[]> = new Map()
-  private readonly ladders: { id: string; x: number; y: number; z: number; width: number; height: number }[] = []
+  private readonly ladders: { id: string; x: number; y: number; z: number; width: number; height: number;
+    geometry?: Entity['ladderGeometry'] }[] = []
   private readonly characters = new Map<string, CharacterState>()
   private readonly characterControllers = new Map<string, { controller: CharacterController; users: number }>()
   /** Rapier updates its query broad phase during step, after collider edits. */
@@ -185,7 +186,12 @@ export class PhysicsWorld {
       bodyType === 'static' && entity.shape?.type === 'box' && rotation.every(angle => angle === 0)) {
       const [x, y, z] = position
       this.ladders.push({ id: entity.id, x, y, z, width: entity.shape.width * (entity.scale?.[0] ?? 1),
-        height: entity.shape.height * (entity.scale?.[1] ?? 1) })
+        height: entity.shape.height * (entity.scale?.[1] ?? 1),
+        ...(entity.ladderGeometry ? { geometry: {
+          ...entity.ladderGeometry,
+          spacing: entity.ladderGeometry.spacing * (entity.scale?.[1] ?? 1),
+          firstRungOffset: entity.ladderGeometry.firstRungOffset * (entity.scale?.[1] ?? 1),
+        } } : {}) })
     }
 
     // Create rigid body description
@@ -366,7 +372,10 @@ export class PhysicsWorld {
   /** Input lasts one physics step; an absent command releases both controls. */
   setCharacterMotion(id: string, input: CharacterMotionInput): void {
     const character = this.characters.get(id)
-    if (character?.verticalMotion) character.motion = { jump: input.jump === true, crouch: input.crouch === true, sit: input.sit === true }
+    if (character?.verticalMotion) character.motion = {
+      jump: input.jump === true, crouch: input.crouch === true, sit: input.sit === true,
+      ladderUp: input.ladderUp === true, ladderDown: input.ladderDown === true,
+    }
   }
 
   getCharacterMotionState(id: string): CharacterMotionState | null {

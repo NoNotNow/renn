@@ -46,6 +46,7 @@ export function resetTraversal(character: CharacterState): void {
   character.seatPose = undefined
   character.sitHeld = false
   character.ladderPhase = undefined
+  character.ladderTransition = undefined
 }
 
 /** Track the actual apex and resolved landing position, including falls off edges. */

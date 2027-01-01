@@ -834,6 +834,16 @@
           }
         },
         "ladder": { "type": "boolean", "description": "Upright static ladder sensor facing +Z." },
+        "ladderGeometry": {
+          "type": "object",
+          "properties": {
+            "spacing": { "type": "number", "exclusiveMinimum": 0 },
+            "firstRungOffset": { "type": "number", "minimum": 0 },
+            "transitions": { "type": "boolean" }
+          },
+          "required": ["spacing", "firstRungOffset"],
+          "additionalProperties": false
+        },
         "colliderSensor": { "type": "boolean", "description": "Report overlaps without blocking movement." },
         "collisionGroups": {
           "type": "object",

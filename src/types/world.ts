@@ -906,6 +906,8 @@ export interface Entity {
   colliderSensor?: boolean
   /** Static, upright box sensor climbable from its +Z side. */
   ladder?: boolean
+  /** Optional rung measurements and deliberate deck transitions for a ladder sensor. */
+  ladderGeometry?: { spacing: number; firstRungOffset: number; transitions?: boolean }
   /** Set false to hide the visual while retaining physics. Defaults to true. */
   visible?: boolean
   position?: Vec3

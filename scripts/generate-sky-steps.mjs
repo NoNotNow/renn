@@ -504,7 +504,8 @@ const routeStart = entities.length
 deck('grip', 0, -6, 2.5, clay)
 deck('landing', -7.7, -12, 2.5, teal)
 deck('lookout', -12, -16, 5.5, clay)
-box('ladder', [0, 4, -11.8], 1.15, 3, 0.12, amber, { colliderSensor: true, ladder: true, visible: false })
+box('ladder', [0, 4, -11.8], 1.15, 3, 0.12, amber, { colliderSensor: true, ladder: true, visible: false,
+  ladderGeometry: { spacing: 0.3, firstRungOffset: 0.2, transitions: true } })
 for (const x of [-0.52, 0.52]) box('rail-' + x, [x, 4, -11.8], 0.09, 3.2, 0.12, slate, detail)
 for (let i = 0; i < 10; i++) box('rung-' + i, [0, 2.7 + i * 0.3, -11.77], 1.1, 0.08, 0.09, amber, detail)
 for (let i = 0; i < 22; i++) {
@@ -542,7 +543,8 @@ for (let i = 0; i < 12; i++) {
 walkway('west-landing', -15, -2, 4, 4, 3, clay)
 box('west-landing-pier', [-11.4, 1.3, -3.6], 0.5, 2.6, 0.5, clay)
 // Stage 2: sensor ladder 3.0 -> 6.0, exiting onto the west gallery.
-box('west-ladder', [-13, 4.5, -3.8], 1.15, 3, 0.12, amber, { colliderSensor: true, ladder: true, visible: false })
+box('west-ladder', [-13, 4.5, -3.8], 1.15, 3, 0.12, amber, { colliderSensor: true, ladder: true, visible: false,
+  ladderGeometry: { spacing: 0.3, firstRungOffset: 0.2, transitions: true } })
 for (const x of [-13.52, -12.48]) box('west-rail-' + x, [x, 4.5, -3.8], 0.09, 3.2, 0.12, slate, detail)
 for (let i = 0; i < 10; i++) box('west-rung-' + i, [-13, 3.2 + i * 0.3, -3.77], 1.1, 0.08, 0.09, amber, detail)
 walkway('west-gallery', -15, -6.5, 4, 5, 6, clay)
@@ -1081,7 +1083,8 @@ function ramp(id, x0, y0, x1, y1, z, depth = 0.8) {
 /** Ladder rig: the sensor plus the visible rails and rungs that make it legible from outside. */
 function ladderRig(id, x, z, bottom, top, width = 1.15, spacing = 0.5) {
   const height = top - bottom, mid = (bottom + top) / 2
-  box(id, [x, mid, z], width, height, 0.12, amber, { colliderSensor: true, ladder: true, visible: false })
+  box(id, [x, mid, z], width, height, 0.12, amber, { colliderSensor: true, ladder: true, visible: false,
+    ladderGeometry: { spacing, firstRungOffset: 0.22, transitions: true } })
   for (const dx of [-width / 2 + 0.07, width / 2 - 0.07])
     box(id + '-rail-' + dx, [x + dx, mid, z + 0.04], 0.09, height + 0.3, 0.12, slate, detail)
   const rungs = Math.max(2, Math.round(height / spacing))

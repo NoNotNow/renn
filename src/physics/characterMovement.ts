@@ -5,10 +5,10 @@ import type { CharacterPosture } from './characterPosture'
 import type { CharacterMantle } from './characterMantle'
 import { characterAngularVelocity, integrateCharacterRotation } from './characterAngularMotion'
 import { distanceToTraversalEdge, trackTraversalFall } from './characterTraversal'
-import { stepLadder } from './characterLadder'
+import { ladderControlNear, stepLadder } from './characterLadder'
 import { findCharacterSeat, type SeatPose } from './characterSeat'
 
-export type CharacterMotionInput = { jump: boolean; crouch: boolean; sit?: boolean }
+export type CharacterMotionInput = { jump: boolean; crouch: boolean; sit?: boolean; ladderUp?: boolean; ladderDown?: boolean }
 
 export type CharacterControllerMotionSnapshot = {
   velocity: [number, number, number]
@@ -41,12 +41,14 @@ export type CharacterState = {
   seatBlockedTime?: number
   sitHeld?: boolean
   ladderPhase?: number
+  ladderTransition?: { kind: 'enter' | 'exit'; progress: number; deckY: number; edgeZ: number; face: 1 | -1 }
   fallHeight?: number
   traversalJumpTime?: number
   traversalPeakY?: number
   /** Controller step height, shared by mantle and ladder dismount probes. */
   maxStepHeight?: number
-  ladders?: { x: number; y: number; z: number; width: number; height: number }[]
+  ladders?: { x: number; y: number; z: number; width: number; height: number;
+    geometry?: { spacing: number; firstRungOffset: number; transitions?: boolean } }[]
 }
 
 /** Resolve one character's requested movement and vertical traversal before the physics step. */
@@ -63,7 +65,9 @@ export function stepCharacterMovement(
   const vertical = character.verticalMotion
   if (vertical) {
     const rate = Number.isFinite(vertical.crouchRate) && vertical.crouchRate! > 0 ? vertical.crouchRate! : 8
-    character.posture?.update(character.ladderPhase === undefined && motion?.crouch === true, dt, rate, world, body)
+    const ladderDown = motion?.ladderDown && ladderControlNear(character, body)
+    character.posture?.update(character.ladderPhase === undefined && motion?.crouch === true && !ladderDown,
+      dt, rate, world, body)
   }
   const velocity = character.velocity
   const wasGrounded = character.grounded

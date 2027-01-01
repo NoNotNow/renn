@@ -27,7 +27,9 @@ export function ladderContactGeometry(character: CharacterState) {
   const ladder = attached.get(character)
   if (character.ladderPhase === undefined || !ladder) return undefined
   const { x, y, z, height } = ladder
-  return { x, y, z, height, spacing: RUNG_SPACING, firstRung: y - height / 2 + 0.2 }
+  return { x, y, z, height, spacing: ladder.geometry?.spacing ?? RUNG_SPACING,
+    firstRung: y - height / 2 + (ladder.geometry?.firstRungOffset ?? 0.2),
+    face: 1 as const, ...(character.ladderTransition ? { transition: character.ladderTransition } : {}) }
 }
 
 function sameLadder(a: Ladder, b: Ladder): boolean {
@@ -114,12 +116,135 @@ function findLateralExit(world: RAPIER.World, body: RAPIER.RigidBody, collider: 
   return null
 }
 
+type Point = { x: number; y: number; z: number }
+type DeckPath = { kind: 'enter' | 'exit'; deckY: number; edgeZ: number; points: Point[]; distance: number }
+const deckPaths = new WeakMap<CharacterState, DeckPath>()
+const DECK_CLEARANCE = 0.03
+const TRANSITION_DEPTH = 0.65
+
+/** Find the front edge of the actual walkable deck at the top of this ladder. */
+function findDeck(world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider, ladder: Ladder): number | undefined {
+  const top = ladder.y + ladder.height / 2
+  const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC |
+    RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC
+  const supported = (z: number) => {
+    const hit = world.castRayAndGetNormal(new RAPIER.Ray({ x: ladder.x, y: top + 0.16, z }, { x: 0, y: -1, z: 0 }),
+      0.32, true, flags, collider.collisionGroups(), collider, body)
+    return !!hit && hit.normal.y >= 0.75
+  }
+  let front = ladder.z + 0.7
+  if (supported(front)) return undefined
+  for (let back = front - 0.05; back >= ladder.z - 1.3; back -= 0.05) {
+    if (supported(back)) {
+      let low = back, high = front
+      for (let i = 0; i < 8; i++) {
+        const mid = (low + high) / 2
+        if (supported(mid)) low = mid
+        else high = mid
+      }
+      return (low + high) / 2
+    }
+    front = back
+  }
+  return undefined
+}
+
+function beginDeckPath(character: CharacterState, ladder: Ladder, kind: 'enter' | 'exit',
+  center: Point, half: number, radius: number, edgeZ: number): void {
+  const deckY = ladder.y + ladder.height / 2
+  const frontZ = Math.max(ladder.z + radius + 0.06, edgeZ + radius + 0.04)
+  const front = { x: ladder.x, y: deckY + half - TRANSITION_DEPTH, z: frontZ }
+  const lip = { x: ladder.x, y: deckY + half + DECK_CLEARANCE, z: frontZ }
+  const deck = { x: ladder.x, y: deckY + half + DECK_CLEARANCE, z: edgeZ - radius - 0.18 }
+  const raised = { x: center.x, y: deckY + half + DECK_CLEARANCE, z: center.z }
+  const points = kind === 'exit' ? [center, lip, deck] : [center, raised, lip, front]
+  deckPaths.set(character, { kind, deckY, edgeZ, points, distance: 0 })
+  character.ladderTransition = { kind, progress: 0, deckY, edgeZ, face: 1 }
+}
+
+/** Move around the lip in two collision-checked segments. The first segment
+ * clears the deck before crossing it, and the reverse lowers only after the
+ * body has cleared its edge. */
+function stepDeckPath(world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider,
+  character: CharacterState, dt: number): boolean {
+  const path = deckPaths.get(character)!
+  if (path.kind === 'enter' && path.distance === 0) {
+    // Turn toward the rungs while the feet still have deck support.
+    const q = body.rotation()
+    const yaw = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z))
+    if (Math.abs(yaw) > 1e-4) {
+      const next = yaw - Math.sign(yaw) * Math.min(Math.abs(yaw), 5 * dt)
+      body.setNextKinematicRotation({ x: 0, y: Math.sin(next / 2), z: 0, w: Math.cos(next / 2) })
+      body.setNextKinematicTranslation(body.translation())
+      character.velocity.x = character.velocity.y = character.velocity.z = 0
+      character.target = character.targetRotation = undefined
+      character.angularVelocity = { x: 0, y: 0, z: 0 }
+      character.grounded = true
+      return true
+    }
+  }
+  const lengths = path.points.slice(1).map((p, i) =>
+    Math.hypot(p.x - path.points[i].x, p.y - path.points[i].y, p.z - path.points[i].z))
+  const total = lengths.reduce((sum, length) => sum + length, 0)
+  // Stop at each corner so a sweep never cuts across the lip.
+  let start = 0, index = 0
+  while (index < lengths.length - 1 && path.distance >= start + lengths[index] - 1e-6) {
+    start += lengths[index++]
+  }
+  const segment = lengths[index]
+  const nextDistance = Math.min(start + segment, path.distance + CLIMB_SPEED * dt)
+  const from = path.points[index], to = path.points[index + 1]
+  const fraction = segment > 1e-8 ? (nextDistance - start) / segment : 1
+  const goal = { x: from.x + (to.x - from.x) * fraction, y: from.y + (to.y - from.y) * fraction,
+    z: from.z + (to.z - from.z) * fraction }
+  const c = collider.translation(), p = body.translation()
+  const delta = { x: goal.x - c.x, y: goal.y - c.y, z: goal.z - c.z }
+  const hit = Math.hypot(delta.x, delta.y, delta.z) > 1e-7 &&
+    world.castShape(c, collider.rotation(), delta, collider.shape, 0, 1, false,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, collider.collisionGroups(), collider, body)
+  if (hit) {
+    // Keep the current contact and retry when the obstruction moves.
+    character.velocity.x = character.velocity.y = character.velocity.z = 0
+    character.target = character.targetRotation = undefined
+    return true
+  }
+  path.distance = nextDistance
+  if (character.ladderTransition) character.ladderTransition.progress = total > 0 ? nextDistance / total : 1
+  character.velocity.x = character.velocity.y = character.velocity.z = 0
+  character.grounded = false
+  character.target = character.targetRotation = undefined
+  character.angularVelocity = { x: 0, y: 0, z: 0 }
+  body.setNextKinematicRotation(body.rotation())
+  body.setNextKinematicTranslation({ x: p.x + delta.x, y: p.y + delta.y, z: p.z + delta.z })
+  if (nextDistance >= total - 1e-6) {
+    deckPaths.delete(character)
+    character.ladderTransition = undefined
+    if (path.kind === 'exit') {
+      attached.delete(character)
+      character.ladderPhase = undefined
+      character.grounded = true
+    }
+  }
+  return true
+}
+
+/** Arrow Down is a crouch away from ladders. Near a deliberate ladder,
+ * release the crouch early so the standing capsule can reach the deck. */
+export function ladderControlNear(character: CharacterState, body: RAPIER.RigidBody): boolean {
+  const p = body.translation()
+  return character.ladderPhase !== undefined || !!character.ladders?.some(l =>
+    l.geometry?.transitions && Math.abs(p.x - l.x) <= l.width / 2 + 1 &&
+    Math.abs(p.z - l.z) <= 2 && p.y >= l.y - l.height / 2 - 1 && p.y <= l.y + l.height / 2 + 2)
+}
+
 /** Resolve ladder movement before ordinary character movement. */
 export function stepLadder(world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider,
   character: CharacterState, motion: CharacterMotionInput | undefined, dt: number): boolean {
   const detach = () => {
     attached.delete(character)
     dismounting.delete(character)
+    deckPaths.delete(character)
+    character.ladderTransition = undefined
     character.ladderPhase = undefined
   }
   let ladder = attached.get(character)
@@ -141,22 +266,57 @@ export function stepLadder(world: RAPIER.World, body: RAPIER.RigidBody, collider
     const left = launched.get(character)
     // The arc owns the body until it lands or falls back past its takeoff.
     if (left && (character.grounded || (character.velocity.y < 0 && c.y < left.y))) launched.delete(character)
+    let entryEdge: number | undefined
     ladder = character.ladders?.find(l => {
       if (left?.ladder === l) return false
       const top = l.y + l.height / 2
+      if (l.width <= 0 || l.height <= 0 || Math.abs(c.x - l.x) > l.width / 2 + radius / 2 ||
+        c.y + half < l.y - l.height / 2 || c.y - half > top + 0.3) return false
+      if (l.geometry?.transitions) {
+        const front = fz < -0.75 && motion?.ladderUp && c.z >= l.z && c.z - l.z <= radius + 0.65 && c.y - half < top - 0.2
+        if (front) return true
+        if (motion?.ladderDown && Math.abs(c.y - half - top) <= 0.16) {
+          const edge = findDeck(world, body, collider, l)
+          if (edge !== undefined && c.z >= edge - radius - 0.55 && c.z <= edge + 0.08) {
+            entryEdge = edge
+            return true
+          }
+        }
+        return false
+      }
+      if (fz >= -0.75) return false
       const atFront = c.z >= l.z && c.z - l.z <= radius + 0.65 && (forward > 0.05 || motion?.jump)
       const atTop = c.z < l.z && l.z - c.z <= radius + 0.65 && (forward < -0.05 || motion?.crouch) &&
         Math.abs(c.y - half - top) <= 0.2
-      return l.width > 0 && l.height > 0 && Math.abs(c.x - l.x) <= l.width / 2 + radius / 2 &&
-        (atFront || atTop) && fz < -0.75 &&
-        c.y + half >= l.y - l.height / 2 && c.y - half <= top + 0.3
+      return !!(atFront || atTop)
     })
     if (!ladder) return false
+    // A ladder path uses a stable standing capsule. Finish rising from a
+    // crouch before storing its waypoints.
+    if (ladder.geometry?.transitions && (character.posture?.crouch ?? 0) > 0) {
+      body.setNextKinematicTranslation(p)
+      body.setNextKinematicRotation(q)
+      character.velocity.x = character.velocity.y = character.velocity.z = 0
+      character.target = character.targetRotation = undefined
+      return true
+    }
     attached.set(character, ladder)
     character.ladderPhase = 0
+    if (entryEdge !== undefined) beginDeckPath(character, ladder, 'enter', c, half, radius, entryEdge)
   }
+  if (deckPaths.has(character)) return stepDeckPath(world, body, collider, character, dt)
   const bottom = ladder.y - ladder.height / 2, top = ladder.y + ladder.height / 2
-  const speed = motion?.crouch ? -CLIMB_SPEED : motion?.jump ? CLIMB_SPEED : 0
+  const deliberate = ladder.geometry?.transitions === true
+  const up = deliberate ? motion?.ladderUp : motion?.jump
+  const down = deliberate ? motion?.ladderDown : motion?.crouch
+  const speed = down ? -CLIMB_SPEED : up ? CLIMB_SPEED : 0
+  if (deliberate && speed > 0 && c.y - half >= top - TRANSITION_DEPTH - 0.01) {
+    const edge = findDeck(world, body, collider, ladder)
+    if (edge !== undefined) {
+      beginDeckPath(character, ladder, 'exit', c, half, radius, edge)
+      return stepDeckPath(world, body, collider, character, dt)
+    }
+  }
   if (speed < 0 && c.y - half <= bottom + 0.04) { detach(); return false }
   const moveToward = (value: number, goal: number, max: number) => value + Math.max(-max, Math.min(max, goal - value))
   // A probe runs only while no exit is pending, so a started move keeps its goal
@@ -195,16 +355,16 @@ export function stepLadder(world: RAPIER.World, body: RAPIER.RigidBody, collider
     nz = c.z
     ny = moveToward(c.y, exit.y, step)
     exiting = Math.abs(exit.x - c.x) <= step && Math.abs(exit.y - c.y) <= 0.02
-  } else if (c.y - half >= top - 0.04 && speed < 0 && c.z < ladder.z + radius + 0.05) {
+  } else if (!deliberate && c.y - half >= top - 0.04 && speed < 0 && c.z < ladder.z + radius + 0.05) {
     // Step backward from the platform to the ladder before lowering the feet.
     ny = Math.max(c.y, top + half + 0.03)
     nz = moveToward(c.z, ladder.z + radius + 0.06, Math.min(-speed, CLIMB_SPEED) * dt)
-  } else if (c.y - half >= top + 0.025 && speed > 0) {
+  } else if (!deliberate && c.y - half >= top + 0.025 && speed > 0) {
     // Move over the lip onto the platform once the feet clear its top.
     ny = top + half + 0.03
     nz = c.z - Math.min(speed, CLIMB_SPEED) * dt
     exiting = nz < ladder.z - radius - 0.15
-  } else if (c.y - half >= top - 0.04 && c.z < ladder.z + radius + 0.05) {
+  } else if (!deliberate && c.y - half >= top - 0.04 && c.z < ladder.z + radius + 0.05) {
     nz = c.z
   } else {
     ny = Math.max(bottom + half + 0.03, Math.min(top + half + 0.03, c.y + speed * dt))
@@ -224,7 +384,7 @@ export function stepLadder(world: RAPIER.World, body: RAPIER.RigidBody, collider
     return true
   }
   // Hold the rung phase still while sidestepping; the arms release at the end.
-  if (!exit) character.ladderPhase = ((ny - half - bottom) * Math.PI / RUNG_SPACING) % (2 * Math.PI)
+  if (!exit) character.ladderPhase = ((ny - half - bottom) * Math.PI / (ladder.geometry?.spacing ?? RUNG_SPACING)) % (2 * Math.PI)
   if (exiting) detach()
   character.velocity.x = character.velocity.y = character.velocity.z = 0
   character.grounded = false
