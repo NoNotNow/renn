@@ -1334,117 +1334,17 @@ for (const side of [-1, 1]) {
   }
 }
 
-// --- Lighting -------------------------------------------------------------------------
-// Replaced wholesale by the measured lighting lab verdict
-// (`.orchestrate/20261231-0100-explorer-parkour/l3/lighting-fog.md`): 39 variants swept on the
-// nave, this one wins at nave mean 57.34, p99 162.0, 0.000 % white clipping, max 233. A stronger
-// sun was rejected by measurement (91.6 -> 93.8 mean while 0.49 % of the frame clips), and the
-// milky fog (near 10 / far 74.3) was rejected for desaturating the far band to lavender.
-//
-// The teal glass works *because* the 0.8-opacity panes show `skyColor` through them: do not add a
-// `skybox` and do not lighten `skyColor`, or the clerestory turns into white holes.
-//
-// All lamps are static, every `distance` is finite, and none casts a shadow (`loadWorld.ts:132`
-// only gives the sun a shadow map). 6 point + 1 spot interior, plus the 7 exterior lamps below =
-// 13 point + 1 spot, well inside the 32-per-list schema budget.
-//
-// --- Brightness pass (`l3/brightness.md`) ---------------------------------------------------
-// The look above was chosen on the nave alone. Swept on the *outside* (13 fixed shots, 1600x1000
-// @2x) it fell apart in a way the nave could not show, and the two failures have one cause: this
-// engine has **no tone mapping**, so the range between "sun on bone stone" and "ambient on anything"
-// is the whole image budget. At sun 9 the sunlit plaza put 22.6 % of a ground-level close frame at a
-// channel >= 253 while the west approach (which is in `ridge-1`'s shadow — the sun contributes
-// literally nothing to it) sat at luminance 4-19 of 255. Cutting the sun and raising the shade
-// closes that range in both directions at once: sun 9 -> 4.5 halves the top, ambient x1.86 lifts the
-// bottom, and nothing has to be added to the light budget (still 24 of 32). The interior keeps its
-// identity because the ambient is still the same teal and the six interior lamps are untouched.
-//
-// `skyColor` and the fog are untouched on purpose: the teal glass *is* this sky through 0.8-alpha
-// panes (see above), and the far band's problem was a shadow, not the fog — `near 18 / far 85` never
-// moved the frames in either direction.
+// The directional light is the only scene light. Sky colour and fog remain
+// available for the background and atmospheric depth.
 const lighting = {
-  // Warm neutral fill keeps shaded limestone close to its sunlit colour. Its luminance stays
-  // close to the previous blue fill so the exposure meter and exterior contrast stay stable.
-  ambientLight: [0.33, 0.31, 0.27],
   skyColor: [0.05, 0.18, 0.22],
   directionalLight: { direction: [1, 2, 1], color: [1, 0.78, 0.5], intensity: 4.5 },
   fog: { color: [0.045, 0.105, 0.17], near: 18, far: 85 },
-  spotLights: [
-    { position: [0, 7.2, -28.2], target: [0, 1.9, -32.3], color: [1, 0.62, 0.26],
-      intensity: 140, distance: 20, angle: 0.5, penumbra: 0.55, decay: 2 },
-    { position: [0, 8.5, -27.8], target: [0, 6, -32.8], color: [1, 0.78, 0.50],
-      intensity: 90, distance: 14, angle: 0.72, penumbra: 0.8, decay: 2 },
-  ],
-  pointLights: [
-    { position: [2.4, 22.8, 9.7], color: [1, 0.68, 0.32], intensity: 22, distance: 6, decay: 2 },
-    { position: [2.4, 21.8, -12.5], color: [0.42, 0.65, 1], intensity: 18, distance: 6, decay: 2 },
-    { position: [0, 42.8, -18.7], color: [0.65, 0.87, 1], intensity: 24, distance: 8, decay: 2 },
-    { position: [0, 12, 8], color: [0.76, 0.74, 0.71], intensity: 30, distance: 16, decay: 2 },
-    { position: [0, 12, -8], color: [0.76, 0.74, 0.71], intensity: 30, distance: 16, decay: 2 },
-    { position: [-5, 2.6, 4], color: [0.42, 0.74, 1], intensity: 20, distance: 7, decay: 2 },
-    { position: [5, 2.6, -4], color: [0.70, 0.84, 1], intensity: 22, distance: 7, decay: 2 },
-    { position: [-5, 2.6, -12], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
-    { position: [5, 2.6, 12], color: [1, 0.55, 0.22], intensity: 26, distance: 7, decay: 2 },
-    // Exterior (`design-exterior.md` §3.4). The outside is now far brighter than the nave (the sun
-    // is 9), so these are trim: a warm pool on the portal, the rose glowing outward, the two upper
-    // lancets read as lit from the close, indigo shade under each gallery so the gilding has
-    // something to catch, and the wing's east front.
-    // Portal pool 26 -> 16 (`l3/brightness.md`): the lamp stands 1.0 m in front of the tympanum, so
-    // its hotspot is the one *white* patch left in the west-approach frame (0.028 % of the frame at
-    // luminance >= 253, 0.069 % at a channel >= 253). 16 still lights the recess and the door
-    // surround now that ambient is 1.86x; the glow stays, the 255 does not.
-    { position: [0, 4.6, 20.2], color: [1, 0.72, 0.4], intensity: 16, distance: 9, decay: 2 },
-    { position: [0, 23.0, 18.2], color: [1, 0.55, 0.6], intensity: 40, distance: 5, decay: 2 },
-    { position: [-3.6, 16.6, 19.0], color: [0.7, 0.8, 1], intensity: 18, distance: 3.5, decay: 2 },
-    { position: [3.6, 16.6, 19.0], color: [0.7, 0.8, 1], intensity: 18, distance: 3.5, decay: 2 },
-    { position: [-9.5, 24.5, -6], color: [0.55, 0.62, 1], intensity: 90, distance: 16, decay: 2 },
-    { position: [9.5, 24.5, -6], color: [0.55, 0.62, 1], intensity: 90, distance: 16, decay: 2 },
-    { position: [52.5, 17.0, -3], color: [1, 0.6, 0.5], intensity: 30, distance: 8, decay: 2 },
-    // The close itself: the building throws the whole precinct into shadow and the blue ambient
-    // turns bone stone violet. Four broad warm pools (no shadow casting) keep the ring legible.
-    // The two north pools sit at z +12, not +19: 6 m from the precinct wall their hotspot landed
-    // ON the wall and clipped (0.1695% of the frame at 255 in `frames-polish/after-wide`). Moving
-    // them 7 m into the close takes that to 0.0297% with no pixel at 255 and a 0.7% darker mean.
-    // 150 -> 60 (`l3/brightness.md`): measured on a ground-level close frame, these four were the
-    // *entire* residual clip — with them off that frame reads 0.08 % at a channel >= 253 and max
-    // 241.6, with them at 150 it is 22.6 % / 255. The ring no longer needs 150 to be legible
-    // (ambient is x1.86 now), so they go back to being what the comment above says they are: a warm
-    // accent on the pavement, not the light that renders it.
-    { position: [-19, 3.2, 12], color: [1, 0.72, 0.42], intensity: 40, distance: 34, decay: 2 },
-    { position: [19, 3.2, 12], color: [1, 0.72, 0.42], intensity: 40, distance: 34, decay: 2 },
-    { position: [-19, 3.2, -32], color: [1, 0.72, 0.42], intensity: 40, distance: 34, decay: 2 },
-    { position: [36, 3.2, -24], color: [1, 0.72, 0.42], intensity: 40, distance: 34, decay: 2 },
-    // Flank fills at walk height: the buttress and parapet faces that face away from the sun were
-    // reading as near-black bone. Warm, wide, no shadow casting.
-    { position: [-10.5, 12.5, 6], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
-    { position: [-10.5, 12.5, -18], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
-    { position: [10.5, 12.5, 6], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
-    { position: [10.5, 12.5, -18], color: [1, 0.78, 0.5], intensity: 60, distance: 20, decay: 2 },
-    // Upper flank fills at gallery height: the clad and the shelf soffits at y 22-27 read as one
-    // flat violet band in every long shot (author's leftover #3). Two more lamps, 24 of 32.
-    // They sit at z +9, not z -6: the two existing cold gallery shades are at (∓9.5, 24.5, -6)
-    // with intensity 90 / distance 16, and stacking a second lamp 0.5 m below them made one
-    // 160-intensity composite at the wall (`geo-audit.md` N6). 15 m apart, no surface sees both.
-    { position: [-9.5, 24, 9], color: [1, 0.8, 0.56], intensity: 70, distance: 20, decay: 2 },
-    { position: [9.5, 24, 9], color: [1, 0.8, 0.56], intensity: 70, distance: 20, decay: 2 },
-  ],
 }
 const world = {
   gravity: [0, -60, 0],
   ...lighting,
-  // Camera exposure (eye adaptation). Measured with `test-results/exposure/meter.mjs` against this
-  // light set: the nave meters 0.42-1.09, the aisles 0.57-0.73, the close and the gallery decks
-  // 3.9-6.5 (the four close lamps alone push a few spots past 50). `referenceLuminance` 4.2 puts an
-  // ordinary exterior frame at ~1.0, i.e. on the authored look, and sends the interior to the top of
-  // the range.
-  //
-  // The curve is `aces`, not `linear`, on measured evidence: with a purely linear curve the nave's
-  // amber pools sit at 255 before any lift, so more exposure buys white patches, not contrast
-  // (first pass: interior mean 88, std 24, 1.11 % channel clipping). ACES rolls the highlights off,
-  // so the interior can go to 2.6 - interior mean 124, std 33, p95-p5 spread 104, clipping 0.21 % -
-  // while the exterior, which meters at ~1.0, comes out at mean 161 with *zero* clipping instead of
-  // 3.4 %. That is the whole reason for the ceiling being above 1: the filmic curve spends it on
-  // range rather than on white.
+  // Camera exposure (eye adaptation).
   exposure: {
     referenceLuminance: 4.2,
     minExposure: 0.62,

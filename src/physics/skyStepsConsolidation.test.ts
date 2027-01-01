@@ -58,6 +58,13 @@ const traversalSupports: [string, Vec3, Vec3][] = [
 ]
 
 describe('Sky Steps consolidated scenery', () => {
+  it('uses only the global directional light', () => {
+    expect(world.world.directionalLight).toMatchObject({ direction: [1, 2, 1], intensity: 4.5 })
+    expect(world.world.ambientLight).toBeUndefined()
+    expect(world.world.pointLights ?? []).toHaveLength(0)
+    expect(world.world.spotLights ?? []).toHaveLength(0)
+  })
+
   it('uses at most half the original number of entities with unique IDs', () => {
     expect(world.entities.length).toBeLessThanOrEqual(Math.floor(originalEntityCount / 2))
     expect(entities.size).toBe(world.entities.length)
