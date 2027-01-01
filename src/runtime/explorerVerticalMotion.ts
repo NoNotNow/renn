@@ -162,8 +162,8 @@ export class ExplorerVerticalMotion {
     this.crouch = approach(this.crouch, THREE.MathUtils.clamp(input.crouch, 0, 1))
     this.seated += ((input.sitting ? 1 : 0) - this.seated) *
       (1 - Math.exp(-(input.traversal ? 7 : 14) * Math.min(dt, 0.25)))
-    this.ladder = approach(this.ladder, ladderPhase === undefined ? 0 :
-      1 - THREE.MathUtils.smoothstep(crossingProgress, 0.82, 1))
+    this.ladder = Math.min(approach(this.ladder, ladderPhase === undefined ? 0 : 1),
+      1 - THREE.MathUtils.smoothstep(crossingProgress, 0.70, 1))
     // Return to the planted run promptly at touchdown.
     this.air = !airborne && this.runningLeap
       ? this.air * Math.exp(-30 * Math.min(dt, 0.25))
