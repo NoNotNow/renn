@@ -5,11 +5,12 @@ type Horizontal = [number, number]
 /**
  * Make a small correction to a running jump toward a reachable, supported
  * landing. The caller supplies the requested horizontal displacement for one
- * step. Its length is preserved.
+ * step. At a lip, the displacement may also be shortened to avoid overshooting.
  */
 export function aimRunningJump(
   world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider,
   delta: { x: number; z: number }, dt: number, gravity: number, verticalSpeed: number,
+  fromLip = false,
 ): boolean {
   const shape = collider.shape
   if (!(shape instanceof RAPIER.Capsule) && !(shape instanceof RAPIER.Cuboid)) return false
@@ -104,8 +105,50 @@ export function aimRunningJump(
       }
     }
   }
-  if (!best) return false
-  delta.x = best[0] * distancePerStep
-  delta.z = best[1] * distancePerStep
+  if (best) {
+    delta.x = best[0] * distancePerStep
+    delta.z = best[1] * distancePerStep
+    return true
+  }
+  if (!fromLip) return false
+
+  // Sample the reachable corridor and solve for the speed needed to land on
+  // each measured surface. Require a gap and a fully supported footprint.
+  let shortened: { ux: number; uz: number; speed: number } | undefined
+  let shortestScore = Infinity
+  const maxDistance = flightDistance(y - maxDrop)
+  const minDistance = Math.max(radius * 2, maxDistance * 0.2)
+  const samples = Math.min(64, Math.ceil((maxDistance - minDistance) / 0.1))
+  if (samples < 1) return false
+  for (const degrees of [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10, -12, 12]) {
+    const angle = degrees * Math.PI / 180
+    const ux = fx * Math.cos(angle) - fz * Math.sin(angle)
+    const uz = fz * Math.cos(angle) + fx * Math.sin(angle)
+    for (let i = 1; i <= samples; i++) {
+      const distance = maxDistance - (maxDistance - minDistance) * i / samples
+      const px = x + ux * distance, pz = z + uz * distance
+      const hit = floorAt(px, y + apex + 0.04, pz, apex + maxDrop + 0.04)
+      if (!hit || hit.height > y + apex - 0.02 || hit.height < y - maxDrop) continue
+      const discriminant = verticalSpeed ** 2 - 2 * gravity * (hit.height - y)
+      if (discriminant <= 0) continue
+      // Rapier resolves contact on a discrete step. Allow half a stride of
+      // rounding, and prefer room around the feet over the farthest safe point.
+      const flightTime = (verticalSpeed + Math.sqrt(discriminant)) / gravity
+      const neededSpeed = distance / (flightTime + dt * 0.5)
+      if (neededSpeed >= speed || !supported(px, pz, hit.height, footprint, hit.collider) || !hasGap(px, pz)) continue
+      let margin = 0
+      for (const extra of [0.05, 0.1, 0.15, 0.2]) {
+        if (!supported(px, pz, hit.height, footprint + extra, hit.collider)) break
+        margin = extra
+      }
+      const score = 1 - neededSpeed / speed + Math.abs(angle) * 0.5 - margin
+      if (score >= shortestScore) continue
+      shortestScore = score
+      shortened = { ux, uz, speed: neededSpeed }
+    }
+  }
+  if (!shortened) return false
+  delta.x = shortened.ux * shortened.speed * dt
+  delta.z = shortened.uz * shortened.speed * dt
   return true
 }

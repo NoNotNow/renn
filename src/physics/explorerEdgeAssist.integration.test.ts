@@ -1,20 +1,20 @@
 import { beforeAll, expect, it } from 'vitest'
 import * as THREE from 'three'
-import { EXPLORER_TRAVERSAL } from '@/globalCharacters/explorer'
+import { EXPLORER, EXPLORER_TRAVERSAL } from '@/globalCharacters/explorer'
 import { initRapier, PhysicsWorld } from './rapierPhysics'
 
 beforeAll(async () => { await initRapier() })
 const dt = 1 / 60
 
-function course() {
+function course(traversal = true, lip = 1) {
   const world = new PhysicsWorld([0, -60, 0])
   const mesh = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
   function platform(id: string, x: number, z: number, width: number, depth: number, top = 0) {
     world.addEntity({ id, bodyType: 'static', position: [x, top - 0.5, z],
       shape: { type: 'box', width, height: 1, depth } }, mesh())
   }
-  platform('start', 0, 0, 1.4, 2)
-  world.addEntity({ ...EXPLORER_TRAVERSAL.entity, id: 'actor', position: [0, 0.95, 0] }, mesh())
+  platform('start', 0, 1 - lip, 1.4, 2)
+  world.addEntity({ ...(traversal ? EXPLORER_TRAVERSAL : EXPLORER).entity, id: 'actor', position: [0, 0.95, 0] }, mesh())
   const body = world.getBody('actor')!
   const settle = () => { for (let i = 0; i < 10; i++) world.step(dt) }
   function step(speed: number, angle = 0, jump = false, explorerAssist = true, explorerDrive = true) {
@@ -135,5 +135,53 @@ it.each([4, 7])('brakes a released run before the drop after %i full-speed steps
     expect(p.grounded).toBe(true)
     expect(p.z).toBeGreaterThan(-1)
     expect(p.z).toBeLessThan(-0.65)
+  } finally { world.dispose() }
+})
+
+it.each([true, false])('uses the last supported stride for full jump range (traversal %s)', traversal => {
+  const { world, settle, step } = course(traversal, 1.87)
+  try {
+    settle()
+    let p = step(8, 0, true)
+    expect(p.grounded).toBe(true)
+    for (let i = 0; i < 21 && p.grounded; i++) {
+      const before = p
+      p = step(8)
+      if (!p.grounded) {
+        expect(before.z).toBeGreaterThanOrEqual(-1.87)
+        expect(before.z).toBeLessThan(-1.85)
+        expect(before.z - p.z).toBeCloseTo(8 * dt, 3)
+      }
+    }
+    expect(p.grounded).toBe(false)
+    for (let i = 0; i < 26; i++) p = step(8)
+    expect(p.z).toBeLessThan(-5.4)
+  } finally { world.dispose() }
+})
+
+it('lands on a short offset platform instead of carrying full speed past it', () => {
+  const { world, platform, settle, step } = course()
+  try {
+    platform('landing', 0.39, -3.4, 0.95, 1)
+    settle()
+    let p = step(8, 0, true)
+    for (let i = 0; i < 12 && p.grounded; i++) p = step(8)
+    expect(p.grounded).toBe(false)
+    for (let i = 0; i < 40 && !p.grounded; i++) p = step(8)
+    expect(p.grounded).toBe(true)
+    expect(Math.abs(p.x - 0.39)).toBeLessThan(0.19)
+    expect(Math.abs(p.z + 3.4)).toBeLessThan(0.22)
+    for (let i = 0; i < 8; i++) p = step(8)
+    expect(p.grounded).toBe(true)
+    expect(Math.abs(p.z + 3.4)).toBeLessThan(0.22)
+  } finally { world.dispose() }
+})
+
+it('jumps immediately when the running approach stays on continuous ground', () => {
+  const { world, platform, settle, step } = course()
+  try {
+    platform('path', 0, -4, 1.4, 6)
+    settle()
+    expect(step(8, 0, true).grounded).toBe(false)
   } finally { world.dispose() }
 })

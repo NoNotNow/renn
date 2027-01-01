@@ -69,7 +69,11 @@ supported shortens the braking stride near the drop. `characterMotion.explorerDr
 distinguishes held movement from the walking transformer's residual speed.
 Along a walkway or stairs, support probes steer shallow approaches inward
 by up to 12°. A running jump can turn up to 12° at takeoff for a supported
-landing across a gap without changing horizontal speed. Running starts
+landing across a gap. At running speed, pressing Up within 0.30 seconds
+(up to 2.4 m) of a drop commits the Explorer to the lip. The final grounded
+stride ends about 8 mm inside the edge. Takeoff preserves running speed
+unless a nearer landing requires a shorter jump. In that case the Explorer
+also pauses briefly on touchdown before resuming forward movement. Running starts
 immediately at up to 7.2 m/s² and tapers near the target speed. The model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the
@@ -317,7 +321,7 @@ The regular Explorer keeps its original controls. The variant enables
 `ledgeGrab` rig. Reachable lips are measured from solid collision geometry.
 
 - W/S move, A/D turn, Shift walks. Up jumps forward from rest. W+Up from rest prepares a long jump. In a run,
-  tap Up within 0.18 seconds of a drop to delay takeoff to the lip.
+  tap Up within 0.30 seconds of a drop to delay takeoff to the lip.
 - Jump toward the first wall. Keep W or Up held to pull up after the catch.
   Release forward and jump input to hang, use brief W/S inputs to swing,
   tap Up to pull up, or hold Down to slide along the wall.

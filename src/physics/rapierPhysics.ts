@@ -26,6 +26,13 @@ export { isSocketGrabSnapshot, type SocketGrabQuaternion, type SocketGrabSnapsho
 
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
 
+function resetExplorerMovement(character: CharacterState) {
+  character.runningApproach = undefined
+  character.edgeStop = undefined
+  character.standingJump = undefined
+  character.landingRecovery = undefined
+}
+
 export type { CharacterMotionInput } from './characterMovement'
 export type CharacterMotionState = {
   grounded: boolean
@@ -448,7 +455,7 @@ export class PhysicsWorld {
     character.grounded = saved.grounded
     character.jumpHeld = saved.jumpHeld
     character.pendingJumpTime = saved.pendingJumpTime
-    character.edgeStop = character.standingJump = character.standingJumpRecovery = undefined
+    resetExplorerMovement(character)
     character.target = undefined
     character.targetRotation = undefined
     character.targetYaw = undefined
@@ -606,7 +613,7 @@ export class PhysicsWorld {
     character.target = character.targetRotation = character.targetYaw = undefined
     character.motion = undefined
     character.pendingJumpTime = undefined
-    character.edgeStop = character.standingJump = character.standingJumpRecovery = undefined
+    resetExplorerMovement(character)
     character.mantle?.reset()
     if (character.verticalMotion?.traversal) resetTraversal(character)
   }
@@ -701,7 +708,7 @@ export class PhysicsWorld {
       character.motion = undefined
       character.jumpHeld = false
       character.pendingJumpTime = undefined
-      character.edgeStop = character.standingJump = character.standingJumpRecovery = undefined
+      resetExplorerMovement(character)
       character.mantle?.reset()
       if (character.verticalMotion?.traversal) resetTraversal(character)
     }
@@ -1228,7 +1235,7 @@ export class PhysicsWorld {
     const body = this.bodyMap.get(entityId)
     if (body) {
       const character = this.characters.get(entityId)
-      if (character) character.edgeStop = character.standingJump = character.standingJumpRecovery = undefined
+      if (character) resetExplorerMovement(character)
       body.setTranslation({ x, y, z }, true)
       this.punchQueryDirty.add(entityId)
     }
@@ -1261,7 +1268,7 @@ export class PhysicsWorld {
       character.motion = undefined
       if (this.culledForDistance.has(id) || this.isGrabbed(id)) {
         character.jumpHeld = false
-        character.edgeStop = character.standingJump = character.standingJumpRecovery = undefined
+        resetExplorerMovement(character)
         character.mantle?.reset()
         if (character.verticalMotion?.traversal) resetTraversal(character)
         continue
