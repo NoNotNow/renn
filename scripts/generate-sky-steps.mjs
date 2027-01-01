@@ -1,5 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { appendMoonwalk } from './sky-steps-moonwalk.mjs'
+import { appendCarapace } from './sky-steps-carapace.mjs'
+import { appendWings } from './sky-steps-wings.mjs'
 
 // Sky Steps is a closed basilica. A tall, narrow nave (x -6.5..6.5, 26 m to the ridge)
 // runs between two arcades; lower aisles (ceiling 13.2) flank it and carry the parkour
@@ -1451,5 +1453,7 @@ const world = {
   camera: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4.5, height: 2, targetVerticalAngle: 3 },
   showFrameStats: false,
 }
+appendCarapace({ box })
+appendWings({ box })
 appendMoonwalk({ box })
 writeFileSync('public/exampleWorlds/sky_steps/world.json', JSON.stringify({ version: '1.0', world, assets, entities }, null, 2) + '\n')
