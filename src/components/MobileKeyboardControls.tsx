@@ -3,7 +3,8 @@ import type { MobileKeyboardState } from '@/types/transformer'
 import type { RennWorld } from '@/types/world'
 import {
   getMobileKeyboardLayout, strengthsForStick, setMobileDirection, MOBILE_PAD_SIZE, MOBILE_PAD_TRAVEL,
-  MOBILE_CONTROL_SCALE_DEFAULT, clampMobileControlScale, type MobileKeyGroup,
+  MOBILE_CONTROL_SCALE_DEFAULT, MOBILE_PAD_KNOB_SIZE, WASD_KEYS, ARROW_KEYS, clampMobileControlScale,
+  type MobileKeyGroup, type DirectionalKey,
 } from '@/input/mobileKeyboard'
 import { useTouchInputAvailable } from '@/hooks/useTouchInputAvailable'
 
@@ -29,7 +30,7 @@ function controlMetrics(scale: number) {
     glyphLineHeight: 12 * factor,
     edgeInset: 3 * factor,
     sideInset: 5 * factor,
-    knobSize: MOBILE_PAD_TRAVEL * factor,
+    knobSize: MOBILE_PAD_KNOB_SIZE * factor,
     actionSize: 44 * factor,
     actionFontSize: 10 * factor,
     actionGap: 8 * factor,
@@ -66,25 +67,45 @@ function DirectionPad({ group, keysRef, onActivity, metrics }: {
   onActivity: () => void
   metrics: MobileControlMetrics
 }) {
-  const pointer = useRef<{ id: number; x: number; y: number } | null>(null)
+  const stick = useRef<{ id: number; x: number; y: number } | null>(null)
+  const held = useRef(new Map<number, DirectionalKey>())
+  const analog = useRef<ReturnType<typeof strengthsForStick>>({})
   const [offset, setOffset] = useState({ x: 0, y: 0 })
+  const [, updateHeld] = useState(0)
 
-  const release = () => {
-    pointer.current = null
-    setMobileDirection(keysRef.current, group, {})
-    setOffset({ x: 0, y: 0 })
+  const publish = () => {
+    const keys = keysRef.current
+    setMobileDirection(keys, group, analog.current)
+    for (const key of held.current.values()) {
+      // A glyph is a digital key, even while the stick is also held.
+      keys[key] = true
+      if (keys.strengths) delete keys.strengths[key]
+    }
+    if (keys.strengths && !Object.keys(keys.strengths).length) delete keys.strengths
+    updateHeld((n) => n + 1)
+  }
+  const endPointer = (id: number) => {
+    let changed = held.current.delete(id)
+    if (stick.current?.id === id) {
+      stick.current = null
+      analog.current = {}
+      setOffset({ x: 0, y: 0 })
+      changed = true
+    }
+    if (changed) publish()
   }
   useEffect(() => {
     const keys = keysRef.current
     const reset = () => {
-      pointer.current = null
+      stick.current = null
+      held.current.clear()
+      analog.current = {}
       setMobileDirection(keys, group, {})
       setOffset({ x: 0, y: 0 })
+      updateHeld((n) => n + 1)
     }
     const onVisibility = () => { if (document.hidden) reset() }
-    const onPointerEnd = (event: globalThis.PointerEvent) => {
-      if (pointer.current?.id === event.pointerId) reset()
-    }
+    const onPointerEnd = (event: globalThis.PointerEvent) => endPointer(event.pointerId)
     window.addEventListener('blur', reset)
     window.addEventListener('pagehide', reset)
     window.addEventListener('pointerup', onPointerEnd, true)
@@ -98,30 +119,28 @@ function DirectionPad({ group, keysRef, onActivity, metrics }: {
       window.removeEventListener('pointercancel', onPointerEnd, true)
       document.removeEventListener('pointerlockchange', reset)
       document.removeEventListener('visibilitychange', onVisibility)
-      pointer.current = null
+      stick.current = null
+      held.current.clear()
+      analog.current = {}
       setMobileDirection(keys, group, {})
     }
   }, [group, keysRef])
 
   const move = (event: PointerEvent<HTMLDivElement>) => {
-    const start = pointer.current
+    const start = stick.current
     if (!start || start.id !== event.pointerId) return
     const dx = event.clientX - start.x
     const dy = event.clientY - start.y
     const next = strengthsForStick(group, dx, dy, metrics.travel)
-    const strengths = keysRef.current.strengths
-    const wasActive = group === 'wasd'
-      ? strengths?.w || strengths?.a || strengths?.s || strengths?.d
-      : strengths?.arrowUp || strengths?.arrowDown || strengths?.arrowLeft || strengths?.arrowRight
-    if (!wasActive && Object.values(next).some(Boolean)) onActivity()
-    setMobileDirection(keysRef.current, group, next)
+    if (!Object.values(analog.current).some(Boolean) && Object.values(next).some(Boolean)) onActivity()
+    analog.current = next
+    publish()
     const scale = Math.min(1, metrics.travel / (Math.hypot(dx, dy) || 1))
     setOffset({ x: dx * scale, y: dy * scale })
   }
-  const end = (event: PointerEvent<HTMLDivElement>) => {
-    if (pointer.current?.id === event.pointerId) release()
-  }
   const labels = group === 'wasd' ? ['W', 'A', 'S', 'D'] : ['↑', '←', '↓', '→']
+  const keys = group === 'wasd' ? WASD_KEYS : ARROW_KEYS
+  const names = group === 'wasd' ? labels : ['Arrow Up', 'Arrow Left', 'Arrow Down', 'Arrow Right']
   const positions: CSSProperties[] = [
     { top: metrics.edgeInset, left: '50%', transform: 'translateX(-50%)' },
     { left: metrics.sideInset, top: '50%', transform: 'translateY(-50%)' },
@@ -137,22 +156,39 @@ function DirectionPad({ group, keysRef, onActivity, metrics }: {
       style={padStyle(metrics.padSize)}
       onContextMenu={(event) => event.preventDefault()}
       onPointerDown={(event) => {
-        // A browser UI gesture can swallow the previous pointer's end event.
-        // A fresh touch takes over so the pad cannot remain stuck.
-        if (pointer.current) release()
-        pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+        const glyph = (event.target as Element).closest<HTMLElement>('[data-direction-key]')
+        // Touch browsers may retarget a center tap to a nearby button. Use the
+        // actual contact position so the center remains available for dragging.
+        const bounds = glyph?.getBoundingClientRect()
+        const onGlyph = bounds && event.clientX >= bounds.left && event.clientX <= bounds.right
+          && event.clientY >= bounds.top && event.clientY <= bounds.bottom
+        const key = onGlyph ? glyph?.dataset.directionKey as DirectionalKey | undefined : undefined
+        if (key) {
+          held.current.set(event.pointerId, key)
+          onActivity()
+          publish()
+        } else {
+          // A fresh stick touch replaces a gesture whose end was swallowed.
+          if (stick.current) endPointer(stick.current.id)
+          stick.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
+        }
         try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* capture may be unavailable */ }
       }}
       onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onLostPointerCapture={end}
+      onPointerUp={(event) => endPointer(event.pointerId)}
+      onPointerCancel={(event) => endPointer(event.pointerId)}
+      onLostPointerCapture={(event) => endPointer(event.pointerId)}
     >
       {labels.map((label, index) => (
-        <span key={label} aria-hidden style={{
-          position: 'absolute', ...positions[index], fontSize: metrics.glyphFontSize,
-          lineHeight: px(metrics.glyphLineHeight), pointerEvents: 'none',
-        }}>{label}</span>
+        <button key={label} type="button" data-direction-key={keys[index]} aria-label={names[index]}
+          aria-pressed={Array.from(held.current.values()).includes(keys[index]!)}
+          style={{
+            position: 'absolute', ...positions[index], width: 18 * metrics.factor, height: 16 * metrics.factor,
+            padding: 0, border: 0, borderRadius: 4, color: 'inherit',
+            background: Array.from(held.current.values()).includes(keys[index]!) ? PAD_BACKGROUND_PRESSED : 'transparent',
+            fontSize: metrics.glyphFontSize, lineHeight: px(metrics.glyphLineHeight),
+            touchAction: 'none', userSelect: 'none',
+          }}>{label}</button>
       ))}
       <span aria-hidden style={{
         position: 'absolute', left: '50%', top: '50%', width: metrics.knobSize, height: metrics.knobSize,

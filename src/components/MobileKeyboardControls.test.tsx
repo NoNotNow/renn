@@ -6,6 +6,7 @@ import { getRawInputSnapshot } from '@/input/rawInput'
 import { applyInputMapping } from '@/input/inputMapping'
 import { getMobileKeyboardLayout, MOBILE_PAD_TRAVEL } from '@/input/mobileKeyboard'
 import type { RennWorld } from '@/types/world'
+import type { MobileKeyboardState } from '@/types/transformer'
 
 const world = {
   world: {},
@@ -23,6 +24,9 @@ const callbacks = { onActivity: () => {}, onInteract: (_down: boolean) => {}, on
 
 const wheel = () => ({ current: { deltaX: 0, deltaY: 0, pinchDelta: 0, mouseWheelDelta: 0 } })
 const pointer = (id: number, x: number, y: number) => ({ pointerId: id, pointerType: 'touch', clientX: x, clientY: y })
+const setGlyphBounds = (glyph: HTMLElement) => {
+  vi.spyOn(glyph, 'getBoundingClientRect').mockReturnValue(new DOMRect(80, 80, 40, 40))
+}
 
 beforeEach(() => {
   Object.defineProperty(window.navigator, 'maxTouchPoints', { configurable: true, value: 2 })
@@ -34,8 +38,61 @@ afterEach(() => {
 })
 
 describe('mobile keyboard controls', () => {
+  it('holds individual glyphs immediately, including same-pad chords and independent releases', () => {
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
+    const physical = { current: emptyKeyboardState() }
+    render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
+    const w = screen.getByRole('button', { name: 'W' })
+    const a = screen.getByRole('button', { name: 'A' })
+    const down = screen.getByRole('button', { name: 'Arrow Down' })
+    for (const glyph of [w, a, down]) setGlyphBounds(glyph)
+    const actions = () => applyInputMapping(getRawInputSnapshot(physical, wheel(), null, keysRef.current),
+      world.transformers!.input1!.inputMapping!)
+    fireEvent.pointerDown(w, pointer(1, 100, 100))
+    fireEvent.pointerDown(a, pointer(2, 100, 100))
+    fireEvent.pointerDown(down, pointer(3, 100, 100))
+    expect(actions()).toEqual({ forward: 1, left: 1, lower: 1 })
+    fireEvent.pointerUp(document.body, pointer(1, 100, 100))
+    expect(actions()).toEqual({ left: 1, lower: 1 })
+    fireEvent.pointerCancel(a, pointer(2, 100, 100))
+    expect(actions()).toEqual({ lower: 1 })
+    fireEvent.pointerUp(down, pointer(3, 100, 100))
+    expect(actions()).toEqual({})
+  })
+
+  it('keeps a center-origin drag proportional across glyphs while a glyph is held', () => {
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
+    render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
+    const pad = screen.getByTestId('mobile-pad-wasd')
+    const w = screen.getByRole('button', { name: 'W' })
+    setGlyphBounds(w)
+    fireEvent.pointerDown(pad, pointer(1, 100, 100))
+    fireEvent.pointerMove(w, pointer(1, 100, 87))
+    expect(keysRef.current.strengths?.w).toBeCloseTo(0.40909, 4)
+    fireEvent.pointerDown(w, pointer(2, 100, 80))
+    expect(keysRef.current.w).toBe(true)
+    expect(keysRef.current.strengths?.w).toBeUndefined()
+    fireEvent.pointerUp(w, pointer(2, 100, 80))
+    expect(keysRef.current.strengths?.w).toBeCloseTo(0.40909, 4)
+    fireEvent.pointerCancel(pad, pointer(1, 100, 87))
+    expect(keysRef.current).toEqual(emptyKeyboardState())
+  })
+
+  it('treats a touch retargeted to a nearby glyph as a stick gesture', () => {
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
+    render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
+    const w = screen.getByRole('button', { name: 'W' })
+    setGlyphBounds(w)
+    fireEvent.pointerDown(w, pointer(1, 150, 150))
+    expect(keysRef.current.w).toBe(false)
+    fireEvent.pointerMove(w, pointer(1, 150, 137))
+    expect(keysRef.current.strengths?.w).toBeCloseTo(0.40909, 4)
+    fireEvent.pointerUp(w, pointer(1, 150, 137))
+    expect(keysRef.current).toEqual(emptyKeyboardState())
+  })
+
   it('recovers when the browser swallows the end of a pad or button gesture', () => {
-    const keysRef = { current: emptyKeyboardState() }
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
     const onInteract = vi.fn()
     render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} onInteract={onInteract} />)
     const pad = screen.getByTestId('mobile-pad-wasd')
@@ -59,7 +116,7 @@ describe('mobile keyboard controls', () => {
   })
 
   it('clears held input on outside releases, pointer-lock changes and page hiding', () => {
-    const keysRef = { current: emptyKeyboardState() }
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
     render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
     const pad = screen.getByTestId('mobile-pad-wasd')
     const space = screen.getByRole('button', { name: 'Space' })
@@ -76,7 +133,7 @@ describe('mobile keyboard controls', () => {
     expect(keysRef.current.space).toBe(false)
   })
   it('scales mapped actions with pad distance and releases them on cancel', () => {
-    const keysRef = { current: emptyKeyboardState() }
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
     const physical = { current: emptyKeyboardState() }
     render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
     const pad = screen.getByTestId('mobile-pad-wasd')
@@ -102,7 +159,7 @@ describe('mobile keyboard controls', () => {
   })
 
   it('holds independent directions and action keys through the normal input mapping', () => {
-    const keysRef = { current: emptyKeyboardState() }
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
     const physical = { current: emptyKeyboardState() }
     physical.current.d = true
     render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
@@ -111,7 +168,7 @@ describe('mobile keyboard controls', () => {
     fireEvent.pointerDown(wasd, pointer(1, 100, 100))
     fireEvent.pointerMove(wasd, pointer(1, 80, 80))
     fireEvent.pointerDown(arrows, pointer(2, 200, 100))
-    fireEvent.pointerMove(arrows, pointer(2, 200, 125))
+    fireEvent.pointerMove(arrows, pointer(2, 200, 130))
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Space' }), pointer(3, 250, 100))
     const snapshot = () => getRawInputSnapshot(physical, wheel(), null, keysRef.current)
     const mapped = applyInputMapping(snapshot(), world.transformers!.input1!.inputMapping!)
@@ -121,7 +178,7 @@ describe('mobile keyboard controls', () => {
     fireEvent.pointerUp(wasd, pointer(1, 80, 80))
     expect(applyInputMapping(snapshot(), world.transformers!.input1!.inputMapping!))
       .toEqual({ right: 1, lower: 1, jump: 1 })
-    fireEvent.pointerCancel(arrows, pointer(2, 200, 125))
+    fireEvent.pointerCancel(arrows, pointer(2, 200, 130))
     act(() => { window.dispatchEvent(new Event('blur')) })
     expect(keysRef.current).toEqual(emptyKeyboardState())
     expect(snapshot().keys.d).toBe(true)
@@ -131,7 +188,7 @@ describe('mobile keyboard controls', () => {
     const onActivity = vi.fn()
     const onInteract = vi.fn()
     const onCycleAvatar = vi.fn()
-    const keysRef = { current: emptyKeyboardState() }
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
     render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef}
       onActivity={onActivity} onInteract={onInteract} onCycleAvatar={onCycleAvatar} avatarCount={2} />)
     const interact = screen.getByRole('button', { name: 'Interact' })
@@ -149,7 +206,7 @@ describe('mobile keyboard controls', () => {
   })
 
   it('releases held keys when controls are removed or the active avatar changes', () => {
-    const keysRef = { current: emptyKeyboardState() }
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
     const { rerender, unmount } = render(<MobileKeyboardControls key="one" world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
     const pad = screen.getByTestId('mobile-pad-wasd')
     fireEvent.pointerDown(pad, pointer(1, 100, 100))
@@ -162,7 +219,7 @@ describe('mobile keyboard controls', () => {
     expect(screen.queryByTestId('mobile-keyboard-controls')).toBeNull()
   })
   it('scales pad diameter, glyphs, insets, gaps and buttons with the control size factor', () => {
-    const keysRef = { current: emptyKeyboardState() }
+    const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
     const { rerender } = render(<MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} />)
     const container = screen.getByTestId('mobile-keyboard-controls')
     const pad = screen.getByTestId('mobile-pad-wasd')
@@ -199,7 +256,7 @@ describe('mobile keyboard controls', () => {
 
   it('scales stick travel with the pad so a bigger rim still reaches full deflection', () => {
     const deflection = (scale: number, dy: number) => {
-      const keysRef = { current: emptyKeyboardState() }
+      const keysRef: { current: MobileKeyboardState } = { current: emptyKeyboardState() }
       const physical = { current: emptyKeyboardState() }
       const { unmount } = render(
         <MobileKeyboardControls world={world} avatarId="one" keysRef={keysRef} {...callbacks} scale={scale} />,

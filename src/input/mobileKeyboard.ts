@@ -39,7 +39,9 @@ export function getMobileKeyboardLayout(world: RennWorld, avatarId: string | nul
 /** Base pad diameter in CSS px at the default control size factor. */
 export const MOBILE_PAD_SIZE = 64
 /** Base finger travel (CSS px) from the pad center to full deflection. */
-export const MOBILE_PAD_TRAVEL = 19
+export const MOBILE_PAD_TRAVEL = 26
+/** Diameter of the visible stick knob, independent of its travel. */
+export const MOBILE_PAD_KNOB_SIZE = 19
 const MOBILE_PAD_DEAD_ZONE = 4
 const DIGITAL_PAD_TRAVEL = 9
 /** Digital keys engage at a fraction of full deflection, so the threshold is scale-invariant. */

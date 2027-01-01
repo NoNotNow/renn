@@ -2,7 +2,9 @@
 
 On touch devices, the scene displays controls for the active avatar's enabled input mappings in both Builder and Play. Worlds without an active avatar use the mappings on their entities. WASD and arrow keys each have a separate directional pad when mapped. Space and Shift have individual buttons when mapped. Playable avatars also expose an Interact button, and worlds with multiple avatars show a Next button for switching control.
 
-Drag a pad from the touch-down point to hold a direction or diagonal. Direction strength increases smoothly with distance from the center, reaching full strength at maximum stick travel. A small dead zone filters accidental movement. WASD and arrow pads use the same configured action mappings as physical keys, including keyboard sensitivity. Physical keys retain their full input strength. Space, Shift, and the other buttons remain digital.
+Press and hold a letter or arrow glyph to hold that exact key at full strength. Multiple glyphs can be held together, including on the same pad. Lift or cancel a touch to release its key.
+
+Drag from the center of a pad to hold a direction or diagonal. The default full-deflection travel is 26 CSS px. The pad and knob sizes stay unchanged. Direction strength increases smoothly with distance from the center, reaching full strength at maximum stick travel. A small dead zone filters accidental movement. WASD and arrow pads use the same configured action mappings as physical keys, including keyboard sensitivity. Physical keys retain their full input strength. Space, Shift, and the other buttons remain digital.
 
 Release, cancel, window blur, page hiding, pointer-lock changes, and removing the controls release the virtual keys. A fresh touch also recovers a control if the browser swallowed the previous release. Touch activity requests character recovery, matching a fresh keyboard press. The controls also drive free-camera navigation. Pausing physics leaves the controls available. The controls do not depend on the Game HUD. The steering wheel in the HUD remains a visual indicator.
 
