@@ -162,7 +162,7 @@ export class ExplorerVerticalMotion {
     this.crouch = approach(this.crouch, THREE.MathUtils.clamp(input.crouch, 0, 1))
     this.seated += ((input.sitting ? 1 : 0) - this.seated) *
       (1 - Math.exp(-(input.traversal ? 7 : 14) * Math.min(dt, 0.25)))
-    this.ladder = Math.min(approach(this.ladder, ladderPhase === undefined ? 0 : 1),
+    this.ladder = Math.min(approach(this.ladder, ladderPhase === undefined || input.ladder ? 0 : 1),
       1 - THREE.MathUtils.smoothstep(crossingProgress, 0.70, 1))
     // Return to the planted run promptly at touchdown.
     this.air = !airborne && this.runningLeap
@@ -236,10 +236,16 @@ export class ExplorerVerticalMotion {
     this.hips.position.y -= 0.045 * mantleWeight * mantleHeight
     const brace = THREE.MathUtils.smoothstep(crossingProgress, 0.08, 0.45) *
       (1 - THREE.MathUtils.smoothstep(crossingProgress, 0.73, 1))
+    const leanBrace = THREE.MathUtils.smoothstep(crossingProgress, 0.08, 0.45) *
+      (1 - THREE.MathUtils.smoothstep(crossingProgress, 0.52, 1))
     // Lower the pelvis and lean over the landing while the palms support the crossing.
-    this.hips.position.y -= 0.72 * brace
-    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull + 0.62 * press + hangLean + swing + 1.12 * brace)
-    rotate(this.chest, 0.10 * crouch - 0.04 * this.airPitch + 0.20 * pull + 0.5 * hangLean + 0.30 * brace)
+    // Extend the legs as the leading foot takes weight on the deck. Keeping
+    // the pelvis deep here folds the shin through the landing surface.
+    this.hips.position.y -= 0.72 * brace * (1 - 0.55 * THREE.MathUtils.smoothstep(crossingProgress, 0.58, 0.82))
+    const reachOverDeck = THREE.MathUtils.smoothstep(crossingProgress, 0.48, 0.62) *
+      (1 - THREE.MathUtils.smoothstep(crossingProgress, 0.70, 0.90))
+    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull + 0.62 * press + hangLean + swing + 1.12 * leanBrace + 0.22 * reachOverDeck)
+    rotate(this.chest, 0.10 * crouch - 0.04 * this.airPitch + 0.20 * pull + 0.5 * hangLean + 0.30 * leanBrace)
     if (pullingUp && press > 0) {
       const shoulder = this.leftArm.node.getWorldPosition(new THREE.Vector3())
       const right = this.rightArm.node.getWorldPosition(new THREE.Vector3())

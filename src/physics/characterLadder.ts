@@ -29,6 +29,7 @@ export function ladderContactGeometry(character: CharacterState) {
   const { x, y, z, height } = ladder
   return { x, y, z, height, spacing: ladder.geometry?.spacing ?? RUNG_SPACING,
     firstRung: y - height / 2 + (ladder.geometry?.firstRungOffset ?? 0.2),
+    ...(ladder.geometry?.transitions ? { transitions: true } : {}),
     face: 1 as const, ...(character.ladderTransition ? { transition: character.ladderTransition } : {}) }
 }
 
