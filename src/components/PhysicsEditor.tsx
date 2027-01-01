@@ -4,6 +4,7 @@ import NumberInput from './form/NumberInput'
 import { useEditorUndo } from '@/contexts/useEditorUndo'
 import { SUSPENSION_FIELDS, SUSPENSION_KEYS, type SuspensionSetting } from '@/physics/vehicleSuspensionSettings'
 import { ALL_COLLISION_GROUPS, COLLISION_GROUPS } from '@/physics/collisionGroups'
+import CharacterVerticalMotionEditor, { type VerticalMotionUpdate } from './CharacterVerticalMotionEditor'
 
 export interface PhysicsEditorProps {
   entityId: string
@@ -16,6 +17,7 @@ export interface PhysicsEditorProps {
   vehicleSuspension: boolean | null
   characterController?: Entity['characterController']
   onCharacterControllerChange?: (settings: Entity['characterController']) => void
+  onVerticalMotionChange?: (update: VerticalMotionUpdate) => void
   kinematicVehicleController?: Entity['kinematicVehicleController']
   onMovementModeChange?: (mode: 'direct' | 'character' | 'vehicle') => void
   onVehicleControllerChange?: (settings: Entity['kinematicVehicleController']) => void
@@ -47,6 +49,7 @@ export default function PhysicsEditor({
   vehicleSuspension,
   characterController,
   onCharacterControllerChange,
+  onVerticalMotionChange,
   kinematicVehicleController,
   onMovementModeChange,
   onVehicleControllerChange,
@@ -133,6 +136,15 @@ export default function PhysicsEditor({
                   onChange={(value) => onCharacterControllerChange({ ...characterController, [key]: value === 'on' })}
                 />
               ))}
+              <CharacterVerticalMotionEditor
+                id={entityId}
+                value={characterController.verticalMotion}
+                disabled={disabled}
+                onBeforeCommit={pushUndo}
+                onChange={(update) => onVerticalMotionChange
+                  ? onVerticalMotionChange(update)
+                  : onCharacterControllerChange({ ...characterController, verticalMotion: update(characterController.verticalMotion) })}
+              />
             </div>
           )}
           {kinematicVehicleController && onVehicleControllerChange && (

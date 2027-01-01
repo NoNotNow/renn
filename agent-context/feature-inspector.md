@@ -1,5 +1,12 @@
 # Inspector (Property panel)
 
+**Character vertical motion** is editable under **Physics → Movement → Character controller**.
+Enable Vertical motion to edit jump, climb, mantle, crouch and ledge grab settings.
+Traversal enables precision jumps, sitting and ladder traversal. Corner transfer
+requires traversal to take effect. Changing a setting preserves the other settings
+on each selected character. Shared character edits remain in the current project
+until explicitly saved to the shared library.
+
 The inspector is the right-side panel that edits the **selection** (one or more entities): name, transform, shape, physics, material, 3D model, transformers, and script attachments. With **multiple** entities selected, fields show a shared value only when all agree; otherwise they show an empty input with a **“Mixed”** placeholder (see *Mixed-value editing* below). Edits apply to **every** selected entity, but only to the sub-field the user actually changed. It reads from the world document and optional live pose data so displayed poses stay in sync with the running scene.
 
 **Multi-select**: In the **left entity explorer**, **Cmd/Ctrl+click** toggles one entity in or out of the selection; **Shift+click** selects every entity **between** the anchor (last plain-selected entity) and the clicked row in visible tree order; a normal click replaces the selection with one entity. In the **3D viewport**, **Shift+click** still behaves like **Cmd/Ctrl+click** (toggle into/out of the selection) via the pick handler. **Escape** clears the selection when focus is not in an input. **Clone** is disabled when more than one entity is selected.

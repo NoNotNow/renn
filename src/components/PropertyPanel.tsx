@@ -476,6 +476,12 @@ export default function PropertyPanel({
               onCharacterControllerChange={(characterController) =>
                 onEntityPhysicsChange ? onEntityPhysicsChange(ids, { characterController }) : updateAll({ characterController })
               }
+              onVerticalMotionChange={(update) => updateEach(entity => ({
+                characterController: {
+                  ...entity.characterController,
+                  verticalMotion: update(entity.characterController?.verticalMotion),
+                },
+              }))}
               suspensionValues={suspensionValues}
               onSuspensionSettingChange={(key, value) => updateEach((entity) => ({
                 vehicleSuspensionSettings: { ...entity.vehicleSuspensionSettings, [key]: value },
