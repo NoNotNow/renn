@@ -589,6 +589,8 @@ galleryBeam('moon-gallery-launch', 1.45, -16.7, 2.0, 1.5, 17.04)
 // prevents standing along the middle 5 m. The two open ends allow the catch
 // and the final pull-up. The canopy is too high to jump onto from the lip.
 galleryBeam('moon-gallery-hang-lip', 3.825, -13.0, 1.55, 9.3, 19.44)
+// A single foothold below the upper end permits a return catch from the gallery.
+galleryBeam('moon-gallery-return-perch', 1.8, -9.4, 0.7, 1.1, 17.9, beamBlue)
 box('moon-gallery-hang-canopy', [3.825, (20.24 + 23.5) / 2, -12.5], 1.55, 23.5 - 20.24, 5, beamBlue)
 // Inlaid glass panels mark the hand traverse from below. They sit flush on the
 // canopy face and leave the grip and its clearance untouched.
