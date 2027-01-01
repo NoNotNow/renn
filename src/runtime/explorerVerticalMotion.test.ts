@@ -51,6 +51,33 @@ function makeExplorer(enabled = true) {
 }
 
 describe('explorer vertical posture', () => {
+  it('braces on the landing and steps onto it in either ladder direction', () => {
+    for (const face of [1, -1] as const) {
+      for (const kind of ['enter', 'exit'] as const) {
+        const root = makeAuthoredExplorer()
+        root.rotation.y = face === 1 ? Math.PI : 0
+        const motion = ExplorerVerticalMotion.create(root)!
+        const frame = (towardDeck: number) => {
+          motion.restoreBase()
+          root.position.set(0, 3.03, face * (0.4 - towardDeck * 0.8))
+          motion.captureBase()
+          motion.advance({ crouch: 0, airborne: false, verticalSpeed: 0, ladderPhase: 0,
+            ladder: { x: 0, y: 1.5, z: 0, height: 3, spacing: 0.3, firstRung: 0.2,
+              transition: { kind, progress: kind === 'enter' ? 1 - towardDeck : towardDeck,
+                deckY: 3, edgeZ: 0, face } } }, 1 / 60)
+        }
+        frame(0.6)
+        const hand = root.getObjectByName('Explorer_L_Hand')!
+        const palm = hand.localToWorld(new THREE.Vector3(0.012, -0.035, -0.0136))
+        expect(palm.distanceTo(new THREE.Vector3(-face * 0.24, 3.015, -face * 0.17))).toBeLessThan(0.06)
+        frame(0.8)
+        const foot = root.getObjectByName('Explorer_L_Foot')!
+        const ball = foot.localToWorld(new THREE.Vector3(0, -0.13, 0.042))
+        expect(ball.y).toBeCloseTo(3.04, 2)
+        expect(ball.z * face).toBeLessThan(-0.1)
+      }
+    }
+  })
   it('keeps the pelvis on the measured seat surface and blends back to standing', () => {
     const root = makeAuthoredExplorer()
     root.position.set(1, 1.65, 2)

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { solveTwoBoneContact } from './twoBoneContact'
-import { applyLadderContacts } from './explorerLadderContacts'
+import { applyLadderContacts, type ExplorerLadder } from './explorerLadderContacts'
 
 export interface ExplorerVerticalInput {
   crouch: number
@@ -12,7 +12,7 @@ export interface ExplorerVerticalInput {
   sitting?: boolean
   seatPose?: { x: number; y: number; z: number; surface: { x: number; y: number; z: number } }
   ladderPhase?: number
-  ladder?: { x: number; y: number; z: number; height: number; spacing: number; firstRung: number }
+  ladder?: ExplorerLadder
   fallHeight?: number
   mantle?: { progress: number; height: number; handTarget?: { x: number; y: number; z: number };
     handTargets?: { left: { x: number; y: number; z: number }; right: { x: number; y: number; z: number } };
@@ -230,8 +230,15 @@ export class ExplorerVerticalMotion {
     const swing = mantle?.phase === 'hang' && Number.isFinite(mantle.swing)
       ? THREE.MathUtils.clamp(mantle.swing!, -1.2, 1.2) : 0
     this.hips.position.y -= 0.045 * mantleWeight * mantleHeight
-    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull + 0.62 * press + hangLean + swing)
-    rotate(this.chest, 0.10 * crouch - 0.04 * this.airPitch + 0.20 * pull + 0.5 * hangLean)
+    const crossing = input.ladder?.transition
+    const crossingProgress = crossing && Number.isFinite(crossing.progress)
+      ? THREE.MathUtils.clamp(crossing.kind === 'enter' ? 1 - crossing.progress : crossing.progress, 0, 1) : 0
+    const brace = THREE.MathUtils.smoothstep(crossingProgress, 0.08, 0.45) *
+      (1 - THREE.MathUtils.smoothstep(crossingProgress, 0.73, 1))
+    // Lower the pelvis and lean over the landing while the palms support the crossing.
+    this.hips.position.y -= 0.72 * brace
+    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull + 0.62 * press + hangLean + swing + 1.12 * brace)
+    rotate(this.chest, 0.10 * crouch - 0.04 * this.airPitch + 0.20 * pull + 0.5 * hangLean + 0.30 * brace)
     if (pullingUp && press > 0) {
       const shoulder = this.leftArm.node.getWorldPosition(new THREE.Vector3())
       const right = this.rightArm.node.getWorldPosition(new THREE.Vector3())

@@ -8,6 +8,10 @@ export type ExplorerLadder = {
   height: number
   spacing: number
   firstRung: number
+  /** Side of the ladder occupied by the climber. Defaults to +Z. */
+  face?: 1 | -1
+  /** Present only while crossing a supported upper landing. */
+  transition?: { kind: 'enter' | 'exit'; progress: number; deckY: number; edgeZ: number; face?: 1 | -1 }
 }
 
 /** Alternate between fixed rungs. Each limb holds its rung for half of its cycle. */
@@ -28,7 +32,7 @@ function rungContact(nominal: number, parity: number, ladder: ExplorerLadder): {
   }
 }
 
-function aim(bone: THREE.Object3D, child: THREE.Object3D, destination: THREE.Vector3): void {
+function aim(bone: THREE.Object3D, child: THREE.Object3D, destination: THREE.Vector3, weight: number): void {
   const origin = bone.getWorldPosition(new THREE.Vector3())
   const current = child.getWorldPosition(new THREE.Vector3()).sub(origin).normalize()
   const desired = destination.clone().sub(origin).normalize()
@@ -36,25 +40,45 @@ function aim(bone: THREE.Object3D, child: THREE.Object3D, destination: THREE.Vec
   const rotation = new THREE.Quaternion().setFromUnitVectors(current, desired)
     .multiply(bone.getWorldQuaternion(new THREE.Quaternion()))
   if (bone.parent) rotation.premultiply(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert())
-  bone.quaternion.copy(rotation)
+  bone.quaternion.slerp(rotation, weight)
   bone.updateWorldMatrix(false, true)
 }
 
-function orient(node: THREE.Object3D, world: THREE.Quaternion): void {
+function orient(node: THREE.Object3D, world: THREE.Quaternion, weight: number): void {
   if (node.parent) world.premultiply(node.parent.getWorldQuaternion(new THREE.Quaternion()).invert())
-  node.quaternion.copy(world)
+  node.quaternion.slerp(world, weight)
   node.updateWorldMatrix(false, true)
 }
 
 function limb(first: THREE.Object3D, second: THREE.Object3D,
-  end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3): void {
+  end: THREE.Object3D, target: THREE.Vector3, pole: THREE.Vector3, weight: number): void {
   const start = first.getWorldPosition(new THREE.Vector3())
   const joint = second.getWorldPosition(new THREE.Vector3())
   const tip = end.getWorldPosition(new THREE.Vector3())
   const solution = solveTwoBoneContact(start, target, pole, start.distanceTo(joint), joint.distanceTo(tip))
   if (!solution) return
-  aim(first, second, solution.joint)
-  aim(second, end, solution.end)
+  aim(first, second, solution.joint, weight)
+  aim(second, end, solution.end, weight)
+}
+
+/** Lift the free contact above the lip before moving it onto the landing. */
+function overLanding(from: THREE.Vector3, to: THREE.Vector3, amount: number,
+  edgeZ: number, deckY: number, face: number, clearance: number): THREE.Vector3 {
+  if (amount <= 0) return from
+  if (amount >= 1) return to
+  const outside = new THREE.Vector3(from.x, Math.max(from.y, deckY + clearance),
+    face > 0 ? Math.max(from.z, edgeZ + 0.06) : Math.min(from.z, edgeZ - 0.06))
+  if (amount < 0.55) return from.clone().lerp(outside, THREE.MathUtils.smoothstep(amount, 0, 0.55))
+  return outside.lerp(to, THREE.MathUtils.smoothstep(amount, 0.55, 1))
+}
+
+function contactAmount(ladder: ExplorerLadder, limb: 'hand' | 'foot', index: number): number {
+  const transition = ladder.transition
+  if (!transition || ![transition.progress, transition.deckY, transition.edgeZ].every(Number.isFinite)) return 0
+  // Reverse the same support sequence when entering from the landing.
+  const t = THREE.MathUtils.clamp(transition.kind === 'enter' ? 1 - transition.progress : transition.progress, 0, 1)
+  if (limb === 'hand') return THREE.MathUtils.smoothstep(t, index ? 0.13 : 0.06, index ? 0.67 : 0.59)
+  return THREE.MathUtils.smoothstep(t, index ? 0.55 : 0.34, index ? 1 : 0.79)
 }
 
 /**
@@ -67,7 +91,17 @@ export function applyLadderContacts(root: THREE.Object3D, ladder: ExplorerLadder
   const hips = root.getObjectByName('Explorer_Hips')
   if (!hips) return
   const height = hips.getWorldPosition(new THREE.Vector3()).y
-  const footRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI)
+  const face = (ladder.transition?.face ?? ladder.face) === -1 ? -1 : 1
+  const facing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), face === 1 ? 0 : Math.PI)
+  const footRotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), face === 1 ? Math.PI : 0)
+  const forward = new THREE.Vector3(0, 0, -face)
+  const up = new THREE.Vector3(0, 1, 0)
+  const flatHand = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+    up.clone().cross(forward).normalize(), forward.clone().negate(), up))
+  const transition = ladder.transition && [ladder.transition.progress, ladder.transition.deckY, ladder.transition.edgeZ]
+    .every(Number.isFinite) ? ladder.transition : undefined
+  const towardDeck = transition ? THREE.MathUtils.clamp(
+    transition.kind === 'enter' ? 1 - transition.progress : transition.progress, 0, 1) : 0
   for (const [index, side] of ['L', 'R'].entries()) {
     const sign = index === 0 ? -1 : 1
     const thigh = root.getObjectByName(`Explorer_${side}_Thigh`)
@@ -77,13 +111,20 @@ export function applyLadderContacts(root: THREE.Object3D, ladder: ExplorerLadder
       const scale = Math.abs(foot.getWorldScale(new THREE.Vector3()).x)
       if (!(scale > 1e-5)) continue
       const rung = rungContact(height - 0.65 * scale, index, ladder)
-      const toe = new THREE.Vector3(ladder.x + sign * 0.13 * scale,
+      let toe = new THREE.Vector3(ladder.x + face * sign * 0.13 * scale,
         rung.height + 0.04 + 0.07 * scale * rung.clearance,
-        ladder.z + 0.03 + 0.22 * scale * rung.clearance)
+        ladder.z + face * (0.03 + 0.22 * scale * rung.clearance))
+      const amount = contactAmount(ladder, 'foot', index)
+      if (transition && amount > 0) {
+        const deckToe = new THREE.Vector3(ladder.x + face * sign * 0.13 * scale,
+          transition.deckY + 0.04, transition.edgeZ - face * (0.15 + index * 0.19) * scale)
+        toe = overLanding(toe, deckToe, amount, transition.edgeZ, transition.deckY + 0.04, face, 0.10 * scale)
+      }
       const ankle = toe.clone().sub(new THREE.Vector3(0, -0.13, 0.042)
         .multiplyScalar(scale).applyQuaternion(footRotation))
-      limb(thigh, shin, foot, ankle, new THREE.Vector3(sign * 0.35, 0, -1))
-      orient(foot, footRotation.clone())
+      const weight = 1 - THREE.MathUtils.smoothstep(towardDeck, 0.93, 1)
+      limb(thigh, shin, foot, ankle, new THREE.Vector3(face * sign * 0.35, 0, -face), weight)
+      orient(foot, footRotation.clone(), weight)
     }
     const arm = root.getObjectByName(`Explorer_${side}_Arm`)
     const forearm = root.getObjectByName(`Explorer_${side}_Forearm`)
@@ -93,11 +134,20 @@ export function applyLadderContacts(root: THREE.Object3D, ladder: ExplorerLadder
       if (!(scale > 1e-5)) continue
       const rung = rungContact(height + 0.40 * scale, 1 - index, ladder)
       // The wrist sits in front of the bar, with the palm reaching over it.
-      const wrist = new THREE.Vector3(ladder.x + sign * 0.20 * scale, rung.height + (0.075 + 0.05 * rung.clearance) * scale,
-        ladder.z + 0.03 + (0.04 + 0.10 * rung.clearance) * scale)
-      limb(arm, forearm, hand, wrist, new THREE.Vector3(sign * 0.45, -1, 0.25))
+      let wrist = new THREE.Vector3(ladder.x + face * sign * 0.20 * scale, rung.height + (0.075 + 0.05 * rung.clearance) * scale,
+        ladder.z + face * (0.03 + (0.04 + 0.10 * rung.clearance) * scale))
+      const amount = contactAmount(ladder, 'hand', index)
+      if (transition && amount > 0) {
+        const palmOffset = new THREE.Vector3(index ? -0.012 : 0.012, -0.035, -0.0136)
+          .multiplyScalar(scale).applyQuaternion(flatHand)
+        const deckWrist = new THREE.Vector3(ladder.x + face * sign * 0.24 * scale,
+          transition.deckY + 0.015, transition.edgeZ - face * 0.17 * scale).sub(palmOffset)
+        wrist = overLanding(wrist, deckWrist, amount, transition.edgeZ, transition.deckY + 0.04, face, 0.07 * scale)
+      }
+      const weight = 1 - THREE.MathUtils.smoothstep(towardDeck, 0.70, 1)
+      limb(arm, forearm, hand, wrist, new THREE.Vector3(face * sign * 0.45, -1, face * 0.25), weight)
       // The generated glove's palm faces local -Z. Face it toward the bar.
-      orient(hand, new THREE.Quaternion())
+      orient(hand, facing.clone().slerp(flatHand, amount), weight)
     }
   }
 }
