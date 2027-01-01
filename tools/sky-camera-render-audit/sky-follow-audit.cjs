@@ -12,8 +12,11 @@ if(!tracePath||!out) throw Error('usage: node sky-follow-audit.cjs trace.json ou
  try{
   const page=await browser.newPage()
   page.on('pageerror',e=>console.error('pageerror',e))
+  page.on('console',m=>{if(m.type()==='error') console.error('browser',m.text())})
   await page.route('http://sky-steps.test/**',async route=>{
    const u=new URL(route.request().url()), prefix='/renn/exampleWorlds/sky_steps/'
+   if(u.pathname.endsWith('/asset-hashes.json')) return route.fulfill({contentType:'application/json',body:'{}'})
+   if(u.pathname==='/favicon.ico') return route.fulfill({status:204,body:''})
    if(u.pathname==='/') return route.fulfill({contentType:'text/html',body:'<html><body></body></html>'})
    let file
    if(u.pathname.startsWith(prefix)) file=path.join(root,'public/exampleWorlds/sky_steps',decodeURIComponent(u.pathname.slice(prefix.length)))
@@ -49,5 +52,6 @@ if(!tracePath||!out) throw Error('usage: node sky-follow-audit.cjs trace.json ou
    fs.writeFileSync(path.join(dir,'metrics.json'),JSON.stringify(rows,null,2))
    console.log(name,frames.length,'frames')
   }
+  await page.evaluate(()=>window.disposeAudit?.())
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
