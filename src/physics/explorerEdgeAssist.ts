@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat'
+import { createExplorerTreadProbe } from './explorerTreadProbe'
 
 type HorizontalDelta = { x: number; y: number; z: number }
 
@@ -16,6 +17,7 @@ export function assistExplorerEdge(
   maxStepHeight = 0.3,
   stopped = false,
   braking = false,
+  climbHeight = maxStepHeight,
 ): boolean {
   const distance = Math.hypot(delta.x, delta.z)
   if (distance < 1e-6 || dt <= 0) return false
@@ -23,22 +25,17 @@ export function assistExplorerEdge(
   const cautious = stopped || braking || speed < 4
   const dx = delta.x / distance, dz = delta.z / distance
   const sideX = -dz, sideZ = dx
-  const center = collider.translation()
-  const groups = collider.collisionGroups()
-  const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
-  const down = { x: 0, y: -1, z: 0 }
-  const ground = world.castRayAndGetNormal(new RAPIER.Ray(center, down), 3, true,
-    flags, groups, collider, body)
-  if (!ground || ground.normal.y < 0.65) return false
-
-  const groundY = center.y - ground.timeOfImpact
-  // A tread within the controller's step range remains valid support.
-  const step = Number.isFinite(maxStepHeight) ? Math.max(0, Math.min(1, maxStepHeight)) : 0.3
-  const allowance = Math.max(0.12, step + 0.06)
+  const { center, ground, floorAt, heightAt, step } = createExplorerTreadProbe(
+    world, body, collider, dx, dz, maxStepHeight, climbHeight)
+  if (ground === undefined) return false
   const supported = (x: number, z: number): boolean => {
-    const ray = new RAPIER.Ray({ x, y: groundY + allowance, z }, down)
-    const hit = world.castRayAndGetNormal(ray, 2 * allowance, true, flags, groups, collider, body)
-    return !!hit && hit.normal.y >= 0.65
+    const along = (x - center.x) * dx + (z - center.z) * dz
+    const height = heightAt(along)
+    if (height === undefined) return false
+    // Sample the flank at the forward tread height so a drop beside the
+    // staircase still counts as an edge.
+    const flank = (x - center.x) * sideX + (z - center.z) * sideZ
+    return Math.abs(flank) < 1e-6 || floorAt(x, z, height + step, 2 * step) !== undefined
   }
   // Once input is released, shorten the braking stride as the lip approaches.
   // Never apply that speed limit to a player actively running through the edge.

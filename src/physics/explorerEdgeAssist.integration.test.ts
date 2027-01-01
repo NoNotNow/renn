@@ -185,3 +185,95 @@ it('jumps immediately when the running approach stays on continuous ground', () 
     expect(step(8, 0, true).grounded).toBe(false)
   } finally { world.dispose() }
 })
+
+it.each([true, false])('queues a late tap, carries speed through touchdown and aims again from the next lip (traversal %s)', traversal => {
+  const { world, platform, settle, step } = course(traversal)
+  try {
+    platform('middle', 0, -3.4, 1.4, 1.2)
+    platform('end', 0.41, -6.5, 0.95, 1)
+    settle()
+    let p = step(8, 0, true)
+    for (let i = 0; i < 12 && p.grounded; i++) p = step(8)
+    expect(p.grounded).toBe(false)
+    for (let i = 0; i < 22; i++) p = step(8)
+    expect(p.grounded).toBe(false)
+    p = step(8, 0, true)
+    for (let i = 0; i < 12 && !p.grounded; i++) p = step(8)
+    expect(p.grounded).toBe(true)
+    const contact = p.z
+    p = step(8)
+    expect(contact - p.z).toBeGreaterThan(0.08)
+    for (let i = 0; i < 12 && p.grounded; i++) {
+      const previous = p
+      p = step(8)
+      if (!p.grounded) expect(previous.z).toBeCloseTo(-4, 1)
+    }
+    expect(p.grounded).toBe(false)
+    for (let i = 0; i < 40 && !p.grounded; i++) p = step(8)
+    expect(p.grounded).toBe(true)
+    expect(Math.abs(p.x - 0.41)).toBeLessThan(0.19)
+    expect(Math.abs(p.z + 6.5)).toBeLessThan(0.22)
+  } finally { world.dispose() }
+})
+
+it('walks up and down a staircase without the edge guard changing progress', () => {
+  function traverse(assist: boolean) {
+    const { world, platform, settle, step } = course()
+    try {
+      for (let i = 0; i < 7; i++) platform('tread' + i, 0, -1.4 - i * 0.8, 2, 0.8, (i + 1) * 0.6)
+      platform('deck', 0, -8.6, 2, 4, 4.2)
+      settle()
+      let p = step(1.8, 0, false, assist)
+      for (let i = 0; i < 350 && p.z > -7; i++) p = step(1.8, 0, false, assist)
+      const top = p
+      for (let i = 0; i < 340 && p.z < -0.5; i++) p = step(1.8, Math.PI, false, assist)
+      return { top, bottom: p }
+    } finally { world.dispose() }
+  }
+  const baseline = traverse(false)
+  expect(baseline.top.z).toBeLessThan(-6.9)
+  expect(baseline.bottom.z).toBeGreaterThan(-0.6)
+  const assisted = traverse(true)
+  expect(assisted.top.z).toBeCloseTo(baseline.top.z, 1)
+  expect(assisted.bottom.z).toBeCloseTo(baseline.bottom.z, 1)
+})
+
+it.each(['held', 'early tap'])('does not chain a jump on %s input', input => {
+  const { world, platform, settle, step } = course()
+  try {
+    platform('middle', 0, -3.4, 1.4, 1.2)
+    settle()
+    const held = input === 'held'
+    let p = step(8, 0, true)
+    for (let i = 0; i < 12 && p.grounded; i++) p = step(8, 0, held)
+    expect(p.grounded).toBe(false)
+    for (let i = 0; i < 40 && !p.grounded; i++) p = step(8, 0, held || i === 4)
+    expect(p.grounded).toBe(true)
+    for (let i = 0; i < 10; i++) p = step(8, 0, held)
+    expect(p.grounded).toBe(true)
+    expect(Math.abs(p.z + 3.4)).toBeLessThan(0.3)
+  } finally { world.dispose() }
+})
+
+it('carries a queued tap across a wider platform to its far lip', () => {
+  const { world, platform, settle, step } = course()
+  try {
+    platform('middle', 0, -6, 1.6, 4)
+    settle()
+    let p = step(8, 0, true)
+    for (let i = 0; i < 12 && p.grounded; i++) p = step(8)
+    for (let i = 0; i < 22; i++) p = step(8)
+    p = step(8, 0, true)
+    for (let i = 0; i < 12 && !p.grounded; i++) p = step(8)
+    expect(p.grounded).toBe(true)
+    for (let i = 0; i < 35 && p.grounded; i++) {
+      const previous = p
+      p = step(8)
+      if (!p.grounded) {
+        expect(previous.z).toBeCloseTo(-8, 1)
+        expect(previous.z - p.z).toBeCloseTo(8 * dt, 3)
+      }
+    }
+    expect(p.grounded).toBe(false)
+  } finally { world.dispose() }
+})

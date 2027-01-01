@@ -67,13 +67,21 @@ Explorer moves away, jumps, or loses support. During a faster direct run,
 holding movement through the edge allows a run-off. Releasing it while still
 supported shortens the braking stride near the drop. `characterMotion.explorerDrive`
 distinguishes held movement from the walking transformer's residual speed.
-Along a walkway or stairs, support probes steer shallow approaches inward
+The edge guard and takeoff planner follow successive stair treads in both
+directions. For a taller step down they check for another tread ahead or
+behind before treating it as stairs. Along a walkway or stairs, support
+probes steer shallow approaches inward
 by up to 12°. A running jump can turn up to 12° at takeoff for a supported
 landing across a gap. At running speed, pressing Up within 0.30 seconds
 (up to 2.4 m) of a drop commits the Explorer to the lip. The final grounded
 stride ends about 8 mm inside the edge. Takeoff preserves running speed
 unless a nearer landing requires a shorter jump. In that case the Explorer
-also pauses briefly on touchdown before resuming forward movement. Running starts
+also pauses briefly on touchdown before resuming forward movement.
+Release Up and tap it again during the last 0.20 seconds of descent to
+chain jumps. This skips the landing pause, carries horizontal momentum and
+looks ahead up to 0.60 seconds (4.8 m at full speed) for the next lip.
+The next takeoff independently checks landing distance and direction.
+Holding Up does not queue a jump. Running starts
 immediately at up to 7.2 m/s² and tapers near the target speed. The model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the

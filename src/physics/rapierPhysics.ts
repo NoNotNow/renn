@@ -27,6 +27,7 @@ export { isSocketGrabSnapshot, type SocketGrabQuaternion, type SocketGrabSnapsho
 export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: CollisionImpact }
 
 function resetExplorerMovement(character: CharacterState) {
+  character.explorerFlight = undefined
   character.runningApproach = undefined
   character.edgeStop = undefined
   character.standingJump = undefined

@@ -49,6 +49,7 @@ export type CharacterState = {
   fallHeight?: number
   traversalJumpTime?: number
   runningApproach?: RunningApproach
+  explorerFlight?: { queued?: { remaining: number; vx: number; vz: number } }
   traversalPeakY?: number
   standingJump?: StandingLongJumpState
   landingRecovery?: number
@@ -79,6 +80,9 @@ export function stepCharacterMovement(
   }
   const velocity = character.velocity
   const wasGrounded = character.grounded
+  if (motion?.crouch || motion?.sit || character.ladderPhase !== undefined || character.sitting) {
+    character.explorerFlight = undefined
+  }
   if (!wasGrounded || motion?.crouch || motion?.sit || character.ladderPhase !== undefined) character.runningApproach = undefined
   const traversal = vertical?.traversal === true
   if (traversal) {
@@ -181,9 +185,29 @@ export function stepCharacterMovement(
     character.targetYaw = undefined
   }
   const filter = { filterGroups: collider.collisionGroups() }
-  const jumpPressed = motion?.jump === true && !character.jumpHeld
+  const freshJump = motion?.jump === true && !character.jumpHeld
+  // Capture a new tap on descent before collision resolution clears velocity.
+  // Holding the original jump never repeats it.
+  const flight = character.explorerFlight
+  if (flight && !wasGrounded) {
+    if (freshJump && velocity.y < 0) flight.queued = { remaining: 0.2, vx: velocity.x, vz: velocity.z }
+    else if (flight.queued) {
+      flight.queued.remaining -= dt
+      if (flight.queued.remaining <= 0) flight.queued = undefined
+    }
+  }
+  const chain = wasGrounded ? flight?.queued : undefined
+  if (wasGrounded) character.explorerFlight = undefined
+  if (chain) {
+    character.landingRecovery = undefined
+    if (Math.hypot(delta.x, delta.z) < Math.hypot(chain.vx, chain.vz) * dt) {
+      delta.x = chain.vx * dt
+      delta.z = chain.vz * dt
+    }
+  }
+  const jumpPressed = freshJump || !!chain
   const horizontalSpeed = Math.hypot(delta.x, delta.z) / dt
-  if (jumpPressed && motion?.standingJumpForward && character.grounded && !character.sitting &&
+  if (jumpPressed && !chain && motion?.standingJumpForward && character.grounded && !character.sitting &&
     !character.standingJump && (horizontalSpeed <= 0.8 || character.edgeStop === 'held' || character.edgeStop === 'released') && (character.posture?.crouch ?? 0) < 0.1) {
     const jumpSpeed = Number.isFinite(vertical?.jumpSpeed) && vertical!.jumpSpeed! > 0 ? vertical!.jumpSpeed! : 5.2
     const gravityMagnitude = Math.abs(gravity.y * character.gravityScale)
@@ -241,10 +265,10 @@ export function stepCharacterMovement(
     character.landingRecovery = braking ? 0.2 : recovery - dt > 0 ? recovery - dt : undefined
   }
   let traversalJumpReady = jumpPressed
-  const explorerRun = character.runningApproach || (jumpPressed && motion?.explorerAssist && motion.standingJumpForward &&
+  const explorerRun = character.runningApproach || chain || (jumpPressed && motion?.explorerAssist && motion.standingJumpForward &&
     wasGrounded && !standingLaunch && !motion.crouch && !character.sitting && horizontalSpeed >= 2.5)
   const approach = explorerRun ? runningTakeoff(world, body, collider, delta, dt,
-    character.maxStepHeight ?? 0.45, character.runningApproach) : undefined
+    character.maxStepHeight ?? 0.45, character.runningApproach, vertical?.climbHeight, !!chain) : undefined
   const lipLaunch = approach === 'launch'
   character.runningApproach = lipLaunch ? undefined : approach
   if (explorerRun) {
@@ -268,7 +292,7 @@ export function stepCharacterMovement(
       else character.traversalJumpTime = undefined
     } else traversalJumpReady = false
   }
-  const plannedLaunch = standingLaunch || lipLaunch
+  const plannedLaunch = standingLaunch || lipLaunch || (!!chain && !character.runningApproach)
   const effectiveJumpPressed = plannedLaunch || (!character.runningApproach &&
     (traversal && character.grounded ? traversalJumpReady : jumpPressed))
   const rig = vertical?.ledgeGrab
@@ -291,6 +315,8 @@ export function stepCharacterMovement(
       body.setNextKinematicTranslation(mantleStep.position)
       // A held ledge is support. Its controlled motion is not a ballistic fall.
       if (traversal) character.traversalPeakY = undefined
+      character.explorerFlight = undefined
+      character.runningApproach = undefined
       character.standingJump = undefined
       character.jumpHeld = motion?.jump === true
       character.target = undefined
@@ -303,7 +329,7 @@ export function stepCharacterMovement(
     const override = driving && (character.edgeStop === 'released' || character.edgeStop === 'crossing')
     const { x, z } = delta
     const blocked = assistExplorerEdge(world, body, collider, delta, dt,
-      character.maxStepHeight ?? 0.45, !!character.edgeStop, !driving)
+      character.maxStepHeight ?? 0.45, !!character.edgeStop, !driving, vertical?.climbHeight)
     if (override && blocked) {
       delta.x = x
       delta.z = z
@@ -370,6 +396,7 @@ export function stepCharacterMovement(
       body.setNextKinematicRotation(eulerToRapierQuaternion([0, Math.atan2(-delta.x, -delta.z), 0]))
       character.angularVelocity = { x: 0, y: 0, z: 0 }
     }
+    if (plannedLaunch || motion?.explorerAssist) character.explorerFlight = {}
     character.mantle?.startJump()
     delta.y += jumpSpeed * dt
     if (traversal) clipLadderApproach(collider, character, delta)
