@@ -40,6 +40,37 @@ describe('safe follow camera', () => {
     expect(sweep.sweep(from, to, 0.05, 'runner')).toBeCloseTo(4)
   })
 
+  it('keeps a stable view when player rotation presses the camera against a wall', () => {
+    const scene = new THREE.Scene()
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 8, 20), new THREE.MeshBasicMaterial())
+    wall.position.set(1.5, 1, 2)
+    wall.userData.entityId = 'wall'
+    scene.add(wall)
+    const rotation = new THREE.Quaternion()
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const controller = new CameraController({
+      camera, scene, getEntityPosition: () => new THREE.Vector3(), getEntityQuaternion: () => rotation,
+      cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1, safeFollow: true },
+    })
+    controller.update(1 / 60)
+    const up = new THREE.Vector3(0, 1, 0)
+    for (let i = 0; i < 30; i++) {
+      rotation.setFromAxisAngle(up, 0.35 + Math.sin(i * 1.7) * 0.025)
+      controller.update(1 / 60)
+    }
+    const contact = camera.position.clone()
+    for (let i = 30; i < 150; i++) {
+      rotation.setFromAxisAngle(up, 0.35 + Math.sin(i * 1.7) * 0.025)
+      controller.update(1 / 60)
+      expect(camera.position.x).toBeLessThan(1.2)
+      expect(camera.position.distanceTo(contact)).toBeLessThan(0.03)
+      expect(controller.getSafeFollowDiagnostics().visibility).toBe(true)
+    }
+    rotation.identity()
+    for (let i = 0; i < 180; i++) controller.update(1 / 60)
+    expect(camera.position.distanceTo(new THREE.Vector3(0, 1, 4))).toBeLessThan(0.05)
+  })
+
   it('holds through brief clearance changes and aligns after the path stays clear', () => {
     const target = new THREE.Vector3()
     const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)

@@ -17,6 +17,8 @@ meshes, checks the sightline to the followed entity and slides along contacts.
 The normal view follows the player's current position and orientation each
 frame. It keeps its chosen framing while the player remains visible and the
 camera can move safely. Brief interruptions at edges do not trigger a new view.
+When player rotation presses the camera against a wall, the camera slides
+along the surface and eases rotation until the preferred position is reachable.
 Once the path to the character's aligned view stays clear, the camera eases back
 into alignment. Orbit and zoom input can change the view directly. Filtered
 movement provides bounded lookahead for obstacle checks.

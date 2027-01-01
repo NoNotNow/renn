@@ -79,6 +79,9 @@ export class CameraController {
   private readonly safeRotationDelta = new THREE.Quaternion()
   private readonly followRotation = new THREE.Quaternion()
   private readonly safeCarriedPosition = new THREE.Vector3()
+  private readonly safeHeldOffset = new THREE.Vector3()
+  private readonly safePlayerTranslation = new THREE.Vector3()
+  private safeWallContact = false
   private readonly safeIntent = new THREE.Vector3()
   private readonly safeLook = new THREE.Vector3()
   private readonly safeDirection = new THREE.Vector3()
@@ -271,6 +274,7 @@ export class CameraController {
     if (!this.config.safeFollow || this.config.control !== 'follow' || this.config.mode !== 'thirdPerson') return false
     this.safeOverview = !this.safeOverview
     this.safeViewHeld = false
+    this.safeWallContact = false
     this.safeSeekingView = false
     this.safeViewBlockedTime = 0
     this.safeViewClearTime = 0
@@ -296,6 +300,7 @@ export class CameraController {
     this.followRecovery.reset()
     this.safeInitialized = false
     this.safeViewHeld = false
+    this.safeWallContact = false
     this.safeSeekingView = false
     this.safeViewBlockedTime = 0
     this.safeViewClearTime = 0
@@ -321,6 +326,7 @@ export class CameraController {
       this.config.mode !== 'thirdPerson' || this.safeOverview) return
     if (this.safeViewHeld) this.safeAdjustmentStart = true
     this.safeViewHeld = false
+    this.safeWallContact = false
     this.safeSeekingView = false
     this.safeViewBlockedTime = 0
     this.safeViewClearTime = 0
@@ -526,12 +532,14 @@ export class CameraController {
     // Carry the camera and its offset with the player before smoothing only
     // changes to the framing. The actual movement is swept below.
     this.safeCarriedPosition.copy(this.camera.position)
+    this.safePlayerTranslation.copy(pos).sub(this.safePrevious)
     if (!first && !this.safeOverview) {
       this.safeRotationDelta.copy(this.safePreviousRotation).invert().premultiply(this.followRotation)
       this.safeCarriedPosition.sub(this.safePrevious).applyQuaternion(this.safeRotationDelta).add(pos)
       this.safeGoalOffset.applyQuaternion(this.safeRotationDelta)
       this.safeGoalOffsetVelocity.applyQuaternion(this.safeRotationDelta)
       this.safeVelocity.applyQuaternion(this.safeRotationDelta)
+      if (this.safeViewHeld) this.safeHeldOffset.applyQuaternion(this.safeRotationDelta)
     }
     this.safePreviousRotation.copy(this.followRotation)
     this.safePrevious.copy(pos)
@@ -539,15 +547,19 @@ export class CameraController {
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.near
     const radius = Math.max(0.08, Math.hypot(this.camera.near, halfHeight, halfHeight * this.camera.aspect) + 0.025)
     if (this.safeViewHeld && !this.safeOverview && !first) {
-      const travel = this.camera.position.distanceTo(this.safeCarriedPosition)
-      const bodyClear = travel < 1e-6 ||
-        this.followObstacles.sweep(this.camera.position, this.safeCarriedPosition, radius, targetId) >= travel - 0.001
+      this.constrainHeldFollowPosition(pos, radius, targetId, step)
       const sight = this.safePivot.distanceTo(this.safeCarriedPosition)
       const visible = this.followObstacles.sweep(this.safePivot, this.safeCarriedPosition, 0.035, targetId) >= sight - 0.001
       this.safeViewBlockedTime = visible ? 0 : this.safeViewBlockedTime + step
       // Brief occlusion at an edge should not make the camera change sides.
-      if (bodyClear && this.safeViewBlockedTime < 0.05) {
-        this.updateAlignedFollowView(offset, radius, targetId, step, visible);
+      if (this.safeViewBlockedTime < 0.05) {
+        if (this.safeWallContact) {
+          this.safeViewClearTime = 0
+          this.safeAligning = false
+        } else {
+          this.updateAlignedFollowView(offset, radius, targetId, step, visible);
+          this.safeHeldOffset.copy(this.safeCarriedPosition).sub(pos)
+        }
         this.camera.position.copy(this.safeCarriedPosition)
         this.safePosition.copy(this.camera.position)
         this.safeObstruction = !visible
@@ -585,6 +597,8 @@ export class CameraController {
       if (this.safeVisibility && this.followObstacles.sweep(this.safePivot, this.camera.position, radius * 2, targetId) >= sight - 0.001) {
         this.safeViewHeld = true
         this.safeSeekingView = false
+        this.safeWallContact = false
+        this.safeHeldOffset.copy(this.camera.position).sub(pos)
         this.followRecovery.reset()
         this.followRecovery.observe(this.safePivot, this.camera.position)
       }
@@ -726,10 +740,46 @@ export class CameraController {
       }
       if (this.safeVisibility && !this.safeManualAdjustment) {
         this.safeViewHeld = true
+        this.safeWallContact = false
+        this.safeHeldOffset.copy(this.camera.position).sub(pos)
         this.safeViewBlockedTime = 0
         this.followRecovery.reset()
         this.followRecovery.observe(this.safePivot, this.camera.position)
       }
+    }
+  }
+
+  private constrainHeldFollowPosition(pos: THREE.Vector3, radius: number, targetId: string, dt: number): void {
+    this.safeFutureGoal.copy(pos).add(this.safeHeldOffset)
+    if (this.safeWallContact) {
+      // Follow translation immediately while easing rotation near a surface.
+      this.safeCarriedPosition.copy(this.camera.position).add(this.safePlayerTranslation)
+        .lerp(this.safeFutureGoal, 1 - Math.exp(-this.adaptiveSettings.smoothing * dt))
+    } else {
+      this.safeCarriedPosition.copy(this.safeFutureGoal)
+    }
+    this.safeTravel.copy(this.safeCarriedPosition).sub(this.camera.position)
+    const travel = this.safeTravel.length()
+    if (travel > 1e-6) {
+      const allowed = this.followObstacles.sweep(this.camera.position, this.safeCarriedPosition, radius + 0.025, targetId)
+      if (allowed < travel - 0.001) {
+        this.safeWallContact = true
+        this.safeSlide.copy(this.followObstacles.contactNormal)
+        this.safeCarriedPosition.copy(this.camera.position).addScaledVector(this.safeTravel, Math.max(0, allowed - 0.002) / travel)
+        this.safeSlideEnd.copy(this.safeTravel).multiplyScalar(1 - allowed / travel)
+        const intoWall = this.safeSlideEnd.dot(this.safeSlide)
+        if (intoWall < 0) this.safeSlideEnd.addScaledVector(this.safeSlide, -intoWall)
+        const slideLength = this.safeSlideEnd.length()
+        if (slideLength > 1e-6) {
+          this.safeSlideEnd.add(this.safeCarriedPosition)
+          const slideFree = this.followObstacles.sweep(this.safeCarriedPosition, this.safeSlideEnd, radius + 0.025, targetId)
+          this.safeCarriedPosition.lerp(this.safeSlideEnd, Math.min(1, Math.max(0, slideFree - 0.002) / slideLength))
+        }
+        return
+      }
+    }
+    if (this.safeWallContact && this.safeCarriedPosition.distanceTo(this.safeFutureGoal) < 0.025) {
+      this.safeWallContact = false
     }
   }
 
