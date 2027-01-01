@@ -20,6 +20,10 @@ export class FollowRecovery {
   private backIndex = -1
   private hasGoal = false
   private recovering = false
+  private searching = false
+  private playerSearchIndex = -1
+  private readonly searchFallback = new THREE.Vector3()
+  private hasFallback = false
 
   constructor(private readonly obstacles: FollowObstacles) {}
 
@@ -28,6 +32,8 @@ export class FollowRecovery {
     this.blockedTime = this.predictionTime = this.clearTime = this.searchTime = 0
     this.backIndex = -1
     this.hasGoal = this.recovering = false
+    this.searching = this.hasFallback = false
+    this.playerSearchIndex = -1
   }
 
   private record(trail: THREE.Vector3[], point: THREE.Vector3, limit: number): void {
@@ -83,30 +89,41 @@ export class FollowRecovery {
       this.recovering = false
       this.blockedTime = this.clearTime = 0
       this.hasGoal = false
+      this.searching = false
       return false
     }
 
     this.searchTime -= dt
-    if (this.hasGoal && this.searchTime <= 0) {
+    if (!this.searching && this.hasGoal && this.searchTime <= 0) {
       const remaining = camera.distanceTo(this.goal)
       if (remaining > 0.6 && this.obstacles.sweep(camera, this.goal, radius, targetId) >= remaining - 0.001) {
         this.searchTime = 0.2
         return true
       }
     }
-    if (this.searchTime <= 0 || !this.hasGoal || camera.distanceToSquared(this.goal) < 0.35 ** 2) {
-      this.searchTime = 0.2
+    if (!this.searching && (this.searchTime <= 0 || (this.hasGoal && camera.distanceToSquared(this.goal) < 0.35 ** 2))) {
       this.hasGoal = false
-      let fallback: THREE.Vector3 | undefined
+      this.searching = true
+      this.hasFallback = false
+      this.playerSearchIndex = this.playerTrail.length - 1
+    }
+    if (this.searching) {
+      // Spread long trail searches across frames when a wall blocks the view.
+      let budget = 16
       // Prefer the newest reachable player pivot. A traversed pivot is often
       // reachable through a doorway even when the current player is occluded.
-      for (let i = this.playerTrail.length - 1; i >= 0; i--) {
-        const point = this.playerTrail[i]
+      while (this.playerSearchIndex >= 0 && budget > 0) {
+        budget--
+        const point = this.playerTrail[this.playerSearchIndex--]
+        if (!point) continue
         const distanceSq = point.distanceToSquared(camera)
         if (distanceSq < 0.35 ** 2 || distanceSq > 35 ** 2) continue
         const distance = Math.sqrt(distanceSq)
         if (this.obstacles.sweep(camera, point, radius, targetId) < distance - 0.001) continue
-        fallback ??= point
+        if (!this.hasFallback) {
+          this.searchFallback.copy(point)
+          this.hasFallback = true
+        }
         // Prefer a pivot that will still be visible as the camera reaches it.
         // This lets the camera turn the corner before the player passes it.
         if (intent) {
@@ -116,16 +133,24 @@ export class FollowRecovery {
         }
         this.goal.copy(point)
         this.hasGoal = true
-        break
+        this.searching = false
+        this.searchTime = 0.2
+        return true
       }
-      if (!this.hasGoal && fallback) {
-        this.goal.copy(fallback)
-        this.hasGoal = true
+      if (this.playerSearchIndex >= 0) return false
+      if (this.hasFallback) {
+        // The camera or a moving obstacle may have moved during the search.
+        const distance = camera.distanceTo(this.searchFallback)
+        if (this.obstacles.sweep(camera, this.searchFallback, radius, targetId) >= distance - 0.001) {
+          this.goal.copy(this.searchFallback)
+          this.hasGoal = true
+        }
       }
       // If the camera is on the wrong side of a corner, retrace its own
       // already swept path until a player pivot becomes reachable.
       if (!this.hasGoal) {
-        while (this.backIndex >= 0) {
+        while (this.backIndex >= 0 && budget > 0) {
+          budget--
           const point = this.cameraTrail[this.backIndex--]
           const distance = point.distanceTo(camera)
           if (distance < 0.5 || this.obstacles.sweep(camera, point, radius, targetId) < distance - 0.001) continue
@@ -133,7 +158,10 @@ export class FollowRecovery {
           this.hasGoal = true
           break
         }
+        if (!this.hasGoal && this.backIndex >= 0) return false
       }
+      this.searching = false
+      this.searchTime = 0.2
     }
     return this.hasGoal
   }

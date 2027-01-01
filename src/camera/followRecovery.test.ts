@@ -1,9 +1,31 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { FollowObstacles } from './safeFollow'
 import { FollowRecovery } from './followRecovery'
 
 describe('follow recovery', () => {
+  it('limits trail searches per frame when a wall blocks every pivot', () => {
+    const scene = new THREE.Scene()
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 10, 1000), new THREE.MeshBasicMaterial())
+    wall.userData.entityId = 'wall'
+    scene.add(wall)
+    const obstacles = new FollowObstacles(scene)
+    const recovery = new FollowRecovery(obstacles)
+    const camera = new THREE.Vector3(-2, 0, 0)
+    const pivot = new THREE.Vector3(2, 0, 0)
+    for (let i = 0; i < 100; i++) recovery.observe(pivot.set(2, 0, i * 0.5), camera)
+    const sweep = vi.spyOn(obstacles, 'sweep')
+    try {
+      for (let i = 0; i < 60; i++) {
+        sweep.mockClear()
+        recovery.update(pivot, camera, 10, 0.15, 'runner', 1 / 60)
+        expect(sweep.mock.calls.length).toBeLessThanOrEqual(40)
+      }
+    } finally {
+      sweep.mockRestore()
+    }
+  })
+
   it('uses traversed pivots to recover around a wall without crossing it', () => {
     const scene = new THREE.Scene()
     const wall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 5, 4), new THREE.MeshBasicMaterial())

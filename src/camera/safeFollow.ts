@@ -8,10 +8,12 @@ interface ObstacleEntry {
   dynamic: boolean
   query: number
   triangles?: Float32Array
+  triangleBlocks?: THREE.Box3[]
 }
 
 const CELL_SIZE = 8
 const MAX_INDEX_CELLS = 256
+const TRIANGLES_PER_BLOCK = 32
 
 /** Sphere sweeps against opaque world meshes. The sphere encloses the near plane. */
 export class FollowObstacles {
@@ -118,7 +120,18 @@ export class FollowObstacles {
       this.temp.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(entry.matrix)
       this.temp.toArray(triangles, i * 3)
     }
+    // Keep bounds for small runs of triangles so detailed scenery only needs
+    // narrow-phase tests near the swept volume. Rebuilt with the world vertices
+    // when a moving mesh changes transform.
+    const blocks: THREE.Box3[] = []
+    for (let start = 0; start < triangles.length; start += TRIANGLES_PER_BLOCK * 9) {
+      const bounds = new THREE.Box3()
+      const end = Math.min(triangles.length, start + TRIANGLES_PER_BLOCK * 9)
+      for (let i = start; i < end; i += 3) bounds.expandByPoint(this.temp.fromArray(triangles, i))
+      blocks.push(bounds)
+    }
     entry.triangles = triangles
+    entry.triangleBlocks = blocks
     return triangles
   }
 
@@ -169,6 +182,7 @@ export class FollowObstacles {
           entry.matrix.copy(entry.mesh.matrixWorld)
           entry.bounds.copy(entry.mesh.geometry.boundingBox!).applyMatrix4(entry.matrix)
           entry.triangles = undefined
+          entry.triangleBlocks = undefined
         }
       }
       this.expanded.copy(entry.bounds).expandByScalar(radius)
@@ -177,6 +191,10 @@ export class FollowObstacles {
       }
       const triangles = this.trianglesFor(entry)
       for (let i = 0; i < triangles.length; i += 9) {
+        if (i % (TRIANGLES_PER_BLOCK * 9) === 0 && !entry.triangleBlocks![i / (TRIANGLES_PER_BLOCK * 9)].intersectsBox(this.queryBounds)) {
+          i += (TRIANGLES_PER_BLOCK - 1) * 9
+          continue
+        }
         this.a.fromArray(triangles, i)
         this.b.fromArray(triangles, i + 3)
         this.c.fromArray(triangles, i + 6)

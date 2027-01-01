@@ -25,6 +25,10 @@ travel, the camera can jump to that destination. Orbit and zoom input can change
 the view directly. Filtered
 movement provides bounded lookahead for obstacle checks.
 
+Blocked-view searches and recovery trail searches run in small batches across
+frames. Sweeps also skip groups of triangles outside the swept volume, reducing
+the work needed around detailed scenery.
+
 The Sky Steps example enables this setting in
 `scripts/generate-sky-steps.mjs` and its shipped world document.
 

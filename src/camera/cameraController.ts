@@ -108,6 +108,7 @@ export class CameraController {
   private safeInitialized = false
   private safeViewHeld = false
   private safeSeekingView = false
+  private safeViewSearchIndex = 0
   private safeViewBlockedTime = 0
   private safeViewClearTime = 0
   private safeJumpClearTime = 0
@@ -277,6 +278,7 @@ export class CameraController {
     this.safeViewHeld = false
     this.safeWallContact = false
     this.safeSeekingView = false
+    this.safeViewSearchIndex = 0
     this.safeViewBlockedTime = 0
     this.safeViewClearTime = 0
     this.safeJumpClearTime = 0
@@ -304,6 +306,7 @@ export class CameraController {
     this.safeViewHeld = false
     this.safeWallContact = false
     this.safeSeekingView = false
+    this.safeViewSearchIndex = 0
     this.safeViewBlockedTime = 0
     this.safeViewClearTime = 0
     this.safeJumpClearTime = 0
@@ -577,6 +580,7 @@ export class CameraController {
       }
       this.safeViewHeld = false
       this.safeSeekingView = true
+      this.safeViewSearchIndex = 0
       this.safeAligning = false
       this.safeViewClearTime = 0
       this.safeAdjustmentStart = true
@@ -829,25 +833,30 @@ export class CameraController {
     const length = this.safeDirection.length()
     if (length < 0.5) return false
     let best = Infinity
-    // Prefer the smallest change that restores a clear view and can be reached
-    // without crossing a surface.
-    for (const scale of [1, 0.75, 0.5, 0.25]) {
-      for (const lift of [0, 0.35, -0.2]) {
-        for (let i = 0; i < 24; i++) {
-          this.safeCandidateOffset.copy(this.safeDirection).applyAxisAngle(this.safeUp, i * Math.PI / 12)
-          this.safeCandidateOffset.y += length * lift
-          this.safeCandidateOffset.setLength(length * scale)
-          this.safeCandidate.copy(this.safePivot).add(this.safeCandidateOffset)
-          const sight = this.safeCandidateOffset.length()
-          if (this.followObstacles.sweep(this.safePivot, this.safeCandidate, radius * 2, targetId) < sight - 0.001) continue
-          const travel = this.camera.position.distanceTo(this.safeCandidate)
-          if (this.followObstacles.sweep(this.camera.position, this.safeCandidate, radius, targetId) < travel - 0.001) continue
-          const score = this.safeCarriedPosition.distanceToSquared(this.safeCandidate) + travel * 0.05
-          if (score < best) {
-            best = score
-            this.safeAlternate.copy(this.safeCandidate)
-          }
-        }
+    // Search a bounded batch each frame. A full search can require hundreds
+    // of swept-volume queries, particularly expensive on detailed meshes.
+    const scales = [1, 0.75, 0.5, 0.25]
+    const lifts = [0, 0.35, -0.2]
+    const count = scales.length * lifts.length * 24
+    for (let tested = 0; tested < 12; tested++) {
+      const index = this.safeViewSearchIndex
+      this.safeViewSearchIndex = (index + 1) % count
+      const scale = scales[Math.floor(index / (24 * lifts.length))]
+      const lift = lifts[Math.floor(index / 24) % lifts.length]
+      const angleIndex = index % 24
+      const angle = Math.ceil(angleIndex / 2) * (angleIndex % 2 ? 1 : -1) * Math.PI / 12
+      this.safeCandidateOffset.copy(this.safeDirection).applyAxisAngle(this.safeUp, angle)
+      this.safeCandidateOffset.y += length * lift
+      this.safeCandidateOffset.setLength(length * scale)
+      this.safeCandidate.copy(this.safePivot).add(this.safeCandidateOffset)
+      const sight = this.safeCandidateOffset.length()
+      if (this.followObstacles.sweep(this.safePivot, this.safeCandidate, radius * 2, targetId) < sight - 0.001) continue
+      const travel = this.camera.position.distanceTo(this.safeCandidate)
+      if (this.followObstacles.sweep(this.camera.position, this.safeCandidate, radius, targetId) < travel - 0.001) continue
+      const score = this.safeCarriedPosition.distanceToSquared(this.safeCandidate) + travel * 0.05
+      if (score < best) {
+        best = score
+        this.safeAlternate.copy(this.safeCandidate)
       }
     }
     return Number.isFinite(best)

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { CameraController } from './cameraController'
 import { FollowObstacles } from './safeFollow'
@@ -13,6 +13,33 @@ function wallScene(): THREE.Scene {
 }
 
 describe('safe follow camera', () => {
+  it('bounds collision queries per frame when an obstacle suddenly blocks the view', () => {
+    const scene = new THREE.Scene()
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(2, 5, 0.3), new THREE.MeshBasicMaterial())
+    wall.userData.entityId = 'wall'
+    wall.userData.bodyType = 'dynamic'
+    wall.position.set(20, 1, 2)
+    scene.add(wall)
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const controller = new CameraController({
+      camera, scene, getEntityPosition: () => new THREE.Vector3(),
+      cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1, safeFollow: true },
+    })
+    controller.update(1 / 60)
+    wall.position.x = 0
+    const sweep = vi.spyOn(FollowObstacles.prototype, 'sweep')
+    let maxSweeps = 0
+    try {
+      for (let i = 0; i < 12; i++) {
+        sweep.mockClear()
+        controller.update(1 / 60)
+        maxSweeps = Math.max(maxSweeps, sweep.mock.calls.length)
+      }
+      expect(maxSweeps).toBeLessThanOrEqual(100)
+    } finally {
+      sweep.mockRestore()
+    }
+  })
   it('locks to the current player position and rotation in an open scene', () => {
     const target = new THREE.Vector3()
     const rotation = new THREE.Quaternion()
@@ -38,6 +65,21 @@ describe('safe follow camera', () => {
     const to = new THREE.Vector3(1.1, 1, 4)
     expect(sweep.sweep(from, to, 0.15, 'runner')).toBeLessThan(2)
     expect(sweep.sweep(from, to, 0.05, 'runner')).toBeCloseTo(4)
+  })
+
+  it('only tests nearby triangles in a detailed obstacle mesh', () => {
+    const scene = new THREE.Scene()
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(100, 100, 100, 100), new THREE.MeshBasicMaterial())
+    wall.userData.entityId = 'wall'
+    scene.add(wall)
+    const obstacles = new FollowObstacles(scene)
+    const closest = vi.spyOn(THREE.Triangle.prototype, 'closestPointToPoint')
+    try {
+      expect(obstacles.sweep(new THREE.Vector3(0, 0, -2), new THREE.Vector3(0, 0, 2), 0.15, 'runner')).toBeLessThan(2)
+      expect(closest.mock.calls.length).toBeLessThan(1000)
+    } finally {
+      closest.mockRestore()
+    }
   })
 
   it('keeps a stable view when player rotation presses the camera against a wall', () => {
