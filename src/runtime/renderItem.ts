@@ -90,6 +90,8 @@ export class RenderItem {
    * longer says why it is false.
    */
   shadowCastsBySize = false
+  /** Last distance verdict applied to the character's child meshes. */
+  characterShadowInRange: boolean | null = null
 
   constructor(
     entity: Entity,

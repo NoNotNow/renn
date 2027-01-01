@@ -163,7 +163,18 @@ export function syncShadowCastersForPass(
     const dy = p.y - eyeY
     const dz = p.z - eyeZ
     const distance = Math.sqrt(dx * dx + dy * dy + dz * dz)
-    item.mesh.castShadow = item.shadowCastsBySize && shouldCastShadowAtDistance(distance, shadowDistance)
+    const withinShadowDistance = shouldCastShadowAtDistance(distance, shadowDistance)
+    item.mesh.castShadow = item.shadowCastsBySize && withinShadowDistance
+    // Keep small character parts in the shadow pass while the character is
+    // nearby, even when those parts are below the general prop size threshold.
+    if (item.entity.characterRef && item.characterShadowInRange !== withinShadowDistance) {
+      item.mesh.traverse((child) => {
+        if (child instanceof THREE.Mesh && child.userData.characterShadowCaster) {
+          child.castShadow = withinShadowDistance
+        }
+      })
+      item.characterShadowInRange = withinShadowDistance
+    }
   }
 
   if (!batches || batches.length === 0) return

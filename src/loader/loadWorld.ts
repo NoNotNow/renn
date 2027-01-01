@@ -242,6 +242,12 @@ export async function buildLoadedEntity(
     child.userData.entity = entity
     if (child instanceof THREE.Mesh) {
       updateMeshCastShadowFromWorldAabb(child, isPlane, shadowAabbBox, shadowAabbSize)
+      // Character parts can be smaller than the general prop threshold. They
+      // still need to cast onto neighbouring parts of the same character.
+      if (entity.characterRef && child !== mesh) {
+        child.userData.characterShadowCaster = true
+        child.castShadow = true
+      }
       child.receiveShadow = true
     }
   })
