@@ -4,6 +4,7 @@ import { DEFAULT_FREE_FLY_KEYS, type FreeFlyKeys } from '@/types/camera'
 import { GameplayOrbit, ORBIT_SENSITIVITY } from './gameplayOrbit'
 import { FollowObstacles, springVector } from './safeFollow'
 import { FollowCharacterVisibility } from './followCharacterVisibility'
+import { FollowRecovery } from './followRecovery'
 
 export {
   FIRST_PERSON_DOLLY_SEAT,
@@ -66,6 +67,7 @@ export class CameraController {
   private readonly orbit: GameplayOrbit
   private readonly followObstacles: FollowObstacles
   private readonly characterVisibility: FollowCharacterVisibility
+  private readonly followRecovery: FollowRecovery
   private readonly safePosition = new THREE.Vector3()
   private readonly safeVelocity = new THREE.Vector3()
   private readonly safeGoal = new THREE.Vector3()
@@ -88,6 +90,7 @@ export class CameraController {
   private readonly safeGoalOffsetTarget = new THREE.Vector3()
   private readonly safeUp = new THREE.Vector3(0, 1, 0)
   private safeAlternateIndex = -1
+  private safeRecoveryBlend = 0
   private readonly safeOverviewAnchor = new THREE.Vector3()
   private readonly safeOverviewOrigin = new THREE.Vector3()
   private readonly safeOverviewCandidate = new THREE.Vector3()
@@ -156,6 +159,7 @@ export class CameraController {
   constructor(options: CameraControllerOptions) {
     this.camera = options.camera
     this.followObstacles = new FollowObstacles(options.scene)
+    this.followRecovery = new FollowRecovery(this.followObstacles)
     this.characterVisibility = new FollowCharacterVisibility(options.scene)
     this.getEntityPosition = options.getEntityPosition
     this.getEntityQuaternion = options.getEntityQuaternion ?? (() => null)
@@ -241,6 +245,8 @@ export class CameraController {
     this.safeOverviewAnchorValid = false
     this.safeOverviewBlockedTime = 0
     this.safeAlternateIndex = -1
+    this.followRecovery.reset()
+    this.safeRecoveryBlend = 0
     this.safeLimit = Infinity
     this.safeHold = 0
     return true
@@ -251,6 +257,7 @@ export class CameraController {
   }
 
   private resetSafeFollow(): void {
+    this.followRecovery.reset()
     this.safeInitialized = false
     this.safeTargetId = null
     this.safeVelocity.set(0, 0, 0)
@@ -516,6 +523,14 @@ export class CameraController {
       if (smoothDistance > 1e-6 && smoothFree < smoothDistance) {
         this.safeGoal.copy(this.safePivot).addScaledVector(this.safeGoalOffset, Math.max(0, smoothFree - 0.035) / smoothDistance)
       }
+      const recovering = this.followRecovery.update(
+        this.safePivot, first ? this.safeGoal : this.camera.position, desiredDistance, radius, targetId, first ? 0 : step,
+        this.safeIntent, this.safeVelocity, this.safeGoal,
+      )
+      this.safeRecoveryBlend += ((recovering ? 1 : 0) - this.safeRecoveryBlend) * (1 - Math.exp(-step * 5))
+      if (recovering) {
+        this.safeGoal.copy(this.followRecovery.goal)
+      }
     }
     if (first) {
       this.safePosition.copy(this.safeGoal)
@@ -565,6 +580,11 @@ export class CameraController {
     this.safeObstruction = blocked
     const sightDistance = this.safePivot.distanceTo(this.safePosition)
     this.safeVisibility = this.followObstacles.sweep(this.safePivot, this.safePosition, 0.035, targetId) >= sightDistance - 0.001
+    // When the player is behind a corner, look along the traversable recovery
+    // route until the sightline opens again.
+    if (!this.safeVisibility && this.safeRecoveryBlend > 0.2) {
+      this.safeLook.lerp(this.followRecovery.goal, 1 - Math.exp(-8 * step))
+    }
     this.lookAtFollowTarget(this.safeLook)
   }
 
