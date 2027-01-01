@@ -7,9 +7,11 @@ import { characterAngularVelocity, integrateCharacterRotation } from './characte
 import { distanceToTraversalEdge, trackTraversalFall } from './characterTraversal'
 import { clipLadderApproach, ladderControlNear, stepLadder } from './characterLadder'
 import { findCharacterSeat, type SeatPose } from './characterSeat'
+import { assistExplorerEdge } from './explorerEdgeAssist'
+import { aimRunningJump } from './runningJumpAim'
 import { prepareStandingLongJump, stepStandingJumpPreparation, type StandingLongJumpState } from './standingLongJumpMotion'
 
-export type CharacterMotionInput = { jump: boolean; crouch: boolean; sit?: boolean; ladderUp?: boolean; ladderDown?: boolean; standingJumpForward?: boolean }
+export type CharacterMotionInput = { jump: boolean; crouch: boolean; sit?: boolean; ladderUp?: boolean; ladderDown?: boolean; standingJumpForward?: boolean; explorerAssist?: boolean }
 
 export type CharacterControllerMotionSnapshot = {
   velocity: [number, number, number]
@@ -48,6 +50,7 @@ export type CharacterState = {
   traversalPeakY?: number
   standingJump?: StandingLongJumpState
   standingJumpRecovery?: number
+  edgeStopped?: boolean
   /** Controller step height, shared by mantle and ladder dismount probes. */
   maxStepHeight?: number
   ladders?: { x: number; y: number; z: number; width: number; height: number;
@@ -178,11 +181,12 @@ export function stepCharacterMovement(
   const jumpPressed = motion?.jump === true && !character.jumpHeld
   const horizontalSpeed = Math.hypot(delta.x, delta.z) / dt
   if (jumpPressed && motion?.standingJumpForward && character.grounded && !character.sitting &&
-    !character.standingJump && horizontalSpeed <= 0.8 && (character.posture?.crouch ?? 0) < 0.1) {
+    !character.standingJump && (horizontalSpeed <= 0.8 || character.edgeStopped) && (character.posture?.crouch ?? 0) < 0.1) {
     const jumpSpeed = Number.isFinite(vertical?.jumpSpeed) && vertical!.jumpSpeed! > 0 ? vertical!.jumpSpeed! : 5.2
     const gravityMagnitude = Math.abs(gravity.y * character.gravityScale)
     if (vertical && gravityMagnitude > 0) prepareStandingLongJump(world, body, collider, character, gravityMagnitude, jumpSpeed)
   }
+  if (jumpPressed || !wasGrounded || !motion?.explorerAssist) character.edgeStopped = false
   let standingLaunch = false
   const standing = character.standingJump
   if (standing?.phase === 'prepare') {
@@ -276,6 +280,11 @@ export function stepCharacterMovement(
     }
   }
   if (traversal) clipLadderApproach(collider, character, delta)
+  if (motion?.explorerAssist && wasGrounded && !effectiveJumpPressed && !character.standingJump &&
+    character.traversalJumpTime === undefined && !mantleStep) {
+    character.edgeStopped = assistExplorerEdge(world, body, collider, delta, dt,
+      character.maxStepHeight ?? 0.45, character.edgeStopped)
+  }
   let result = character.controller.computeMovement(collider, delta, filter)
   let climbed = false
   let nearLedge = false
@@ -324,6 +333,11 @@ export function stepCharacterMovement(
       velocity.z = (rear?.z ?? -Math.cos(yaw)) * 2.4
       delta.x += velocity.x * dt
       delta.z += velocity.z * dt
+    }
+    if (!standingLaunch && motion?.explorerAssist && motion.standingJumpForward &&
+      aimRunningJump(world, body, collider, delta, dt, -gravity.y * character.gravityScale, jumpSpeed)) {
+      body.setNextKinematicRotation(eulerToRapierQuaternion([0, Math.atan2(-delta.x, -delta.z), 0]))
+      character.angularVelocity = { x: 0, y: 0, z: 0 }
     }
     character.mantle?.startJump()
     delta.y += jumpSpeed * dt

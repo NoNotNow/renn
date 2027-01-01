@@ -10,7 +10,7 @@ import {
 const readWorld = (id: string) => JSON.parse(readFileSync('public/exampleWorlds/' + id + '/world.json', 'utf8')) as RennWorld
 
 describe('global characters', () => {
-  it('ships the same explorer rig with world-specific running speeds', () => {
+  it('ships the same explorer rig and running speed with separate world bindings', () => {
     for (const id of ['self_hunt_rebuild', 'terrace_village']) {
       const raw = readWorld(id)
       const fast = id === 'self_hunt_rebuild'
@@ -25,19 +25,19 @@ describe('global characters', () => {
       expect(explorer.characterController).toEqual(EXPLORER.entity.characterController)
       const walking = fast ? 'explorer-fast-walking' : 'explorer-walking'
       expect(resolved.transformers?.[walking]).toEqual(expectedWalking)
-      expect(resolved.transformers?.[walking]?.params?.runSpeed).toBe(fast ? 7.56 : 5.04)
+      expect(resolved.transformers?.[walking]?.params?.runSpeed).toBe(8)
       expect(compactGlobalCharacters(resolved).entities.find(e => e.id === placement.id)).toEqual(placement)
     }
     expect(globalCharacterAssetPath(EXPLORER.entity.model!)).toBe('global/characters/explorer.glb')
   })
 
-  it('keeps Self Hunt gravity and the faster run scoped to the intended worlds', () => {
+  it('keeps Self Hunt gravity and world-specific transformer bindings', () => {
     expect(readWorld('self_hunt_flexible').world.gravity).toEqual([0, -60, 0])
     const rebuild = resolveGlobalCharacters(readWorld('self_hunt_rebuild'))
     expect(rebuild.world.gravity).toEqual([0, -60, 0])
-    expect(rebuild.transformers?.['explorer-fast-walking']?.params?.runSpeed).toBe(7.56)
+    expect(rebuild.transformers?.['explorer-fast-walking']?.params?.runSpeed).toBe(8)
     const terrace = resolveGlobalCharacters(readWorld('terrace_village'))
-    expect(terrace.transformers?.['explorer-walking']?.params?.runSpeed).toBe(5.04)
+    expect(terrace.transformers?.['explorer-walking']?.params?.runSpeed).toBe(8)
     expect(terrace.transformers?.['explorer-fast-walking']).toBeUndefined()
   })
 

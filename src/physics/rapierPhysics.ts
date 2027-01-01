@@ -399,6 +399,7 @@ export class PhysicsWorld {
     if (character?.verticalMotion) character.motion = {
       jump: input.jump === true, crouch: input.crouch === true, sit: input.sit === true,
       ladderUp: input.ladderUp === true, ladderDown: input.ladderDown === true,
+      explorerAssist: input.explorerAssist === true,
       standingJumpForward: input.standingJumpForward === true,
     }
   }
@@ -446,7 +447,7 @@ export class PhysicsWorld {
     character.grounded = saved.grounded
     character.jumpHeld = saved.jumpHeld
     character.pendingJumpTime = saved.pendingJumpTime
-    character.standingJump = character.standingJumpRecovery = undefined
+    character.edgeStopped = character.standingJump = character.standingJumpRecovery = undefined
     character.target = undefined
     character.targetRotation = undefined
     character.targetYaw = undefined
@@ -604,7 +605,7 @@ export class PhysicsWorld {
     character.target = character.targetRotation = character.targetYaw = undefined
     character.motion = undefined
     character.pendingJumpTime = undefined
-    character.standingJump = character.standingJumpRecovery = undefined
+    character.edgeStopped = character.standingJump = character.standingJumpRecovery = undefined
     character.mantle?.reset()
     if (character.verticalMotion?.traversal) resetTraversal(character)
   }
@@ -699,7 +700,7 @@ export class PhysicsWorld {
       character.motion = undefined
       character.jumpHeld = false
       character.pendingJumpTime = undefined
-      character.standingJump = character.standingJumpRecovery = undefined
+      character.edgeStopped = character.standingJump = character.standingJumpRecovery = undefined
       character.mantle?.reset()
       if (character.verticalMotion?.traversal) resetTraversal(character)
     }
@@ -1226,7 +1227,7 @@ export class PhysicsWorld {
     const body = this.bodyMap.get(entityId)
     if (body) {
       const character = this.characters.get(entityId)
-      if (character) character.standingJump = character.standingJumpRecovery = undefined
+      if (character) character.edgeStopped = character.standingJump = character.standingJumpRecovery = undefined
       body.setTranslation({ x, y, z }, true)
       this.punchQueryDirty.add(entityId)
     }
@@ -1259,7 +1260,7 @@ export class PhysicsWorld {
       character.motion = undefined
       if (this.culledForDistance.has(id) || this.isGrabbed(id)) {
         character.jumpHeld = false
-        character.standingJump = character.standingJumpRecovery = undefined
+        character.edgeStopped = character.standingJump = character.standingJumpRecovery = undefined
         character.mantle?.reset()
         if (character.verticalMotion?.traversal) resetTraversal(character)
         continue

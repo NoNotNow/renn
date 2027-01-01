@@ -42,20 +42,20 @@ describe('explorer steering through physics rotations', () => {
     expect(first.position[2]).toBeCloseTo(0)
     expect(first.rotation[1]).toBe(0)
     for (let i = 0; i < 240; i++) step()
-    expect(step()!.position[0] / dt).toBeCloseTo(3.78)
+    expect(step()!.position[0] / dt).toBeCloseTo(4)
     input.actions.forward = 1
     for (let i = 0; i < 240; i++) step()
     const diagonal = step()!
-    expect(diagonal.position[0] / dt).toBeCloseTo(3.78 / Math.sqrt(2))
-    expect(-diagonal.position[2] / dt).toBeCloseTo(7.56 / Math.sqrt(2))
+    expect(diagonal.position[0] / dt).toBeCloseTo(4 / Math.sqrt(2))
+    expect(-diagonal.position[2] / dt).toBeCloseTo(8 / Math.sqrt(2))
     input.actions.forward = 0
     input.actions.strafe_right = 0
     input.actions.strafe_left = 1
     const reversing = step()!
     expect(Math.hypot(reversing.position[0], reversing.position[2]) / dt)
-      .toBeLessThan(Math.hypot(3.78, 7.56) / Math.sqrt(2))
+      .toBeLessThan(Math.hypot(4, 8) / Math.sqrt(2))
     for (let i = 0; i < 300; i++) step()
-    expect(step()!.position[0] / dt).toBeCloseTo(-3.78)
+    expect(step()!.position[0] / dt).toBeCloseTo(-4)
   })
 
   it.each([['w', 's', 1], ['s', 'w', -1]] as const)(
@@ -82,21 +82,21 @@ describe('explorer steering through physics rotations', () => {
       const first = speed() * sign
       expect(first).toBeLessThan(before - 0.1)
       let crossed = false
-      for (let frame = 0; frame < 12; frame++) {
+      for (let frame = 0; frame < 13; frame++) {
         if (speed() * sign < -0.02) { crossed = true; break }
       }
       expect(crossed).toBe(true)
       // Releasing the newer key restores the key that is still held.
       raw.keys[secondKey] = false
       const returning = speed() * sign
-      expect(returning).toBeGreaterThan(-7.56)
+      expect(returning).toBeGreaterThan(-8)
       let resumed = false
       for (let frame = 0; frame < 12; frame++) {
         if (speed() * sign > 0.02) { resumed = true; break }
       }
       expect(resumed).toBe(true)
       for (let frame = 0; frame < 180; frame++) speed()
-      expect(speed() * sign).toBeCloseTo(7.56)
+      expect(speed() * sign).toBeCloseTo(8)
     },
   )
 
@@ -117,7 +117,7 @@ describe('explorer steering through physics rotations', () => {
     const first = speed()
     expect(first).toBeLessThan(before - 0.1)
     let previous = first, crossed = false
-    for (let frame = 0; frame < 12; frame++) {
+    for (let frame = 0; frame < 13; frame++) {
       const current = speed()
       expect(current).toBeLessThanOrEqual(previous + 1e-6)
       if (current < -0.02) { crossed = true; break }
@@ -165,7 +165,7 @@ describe('explorer steering through physics rotations', () => {
       previous = speed
       previousAcceleration = acceleration
     }
-    expect(maximumSpeed).toBeCloseTo(7.56, 2)
+    expect(maximumSpeed).toBeCloseTo(8, 2)
     expect(previous).toBeLessThan(0.001)
     expect(maximumJerk).toBeLessThan(100)
   })
@@ -226,7 +226,7 @@ describe('explorer steering through physics rotations', () => {
     const first = step()!
     expect(-first[2] / dt).toBeCloseTo(7.2 * dt)
     for (let i = 0; i < 240; i++) step()
-    expect(-step()![2] / dt).toBeCloseTo(7.56)
+    expect(-step()![2] / dt).toBeCloseTo(8)
     input.actions.walk = 1
     for (let i = 0; i < 120; i++) step()
     expect(-step()![2] / dt).toBeCloseTo(1.8)
@@ -254,7 +254,7 @@ describe('explorer steering through physics rotations', () => {
     const step = () => transform(input, 1 / 60, config.params!, state, {}).setPose?.position
     for (let i = 0; i < 240; i++) step()
     input.actions.forward = 0
-    let distance = 0, previousSpeed = 7.56, frames = 0
+    let distance = 0, previousSpeed = 8, frames = 0
     for (; frames < 180; frames++) {
       const pose = step()
       if (!pose) break

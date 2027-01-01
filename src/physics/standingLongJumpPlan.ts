@@ -4,7 +4,7 @@ type Point = [number, number, number]
 type Horizontal = [number, number]
 
 /** A landing point with a validated character footprint. */
-export type StandingJumpTarget = { center: Point }
+export type StandingJumpTarget = { center: Point; margin?: number }
 
 export type StandingLongJumpPlan = {
   takeoff: Point
@@ -48,6 +48,7 @@ export function planStandingLongJump(input: PlanInput): StandingLongJumpPlan | n
     if (alignment < Math.cos(Math.PI / 6)) continue
     // Prefer a nearby, forward landing with spare speed for uncertainty.
     const score = distance + (1 - alignment) * 2 + Math.max(0, distance / maxDistance - 0.9) * 2
+      - (target.margin ?? 0) * 3
     if (score >= bestScore) continue
     bestScore = score
     best = {
@@ -132,7 +133,25 @@ export function collectStandingLongJumpGeometry(
           pz + Math.sin(angle) * footprint, 0.12)
         if (sample === undefined || Math.abs(sample - floor) > 0.035) { valid = false; break }
       }
-      if (valid) targets.push({ center: [px, floor, pz] })
+      if (valid) {
+        // Prefer the interior of a small landing over its nearest usable edge.
+        let margin = 0
+        for (const extra of [0.05, 0.1, 0.15, 0.2]) {
+          let supported = true
+          for (let i = 0; i < 8; i++) {
+            const angle = i * Math.PI / 4
+            const sample = floorAt(px + Math.cos(angle) * (footprint + extra), floor + 0.06,
+              pz + Math.sin(angle) * (footprint + extra), 0.12)
+            if (sample === undefined || Math.abs(sample - floor) > 0.035) {
+              supported = false
+              break
+            }
+          }
+          if (!supported) break
+          margin = extra
+        }
+        targets.push({ center: [px, floor, pz], margin })
+      }
     }
   }
   return { lipDistance, targets }

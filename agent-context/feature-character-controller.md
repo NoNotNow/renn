@@ -58,8 +58,14 @@ also turns the character. Escape releases capture. Changing avatars, entering
 editor navigation, pausing, leaving the window, or unmounting also releases it.
 
 The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
-Shift walks at 1.8 m/s. Self Hunt Rebuild runs up to 7.56 m/s when Shift is released.
-The standard explorer runs up to 5.04 m/s. Running starts
+Shift walks at 1.8 m/s. All Explorer variants run at up to 8 m/s.
+The Explorer walking transformer opts into `characterMotion.explorerAssist`.
+Below 4 m/s, a direct approach to a drop stops about 0.22 m from the lip.
+Continued acceleration cannot push the stopped character over it. Jump or
+turn away to leave the edge. A faster direct run can still cross the lip.
+Along a walkway or stairs, support probes steer shallow approaches inward
+by up to 12°. A running jump can turn up to 12° at takeoff for a supported
+landing across a gap without changing horizontal speed. Running starts
 immediately at up to 7.2 m/s² and tapers near the target speed. The model is rotated
 to match the engine's forward direction,
 so the third-person camera follows behind it. The provisional spawn is near the

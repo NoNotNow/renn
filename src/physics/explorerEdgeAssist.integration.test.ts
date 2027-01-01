@@ -1,0 +1,110 @@
+import { beforeAll, expect, it } from 'vitest'
+import * as THREE from 'three'
+import { EXPLORER_TRAVERSAL } from '@/globalCharacters/explorer'
+import { initRapier, PhysicsWorld } from './rapierPhysics'
+
+beforeAll(async () => { await initRapier() })
+const dt = 1 / 60
+
+function course() {
+  const world = new PhysicsWorld([0, -60, 0])
+  const mesh = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+  function platform(id: string, x: number, z: number, width: number, depth: number, top = 0) {
+    world.addEntity({ id, bodyType: 'static', position: [x, top - 0.5, z],
+      shape: { type: 'box', width, height: 1, depth } }, mesh())
+  }
+  platform('start', 0, 0, 1.4, 2)
+  world.addEntity({ ...EXPLORER_TRAVERSAL.entity, id: 'actor', position: [0, 0.95, 0] }, mesh())
+  const body = world.getBody('actor')!
+  const settle = () => { for (let i = 0; i < 10; i++) world.step(dt) }
+  function step(speed: number, angle = 0, jump = false, explorerAssist = true) {
+    const p = body.translation()
+    world.setNextKinematicPose('actor', p.x + Math.sin(angle) * speed * dt, p.y,
+      p.z - Math.cos(angle) * speed * dt, [0, -angle, 0])
+    world.setCharacterMotion('actor', { jump, crouch: false, standingJumpForward: true, explorerAssist })
+    world.step(dt)
+    return { ...body.translation(), grounded: world.isCharacterGrounded('actor') }
+  }
+  return { world, platform, settle, step }
+}
+
+it.each([1.8, 3.5])('stops at a drop at %s m/s even if held input accelerates, then allows a jump', speed => {
+  const { world, settle, step } = course()
+  try {
+    settle()
+    for (let i = 0; i < 60; i++) step(speed)
+    for (let i = 0; i < 30; i++) step(8)
+    const p = step(8)
+    expect(p.grounded).toBe(true)
+    expect(p.z).toBeGreaterThan(-1)
+    expect(p.z).toBeLessThan(-0.65)
+    step(8, 0, true)
+    for (let i = 0; i < 25; i++) step(8)
+    expect(step(8).y).toBeGreaterThan(1.1)
+  } finally { world.dispose() }
+})
+
+it('guides a slightly diagonal walk up narrow stairs without stopping at each riser', () => {
+  const { world, platform, settle, step } = course()
+  try {
+    for (let i = 0; i < 10; i++) platform('step' + i, 0, -1.4 - i * 0.8, 1.4, 0.8, (i + 1) * 0.22)
+    settle()
+    let p = step(1.8)
+    for (let i = 0; i < 300; i++) p = step(1.8, 0.14)
+    expect(p.z).toBeLessThan(-6.7)
+    expect(p.y).toBeGreaterThan(2.4)
+    expect(Math.abs(p.x)).toBeLessThan(0.6)
+  } finally { world.dispose() }
+})
+
+it('guides a fast run along a narrow walkway without blocking a deliberate run off the end', () => {
+  const { world, platform, settle, step } = course()
+  try {
+    platform('walkway', 0, -5, 1.4, 8)
+    settle()
+    let p = step(8)
+    for (let i = 0; i < 56; i++) p = step(8, 0.12)
+    expect(p.grounded).toBe(true)
+    expect(p.z).toBeLessThan(-7)
+    expect(Math.abs(p.x)).toBeLessThan(0.6)
+    for (let i = 0; i < 20; i++) p = step(8)
+    expect(p.grounded).toBe(false)
+  } finally { world.dispose() }
+})
+
+it('aims a running takeoff a few degrees toward an offset landing across a gap', () => {
+  const { world, platform, settle, step } = course()
+  try {
+    platform('landing', 0.55, -4.65, 0.94, 1.2)
+    settle()
+    for (let i = 0; i < 6; i++) step(8)
+    let p = step(8, 0, true)
+    for (let i = 0; i < 4 && p.grounded; i++) p = step(8)
+    expect(p.grounded).toBe(false)
+    for (let i = 0; i < 42 && !p.grounded; i++) p = step(8)
+    expect(p.grounded).toBe(true)
+    expect(Math.abs(p.x - 0.55)).toBeLessThan(0.19)
+    expect(Math.abs(p.z + 4.65)).toBeLessThan(0.32)
+  } finally { world.dispose() }
+})
+
+it('leaves slow movement unchanged without the Explorer opt-in', () => {
+  const { world, settle, step } = course()
+  try {
+    settle()
+    for (let i = 0; i < 50; i++) step(1.8, 0, false, false)
+    expect(step(1.8, 0, false, false).grounded).toBe(false)
+  } finally { world.dispose() }
+})
+
+it('does not redirect a running jump toward a platform far off the intended line', () => {
+  const { world, platform, settle, step } = course()
+  try {
+    platform('landing', 1.65, -4.65, 1, 1.2)
+    settle()
+    for (let i = 0; i < 6; i++) step(8)
+    step(8, 0, true)
+    for (let i = 0; i < 20; i++) step(8)
+    expect(step(8).x).toBeCloseTo(0, 3)
+  } finally { world.dispose() }
+})
