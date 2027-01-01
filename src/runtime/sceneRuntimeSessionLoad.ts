@@ -12,6 +12,7 @@ import {
   type SceneRenderer,
 } from '@/runtime/sceneRenderer'
 import { setMobileTextureQuality } from '@/runtime/mobileTextureQuality'
+import { setPerformanceLocalLights } from '@/runtime/performanceLocalLights'
 import { disposeMobileVisualGeometry, setMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import { CameraController } from '@/camera/cameraController'
 import type { HudPatch } from '@/scripts/gameApi'
@@ -118,6 +119,7 @@ export async function executeSceneRuntimeLoadPath(
     }
     if (!handles.mobilePerformanceRef.current) disposeMobileVisualGeometry(loadedScene)
   }
+  setPerformanceLocalLights(loadedScene, handles.mobilePerformanceRef?.current === true)
   handles.entitiesRef.current = entities
   host.setScene(loadedScene)
   if (isStale()) return null

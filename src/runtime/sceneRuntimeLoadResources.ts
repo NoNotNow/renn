@@ -4,6 +4,7 @@ import type { DisposableAssetResolver } from '@/loader/assetResolverImpl'
 import { disposeMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import { disposeMeshHierarchy } from '@/runtime/renderItemRegistryMeshSync'
 import { disposeWorldLights } from '@/loader/worldLights'
+import { setPerformanceLocalLights } from '@/runtime/performanceLocalLights'
 import type { SceneRuntimeHandleBag } from './sceneRuntimeSession'
 
 /** Disposes the resolver belonging to a load that lost its generation. */
@@ -26,6 +27,7 @@ export function disposeUnregisteredSceneRuntimeLoad(
   handles?: Pick<SceneRuntimeHandleBag, 'assetResolverRef' | 'entitiesRef'>,
 ): void {
   if (scene) {
+    setPerformanceLocalLights(scene, false)
     disposeMobileVisualGeometry(scene)
     disposeWorldLights(scene)
   }

@@ -261,6 +261,7 @@ export function scheduleSceneRuntimeFrameLoop(ctx: SceneRuntimeFrameLoopContext)
             physics: handles.physicsRef.current,
             cameraCtrl: handles.cameraCtrlRef.current,
             camera: ctx.cam,
+            localLightsEnabled: !handles.mobilePerformanceRef?.current,
           })
           const overlay = handles.variableOverlayControllerRef.current
           const coordOverlay = handles.coordinateOverlayControllerRef.current

@@ -115,6 +115,23 @@ describe('stepCameraExposure', () => {
     expect(interior.toneMappingExposure).toBeGreaterThan(exterior.toneMappingExposure)
   })
 
+  it('meters only the base lighting while local lights are disabled', () => {
+    const settings: WorldSettings = {
+      ...LIT_ROOM,
+      exposure: { referenceLuminance: 20, minExposure: 0.01, maxExposure: 10 },
+      pointLights: [{ position: [0, 2.45, 4], intensity: 30 }],
+      spotLights: [{ position: [0, 3.45, 4], target: [0, 0, 4], intensity: 20 }],
+    }
+    const limited = { ...frameInput(new THREE.Scene(), fakeRenderer(), { settings }), localLightsEnabled: false }
+    const base = frameInput(new THREE.Scene(), fakeRenderer(), { settings: { ...settings, pointLights: [], spotLights: [] } })
+    const normal = frameInput(new THREE.Scene(), fakeRenderer(), { settings })
+    settle(limited)
+    settle(base)
+    settle(normal)
+    expect(limited.renderer.toneMappingExposure).toBeCloseTo(base.renderer.toneMappingExposure)
+    expect(normal.renderer.toneMappingExposure).toBeLessThan(limited.renderer.toneMappingExposure)
+  })
+
   it('probes the sky from the followed body, excluding that body', () => {
     const renderer = fakeRenderer()
     const input = frameInput(new THREE.Scene(), renderer, { settings: LIT_ROOM })

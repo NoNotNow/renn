@@ -105,6 +105,8 @@ export interface ExposureFrameInput {
   physics: PhysicsWorld | null
   cameraCtrl: CameraController | null
   camera: THREE.Camera | null
+  /** Whether the renderer includes point and spot lights. Defaults to true. */
+  localLightsEnabled?: boolean
 }
 
 /**
@@ -170,8 +172,8 @@ export function stepCameraExposure(input: ExposureFrameInput): void {
     {
       ambient: ambientIrradiance(worldSettings),
       directional: directionalIrradiance(worldSettings),
-      points: runtime.points,
-      spots: runtime.spots,
+      points: input.localLightsEnabled === false ? [] : runtime.points,
+      spots: input.localLightsEnabled === false ? [] : runtime.spots,
     },
     position,
     runtime.visibility,

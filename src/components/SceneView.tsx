@@ -20,6 +20,7 @@ import {
 } from '@/types/world'
 import { resolveMobileRenderSettings } from '@/runtime/mobilePerformance'
 import { setMobileTextureQuality } from '@/runtime/mobileTextureQuality'
+import { setPerformanceLocalLights } from '@/runtime/performanceLocalLights'
 import { setMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
 import { useMobilePerformance } from '@/hooks/useMobilePerformance'
 import { useMobileControlScale } from '@/hooks/useMobileControlScale'
@@ -1283,6 +1284,10 @@ function SceneViewInner({
   useEffect(() => {
     if (renderer) renderer.setPixelRatio(pixelRatio)
   }, [pixelRatio, renderer])
+
+  useEffect(() => {
+    if (scene) setPerformanceLocalLights(scene, performanceModeEnabled)
+  }, [scene, performanceModeEnabled])
 
   useEffect(() => {
     if (scene) setMobileTextureQuality(scene, performanceModeEnabled)

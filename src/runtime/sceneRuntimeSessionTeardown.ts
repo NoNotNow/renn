@@ -9,6 +9,7 @@ import { setVariableOverlayFn } from '@/runtime/variableOverlayBridge'
 import { setCoordinateOverlayFn } from '@/runtime/coordinateOverlayBridge'
 import type { PrefetchDisposer } from '@/loader/prefetchMaterialTextures'
 import { disposeMobileVisualGeometry } from '@/runtime/mobileVisualGeometry'
+import { setPerformanceLocalLights } from '@/runtime/performanceLocalLights'
 import { disposeWorldLights } from '@/loader/worldLights'
 import type {
   SceneRuntimeHandleBag,
@@ -63,6 +64,7 @@ export function disposeSceneRuntimeSession(args: DisposeSceneRuntimeSessionArgs)
   handles.gameTesterCaptureQueue?.cancelPending()
   handles.gameTesterFrameMetrics?.clear()
   if (gpu.loadedScene && !args.deferOwnedLoadRelease) {
+    setPerformanceLocalLights(gpu.loadedScene, false)
     disposeMobileVisualGeometry(gpu.loadedScene)
     disposeWorldLights(gpu.loadedScene)
   }

@@ -48,7 +48,7 @@ export function SceneToolsToolbar({
       }}>
       {expanded && <>
         <button type="button" aria-label="Performance mode" aria-pressed={performanceEnabled}
-          title="Reduce resolution and disable shadows" onClick={onTogglePerformance}>
+          title="Reduce resolution and disable shadows, point lights and spot lights" onClick={onTogglePerformance}>
           <span className="scene-tools-indicator" aria-hidden />Performance
         </button>
         <button type="button" aria-label="Minimap" aria-pressed={minimapVisible} onClick={onToggleMinimap}>
