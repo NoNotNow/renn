@@ -47,7 +47,8 @@ function poseChanged(prev: Entity, next: Entity): boolean {
 }
 
 function shapeChanged(prev: Entity, next: Entity): boolean {
-  return JSON.stringify(prev.shape) !== JSON.stringify(next.shape)
+  return JSON.stringify(prev.shape) !== JSON.stringify(next.shape) ||
+    JSON.stringify(prev.compoundBoxes) !== JSON.stringify(next.compoundBoxes)
 }
 
 function materialChanged(prev: Entity, next: Entity): boolean {

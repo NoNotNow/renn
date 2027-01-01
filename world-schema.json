@@ -834,6 +834,23 @@
           "additionalProperties": false
         },
         "colliderEnabled": { "type": "boolean", "description": "Set false to omit the physics collider while retaining the body and visual. Defaults to true." },
+        "compoundBoxes": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Replaces the shape collider with boxes in the local frame of a static body with unit scale. Parent position and rotation are supported.",
+          "items": {
+            "type": "object",
+            "required": ["position", "width", "height", "depth"],
+            "properties": {
+              "position": { "$ref": "#/$defs/Vec3" },
+              "rotation": { "$ref": "#/$defs/Rotation" },
+              "width": { "type": "number", "exclusiveMinimum": 0 },
+              "height": { "type": "number", "exclusiveMinimum": 0 },
+              "depth": { "type": "number", "exclusiveMinimum": 0 }
+            },
+            "additionalProperties": false
+          }
+        },
         "modelColliders": {
           "type": "array",
           "description": "Extra colliders that follow named model nodes (e.g. a crane arm), so animated parts are confined by physics. Shape sizes are body units (metres) and ignore entity scale.",

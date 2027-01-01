@@ -587,8 +587,13 @@ describe('Sky Steps exterior: the plain and the horizon are solid', () => {
     ])
     for (const e of solid) expect(e.colliderEnabled, 'solid horizon prop has a collider: ' + e.id).not.toBe(false)
     const tops = world.entities.filter((e) => TOP.test(e.id))
-    expect(tops.length, 'crowns, roofs, caps and shoulders are all present').toBe(50)
+    // Some caps are part of merged visual models. Both the remaining boxes and
+    // the merged models must stay visual-only.
+    expect(tops.length, 'unmerged horizon details remain present').toBeGreaterThan(0)
     for (const e of tops) expect(e.colliderEnabled, 'unreachable top is detail: ' + e.id).toBe(false)
+    for (const e of world.entities.filter(e => e.id.startsWith('sky-steps-merged-') && !e.compoundBoxes)) {
+      expect(e.colliderEnabled, 'merged detail is visual-only: ' + e.id).toBe(false)
+    }
   })
 
   it('stops a body at a cypress trunk outside the gate instead of walking through it', async () => {

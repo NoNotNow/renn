@@ -94,7 +94,7 @@ export function appendMoonwalk({ box }) {
   // Faceted core and crossed strands form an open gold weave around it.
   for (let n = 0; n < 13; n++) {
     const t = (n + 0.5) / 13, w = 0.16 + 1.28 * Math.sin(Math.PI * t)
-    box('cocoon-core-' + n, [0, 41.48 + n * 0.21, z], w, 0.21, 0.48,
+    box('moonwalk-cocoon-core-' + n, [0, 41.48 + n * 0.21, z], w, 0.21, 0.48,
       [0.16, 0.055, 0.022], { roughness: 0.8 })
   }
   for (const side of [-1, 1]) {

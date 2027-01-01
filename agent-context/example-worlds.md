@@ -39,6 +39,7 @@ Browser and MCP loaders fetch `world.json` and hydrate blobs from `exampleWorlds
 
 | World | Folder | Notes |
 |-------|--------|--------|
+| `sky_steps` | [`public/exampleWorlds/sky_steps/`](../public/exampleWorlds/sky_steps/) | Cathedral parkour. Regenerate with `node scripts/generate-sky-steps.mjs`. Decorative boxes are baked into spatial GLB batches. The walkable transept shell retains its box colliders through `compoundBoxes`. Verify with `node --test scripts/sky-steps-merge.test.mjs scripts/sky-steps-shipped.test.mjs` and the Sky Steps traversal tests. |
 | `hunt` | [`public/exampleWorlds/hunt/`](../public/exampleWorlds/hunt/) | Includes GLB assets |
 | `terrace_village` | [`public/exampleWorlds/terrace_village/`](../public/exampleWorlds/terrace_village/) | On-foot village parkour with rooftop running jumps, a side ledge route, and a high lookout. W/S move, A/D turn, Up jumps or climbs, Down crouches, Shift walks. Regenerate with `node scripts/generate-terrace-village.mjs`. |
 | `world1` | [`public/exampleWorlds/world1/`](../public/exampleWorlds/world1/) | General example |

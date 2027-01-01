@@ -172,7 +172,6 @@ describe('Sky Steps carved exterior routes', () => {
         [/^west-flight-sail-\d+-stone-\d+$/, 42],
         [/^carapace-tip-step--?1-\d+$/, 12],
         [/^carapace-tip-tread--?1-\d+$/, 12],
-        [/^carapace-transept-shell--?1-\d+-\d+$/, 1008],
         [/^west-flight-rib-\d+--?1-stone-\d+$/, 84],
         [/^wing-rake-foot-/, 6],
         [/^carapace-shoulder--?1-\d+-\d+$/, 396],
@@ -189,6 +188,19 @@ describe('Sky Steps carved exterior routes', () => {
         return matches
       })
       const physics = course.sim.getPhysicsWorld()
+      // The transept shell is batched visually. Each original stone remains an
+      // individual box collider on its batch's fixed body.
+      const shell = world.entities.filter(e => e.compoundBoxes?.length)
+      expect(shell.reduce((count, e) => count + e.compoundBoxes!.length, 0)).toBe(1008)
+      for (const batch of shell) {
+        expect(batch.colliderEnabled).not.toBe(false)
+        for (const box of batch.compoundBoxes!) {
+          const center = box.position.map((value, axis) => value + batch.position![axis]) as [number, number, number]
+          const distance = physics.getColliderPointDistance(batch.id, center)
+          expect(distance, batch.id).not.toBeNull()
+          expect(distance!, batch.id).toBeLessThan(1e-4)
+        }
+      }
       for (const mass of masses) {
         expect(mass.colliderEnabled, mass.id).not.toBe(false)
         expect(mass.colliderSensor, mass.id).not.toBe(true)

@@ -79,12 +79,25 @@ describe('Sky Steps side route', () => {
     expect(route[4]!.position![0] - route[3]!.position![0]).toBeGreaterThan(2)
   })
 
-  it('does not turn decorative handhold lips into colliders', () => {
+  it('does not turn decorative handhold lips into colliders', async () => {
+    await initRapier()
     const world = JSON.parse(readFileSync(WORLD, 'utf8')) as { entities: Entity[] }
-    for (const id of ['side-route-hang-edge', 'side-route-upper-lip']) {
-      const lip = world.entities.find(entity => entity.id === id)
-      expect(lip?.colliderEnabled).toBe(false)
-      expect(lip?.bodyType).toBe('static')
+    const physics = new PhysicsWorld([0, -60, 0])
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+    try {
+      for (const entity of world.entities) {
+        if (entity.bodyType === 'static' && entity.colliderEnabled !== false) physics.addEntity(entity, mesh)
+      }
+      physics.step(1 / 60)
+      // The lips are baked into visual-only models. Probe their former centers
+      // from the exposed side, where a solid lip would block the mantle.
+      for (const [x, y, z] of [[33.85, 3.05, -4.5], [37.2, 3.62, -7]]) {
+        expect(physics.raycast(x - 0.1, y, z, 1, 0, 0, 0.15).hit).toBe(false)
+      }
+    } finally {
+      physics.dispose()
+      mesh.geometry.dispose()
+      ;(mesh.material as THREE.Material).dispose()
     }
   })
 

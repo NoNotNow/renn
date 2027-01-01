@@ -76,6 +76,23 @@ function createVehicleAwareColliderDesc(entity: Entity, mesh: THREE.Mesh, dynami
   return RAPIER.ColliderDesc.convexHull(points) ?? createColliderDesc(entity.shape, entity, mesh)
 }
 
+function createEntityColliderDescs(entity: Entity, mesh: THREE.Mesh, dynamic: boolean): RAPIER.ColliderDesc[] {
+  const compound = entity.compoundBoxes
+  if (compound?.length && ((entity.bodyType ?? 'static') !== 'static' ||
+    (entity.scale ?? [1, 1, 1]).some(s => s !== 1))) {
+    throw new Error('Compound boxes require a static body with unit scale')
+  }
+  if (entity.colliderEnabled === false) return []
+  if (compound?.length) return compound.map(box => {
+    const desc = RAPIER.ColliderDesc.cuboid(box.width / 2, box.height / 2, box.depth / 2)
+    desc.setTranslation(...box.position)
+    if (box.rotation) desc.setRotation(eulerToRapierQuaternion(box.rotation))
+    return desc
+  })
+  const desc = createVehicleAwareColliderDesc(entity, mesh, dynamic)
+  return desc ? [desc] : []
+}
+
 /** Mass contribution of extra model-node colliders (kg/m³). They add collision, not weight. */
 const MODEL_COLLIDER_DENSITY = 0.05
 
@@ -125,6 +142,8 @@ export class PhysicsWorld {
     motion?: GrabMotion
   }>()
   private readonly colliderMap: Map<string, RAPIER.Collider> = new Map()
+  /** All colliders of a compound body, including the representative in colliderMap. */
+  private readonly compoundColliderMap = new Map<string, RAPIER.Collider[]>()
   /** Extra colliders that follow model nodes (see {@link Entity.modelColliders}). */
   private readonly modelColliderMap: Map<string, RAPIER.Collider[]> = new Map()
   private readonly ladders: { id: string; x: number; y: number; z: number; width: number; height: number;
@@ -181,6 +200,8 @@ export class PhysicsWorld {
     const bodyType = entity.bodyType ?? 'static'
     const position = entity.position ?? [0, 0, 0]
     const rotation = entity.rotation ?? DEFAULT_ROTATION
+    const compound = entity.compoundBoxes
+    const colliderDescs = createEntityColliderDescs(entity, mesh, bodyType === 'dynamic')
 
     if (entity.ladder && entity.colliderSensor && entity.colliderEnabled !== false &&
       bodyType === 'static' && entity.shape?.type === 'box' && rotation.every(angle => angle === 0)) {
@@ -235,8 +256,8 @@ export class PhysicsWorld {
     }
 
     // Create collider for the shape (pass mesh for trimesh extraction)
-    const colliderDesc = createVehicleAwareColliderDesc(entity, mesh, bodyType === 'dynamic')
-    if (colliderDesc) {
+    const compoundColliders: RAPIER.Collider[] = []
+    for (const colliderDesc of colliderDescs) {
       colliderDesc.setCollisionGroups(resolveCollisionGroups(entity))
       colliderDesc.setSensor(entity.colliderSensor ?? false)
       if (entity.colliderSensor) colliderDesc.setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
@@ -271,9 +292,11 @@ export class PhysicsWorld {
       }
 
       const collider = this.world.createCollider(colliderDesc, rigidBody)
-      this.colliderMap.set(entity.id, collider)
+      if (!this.colliderMap.has(entity.id)) this.colliderMap.set(entity.id, collider)
+      if (compound?.length) compoundColliders.push(collider)
       this.colliderHandleToEntityId.set(collider.handle, entity.id)
     }
+    if (compoundColliders.length) this.compoundColliderMap.set(entity.id, compoundColliders)
     this.addModelColliders(entity, rigidBody)
     this.configureCharacter(entity.id, entity)
     this.configureVehicle(entity.id, entity)
@@ -726,10 +749,12 @@ export class PhysicsWorld {
     }
     const collider = this.colliderMap.get(entityId)
     if (collider) {
+      const colliders = this.compoundColliderMap.get(entityId) ?? [collider]
       for (const other of this.characters.values()) {
-        other.mantle?.removeSupport(collider.handle)
+        for (const part of colliders) other.mantle?.removeSupport(part.handle)
       }
-      this.colliderHandleToEntityId.delete(collider.handle)
+      for (const part of colliders) this.colliderHandleToEntityId.delete(part.handle)
+      this.compoundColliderMap.delete(entityId)
       this.colliderMap.delete(entityId)
     }
     for (const modelCollider of this.modelColliderMap.get(entityId) ?? []) {
@@ -907,9 +932,17 @@ export class PhysicsWorld {
   /** Distance from a world point to the solid collider, including rotated shapes. */
   getColliderPointDistance(entityId: string, point: [number, number, number]): number | null {
     if (!point.every(Number.isFinite)) return null
-    const projection = this.colliderMap.get(entityId)?.projectPoint({ x: point[0], y: point[1], z: point[2] }, true)
-    if (!projection) return null
-    return Math.hypot(point[0] - projection.point.x, point[1] - projection.point.y, point[2] - projection.point.z)
+    const collider = this.colliderMap.get(entityId)
+    if (!collider) return null
+    let distance = Infinity
+    for (const part of this.compoundColliderMap.get(entityId) ?? [collider]) {
+      const projection = part.projectPoint({ x: point[0], y: point[1], z: point[2] }, true)
+      if (!projection) continue
+      distance = Math.min(distance, Math.hypot(
+        point[0] - projection.point.x, point[1] - projection.point.y, point[2] - projection.point.z,
+      ))
+    }
+    return distance
   }
 
   /**
@@ -920,10 +953,10 @@ export class PhysicsWorld {
     const collider = this.colliderMap.get(entityId)
     if (!collider) return []
     const out: { entityId: string; minDist: number; normal: [number, number, number]; points: number }[] = []
-    this.world.contactPairsWith(collider, (other) => {
+    for (const part of this.compoundColliderMap.get(entityId) ?? [collider]) this.world.contactPairsWith(part, (other) => {
       const otherId = this.colliderHandleToEntityId.get(other.handle)
       if (!otherId || otherId === entityId) return
-      this.world.contactPair(collider, other, (manifold, flipped) => {
+      this.world.contactPair(part, other, (manifold, flipped) => {
         const n = manifold.numContacts()
         if (n === 0) return
         let minDist = Infinity
@@ -1312,19 +1345,22 @@ export class PhysicsWorld {
 
   setRestitution(entityId: string, value: number): void {
     const collider = this.colliderMap.get(entityId)
-    if (collider) collider.setRestitution(value)
+    if (collider) for (const part of this.compoundColliderMap.get(entityId) ?? [collider]) part.setRestitution(value)
   }
 
   /** Temporarily make an actor non-blocking while it occupies a vehicle. */
   setColliderSensor(entityId: string, sensor: boolean): void {
-    this.colliderMap.get(entityId)?.setSensor(sensor)
+    const collider = this.colliderMap.get(entityId)
+    if (collider) for (const part of this.compoundColliderMap.get(entityId) ?? [collider]) part.setSensor(sensor)
   }
 
   setFriction(entityId: string, value: number): void {
     const collider = this.colliderMap.get(entityId)
     const vehicle = this.vehicles.get(entityId)
     if (vehicle) vehicle.tireFriction = value
-    if (collider) collider.setFriction(vehicle ? Math.min(value, 0.05) : value)
+    if (collider) for (const part of this.compoundColliderMap.get(entityId) ?? [collider]) {
+      part.setFriction(vehicle ? Math.min(value, 0.05) : value)
+    }
   }
 
   setMass(entityId: string, mass: number, shape?: import('@/types/world').Shape, scale?: [number, number, number]): void {
@@ -1353,43 +1389,52 @@ export class PhysicsWorld {
   updateShape(entityId: string, entity: Entity, mesh: THREE.Mesh): void {
     const body = this.bodyMap.get(entityId)
     if (!body) return
+    const colliderDescs = createEntityColliderDescs(entity, mesh, body.isDynamic())
     this.characterQueriesReady = false
     this.punchQueryDirty.add(entityId)
     const oldCollider = this.colliderMap.get(entityId)
     const hadActiveEvents = oldCollider ? (oldCollider.activeEvents() !== 0) : false
     if (oldCollider) {
-      this.colliderHandleToEntityId.delete(oldCollider.handle)
-      this.world.removeCollider(oldCollider, true)
+      for (const part of this.compoundColliderMap.get(entityId) ?? [oldCollider]) {
+        this.colliderHandleToEntityId.delete(part.handle)
+        for (const character of this.characters.values()) character.mantle?.removeSupport(part.handle)
+        this.world.removeCollider(part, true)
+      }
+      this.compoundColliderMap.delete(entityId)
       this.colliderMap.delete(entityId)
     }
-    const colliderDesc = createVehicleAwareColliderDesc(entity, mesh, body.isDynamic())
-    if (!colliderDesc) {
+    if (!colliderDescs.length) {
       this.configureVehicle(entityId, entity)
       return
     }
-    colliderDesc.setCollisionGroups(resolveCollisionGroups(entity))
-    colliderDesc.setSensor(entity.colliderSensor ?? false)
-    if (entity.colliderSensor) colliderDesc.setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
-    colliderDesc.setRestitution(entity.restitution ?? 0)
-    colliderDesc.setFriction(entity.vehicleSuspension ? Math.min(entity.friction ?? 0.5, 0.05) : entity.friction ?? 0.5)
-    if (hadActiveEvents) {
-      colliderDesc.setActiveEvents(
-        RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS
-      )
-    }
-    if (body.isDynamic() && entity.vehicleSuspension && entity.shape?.type === 'box') {
-      colliderDesc.setMass(entity.mass ?? computeColliderVolume(entity.shape, entity.scale))
-    } else if (body.isDynamic() && entity.mass !== undefined) {
-      const volume = computeColliderVolume(entity.shape, entity.scale)
-      if (volume > 0) {
-        colliderDesc.setDensity(entity.mass / volume)
-      } else {
-        colliderDesc.setMass(entity.mass)
+    const compoundColliders: RAPIER.Collider[] = []
+    for (const colliderDesc of colliderDescs) {
+      colliderDesc.setCollisionGroups(resolveCollisionGroups(entity))
+      colliderDesc.setSensor(entity.colliderSensor ?? false)
+      if (entity.colliderSensor) colliderDesc.setActiveCollisionTypes(RAPIER.ActiveCollisionTypes.ALL)
+      colliderDesc.setRestitution(entity.restitution ?? 0)
+      colliderDesc.setFriction(entity.vehicleSuspension ? Math.min(entity.friction ?? 0.5, 0.05) : entity.friction ?? 0.5)
+      if (hadActiveEvents) {
+        colliderDesc.setActiveEvents(
+          RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS
+        )
       }
+      if (body.isDynamic() && entity.vehicleSuspension && entity.shape?.type === 'box') {
+        colliderDesc.setMass(entity.mass ?? computeColliderVolume(entity.shape, entity.scale))
+      } else if (body.isDynamic() && entity.mass !== undefined) {
+        const volume = computeColliderVolume(entity.shape, entity.scale)
+        if (volume > 0) {
+          colliderDesc.setDensity(entity.mass / volume)
+        } else {
+          colliderDesc.setMass(entity.mass)
+        }
+      }
+      const newCollider = this.world.createCollider(colliderDesc, body)
+      if (!this.colliderMap.has(entityId)) this.colliderMap.set(entityId, newCollider)
+      if (entity.compoundBoxes?.length) compoundColliders.push(newCollider)
+      this.colliderHandleToEntityId.set(newCollider.handle, entityId)
     }
-    const newCollider = this.world.createCollider(colliderDesc, body)
-    this.colliderMap.set(entityId, newCollider)
-    this.colliderHandleToEntityId.set(newCollider.handle, entityId)
+    if (compoundColliders.length) this.compoundColliderMap.set(entityId, compoundColliders)
     this.configureVehicle(entityId, entity)
   }
 
@@ -1593,7 +1638,7 @@ export class PhysicsWorld {
     }
     for (const id of this.punchQueryDirty) {
       const collider = this.colliderMap.get(id)
-      if (collider) inspect(id, collider)
+      if (collider) for (const part of this.compoundColliderMap.get(id) ?? [collider]) inspect(id, part)
       for (const extra of this.modelColliderMap.get(id) ?? []) inspect(id, extra)
     }
     return best

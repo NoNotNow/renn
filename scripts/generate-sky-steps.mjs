@@ -1,4 +1,5 @@
-import { writeFileSync } from 'node:fs'
+import { readdirSync, unlinkSync, writeFileSync } from 'node:fs'
+import { mergeStaticBoxes } from './sky-steps-merge.mjs'
 import { appendMoonwalk } from './sky-steps-moonwalk.mjs'
 import { appendCarapace } from './sky-steps-carapace.mjs'
 import { appendWings } from './sky-steps-wings.mjs'
@@ -1461,4 +1462,36 @@ const world = {
 appendCarapace({ box })
 appendWings({ box })
 appendMoonwalk({ box })
-writeFileSync('public/exampleWorlds/sky_steps/world.json', JSON.stringify({ version: '1.0', world, assets, entities }, null, 2) + '\n')
+// Bake non-interactive decoration into material- and location-based models.
+// The transept shell is walkable, so its original box colliders are retained
+// as local colliders on the merged entities.
+const shell = /^carapace-transept-shell--?1-\d+-\d+$/
+const sourceById = new Map(entities.map(entity => [entity.id, entity]))
+const merged = await mergeStaticBoxes(entities, {
+  select: entity => entity.colliderEnabled === false || shell.test(entity.id),
+})
+const mergedById = new Map(merged.entities.map(entity => [entity.id, entity]))
+for (const batch of merged.batches) {
+  const sources = batch.sourceIds.map(id => sourceById.get(id))
+  if (!sources.some(entity => shell.test(entity.id))) continue
+  if (!sources.every(entity => shell.test(entity.id))) throw new Error('Mixed shell collision batch')
+  const parent = mergedById.get(batch.entityId)
+  parent.colliderEnabled = true
+  parent.compoundBoxes = sources.map(entity => ({
+    position: entity.position.map((value, axis) => value - parent.position[axis]),
+    ...(entity.rotation ? { rotation: entity.rotation } : {}),
+    width: entity.shape.width,
+    height: entity.shape.height,
+    depth: entity.shape.depth,
+  }))
+}
+const worldDir = 'public/exampleWorlds/sky_steps'
+for (const name of readdirSync(worldDir + '/assets')) {
+  if (/^sky-steps-merged-[0-9a-f]{16}\.glb$/.test(name) && !merged.files.has('assets/' + name)) {
+    unlinkSync(worldDir + '/assets/' + name)
+  }
+}
+for (const [path, data] of merged.files) writeFileSync(worldDir + '/' + path, data)
+Object.assign(assets, merged.assets)
+writeFileSync(worldDir + '/world.json', JSON.stringify({ version: '1.0', world, assets, entities: merged.entities }, null, 2) + '\n')
+console.log(`Sky Steps: ${entities.length} → ${merged.entities.length} entities, ${merged.files.size} models`)

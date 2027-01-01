@@ -887,6 +887,16 @@ export interface ModelColliderSpec {
   rotation?: Rotation
 }
 
+/** A box in a static body's local frame. Dimensions and position are in metres. */
+export interface CompoundBox {
+  position: Vec3
+  /** Euler angles in radians relative to the body. */
+  rotation?: Rotation
+  width: number
+  height: number
+  depth: number
+}
+
 export interface Entity {
   id: string
   /** Reference to a shared character definition. */
@@ -913,6 +923,9 @@ export interface Entity {
   shape?: Shape
   /** Set false for visual-only entities. Defaults to true. The body and visual remain available. */
   colliderEnabled?: boolean
+  /** Replaces the shape collider with local boxes. Static bodies with unit scale only.
+   * The visual shape remains independent. Parent rotation and position are supported. */
+  compoundBoxes?: CompoundBox[]
   /** Extra colliders that follow named model nodes (see {@link ModelColliderSpec}). */
   modelColliders?: ModelColliderSpec[]
   /** Optional Rapier membership and filter bit masks (16 bits each). */
