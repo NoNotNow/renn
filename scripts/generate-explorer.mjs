@@ -87,6 +87,7 @@ for(const s of [-1,1]){
 scene.updateMatrixWorld(true)
 let deformArm=0
 function add(k,b,g,p=V(0,0,0),q=Q(),scale=V(1,1,1)){
+  if(k==='faceTint')softenLowerLidNormals(g)
   let shapeHead=false
   if(typeof b==='number'){
     let ancestor=b
@@ -554,7 +555,7 @@ function nasalFold(x,y){
   return gaussian(Math.abs(x)-line,y-1.618,.0038,.012)
     *(1-T.MathUtils.smoothstep(y,1.631,1.636))
 }
-function facialPlanes(v){
+function facialPlanes(v,includeSockets=true){
   if(v.z<.035)return
   const x=v.x,y=v.y
   // Supraorbital ridge, cheekbone plane, hollow below cheek and muzzle.
@@ -574,7 +575,7 @@ function facialPlanes(v){
     +.015*gaussian(Math.abs(x)-.023,y-1.635,.009,.008)
     -.0012*gaussian(x,y-(1.732-.9*x*x),.056,.0024)
     -.0008*gaussian(x,y-(1.720-.7*x*x),.045,.0022)
-  sculptEyeSockets(v)
+  if(includeSockets)sculptEyeSockets(v)
 }
 function sculptEyeSockets(v){
   const dx=Math.abs(v.x)-.036,dy=v.y-1.675+.035*dx-.0007*T.MathUtils.smoothstep(dx,0,.020)
@@ -588,10 +589,10 @@ function sculptEyeSockets(v){
   const rise=.5*(offset+Math.sqrt(offset*offset+.000009))
   v.z+=influence*(rise-.0128*opening)
 }
-function headPoint(t,a,offset=0){
+function headPoint(t,a,offset=0,includeSockets=true){
   const p=headCurve.getPoint(t),d=headDims.getPoint(t)
   const v=V(p.x+d.x*Math.sin(a),p.y,p.z+d.y*Math.cos(a))
-  if(Math.cos(a)>0)facialPlanes(v)
+  if(Math.cos(a)>0)facialPlanes(v,includeSockets)
   v.x+=offset*Math.sin(a);v.z+=offset*Math.cos(a)
   return v
 }
@@ -601,13 +602,37 @@ function headAtY(y,a,offset=0){
   return headPoint((lo+hi)/2,a,offset)
 }
 // Place facial details on the sculpted surface in front-view coordinates.
-function faceAtXY(x,y,offset=0){
+function faceAtXY(x,y,offset=0,includeSockets=true){
   let lo=0,hi=1
   for(let i=0;i<18;i++){const m=(lo+hi)/2;if(headCurve.getPoint(m).y<y)lo=m;else hi=m}
   const t=(lo+hi)/2,width=headDims.getPoint(t).x
-  const p=headPoint(t,Math.asin(T.MathUtils.clamp(x/width,-.999,.999)))
+  const p=headPoint(t,Math.asin(T.MathUtils.clamp(x/width,-.999,.999)),0,includeSockets)
   p.z+=offset
   return p
+}
+// Blend the steep socket and moving lid normals into the broader cheek
+// surface below each eye. This keeps backlighting from outlining the socket.
+function softenLowerLidNormals(geometry){
+  const positions=geometry.getAttribute('position'),normals=geometry.getAttribute('normal')
+  if(!normals)return
+  for(let i=0;i<positions.count;i++){
+    const x=positions.getX(i),y=positions.getY(i),z=positions.getZ(i)
+    if(z<.035)continue
+    const dx=(Math.abs(x)-.036)/.029,dy=(y-1.662)/.012
+    const weight=.98*Math.exp(-(dx**4)-(dy**4))
+    if(weight<.005)continue
+    const h=.0005
+    const across=faceAtXY(x+h,y,0,false).sub(faceAtXY(x-h,y,0,false))
+    const up=faceAtXY(x,y+h,0,false).sub(faceAtXY(x,y-h,0,false))
+    const cheekNormal=across.cross(up).normalize()
+    // The recessed socket should follow the cheek's forward-facing shading
+    // plane instead of catching light from behind the head.
+    cheekNormal.x=T.MathUtils.clamp(cheekNormal.x,-.18,.18)
+    cheekNormal.y=Math.min(cheekNormal.y,-.20)
+    cheekNormal.normalize()
+    const normal=V().fromBufferAttribute(normals,i).lerp(cheekNormal,weight).normalize()
+    normals.setXYZ(i,normal.x,normal.y,normal.z)
+  }
 }
 function surface(k,b,nu,nv,point,color=null){
   const vertices=[],indices=[],colors=[]
