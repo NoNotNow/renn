@@ -96,12 +96,12 @@ export class CharacterController {
     desiredDelta: RAPIER.Vector,
     filter: CharacterMovementFilter = {},
   ): CharacterMovementResult {
-    // Sensors are triggers and must not obstruct physical movement.
+    // Use Rapier's native filter for body types. Calling isDynamic() from
+    // the query predicate re-enters the borrowed WASM rigid-body set.
+    const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS |
+      (this.collideWithDynamicBodies ? 0 : RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC)
     this.controller.computeColliderMovement(
-      collider, desiredDelta, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
-      filter.filterGroups, this.collideWithDynamicBodies
-        ? filter.filterPredicate
-        : (other) => !other.parent()?.isDynamic() && (filter.filterPredicate?.(other) ?? true),
+      collider, desiredDelta, flags, filter.filterGroups, filter.filterPredicate,
     )
     const movement = this.controller.computedMovement()
     return { movement: { x: movement.x, y: movement.y, z: movement.z }, grounded: this.controller.computedGrounded() }
