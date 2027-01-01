@@ -234,6 +234,7 @@ export async function executeSceneRuntimeLoadPath(
     warmUp: { scene: loadedScene, camera: cam },
   })
   const rend = created.renderer
+  cameraCtrl.setCharacterFragmentFadeSupported(!(rend as SceneRenderer & { isWebGPURenderer?: boolean }).isWebGPURenderer)
   const viewportSize = resolveSceneViewportSize(config.container, 'initial')
   if (isStale()) {
     disposeSceneRenderer(rend)

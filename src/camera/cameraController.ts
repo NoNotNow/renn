@@ -366,6 +366,10 @@ export class CameraController {
     this.characterVisibility.dispose()
   }
 
+  setCharacterFragmentFadeSupported(supported: boolean): void {
+    this.characterVisibility.setFragmentFadeSupported(supported)
+  }
+
   private updateBase(dt: number): void {
     if (this.forceFreeFlyNavigation) {
       this.updateFreeFly(dt)

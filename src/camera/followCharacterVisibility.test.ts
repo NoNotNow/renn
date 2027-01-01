@@ -48,4 +48,23 @@ describe('follow character visibility', () => {
     visibility.dispose()
     expect(second.material).toBe(material)
   })
+
+  it('uses local opacity when the renderer cannot run a fragment hook', () => {
+    const scene = new THREE.Scene()
+    const original = new THREE.MeshStandardMaterial({ opacity: 0.8 })
+    const runner = new THREE.Mesh(new THREE.BoxGeometry(), original)
+    runner.name = 'runner'
+    scene.add(runner)
+    const visibility = new FollowCharacterVisibility(scene)
+    visibility.setFragmentFadeSupported(false)
+    const target = new THREE.Vector3()
+    visibility.update('runner', new THREE.Vector3(0, 0.95, 0), target)
+    const copy = runner.material as THREE.Material
+    expect(copy.opacity).toBe(0)
+    expect(original.opacity).toBe(0.8)
+    visibility.update('runner', new THREE.Vector3(0, 2.45, 0), target)
+    expect(copy.opacity).toBeCloseTo(0.8)
+    visibility.dispose()
+    expect(runner.material).toBe(original)
+  })
 })
