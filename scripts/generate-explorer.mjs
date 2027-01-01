@@ -642,7 +642,8 @@ function faceColorAt(x,y,front){
   const browUnderside=1.6945-.24*(Math.abs(x)-.036)
   const shadow=front*(.72*gaussian(Math.abs(x)-.038,y-browUnderside,.030,.009)
     +.15*gaussian(Math.abs(x)-.038,y-1.690,.027,.009)
-    +.21*gaussian(Math.abs(x)-.037,y-1.660,.025,.006)
+    // Broad, soft occlusion beneath the lower lids survives the world's coarse shadow map.
+    +.55*gaussian(Math.abs(x)-.037,y-1.662,.026,.0085)
     +.13*gaussian(Math.abs(x)-.032,y-1.602,.005,.006)
     +.46*gaussian(Math.abs(x)-.017,y-1.656,.006,.026)
     +.62*gaussian(x,y-1.625-.006*Math.abs(x/.020),.014,.003)
