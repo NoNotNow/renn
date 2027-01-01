@@ -63461,7 +63461,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 0.3,
+        "firstRungOffset": 0.2,
+        "transitions": true
+      }
     },
     {
       "id": "rail--0.52",
@@ -65989,7 +65994,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 0.3,
+        "firstRungOffset": 0.2,
+        "transitions": true
+      }
     },
     {
       "id": "west-rail--13.52",
@@ -76816,7 +76826,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 0.5,
+        "firstRungOffset": 0.22,
+        "transitions": true
+      }
     },
     {
       "id": "moon-window-ladder-rail--0.5049999999999999",
@@ -97281,7 +97296,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 0.5,
+        "firstRungOffset": 0.22,
+        "transitions": true
+      }
     },
     {
       "id": "pier-ladder--8.5-rail--0.5049999999999999",
@@ -97862,7 +97882,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 0.5,
+        "firstRungOffset": 0.22,
+        "transitions": true
+      }
     },
     {
       "id": "pier-ladder--13.5-rail--0.5049999999999999",
@@ -98733,7 +98758,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 1.2,
+        "firstRungOffset": 0.22,
+        "transitions": true
+      }
     },
     {
       "id": "turret-ladder-1-rail--0.5049999999999999",
@@ -98975,7 +99005,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 1.2,
+        "firstRungOffset": 0.22,
+        "transitions": true
+      }
     },
     {
       "id": "turret-ladder-2-rail--0.5049999999999999",
@@ -99217,7 +99252,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 1.2,
+        "firstRungOffset": 0.22,
+        "transitions": true
+      }
     },
     {
       "id": "turret-ladder-3-rail--0.5049999999999999",
@@ -108907,7 +108947,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 0.55,
+        "firstRungOffset": 0.22,
+        "transitions": true
+      }
     },
     {
       "id": "choir-ladder-1-rail--0.5049999999999999",
@@ -109358,7 +109403,12 @@
       },
       "colliderSensor": true,
       "ladder": true,
-      "visible": false
+      "visible": false,
+      "ladderGeometry": {
+        "spacing": 0.55,
+        "firstRungOffset": 0.22,
+        "transitions": true
+      }
     },
     {
       "id": "choir-ladder-2-rail--0.5049999999999999",
