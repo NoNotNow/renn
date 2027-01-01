@@ -20,7 +20,9 @@ camera can move safely. Brief interruptions at edges do not trigger a new view.
 When player rotation presses the camera against a wall, the camera slides
 along the surface and eases rotation until the preferred position is reachable.
 Once the path to the character's aligned view stays clear, the camera eases back
-into alignment. Orbit and zoom input can change the view directly. Filtered
+into alignment. If the aligned destination stays clear but a wall blocks camera
+travel, the camera can jump to that destination. Orbit and zoom input can change
+the view directly. Filtered
 movement provides bounded lookahead for obstacle checks.
 
 The Sky Steps example enables this setting in

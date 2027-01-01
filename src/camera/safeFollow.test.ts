@@ -71,6 +71,35 @@ describe('safe follow camera', () => {
     expect(camera.position.distanceTo(new THREE.Vector3(0, 1, 4))).toBeLessThan(0.05)
   })
 
+  it('jumps to a clear aligned destination when a wall blocks camera travel', () => {
+    const scene = new THREE.Scene()
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(2, 5, 0.3), new THREE.MeshBasicMaterial())
+    wall.userData.entityId = 'wall'
+    wall.userData.bodyType = 'dynamic'
+    wall.position.set(0, 1, 2)
+    scene.add(wall)
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const controller = new CameraController({
+      camera, scene, getEntityPosition: () => new THREE.Vector3(),
+      cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1, safeFollow: true },
+    })
+    controller.update(1 / 60)
+    const held = camera.position.clone()
+    wall.position.set(1.4, 1, 3.4)
+    wall.scale.x = 0.25
+    for (let i = 0; i < 20; i++) controller.update(1 / 60)
+    expect(camera.position.distanceTo(held)).toBeLessThan(0.05)
+    wall.position.set(0, 1, 2)
+    wall.scale.x = 1
+    for (let i = 0; i < 50; i++) controller.update(1 / 60)
+    expect(camera.position.distanceTo(new THREE.Vector3(0, 1, 4))).toBeGreaterThan(1)
+    wall.position.set(1.4, 1, 3.4)
+    wall.scale.x = 0.25
+    for (let i = 0; i < 45; i++) controller.update(1 / 60)
+    expect(camera.position.distanceTo(new THREE.Vector3(0, 1, 4))).toBeLessThan(0.05)
+    expect(controller.getSafeFollowDiagnostics().visibility).toBe(true)
+  })
+
   it('holds through brief clearance changes and aligns after the path stays clear', () => {
     const target = new THREE.Vector3()
     const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
@@ -132,11 +161,13 @@ describe('safe follow camera', () => {
     expect(controller.toggleSafeFollowOverview()).toBe(true)
   })
 
-  it('moves continuously while following a target around a corner', () => {
+  it('follows around a corner and only jumps across blocked travel paths', () => {
     const target = new THREE.Vector3(-3, 0, 0)
     const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const scene = wallScene()
+    const obstacles = new FollowObstacles(scene)
     const controller = new CameraController({
-      camera, scene: wallScene(), getEntityPosition: () => target,
+      camera, scene, getEntityPosition: () => target,
       cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1, safeFollow: true },
     })
     controller.update(1 / 60)
@@ -145,7 +176,12 @@ describe('safe follow camera', () => {
     for (let i = 0; i < 180; i++) {
       target.x = -3 + i / 30
       controller.update(1 / 60)
-      expect(camera.position.distanceTo(previous)).toBeLessThan(0.35)
+      const travel = camera.position.distanceTo(previous)
+      if (travel >= 0.35) {
+        expect(camera.position.distanceTo(target.clone().add(new THREE.Vector3(0, 1, 4)))).toBeLessThan(0.001)
+        expect(obstacles.sweep(previous, camera.position, 0.2, 'runner')).toBeLessThan(travel - 0.001)
+        expect(controller.getSafeFollowDiagnostics().visibility).toBe(true)
+      }
       if (controller.getSafeFollowDiagnostics().visibility) visible++
       previous.copy(camera.position)
     }

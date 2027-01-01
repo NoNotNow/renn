@@ -110,6 +110,7 @@ export class CameraController {
   private safeSeekingView = false
   private safeViewBlockedTime = 0
   private safeViewClearTime = 0
+  private safeJumpClearTime = 0
   private safeAligning = false
   private safeAdjustmentStart = false
   private safeManualAdjustment = false
@@ -278,6 +279,7 @@ export class CameraController {
     this.safeSeekingView = false
     this.safeViewBlockedTime = 0
     this.safeViewClearTime = 0
+    this.safeJumpClearTime = 0
     this.safeAligning = false
     this.safeAdjustmentStart = !this.safeOverview
     this.safeManualAdjustment = !this.safeOverview
@@ -304,6 +306,7 @@ export class CameraController {
     this.safeSeekingView = false
     this.safeViewBlockedTime = 0
     this.safeViewClearTime = 0
+    this.safeJumpClearTime = 0
     this.safeAligning = false
     this.safeAdjustmentStart = false
     this.safeManualAdjustment = false
@@ -330,6 +333,7 @@ export class CameraController {
     this.safeSeekingView = false
     this.safeViewBlockedTime = 0
     this.safeViewClearTime = 0
+    this.safeJumpClearTime = 0
     this.safeAligning = false
     this.safeManualAdjustment = true
     this.safeManualIdle = 0
@@ -546,6 +550,9 @@ export class CameraController {
 
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.near
     const radius = Math.max(0.08, Math.hypot(this.camera.near, halfHeight, halfHeight * this.camera.aspect) + 0.025)
+    if (!first && !this.safeOverview && !this.safeManualAdjustment && this.tryJumpToAlignedView(pos, offset, radius, targetId, step)) {
+      return
+    }
     if (this.safeViewHeld && !this.safeOverview && !first) {
       this.constrainHeldFollowPosition(pos, radius, targetId, step)
       const sight = this.safePivot.distanceTo(this.safeCarriedPosition)
@@ -557,7 +564,7 @@ export class CameraController {
           this.safeViewClearTime = 0
           this.safeAligning = false
         } else {
-          this.updateAlignedFollowView(offset, radius, targetId, step, visible);
+          this.updateAlignedFollowView(offset, radius, targetId, step, visible)
           this.safeHeldOffset.copy(this.safeCarriedPosition).sub(pos)
         }
         this.camera.position.copy(this.safeCarriedPosition)
@@ -747,6 +754,40 @@ export class CameraController {
         this.followRecovery.observe(this.safePivot, this.camera.position)
       }
     }
+  }
+
+  private tryJumpToAlignedView(pos: THREE.Vector3, offset: THREE.Vector3, radius: number, targetId: string, dt: number): boolean {
+    if (this.safeViewHeld && !this.safeWallContact && this.safeHeldOffset.distanceTo(offset) < 0.05) {
+      this.safeJumpClearTime = 0
+      return false
+    }
+    this.safeFutureGoal.copy(pos).add(offset)
+    const travel = this.camera.position.distanceTo(this.safeFutureGoal)
+    const sight = this.safePivot.distanceTo(this.safeFutureGoal)
+    const clearDestination = travel > 0.05 && sight > 1e-6 &&
+      this.followObstacles.sweep(this.safePivot, this.safeFutureGoal, radius + 0.025, targetId) >= sight - 0.001
+    const blockedTransit = clearDestination &&
+      this.followObstacles.sweep(this.camera.position, this.safeFutureGoal, radius, targetId) < travel - 0.001
+    this.safeJumpClearTime = blockedTransit ? this.safeJumpClearTime + dt : 0
+    if (this.safeJumpClearTime < Math.max(0.6, this.adaptiveSettings.recoveryDelay)) return false
+
+    this.camera.position.copy(this.safeFutureGoal)
+    this.safePosition.copy(this.camera.position)
+    this.safeHeldOffset.copy(offset)
+    this.safeVelocity.set(0, 0, 0)
+    this.safeGoalOffsetVelocity.set(0, 0, 0)
+    this.safeWallContact = false
+    this.safeViewHeld = true
+    this.safeSeekingView = false
+    this.safeAdjustmentStart = false
+    this.safeViewBlockedTime = this.safeViewClearTime = this.safeJumpClearTime = 0
+    this.safeAligning = false
+    this.safeObstruction = false
+    this.safeVisibility = true
+    this.followRecovery.reset()
+    this.followRecovery.observe(this.safePivot, this.camera.position)
+    this.lookAtFollowTarget(this.safeLook)
+    return true
   }
 
   private constrainHeldFollowPosition(pos: THREE.Vector3, radius: number, targetId: string, dt: number): void {
