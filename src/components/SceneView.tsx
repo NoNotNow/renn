@@ -420,6 +420,12 @@ function SceneViewInner({
 
   useEffect(() => {
     const onKeyDownCapture = (e: KeyboardEvent): void => {
+      if (e.code === 'KeyV' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        playModeRef.current && !isKeyboardEventInEditableContext(e) &&
+        cameraCtrlRef.current?.toggleSafeFollowOverview()) {
+        e.preventDefault()
+        return
+      }
       if (e.key !== 'Escape') return
       if (!isKeyboardEventInEditableContext(e)) return
       const path = typeof e.composedPath === 'function' ? e.composedPath() : []

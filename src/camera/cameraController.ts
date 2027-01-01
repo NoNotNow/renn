@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { AvatarFocusSnapshot, CameraConfig, CameraControl, Vec3 } from '@/types/world'
 import { DEFAULT_FREE_FLY_KEYS, type FreeFlyKeys } from '@/types/camera'
 import { GameplayOrbit, ORBIT_SENSITIVITY } from './gameplayOrbit'
+import { FollowObstacles, springVector } from './safeFollow'
 
 export {
   FIRST_PERSON_DOLLY_SEAT,
@@ -40,6 +41,7 @@ const EDIT_NAV_POLAR_EPS = 0.08
 
 /** Maps lag slider 1–5000 to catch-up rate (higher lag → slower / heavier). */
 const CAMERA_LAG_RESPONSE_SCALE = 800
+const FOLLOW_PREDICTION_SECONDS = [0.2, 0.45, 0.8] as const
 
 const FIRST_PERSON_EYE_HEIGHT = 1.6
 const IDENTITY_QUATERNION = new THREE.Quaternion()
@@ -60,6 +62,33 @@ export class CameraController {
   private getEntityQuaternion: (entityId: string) => THREE.Quaternion | null
   private getEntityTraversal: (entityId: string) => boolean
   private readonly orbit: GameplayOrbit
+  private readonly followObstacles: FollowObstacles
+  private readonly safePosition = new THREE.Vector3()
+  private readonly safeVelocity = new THREE.Vector3()
+  private readonly safeGoal = new THREE.Vector3()
+  private readonly safePivot = new THREE.Vector3()
+  private readonly safePrevious = new THREE.Vector3()
+  private readonly safeIntent = new THREE.Vector3()
+  private readonly safeLook = new THREE.Vector3()
+  private readonly safeLookVelocity = new THREE.Vector3()
+  private readonly safeDirection = new THREE.Vector3()
+  private readonly safeTravel = new THREE.Vector3()
+  private readonly safeSlide = new THREE.Vector3()
+  private readonly safeSlideEnd = new THREE.Vector3()
+  private readonly safeFuturePivot = new THREE.Vector3()
+  private readonly safeFutureGoal = new THREE.Vector3()
+  private readonly safeOverviewAnchor = new THREE.Vector3()
+  private readonly safeOverviewOrigin = new THREE.Vector3()
+  private readonly safeOverviewCandidate = new THREE.Vector3()
+  private safeOverviewAnchorValid = false
+  private safeOverviewBlockedTime = 0
+  private safeTargetId: string | null = null
+  private safeInitialized = false
+  private safeOverview = false
+  private safeHold = 0
+  private safeLimit = Infinity
+  private safeObstruction = false
+  private safeVisibility = true
   private get config(): CameraConfig { return this.orbit.config }
   private currentTarget = new THREE.Vector3()
   private currentOffset = new THREE.Vector3()
@@ -115,6 +144,7 @@ export class CameraController {
 
   constructor(options: CameraControllerOptions) {
     this.camera = options.camera
+    this.followObstacles = new FollowObstacles(options.scene)
     this.getEntityPosition = options.getEntityPosition
     this.getEntityQuaternion = options.getEntityQuaternion ?? (() => null)
     this.getEntityTraversal = options.getEntityTraversal ?? (() => false)
@@ -137,6 +167,7 @@ export class CameraController {
   }
 
   setConfig(config: CameraConfig): void {
+    if (config.target !== this.config.target || config.safeFollow !== this.config.safeFollow) this.resetSafeFollow()
     this.orbit.setConfig(config)
     this.applyPresetIfControl()
   }
@@ -189,6 +220,35 @@ export class CameraController {
 
   getConfig(): CameraConfig {
     return this.config
+  }
+
+  /** V in play toggles a fixed world-direction, elevated overview. */
+  toggleSafeFollowOverview(): boolean {
+    if (!this.config.safeFollow || this.config.control !== 'follow' || this.config.mode !== 'thirdPerson') return false
+    this.safeOverview = !this.safeOverview
+    this.safeOverviewAnchorValid = false
+    this.safeOverviewBlockedTime = 0
+    this.safeLimit = Infinity
+    this.safeHold = 0
+    return true
+  }
+
+  getSafeFollowDiagnostics(): { obstruction: boolean; visibility: boolean; overview: boolean } {
+    return { obstruction: this.safeObstruction, visibility: this.safeVisibility, overview: this.safeOverview }
+  }
+
+  private resetSafeFollow(): void {
+    this.safeInitialized = false
+    this.safeTargetId = null
+    this.safeVelocity.set(0, 0, 0)
+    this.safeLookVelocity.set(0, 0, 0)
+    this.safeIntent.set(0, 0, 0)
+    this.safeHold = 0
+    this.safeLimit = Infinity
+    this.safeObstruction = false
+    this.safeVisibility = true
+    this.safeOverviewAnchorValid = false
+    this.safeOverviewBlockedTime = 0
   }
 
   setFreeFlyInput(keys: Partial<FreeFlyKeys>): void {
@@ -328,7 +388,159 @@ export class CameraController {
         this.currentOffset.applyQuaternion(targetRotation)
       }
     }
-    this.placeOrbitFollowCamera(this.currentOffset, dt)
+    if (this.config.safeFollow && control === 'follow' && this.config.mode === 'thirdPerson') {
+      this.placeSafeFollowCamera(pos, this.currentOffset, targetId, dt)
+    } else {
+      this.placeOrbitFollowCamera(this.currentOffset, dt)
+    }
+  }
+
+  private placeSafeFollowCamera(pos: THREE.Vector3, offset: THREE.Vector3, targetId: string, dt: number): void {
+    const step = Math.min(Math.max(dt, 0), 0.1)
+    const first = !this.safeInitialized || this.safeTargetId !== targetId ||
+      this.safePrevious.distanceToSquared(pos) > 25
+    if (first) {
+      this.resetSafeFollow()
+      this.safeTargetId = targetId
+      this.safePrevious.copy(pos)
+      this.safeLook.copy(pos)
+      this.safeInitialized = true
+    }
+    if (step > 0) {
+      this.safeDirection.copy(pos).sub(this.safePrevious).multiplyScalar(1 / step)
+      this.safeDirection.clampLength(0, 8)
+      this.safeIntent.lerp(this.safeDirection, 1 - Math.exp(-step * 8))
+    }
+    this.safePrevious.copy(pos)
+    // The visibility pivot follows the body immediately. The look target leads
+    // the climb and horizontal movement using a filtered, bounded velocity.
+    this.safePivot.copy(pos)
+    this.safePivot.y += 0.35
+    this.safeGoal.copy(pos).addScaledVector(this.safeIntent, 0.12)
+    this.safeGoal.y += 0.25
+    if (first) this.safeLook.copy(this.safeGoal)
+    else springVector(this.safeLook, this.safeLookVelocity, this.safeGoal, 10, step)
+
+    const halfHeight = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.near
+    const radius = Math.max(0.08, Math.hypot(this.camera.near, halfHeight, halfHeight * this.camera.aspect) + 0.025)
+    if (this.safeOverview) {
+      const anchorDistance = this.safePivot.distanceTo(this.safeOverviewAnchor)
+      const anchorBlocked = this.safeOverviewAnchorValid &&
+        this.followObstacles.sweep(this.safePivot, this.safeOverviewAnchor, radius, targetId) < anchorDistance - 0.001
+      this.safeOverviewBlockedTime = anchorBlocked ? this.safeOverviewBlockedTime + step : 0
+      if (!this.safeOverviewAnchorValid || anchorDistance > 30 ||
+        (anchorDistance < 5 && pos.distanceTo(this.safeOverviewOrigin) > 3) || this.safeOverviewBlockedTime > 0.35) {
+        this.setOverviewAnchor(pos, targetId, radius)
+        this.safeOverviewBlockedTime = 0
+      }
+      this.safeGoal.copy(this.safeOverviewAnchor)
+    } else {
+      this.safeGoal.copy(pos).add(offset).addScaledVector(this.safeIntent, 0.04)
+    }
+    this.safeDirection.copy(this.safeGoal).sub(this.safePivot)
+    const desiredDistance = this.safeDirection.length()
+    if (desiredDistance < 1e-6) return
+    this.safeDirection.multiplyScalar(1 / desiredDistance)
+    const freeDistance = this.followObstacles.sweep(this.safePivot, this.safeGoal, radius, targetId)
+    const blocked = freeDistance < desiredDistance - 0.001
+    // Anticipate corners before the sightline closes. The bounded prediction
+    // gives the spring time to retract while the player is still visible.
+    let futureLimit = desiredDistance
+    let corridorLimit = desiredDistance
+    for (const horizon of this.safeOverview ? [] : FOLLOW_PREDICTION_SECONDS) {
+      this.safeFuturePivot.copy(this.safePivot).addScaledVector(this.safeIntent, horizon)
+      this.safeFutureGoal.copy(this.safeGoal).addScaledVector(this.safeIntent, horizon)
+      const futureDistance = this.safeFuturePivot.distanceTo(this.safeFutureGoal)
+      const futureFree = this.followObstacles.sweep(this.safeFuturePivot, this.safeFutureGoal, radius, targetId)
+      if (futureFree < futureDistance - 0.001) futureLimit = Math.min(futureLimit, futureFree - 0.035)
+      if (!first && !this.safeOverview) {
+        this.safeFutureGoal.copy(this.camera.position).addScaledVector(this.safeIntent, 0.12)
+        const corridorDistance = this.safeFuturePivot.distanceTo(this.safeFutureGoal)
+        const corridorFree = this.followObstacles.sweep(this.safeFuturePivot, this.safeFutureGoal, radius, targetId)
+        if (corridorFree < corridorDistance - 0.001) corridorLimit = Math.min(corridorLimit, Math.max(1.0, corridorFree - 0.035))
+      }
+    }
+    const available = Math.max(0, Math.min(
+      blocked ? freeDistance - 0.035 : desiredDistance,
+      futureLimit,
+      corridorLimit,
+    ))
+    if (!Number.isFinite(this.safeLimit) || available < this.safeLimit) {
+      this.safeLimit = available
+      this.safeHold = 0.25
+    } else {
+      this.safeHold = Math.max(0, this.safeHold - step)
+      if (this.safeHold === 0) {
+        this.safeLimit += (available - this.safeLimit) * (1 - Math.exp(-step * 3))
+      }
+    }
+    const distance = this.safeOverview ? desiredDistance : Math.min(desiredDistance, this.safeLimit)
+    this.safeGoal.copy(this.safePivot).addScaledVector(this.safeDirection, distance)
+    if (first) {
+      this.safePosition.copy(this.safeGoal)
+    } else {
+      const retract = THREE.MathUtils.clamp((this.safePivot.distanceTo(this.camera.position) - distance) / 2, 0, 1)
+      springVector(this.safePosition, this.safeVelocity, this.safeGoal, 8 + 4 * retract, step)
+      // Sweep the actual movement. Slide along a contacted surface so the
+      // camera can round a corner without snapping through the wall.
+      this.safeTravel.copy(this.safePosition).sub(this.camera.position)
+      const travel = this.safeTravel.length()
+      if (travel > 1e-6) {
+        const allowed = this.followObstacles.sweep(this.camera.position, this.safePosition, radius, targetId)
+        if (allowed < travel) {
+          this.safeSlide.copy(this.followObstacles.contactNormal)
+          this.safePosition.copy(this.camera.position).addScaledVector(this.safeTravel, Math.max(0, allowed - 0.02) / travel)
+          this.safeSlideEnd.copy(this.safeTravel).multiplyScalar(1 - allowed / travel)
+          const intoSurface = this.safeSlideEnd.dot(this.safeSlide)
+          if (intoSurface < 0) this.safeSlideEnd.addScaledVector(this.safeSlide, -intoSurface)
+          const slideLength = this.safeSlideEnd.length()
+          if (slideLength > 1e-6) {
+            this.safeSlideEnd.add(this.safePosition)
+            const slideAllowed = this.followObstacles.sweep(this.safePosition, this.safeSlideEnd, radius, targetId)
+            this.safePosition.lerp(this.safeSlideEnd, Math.min(1, Math.max(0, slideAllowed - 0.02) / slideLength))
+          }
+          const velocityIntoSurface = this.safeVelocity.dot(this.safeSlide)
+          if (velocityIntoSurface < 0) this.safeVelocity.addScaledVector(this.safeSlide, -velocityIntoSurface)
+        }
+      }
+      // Check the resulting sightline as well. A small correction can clear
+      // an edge without snapping across the scene or crossing a collider.
+      this.safeTravel.copy(this.safePosition).sub(this.safePivot)
+      const sight = this.safeTravel.length()
+      const sightFree = this.followObstacles.sweep(this.safePivot, this.safePosition, radius, targetId)
+      if (!this.safeOverview && sight > 1e-6 && sightFree < sight - 0.001) {
+        this.safeSlideEnd.copy(this.safePivot).addScaledVector(this.safeTravel, Math.max(0, sightFree - 0.035) / sight)
+        const correctionTravel = this.camera.position.distanceTo(this.safeSlideEnd)
+        if (correctionTravel <= 12 * step + 0.01 &&
+          this.followObstacles.sweep(this.camera.position, this.safeSlideEnd, radius, targetId) >= correctionTravel - 0.001) {
+          this.safePosition.copy(this.safeSlideEnd)
+          if (step > 0) this.safeVelocity.copy(this.safePosition).sub(this.camera.position).multiplyScalar(1 / step).clampLength(0, 12)
+        }
+      }
+    }
+    this.camera.position.copy(this.safePosition)
+    this.safeObstruction = blocked
+    const sightDistance = this.safePivot.distanceTo(this.safePosition)
+    this.safeVisibility = this.followObstacles.sweep(this.safePivot, this.safePosition, 0.035, targetId) >= sightDistance - 0.001
+    this.lookAtFollowTarget(this.safeLook)
+  }
+
+  /** Pick a high corner once, then hold it until the player leaves its view. */
+  private setOverviewAnchor(pos: THREE.Vector3, targetId: string, radius: number): void {
+    this.safeOverviewOrigin.copy(pos)
+    let best = -Infinity
+    // Prefer the same world corner when it is open. Other corners help under cover.
+    for (const [x, z] of [[12, 12], [-12, 12], [12, -12], [-12, -12]]) {
+      this.safeOverviewCandidate.set(pos.x + x, pos.y + 16, pos.z + z)
+      const length = this.safePivot.distanceTo(this.safeOverviewCandidate)
+      const free = this.followObstacles.sweep(this.safePivot, this.safeOverviewCandidate, radius, targetId)
+      if (free > best) {
+        best = free
+        this.safeOverviewAnchor.copy(this.safePivot).lerp(this.safeOverviewCandidate, Math.max(0, free - (free < length ? 0.035 : 0)) / length)
+      }
+      if (free >= length - 0.001) break
+    }
+    this.safeOverviewAnchorValid = true
   }
 
   private updateSmoothedFollowTarget(entityPos: THREE.Vector3, dt: number): void {

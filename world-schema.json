@@ -451,6 +451,10 @@
           "type": "number",
           "description": "Follow modes: camera position lag (0 = instant, higher = slower)"
         },
+        "safeFollow": {
+          "type": "boolean",
+          "description": "Enable collision-aware third-person following and the V overview toggle."
+        },
         "fov": { "type": "number" },
         "defaultPosition": { "$ref": "#/$defs/Vec3" },
         "defaultRotation": { "$ref": "#/$defs/Rotation" },

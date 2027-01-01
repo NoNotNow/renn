@@ -495,7 +495,8 @@
       "target": "runner",
       "distance": 4.5,
       "height": 2,
-      "targetVerticalAngle": 3
+      "targetVerticalAngle": 3,
+      "safeFollow": true
     },
     "showFrameStats": false
   },

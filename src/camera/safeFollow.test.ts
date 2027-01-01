@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest'
+import * as THREE from 'three'
+import { CameraController } from './cameraController'
+import { FollowObstacles } from './safeFollow'
+
+function wallScene(): THREE.Scene {
+  const scene = new THREE.Scene()
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(2, 5, 0.3), new THREE.MeshBasicMaterial())
+  wall.position.set(0, 1, 2)
+  wall.userData.entityId = 'wall'
+  scene.add(wall)
+  return scene
+}
+
+describe('safe follow camera', () => {
+  it('sweeps the camera volume past a grazing edge', () => {
+    const sweep = new FollowObstacles(wallScene())
+    const from = new THREE.Vector3(1.1, 1, 0)
+    const to = new THREE.Vector3(1.1, 1, 4)
+    expect(sweep.sweep(from, to, 0.15, 'runner')).toBeLessThan(2)
+    expect(sweep.sweep(from, to, 0.05, 'runner')).toBeCloseTo(4)
+  })
+
+  it('retracts in front of a wall, then releases smoothly after clearing it', () => {
+    const target = new THREE.Vector3()
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const controller = new CameraController({
+      camera, scene: wallScene(), getEntityPosition: () => target,
+      cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1, safeFollow: true },
+    })
+    controller.update(1 / 60)
+    expect(camera.position.z).toBeLessThan(1.8)
+    expect(controller.getSafeFollowDiagnostics()).toMatchObject({ obstruction: true, visibility: true })
+    target.x = 3
+    controller.update(1 / 60)
+    expect(camera.position.z).toBeLessThan(3)
+    for (let i = 0; i < 180; i++) controller.update(1 / 60)
+    expect(camera.position.z).toBeCloseTo(4, 1)
+    expect(controller.getSafeFollowDiagnostics()).toMatchObject({ obstruction: false, visibility: true })
+  })
+
+  it('toggles a stable elevated overview only for opted-in cameras', () => {
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1)
+    const config = { control: 'follow' as const, mode: 'thirdPerson' as const, target: 'runner', distance: 4, height: 1 }
+    const controller = new CameraController({ camera, scene: new THREE.Scene(), cameraConfig: config,
+      getEntityPosition: () => new THREE.Vector3() })
+    controller.update(1 / 60)
+    expect(camera.position.toArray()).toEqual([0, 1, 4])
+    expect(controller.toggleSafeFollowOverview()).toBe(false)
+    controller.setConfig({ ...config, safeFollow: true })
+    controller.update(1 / 60)
+    expect(controller.toggleSafeFollowOverview()).toBe(true)
+    for (let i = 0; i < 240; i++) controller.update(1 / 60)
+    expect(camera.position.y).toBeCloseTo(16, 1)
+    expect(controller.getSafeFollowDiagnostics().overview).toBe(true)
+    expect(controller.toggleSafeFollowOverview()).toBe(true)
+  })
+
+  it('moves continuously while following a target around a corner', () => {
+    const target = new THREE.Vector3(-3, 0, 0)
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const controller = new CameraController({
+      camera, scene: wallScene(), getEntityPosition: () => target,
+      cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1, safeFollow: true },
+    })
+    controller.update(1 / 60)
+    const previous = camera.position.clone()
+    let visible = 0
+    for (let i = 0; i < 180; i++) {
+      target.x = -3 + i / 30
+      controller.update(1 / 60)
+      expect(camera.position.distanceTo(previous)).toBeLessThan(0.35)
+      if (controller.getSafeFollowDiagnostics().visibility) visible++
+      previous.copy(camera.position)
+    }
+    expect(visible).toBeGreaterThan(165)
+  })
+
+  it('holds the overview in world space until the player leaves its range', () => {
+    const target = new THREE.Vector3()
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const controller = new CameraController({
+      camera, scene: new THREE.Scene(), getEntityPosition: () => target,
+      cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1, safeFollow: true },
+    })
+    controller.update(1 / 60)
+    controller.toggleSafeFollowOverview()
+    for (let i = 0; i < 180; i++) controller.update(1 / 60)
+    const anchor = camera.position.clone()
+    target.x = 2
+    for (let i = 0; i < 180; i++) controller.update(1 / 60)
+    expect(camera.position.distanceTo(anchor)).toBeLessThan(0.01)
+    target.x = 40
+    for (let i = 0; i < 180; i++) controller.update(1 / 60)
+    expect(camera.position.x).toBeGreaterThan(45)
+  })
+
+  it('ignores the followed entity’s child meshes and unowned helpers', () => {
+    const scene = new THREE.Scene()
+    const runner = new THREE.Group()
+    runner.userData.entityId = 'runner'
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshBasicMaterial())
+    mesh.position.z = 2
+    runner.add(mesh)
+    scene.add(runner)
+    const helper = mesh.clone()
+    scene.add(helper)
+    const sweep = new FollowObstacles(scene)
+    expect(sweep.sweep(new THREE.Vector3(), new THREE.Vector3(0, 0, 4), 0.15, 'runner')).toBeCloseTo(4)
+  })
+})

@@ -90,6 +90,8 @@ export interface CameraConfig {
   cameraTargetLag?: number
   /** Follow modes: camera position lag (0 = instant, higher = slower). Default {@link DEFAULT_CAMERA_POSITION_LAG}. */
   cameraPositionLag?: number
+  /** Opt in to swept, visibility-aware third-person following. V toggles the overview in play. */
+  safeFollow?: boolean
   defaultPosition?: Vec3
   defaultRotation?: Rotation
   editorFreePose?: EditorFreePose
