@@ -3,7 +3,7 @@
   "world": {
     "gravity": [
       0,
-      -100,
+      -60,
       0
     ],
     "ambientLight": [
@@ -35,7 +35,13 @@
       "target": "runner",
       "distance": 4.5,
       "height": 2,
-      "targetVerticalAngle": 3
+      "targetVerticalAngle": 3,
+      "fluidOrbitSpeed": 12,
+      "fluidOrbitDirection": 1,
+      "fluidOrbitHeight": 2,
+      "fluidOrbitDistance": 4.5,
+      "cameraTargetLag": 0,
+      "cameraPositionLag": 0
     }
   },
   "entities": [
@@ -67,7 +73,12 @@
           0.32
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "main-street",
@@ -98,7 +109,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-base",
@@ -128,7 +144,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-wall",
@@ -158,7 +179,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0",
@@ -188,7 +214,12 @@
           0.43
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-edge--1",
@@ -219,7 +250,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-frame--1-0",
@@ -250,7 +286,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-pane--1-0",
@@ -281,7 +322,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-sill--1-0",
@@ -312,7 +358,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-frame--1-1",
@@ -343,7 +394,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-pane--1-1",
@@ -374,7 +430,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-sill--1-1",
@@ -405,7 +466,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-frame--1-2",
@@ -436,7 +502,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-pane--1-2",
@@ -467,7 +538,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-sill--1-2",
@@ -498,7 +574,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-edge-1",
@@ -529,7 +610,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-frame-1-0",
@@ -560,7 +646,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-pane-1-0",
@@ -591,7 +682,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-sill-1-0",
@@ -622,7 +718,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-frame-1-1",
@@ -653,7 +754,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-pane-1-1",
@@ -684,7 +790,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-sill-1-1",
@@ -715,7 +826,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-frame-1-2",
@@ -746,7 +862,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-pane-1-2",
@@ -777,7 +898,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-sill-1-2",
@@ -808,7 +934,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-tile--1-0",
@@ -839,7 +970,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-tile-1-0",
@@ -870,7 +1006,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-tile--1-1",
@@ -901,7 +1042,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-tile-1-1",
@@ -932,7 +1078,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-tile--1-2",
@@ -963,7 +1114,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-tile-1-2",
@@ -994,7 +1150,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-tile--1-3",
@@ -1025,7 +1186,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-0-tile-1-3",
@@ -1056,7 +1222,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-base",
@@ -1086,7 +1257,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-wall",
@@ -1116,7 +1292,12 @@
           0.36
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1",
@@ -1146,7 +1327,12 @@
           0.43
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-edge--1",
@@ -1177,7 +1363,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-frame--1-0",
@@ -1208,7 +1399,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-pane--1-0",
@@ -1239,7 +1435,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-sill--1-0",
@@ -1270,7 +1471,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-frame--1-1",
@@ -1301,7 +1507,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-pane--1-1",
@@ -1332,7 +1543,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-sill--1-1",
@@ -1363,7 +1579,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-frame--1-2",
@@ -1394,7 +1615,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-pane--1-2",
@@ -1425,7 +1651,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-sill--1-2",
@@ -1456,7 +1687,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-edge-1",
@@ -1487,7 +1723,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-frame-1-0",
@@ -1518,7 +1759,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-pane-1-0",
@@ -1549,7 +1795,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-sill-1-0",
@@ -1580,7 +1831,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-frame-1-1",
@@ -1611,7 +1867,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-pane-1-1",
@@ -1642,7 +1903,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-sill-1-1",
@@ -1673,7 +1939,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-frame-1-2",
@@ -1704,7 +1975,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-pane-1-2",
@@ -1735,7 +2011,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-sill-1-2",
@@ -1766,7 +2047,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-tile--1-0",
@@ -1797,7 +2083,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-tile-1-0",
@@ -1828,7 +2119,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-tile--1-1",
@@ -1859,7 +2155,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-tile-1-1",
@@ -1890,7 +2191,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-tile--1-2",
@@ -1921,7 +2227,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-tile-1-2",
@@ -1952,7 +2263,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-tile--1-3",
@@ -1983,7 +2299,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-1-tile-1-3",
@@ -2014,7 +2335,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-base",
@@ -2044,7 +2370,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-wall",
@@ -2074,7 +2405,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2",
@@ -2104,7 +2440,12 @@
           0.43
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-edge--1",
@@ -2135,7 +2476,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-frame--1-0",
@@ -2166,7 +2512,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-pane--1-0",
@@ -2197,7 +2548,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-sill--1-0",
@@ -2228,7 +2584,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-frame--1-1",
@@ -2259,7 +2620,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-pane--1-1",
@@ -2290,7 +2656,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-sill--1-1",
@@ -2321,7 +2692,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-frame--1-2",
@@ -2352,7 +2728,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-pane--1-2",
@@ -2383,7 +2764,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-sill--1-2",
@@ -2414,7 +2800,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-edge-1",
@@ -2445,7 +2836,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-frame-1-0",
@@ -2476,7 +2872,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-pane-1-0",
@@ -2507,7 +2908,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-sill-1-0",
@@ -2538,7 +2944,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-frame-1-1",
@@ -2569,7 +2980,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-pane-1-1",
@@ -2600,7 +3016,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-sill-1-1",
@@ -2631,7 +3052,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-frame-1-2",
@@ -2662,7 +3088,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-pane-1-2",
@@ -2693,7 +3124,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-sill-1-2",
@@ -2724,7 +3160,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-tile--1-0",
@@ -2755,7 +3196,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-tile-1-0",
@@ -2786,7 +3232,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-tile--1-1",
@@ -2817,7 +3268,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-tile-1-1",
@@ -2848,7 +3304,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-tile--1-2",
@@ -2879,7 +3340,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-tile-1-2",
@@ -2910,7 +3376,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-tile--1-3",
@@ -2941,7 +3412,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-2-tile-1-3",
@@ -2972,7 +3448,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-base",
@@ -3002,7 +3483,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-wall",
@@ -3032,7 +3518,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3",
@@ -3062,7 +3553,12 @@
           0.43
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-edge--1",
@@ -3093,7 +3589,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-frame--1-0",
@@ -3124,7 +3625,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-pane--1-0",
@@ -3155,7 +3661,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-sill--1-0",
@@ -3186,7 +3697,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-frame--1-1",
@@ -3217,7 +3733,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-pane--1-1",
@@ -3248,7 +3769,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-sill--1-1",
@@ -3279,7 +3805,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-frame--1-2",
@@ -3310,7 +3841,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-pane--1-2",
@@ -3341,7 +3877,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-sill--1-2",
@@ -3372,7 +3913,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-frame--1-3",
@@ -3403,7 +3949,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-pane--1-3",
@@ -3434,7 +3985,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-sill--1-3",
@@ -3465,7 +4021,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-edge-1",
@@ -3496,7 +4057,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-frame-1-0",
@@ -3527,7 +4093,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-pane-1-0",
@@ -3558,7 +4129,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-sill-1-0",
@@ -3589,7 +4165,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-frame-1-1",
@@ -3620,7 +4201,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-pane-1-1",
@@ -3651,7 +4237,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-sill-1-1",
@@ -3682,7 +4273,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-frame-1-2",
@@ -3713,7 +4309,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-pane-1-2",
@@ -3744,7 +4345,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-sill-1-2",
@@ -3775,7 +4381,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-frame-1-3",
@@ -3806,7 +4417,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-pane-1-3",
@@ -3837,7 +4453,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-sill-1-3",
@@ -3868,7 +4489,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile--1-0",
@@ -3899,7 +4525,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile-1-0",
@@ -3930,7 +4561,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile--1-1",
@@ -3961,7 +4597,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile-1-1",
@@ -3992,7 +4633,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile--1-2",
@@ -4023,7 +4669,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile-1-2",
@@ -4054,7 +4705,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile--1-3",
@@ -4085,7 +4741,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile-1-3",
@@ -4116,7 +4777,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile--1-4",
@@ -4147,7 +4813,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-3-tile-1-4",
@@ -4178,7 +4849,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-base",
@@ -4208,7 +4884,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-wall",
@@ -4238,7 +4919,12 @@
           0.36
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4",
@@ -4268,7 +4954,12 @@
           0.43
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-edge--1",
@@ -4299,7 +4990,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-frame--1-0",
@@ -4330,7 +5026,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-pane--1-0",
@@ -4361,7 +5062,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-sill--1-0",
@@ -4392,7 +5098,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-frame--1-1",
@@ -4423,7 +5134,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-pane--1-1",
@@ -4454,7 +5170,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-sill--1-1",
@@ -4485,7 +5206,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-frame--1-2",
@@ -4516,7 +5242,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-pane--1-2",
@@ -4547,7 +5278,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-sill--1-2",
@@ -4578,7 +5314,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-frame--1-3",
@@ -4609,7 +5350,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-pane--1-3",
@@ -4640,7 +5386,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-sill--1-3",
@@ -4671,7 +5422,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-edge-1",
@@ -4702,7 +5458,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-frame-1-0",
@@ -4733,7 +5494,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-pane-1-0",
@@ -4764,7 +5530,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-sill-1-0",
@@ -4795,7 +5566,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-frame-1-1",
@@ -4826,7 +5602,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-pane-1-1",
@@ -4857,7 +5638,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-sill-1-1",
@@ -4888,7 +5674,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-frame-1-2",
@@ -4919,7 +5710,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-pane-1-2",
@@ -4950,7 +5746,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-sill-1-2",
@@ -4981,7 +5782,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-frame-1-3",
@@ -5012,7 +5818,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-pane-1-3",
@@ -5043,7 +5854,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-sill-1-3",
@@ -5074,7 +5890,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-tile--1-0",
@@ -5105,7 +5926,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-tile-1-0",
@@ -5136,7 +5962,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-tile--1-1",
@@ -5167,7 +5998,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-tile-1-1",
@@ -5198,7 +6034,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-tile--1-2",
@@ -5229,7 +6070,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-tile-1-2",
@@ -5260,7 +6106,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-tile--1-3",
@@ -5291,7 +6142,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-4-tile-1-3",
@@ -5322,7 +6178,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-base",
@@ -5352,7 +6213,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-wall",
@@ -5382,7 +6248,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5",
@@ -5412,7 +6283,12 @@
           0.43
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-edge--1",
@@ -5443,7 +6319,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-frame--1-0",
@@ -5474,7 +6355,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-pane--1-0",
@@ -5505,7 +6391,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-sill--1-0",
@@ -5536,7 +6427,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-frame--1-1",
@@ -5567,7 +6463,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-pane--1-1",
@@ -5598,7 +6499,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-sill--1-1",
@@ -5629,7 +6535,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-frame--1-2",
@@ -5660,7 +6571,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-pane--1-2",
@@ -5691,7 +6607,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-sill--1-2",
@@ -5722,7 +6643,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-frame--1-3",
@@ -5753,7 +6679,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-pane--1-3",
@@ -5784,7 +6715,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-sill--1-3",
@@ -5815,7 +6751,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-edge-1",
@@ -5846,7 +6787,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-frame-1-0",
@@ -5877,7 +6823,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-pane-1-0",
@@ -5908,7 +6859,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-sill-1-0",
@@ -5939,7 +6895,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-frame-1-1",
@@ -5970,7 +6931,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-pane-1-1",
@@ -6001,7 +6967,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-sill-1-1",
@@ -6032,7 +7003,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-frame-1-2",
@@ -6063,7 +7039,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-pane-1-2",
@@ -6094,7 +7075,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-sill-1-2",
@@ -6125,7 +7111,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-frame-1-3",
@@ -6156,7 +7147,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-pane-1-3",
@@ -6187,7 +7183,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-sill-1-3",
@@ -6218,7 +7219,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile--1-0",
@@ -6249,7 +7255,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile-1-0",
@@ -6280,7 +7291,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile--1-1",
@@ -6311,7 +7327,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile-1-1",
@@ -6342,7 +7363,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile--1-2",
@@ -6373,7 +7399,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile-1-2",
@@ -6404,7 +7435,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile--1-3",
@@ -6435,7 +7471,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile-1-3",
@@ -6466,7 +7507,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile--1-4",
@@ -6497,7 +7543,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-5-tile-1-4",
@@ -6528,7 +7579,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-base",
@@ -6558,7 +7614,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-wall",
@@ -6588,7 +7649,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6",
@@ -6618,7 +7684,12 @@
           0.43
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-edge--1",
@@ -6649,7 +7720,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-frame--1-0",
@@ -6680,7 +7756,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-pane--1-0",
@@ -6711,7 +7792,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-sill--1-0",
@@ -6742,7 +7828,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-frame--1-1",
@@ -6773,7 +7864,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-pane--1-1",
@@ -6804,7 +7900,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-sill--1-1",
@@ -6835,7 +7936,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-frame--1-2",
@@ -6866,7 +7972,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-pane--1-2",
@@ -6897,7 +8008,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-sill--1-2",
@@ -6928,7 +8044,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-frame--1-3",
@@ -6959,7 +8080,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-pane--1-3",
@@ -6990,7 +8116,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-sill--1-3",
@@ -7021,7 +8152,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-edge-1",
@@ -7052,7 +8188,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-frame-1-0",
@@ -7083,7 +8224,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-pane-1-0",
@@ -7114,7 +8260,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-sill-1-0",
@@ -7145,7 +8296,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-frame-1-1",
@@ -7176,7 +8332,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-pane-1-1",
@@ -7207,7 +8368,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-sill-1-1",
@@ -7238,7 +8404,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-frame-1-2",
@@ -7269,7 +8440,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-pane-1-2",
@@ -7300,7 +8476,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-sill-1-2",
@@ -7331,7 +8512,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-frame-1-3",
@@ -7362,7 +8548,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-pane-1-3",
@@ -7393,7 +8584,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-sill-1-3",
@@ -7424,7 +8620,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile--1-0",
@@ -7455,7 +8656,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile-1-0",
@@ -7486,7 +8692,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile--1-1",
@@ -7517,7 +8728,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile-1-1",
@@ -7548,7 +8764,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile--1-2",
@@ -7579,7 +8800,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile-1-2",
@@ -7610,7 +8836,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile--1-3",
@@ -7641,7 +8872,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile-1-3",
@@ -7672,7 +8908,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile--1-4",
@@ -7703,7 +8944,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "roof-6-tile-1-4",
@@ -7734,7 +8980,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "entry-step-0",
@@ -7764,7 +9015,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "entry-step-1",
@@ -7794,7 +9050,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "entry-step-2",
@@ -7824,7 +9085,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "entry-step-3",
@@ -7854,7 +9120,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "entry-step-4",
@@ -7884,7 +9155,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "entry-step-5",
@@ -7914,7 +9190,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "entry-step-6",
@@ -7944,7 +9225,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-0",
@@ -7974,7 +9260,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-1",
@@ -8004,7 +9295,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-2",
@@ -8034,7 +9330,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-3",
@@ -8064,7 +9365,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-4",
@@ -8094,7 +9400,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-5",
@@ -8124,7 +9435,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-6",
@@ -8154,7 +9470,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-7",
@@ -8184,7 +9505,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-8",
@@ -8214,7 +9540,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-9",
@@ -8244,7 +9575,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-10",
@@ -8274,7 +9610,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-11",
@@ -8304,7 +9645,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-12",
@@ -8334,7 +9680,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-step-13",
@@ -8364,7 +9715,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "climb-ledge-0",
@@ -8394,7 +9750,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "climb-ledge-1",
@@ -8424,7 +9785,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "climb-ledge-2",
@@ -8454,7 +9820,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "climb-ledge-3",
@@ -8484,7 +9855,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "climb-ledge-4",
@@ -8514,7 +9890,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "climb-ledge-5",
@@ -8544,7 +9925,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "climb-ledge-6",
@@ -8574,7 +9960,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "climb-ledge-7",
@@ -8604,7 +9995,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "climb-deck",
@@ -8634,7 +10030,12 @@
           0.43
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "side-step",
@@ -8664,7 +10065,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0-foot",
@@ -8694,7 +10100,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0",
@@ -8724,7 +10135,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0-roof--1",
@@ -8755,7 +10171,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0-roof-1",
@@ -8786,7 +10207,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0-ridge",
@@ -8817,7 +10243,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0-door",
@@ -8848,7 +10279,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0-window--3.1",
@@ -8879,7 +10315,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0-sill--3.1",
@@ -8910,7 +10351,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0-window-3.1",
@@ -8941,7 +10387,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-0-sill-3.1",
@@ -8972,7 +10423,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1-foot",
@@ -9002,7 +10458,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1",
@@ -9032,7 +10493,12 @@
           0.36
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1-roof--1",
@@ -9063,7 +10529,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1-roof-1",
@@ -9094,7 +10565,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1-ridge",
@@ -9125,7 +10601,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1-door",
@@ -9156,7 +10637,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1-window--3.1",
@@ -9187,7 +10673,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1-sill--3.1",
@@ -9218,7 +10709,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1-window-3.1",
@@ -9249,7 +10745,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-1-sill-3.1",
@@ -9280,7 +10781,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2-foot",
@@ -9310,7 +10816,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2",
@@ -9340,7 +10851,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2-roof--1",
@@ -9371,7 +10887,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2-roof-1",
@@ -9402,7 +10923,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2-ridge",
@@ -9433,7 +10959,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2-door",
@@ -9464,7 +10995,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2-window--3.1",
@@ -9495,7 +11031,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2-sill--3.1",
@@ -9526,7 +11067,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2-window-3.1",
@@ -9557,7 +11103,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-2-sill-3.1",
@@ -9588,7 +11139,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3-foot",
@@ -9618,7 +11174,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3",
@@ -9648,7 +11209,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3-roof--1",
@@ -9679,7 +11245,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3-roof-1",
@@ -9710,7 +11281,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3-ridge",
@@ -9741,7 +11317,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3-door",
@@ -9772,7 +11353,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3-window--3.1",
@@ -9803,7 +11389,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3-sill--3.1",
@@ -9834,7 +11425,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3-window-3.1",
@@ -9865,7 +11461,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-3-sill-3.1",
@@ -9896,7 +11497,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4-foot",
@@ -9926,7 +11532,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4",
@@ -9956,7 +11567,12 @@
           0.36
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4-roof--1",
@@ -9987,7 +11603,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4-roof-1",
@@ -10018,7 +11639,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4-ridge",
@@ -10049,7 +11675,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4-door",
@@ -10080,7 +11711,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4-window--3.1",
@@ -10111,7 +11747,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4-sill--3.1",
@@ -10142,7 +11783,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4-window-3.1",
@@ -10173,7 +11819,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-4-sill-3.1",
@@ -10204,7 +11855,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5-foot",
@@ -10234,7 +11890,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5",
@@ -10264,7 +11925,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5-roof--1",
@@ -10295,7 +11961,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5-roof-1",
@@ -10326,7 +11997,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5-ridge",
@@ -10357,7 +12033,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5-door",
@@ -10388,7 +12069,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5-window--3.1",
@@ -10419,7 +12105,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5-sill--3.1",
@@ -10450,7 +12141,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5-window-3.1",
@@ -10481,7 +12177,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-5-sill-3.1",
@@ -10512,7 +12213,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6-foot",
@@ -10542,7 +12248,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6",
@@ -10572,7 +12283,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6-roof--1",
@@ -10603,7 +12319,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6-roof-1",
@@ -10634,7 +12355,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6-ridge",
@@ -10665,7 +12391,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6-door",
@@ -10696,7 +12427,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6-window--3.1",
@@ -10727,7 +12463,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6-sill--3.1",
@@ -10758,7 +12499,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6-window-3.1",
@@ -10789,7 +12535,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home--1-6-sill-3.1",
@@ -10820,7 +12571,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-0-trunk",
@@ -10850,7 +12606,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-0-crown",
@@ -10879,7 +12640,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-1-trunk",
@@ -10909,7 +12675,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-1-crown",
@@ -10938,7 +12709,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-2-trunk",
@@ -10968,7 +12744,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-2-crown",
@@ -10997,7 +12778,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-3-trunk",
@@ -11027,7 +12813,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-3-crown",
@@ -11056,7 +12847,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-4-trunk",
@@ -11086,7 +12882,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-4-crown",
@@ -11115,7 +12916,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-5-trunk",
@@ -11145,7 +12951,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-5-crown",
@@ -11174,7 +12985,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-6-trunk",
@@ -11204,7 +13020,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-6-crown",
@@ -11233,7 +13054,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-7-trunk",
@@ -11263,7 +13089,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-7-crown",
@@ -11292,7 +13123,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-8-trunk",
@@ -11322,7 +13158,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree--1-8-crown",
@@ -11351,7 +13192,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0-foot",
@@ -11381,7 +13227,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0",
@@ -11411,7 +13262,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0-roof--1",
@@ -11442,7 +13298,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0-roof-1",
@@ -11473,7 +13334,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0-ridge",
@@ -11504,7 +13370,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0-door",
@@ -11535,7 +13406,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0-window--3.1",
@@ -11566,7 +13442,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0-sill--3.1",
@@ -11597,7 +13478,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0-window-3.1",
@@ -11628,7 +13514,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-0-sill-3.1",
@@ -11659,7 +13550,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1-foot",
@@ -11689,7 +13585,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1",
@@ -11719,7 +13620,12 @@
           0.36
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1-roof--1",
@@ -11750,7 +13656,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1-roof-1",
@@ -11781,7 +13692,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1-ridge",
@@ -11812,7 +13728,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1-door",
@@ -11843,7 +13764,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1-window--3.1",
@@ -11874,7 +13800,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1-sill--3.1",
@@ -11905,7 +13836,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1-window-3.1",
@@ -11936,7 +13872,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-1-sill-3.1",
@@ -11967,7 +13908,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2-foot",
@@ -11997,7 +13943,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2",
@@ -12027,7 +13978,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2-roof--1",
@@ -12058,7 +14014,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2-roof-1",
@@ -12089,7 +14050,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2-ridge",
@@ -12120,7 +14086,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2-door",
@@ -12151,7 +14122,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2-window--3.1",
@@ -12182,7 +14158,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2-sill--3.1",
@@ -12213,7 +14194,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2-window-3.1",
@@ -12244,7 +14230,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-2-sill-3.1",
@@ -12275,7 +14266,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3-foot",
@@ -12305,7 +14301,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3",
@@ -12335,7 +14336,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3-roof--1",
@@ -12366,7 +14372,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3-roof-1",
@@ -12397,7 +14408,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3-ridge",
@@ -12428,7 +14444,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3-door",
@@ -12459,7 +14480,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3-window--3.1",
@@ -12490,7 +14516,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3-sill--3.1",
@@ -12521,7 +14552,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3-window-3.1",
@@ -12552,7 +14588,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-3-sill-3.1",
@@ -12583,7 +14624,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4-foot",
@@ -12613,7 +14659,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4",
@@ -12643,7 +14694,12 @@
           0.36
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4-roof--1",
@@ -12674,7 +14730,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4-roof-1",
@@ -12705,7 +14766,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4-ridge",
@@ -12736,7 +14802,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4-door",
@@ -12767,7 +14838,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4-window--3.1",
@@ -12798,7 +14874,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4-sill--3.1",
@@ -12829,7 +14910,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4-window-3.1",
@@ -12860,7 +14946,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-4-sill-3.1",
@@ -12891,7 +14982,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5-foot",
@@ -12921,7 +15017,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5",
@@ -12951,7 +15052,12 @@
           0.23
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5-roof--1",
@@ -12982,7 +15088,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5-roof-1",
@@ -13013,7 +15124,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5-ridge",
@@ -13044,7 +15160,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5-door",
@@ -13075,7 +15196,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5-window--3.1",
@@ -13106,7 +15232,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5-sill--3.1",
@@ -13137,7 +15268,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5-window-3.1",
@@ -13168,7 +15304,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-5-sill-3.1",
@@ -13199,7 +15340,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6-foot",
@@ -13229,7 +15375,12 @@
           0.33
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6",
@@ -13259,7 +15410,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6-roof--1",
@@ -13290,7 +15446,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6-roof-1",
@@ -13321,7 +15482,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6-ridge",
@@ -13352,7 +15518,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6-door",
@@ -13383,7 +15554,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6-window--3.1",
@@ -13414,7 +15590,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6-sill--3.1",
@@ -13445,7 +15626,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6-window-3.1",
@@ -13476,7 +15662,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "home-1-6-sill-3.1",
@@ -13507,7 +15698,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-0-trunk",
@@ -13537,7 +15733,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-0-crown",
@@ -13566,7 +15767,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-1-trunk",
@@ -13596,7 +15802,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-1-crown",
@@ -13625,7 +15836,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-2-trunk",
@@ -13655,7 +15871,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-2-crown",
@@ -13684,7 +15905,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-3-trunk",
@@ -13714,7 +15940,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-3-crown",
@@ -13743,7 +15974,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-4-trunk",
@@ -13773,7 +16009,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-4-crown",
@@ -13802,7 +16043,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-5-trunk",
@@ -13832,7 +16078,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-5-crown",
@@ -13861,7 +16112,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-6-trunk",
@@ -13891,7 +16147,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-6-crown",
@@ -13920,7 +16181,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-7-trunk",
@@ -13950,7 +16216,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-7-crown",
@@ -13979,7 +16250,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-8-trunk",
@@ -14009,7 +16285,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "tree-1-8-crown",
@@ -14038,7 +16319,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-0-post",
@@ -14068,7 +16354,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-0-lamp",
@@ -14099,7 +16390,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-0-cap",
@@ -14129,7 +16425,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-1-post",
@@ -14159,7 +16460,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-1-lamp",
@@ -14190,7 +16496,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-1-cap",
@@ -14220,7 +16531,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-2-post",
@@ -14250,7 +16566,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-2-lamp",
@@ -14281,7 +16602,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-2-cap",
@@ -14311,7 +16637,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-3-post",
@@ -14341,7 +16672,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-3-lamp",
@@ -14372,7 +16708,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-3-cap",
@@ -14402,7 +16743,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-4-post",
@@ -14432,7 +16778,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-4-lamp",
@@ -14463,7 +16814,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-4-cap",
@@ -14493,7 +16849,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-5-post",
@@ -14523,7 +16884,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-5-lamp",
@@ -14554,7 +16920,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-5-cap",
@@ -14584,7 +16955,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-6-post",
@@ -14614,7 +16990,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-6-lamp",
@@ -14645,7 +17026,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-6-cap",
@@ -14675,7 +17061,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-7-post",
@@ -14705,7 +17096,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-7-lamp",
@@ -14736,7 +17132,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-7-cap",
@@ -14766,7 +17167,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-8-post",
@@ -14796,7 +17202,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-8-lamp",
@@ -14827,7 +17238,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-8-cap",
@@ -14857,7 +17273,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-9-post",
@@ -14887,7 +17308,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-9-lamp",
@@ -14918,7 +17344,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern--1-9-cap",
@@ -14948,7 +17379,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-parapet--1",
@@ -14978,7 +17414,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-0-post",
@@ -15008,7 +17449,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-0-lamp",
@@ -15039,7 +17485,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-0-cap",
@@ -15069,7 +17520,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-1-post",
@@ -15099,7 +17555,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-1-lamp",
@@ -15130,7 +17591,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-1-cap",
@@ -15160,7 +17626,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-2-post",
@@ -15190,7 +17661,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-2-lamp",
@@ -15221,7 +17697,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-2-cap",
@@ -15251,7 +17732,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-3-post",
@@ -15281,7 +17767,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-3-lamp",
@@ -15312,7 +17803,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-3-cap",
@@ -15342,7 +17838,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-4-post",
@@ -15372,7 +17873,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-4-lamp",
@@ -15403,7 +17909,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-4-cap",
@@ -15433,7 +17944,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-5-post",
@@ -15463,7 +17979,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-5-lamp",
@@ -15494,7 +18015,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-5-cap",
@@ -15524,7 +18050,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-6-post",
@@ -15554,7 +18085,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-6-lamp",
@@ -15585,7 +18121,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-6-cap",
@@ -15615,7 +18156,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-7-post",
@@ -15645,7 +18191,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-7-lamp",
@@ -15676,7 +18227,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-7-cap",
@@ -15706,7 +18262,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-8-post",
@@ -15736,7 +18297,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-8-lamp",
@@ -15767,7 +18333,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-8-cap",
@@ -15797,7 +18368,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-9-post",
@@ -15827,7 +18403,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-9-lamp",
@@ -15858,7 +18439,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lantern-1-9-cap",
@@ -15888,7 +18474,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "lookout-parapet-1",
@@ -15918,7 +18509,12 @@
           0.51
         ],
         "roughness": 0.9
-      }
+      },
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "banner-pole",
@@ -15948,7 +18544,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "banner-cloth",
@@ -15979,7 +18580,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "banner-stripe",
@@ -16010,7 +18616,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill--1-0",
@@ -16040,7 +18651,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill--1-1",
@@ -16070,7 +18686,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill--1-2",
@@ -16100,7 +18721,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill--1-3",
@@ -16130,7 +18756,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill--1-4",
@@ -16160,7 +18791,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill-1-0",
@@ -16190,7 +18826,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill-1-1",
@@ -16220,7 +18861,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill-1-2",
@@ -16250,7 +18896,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill-1-3",
@@ -16280,7 +18931,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "hill-1-4",
@@ -16310,7 +18966,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-0-10.7--1",
@@ -16341,7 +19002,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-0-10.7-1",
@@ -16372,7 +19038,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-0-4.3--1",
@@ -16403,7 +19074,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-0-4.3-1",
@@ -16434,7 +19110,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-1-0.30000000000000004--1",
@@ -16465,7 +19146,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-1-0.30000000000000004-1",
@@ -16496,7 +19182,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-1--6.2--1",
@@ -16527,7 +19218,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-1--6.2-1",
@@ -16558,7 +19254,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-2--10.200000000000001--1",
@@ -16589,7 +19290,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-2--10.200000000000001-1",
@@ -16620,7 +19326,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-2--16.7--1",
@@ -16651,7 +19362,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-2--16.7-1",
@@ -16682,7 +19398,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-3--20.7--1",
@@ -16713,7 +19434,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-3--20.7-1",
@@ -16744,7 +19470,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-3--28.099999999999998--1",
@@ -16775,7 +19506,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-3--28.099999999999998-1",
@@ -16806,7 +19542,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-4--32.1--1",
@@ -16837,7 +19578,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-4--32.1-1",
@@ -16868,7 +19614,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-4--39.5--1",
@@ -16899,7 +19650,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-4--39.5-1",
@@ -16930,7 +19686,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-5--43.5--1",
@@ -16961,7 +19722,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-5--43.5-1",
@@ -16992,7 +19758,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-5--50.900000000000006--1",
@@ -17023,7 +19794,12 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "arrow-5--50.900000000000006-1",
@@ -17054,22 +19830,34 @@
         ],
         "roughness": 0.9
       },
-      "colliderEnabled": false
+      "colliderEnabled": false,
+      "scale": [
+        1,
+        1,
+        1
+      ]
     },
     {
       "id": "runner",
       "name": "Village runner",
-      "characterRef": "explorer",
       "position": [
-        0,
-        1.03,
-        25
+        -0.000011751628335332498,
+        0.9350999593734741,
+        24.999988555908203
       ],
       "rotation": [
         0,
         0,
         0
-      ]
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "characterRef": "explorer"
     }
-  ]
+  ],
+  "transformers": {},
+  "assets": {}
 }
