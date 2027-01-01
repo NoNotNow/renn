@@ -77,6 +77,10 @@ landing across a gap. At running speed, pressing Up within 0.30 seconds
 stride ends about 8 mm inside the edge. Takeoff preserves running speed
 unless a nearer landing requires a shorter jump. In that case the Explorer
 also pauses briefly on touchdown before resuming forward movement.
+A fresh Up press within 0.12 seconds of running over the lip still jumps.
+The controller aims from the measured edge, then accounts for distance
+already travelled and height lost so the character continues from her
+current pose. This grace period is single-use and excludes ordinary jumps.
 Release Up and tap it again during the last 0.20 seconds of descent to
 chain jumps. This skips the landing pause, carries horizontal momentum and
 looks ahead up to 0.60 seconds (4.8 m at full speed) for the next lip.

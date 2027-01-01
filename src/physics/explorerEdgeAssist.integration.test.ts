@@ -277,3 +277,56 @@ it('carries a queued tap across a wider platform to its far lip', () => {
     expect(p.grounded).toBe(false)
   } finally { world.dispose() }
 })
+
+it.each([[true, 0], [false, 0], [true, 0.75], [true, -1]] as const)('matches a lip jump after a late press without rewinding (traversal %s, height %s)', (traversal, height) => {
+  function run(late: boolean) {
+    const { world, platform, settle, step } = course(traversal)
+    try {
+      platform('target', 0.39, -3.4, 0.95, 1, height)
+      settle()
+      let p = step(8, 0, !late)
+      for (let i = 0; i < 15 && p.grounded; i++) p = step(8)
+      expect(p.grounded).toBe(false)
+      if (late) {
+        for (let i = 0; i < 3; i++) p = step(8)
+        const before = p
+        p = step(8, 0, true)
+        expect(p.y).toBeGreaterThan(before.y)
+        expect(p.z).toBeLessThan(before.z)
+      }
+      let apex = p.y
+      for (let i = 0; i < 50 && !p.grounded; i++) {
+        p = step(8)
+        apex = Math.max(apex, p.y)
+      }
+      expect(p.grounded).toBe(true)
+      return { ...p, apex }
+    } finally { world.dispose() }
+  }
+  const onTime = run(false), late = run(true)
+  expect(Math.abs(late.z - onTime.z)).toBeLessThan(0.1)
+  expect(Math.abs(late.x - onTime.x)).toBeLessThan(0.08)
+  expect(Math.abs(late.apex - onTime.apex)).toBeLessThan(0.08)
+})
+
+it('expires the late press and never grants another takeoff during a jump', () => {
+  for (const delay of [2, 10]) {
+    const { world, settle, step } = course()
+    try {
+      settle()
+      let p = step(8)
+      for (let i = 0; i < 15 && p.grounded; i++) p = step(8)
+      for (let i = 0; i < delay; i++) p = step(8)
+      const before = p
+      p = step(8, 0, true)
+      if (delay === 10) {
+        expect(p.y).toBeLessThan(before.y)
+      } else {
+        expect(p.y).toBeGreaterThan(before.y)
+        const released = step(8)
+        const again = step(8, 0, true)
+        expect(again.y - released.y).toBeLessThan(released.y - p.y)
+      }
+    } finally { world.dispose() }
+  }
+})

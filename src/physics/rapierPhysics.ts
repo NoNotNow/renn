@@ -28,6 +28,7 @@ export type CollisionPair = { entityIdA: string; entityIdB: string; impact?: Col
 
 function resetExplorerMovement(character: CharacterState) {
   character.explorerFlight = undefined
+  character.runOff = undefined
   character.runningApproach = undefined
   character.edgeStop = undefined
   character.standingJump = undefined

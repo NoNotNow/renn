@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 
-type Horizontal = [number, number]
+type Landing = { adjusted: boolean; flightTime: number }
 
 /**
  * Make a small correction to a running jump toward a reachable, supported
@@ -10,18 +10,18 @@ type Horizontal = [number, number]
 export function aimRunningJump(
   world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider,
   delta: { x: number; z: number }, dt: number, gravity: number, verticalSpeed: number,
-  fromLip = false,
-): boolean {
+  fromLip = false, origin?: RAPIER.Vector,
+): Landing | undefined {
   const shape = collider.shape
-  if (!(shape instanceof RAPIER.Capsule) && !(shape instanceof RAPIER.Cuboid)) return false
+  if (!(shape instanceof RAPIER.Capsule) && !(shape instanceof RAPIER.Cuboid)) return undefined
   const distancePerStep = Math.hypot(delta.x, delta.z)
   const speed = distancePerStep / dt
-  if (!(dt > 0 && speed > 0.8 && gravity > 0 && verticalSpeed > 0)) return false
+  if (!(dt > 0 && speed > 0.8 && gravity > 0 && verticalSpeed > 0)) return undefined
   const radius = shape instanceof RAPIER.Capsule
     ? shape.radius : Math.max(shape.halfExtents.x, shape.halfExtents.z)
   const halfHeight = shape instanceof RAPIER.Capsule
     ? shape.halfHeight + shape.radius : shape.halfExtents.y
-  const center = collider.translation()
+  const center = origin ?? collider.translation()
   const x = center.x, y = center.y - halfHeight, z = center.z
   const fx = delta.x / distancePerStep, fz = delta.z / distancePerStep
   const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS |
@@ -80,9 +80,10 @@ export function aimRunningJump(
     y - maxDrop + (apex - 0.02 + maxDrop) * i / heightSteps)
   heights.unshift(y)
   for (const height of heights) {
-    if (landingAt(fx, fz, height)) return false
+    const direct = landingAt(fx, fz, height)
+    if (direct) return { adjusted: false, flightTime: flightDistance(direct.height) / speed }
   }
-  let best: Horizontal | undefined
+  let best: { ux: number; uz: number; height: number } | undefined
   let bestScore = Infinity
   for (let degrees = 2; degrees <= 12; degrees += 2) {
     for (const sign of [-1, 1]) {
@@ -99,27 +100,27 @@ export function aimRunningJump(
           margin = extra
         }
         const score = degrees * Math.PI / 180 - margin * 0.45
-        if (score < bestScore) { bestScore = score; best = [ux, uz] }
+        if (score < bestScore) { bestScore = score; best = { ux, uz, height: landing.height } }
         // The confirmed endpoint already accounts for the measured elevation.
         break
       }
     }
   }
   if (best) {
-    delta.x = best[0] * distancePerStep
-    delta.z = best[1] * distancePerStep
-    return true
+    delta.x = best.ux * distancePerStep
+    delta.z = best.uz * distancePerStep
+    return { adjusted: true, flightTime: flightDistance(best.height) / speed }
   }
-  if (!fromLip) return false
+  if (!fromLip) return undefined
 
   // Sample the reachable corridor and solve for the speed needed to land on
   // each measured surface. Require a gap and a fully supported footprint.
-  let shortened: { ux: number; uz: number; speed: number } | undefined
+  let shortened: { ux: number; uz: number; speed: number; flightTime: number } | undefined
   let shortestScore = Infinity
   const maxDistance = flightDistance(y - maxDrop)
   const minDistance = Math.max(radius * 2, maxDistance * 0.2)
   const samples = Math.min(64, Math.ceil((maxDistance - minDistance) / 0.1))
-  if (samples < 1) return false
+  if (samples < 1) return undefined
   for (const degrees of [0, -2, 2, -4, 4, -6, 6, -8, 8, -10, 10, -12, 12]) {
     const angle = degrees * Math.PI / 180
     const ux = fx * Math.cos(angle) - fz * Math.sin(angle)
@@ -144,11 +145,11 @@ export function aimRunningJump(
       const score = 1 - neededSpeed / speed + Math.abs(angle) * 0.5 - margin
       if (score >= shortestScore) continue
       shortestScore = score
-      shortened = { ux, uz, speed: neededSpeed }
+      shortened = { ux, uz, speed: neededSpeed, flightTime }
     }
   }
-  if (!shortened) return false
+  if (!shortened) return undefined
   delta.x = shortened.ux * shortened.speed * dt
   delta.z = shortened.uz * shortened.speed * dt
-  return true
+  return { adjusted: true, flightTime: shortened.flightTime }
 }

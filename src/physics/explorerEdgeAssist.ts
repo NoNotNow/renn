@@ -18,6 +18,7 @@ export function assistExplorerEdge(
   stopped = false,
   braking = false,
   climbHeight = maxStepHeight,
+  onRunOff?: (lip: number) => void,
 ): boolean {
   const distance = Math.hypot(delta.x, delta.z)
   if (distance < 1e-6 || dt <= 0) return false
@@ -56,6 +57,17 @@ export function assistExplorerEdge(
   const x = center.x + dx * ahead, z = center.z + dz * ahead
   const flank = 0.28
   const middle = supported(x, z)
+  // The capsule can remain grounded for several frames past the centre's
+  // crossing. Measure the actual lip now, before the support disappears.
+  if (onRunOff && !cautious && !middle && heightAt(distance) === undefined) {
+    let low = 0, high = distance
+    for (let i = 0; i < 8; i++) {
+      const mid = (low + high) / 2
+      if (heightAt(mid) === undefined) high = mid
+      else low = mid
+    }
+    onRunOff((low + high) / 2)
+  }
   const left = supported(x + sideX * flank, z + sideZ * flank)
   const right = supported(x - sideX * flank, z - sideZ * flank)
   if (middle && left && right) return false
