@@ -1,4 +1,4 @@
-import { enforceGlobalCharacters, findGlobalCharacterEditConflict } from '@/globalCharacters/resolveGlobalCharacters'
+import { enforceGlobalCharacters } from '@/globalCharacters/resolveGlobalCharacters'
 import type { TransformerConfig, TransformerPipe } from '@/types/transformer'
 import type { Entity, RennWorld } from '@/types/world'
 import { validateCustomTransformerSource } from '@/transformers/customCodeTransformer'
@@ -214,15 +214,11 @@ export function applyLogicVerificationWorldPatch(
     }
   }
 
-  const conflict = findGlobalCharacterEditConflict(prev, patch)
-  if (conflict?.kind === 'entity') {
-    return { ok: false, message: `Entity ${conflict.id} uses a global character. Edit its shared definition in src/globalCharacters/.` }
-  }
-  if (conflict?.kind === 'transformer') {
-    return { ok: false, message: `Transformer ${conflict.id} belongs to a global character. Edit it in src/globalCharacters/.` }
-  }
-  if (conflict?.kind === 'pipeStack') {
-    return { ok: false, message: 'Global character movement cannot be edited in a world.' }
+  for (const [id, fields] of Object.entries(entityPatch?.update ?? {})) {
+    if (prev.entities.some(entity => entity.id === id && entity.characterRef) &&
+      ['id', 'characterRef', 'sharedCharacterSnapshot'].some(key => key in fields)) {
+      return { ok: false, message: `Shared character identity cannot be changed through a world patch: ${id}` }
+    }
   }
 
   const nextWorld = structuredClone(prev) as RennWorld

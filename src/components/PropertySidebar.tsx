@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { EntityPanelIcons } from './EntityPanelIcons'
 import PropertyPanel from './PropertyPanel'
+import SharedCharacterNotice from './SharedCharacterNotice'
 import CodingTabPanel from './CodingTabPanel'
 import AssetPanel from './AssetPanel'
 import ModelPresetPanel from './ModelPresetPanel'
@@ -241,12 +242,9 @@ export default function PropertySidebar({
           }}
         >
           {hasGlobalCharacter && (activeTab === 'properties' || activeTab === 'code') && (
-            <div style={{ padding: 12 }}>
-              Global character: {selectedResolvedEntities.find(entity => entity.characterRef)?.characterRef}.
-              {' '}Move or rotate it with the scene gizmos. Edit its shared definition in src/globalCharacters/.
-            </div>
+            <SharedCharacterNotice key={selectedEntityIds.join(',')} world={world} entities={selectedResolvedEntities} />
           )}
-          {activeTab === 'properties' && !hasGlobalCharacter && (
+          {activeTab === 'properties' && (
             <PropertyPanel
               world={world}
               assets={assets}
@@ -268,7 +266,7 @@ export default function PropertySidebar({
               onSelectEntity={onSelectEntity}
             />
           )}
-          {activeTab === 'code' && !hasGlobalCharacter && (
+          {activeTab === 'code' && (
             <CodingTabPanel
               world={world}
               selectedEntityIds={selectedEntityIds}

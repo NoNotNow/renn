@@ -112,7 +112,7 @@ export const EXPLORER_TRAVERSAL = {
     ...EXPLORER.entity,
     characterController: {
       ...controller,
-      verticalMotion: { ...controller.verticalMotion, traversal: true },
+      verticalMotion: { ...controller.verticalMotion, traversal: true, cornerTransfer: true },
     },
     transformers: ['traversal-input', 'explorer-walking'],
   },

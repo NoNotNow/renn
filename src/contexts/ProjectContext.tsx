@@ -636,7 +636,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         ...e,
         position: pose.position,
         rotation: pose.rotation,
-        ...(pose.scale !== undefined && !e.characterRef ? { scale: pose.scale } : {}),
+        ...(pose.scale !== undefined ? { scale: pose.scale } : {}),
       }
     }),
   }), [])

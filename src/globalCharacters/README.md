@@ -10,12 +10,17 @@ The rendered model is `public/global/characters/explorer.glb`. Its source rig is
 the source rig and the rendered model respectively.
 
 Worlds reference the definition with `characterRef: "explorer"`. Self Hunt Rebuild
-uses `characterRef: "explorer-fast"` for its faster running speed. Both variants
-share the rig and controls. Worlds own the
-entity ID, name, position, rotation and world-specific scripts. Loading expands
-the reference for editing and simulation. Saving removes the expanded fields and
-global stages. Local edits to shared fields are discarded, and the inspector
-prevents editing the shared definition through a world.
+uses `characterRef: "explorer-fast"` for its faster running speed. Worlds own
+placement, scale, lock state and scripts. The Inspector marks shared characters and
+allows editing their properties and behavior. Edits are shared by placements of
+the same character within the project and are preserved when the project is saved.
+
+**Save to shared library** explicitly writes the selected character's current
+definition to `sharedCharacterDefinitions.json` through the development server.
+This overrides the built-in definition for future loads of linked characters.
+Projects with saved local copies retain those copies. Static deployments cannot
+write the library. Transformer IDs can also be shared with other entities in a
+project, so editing a shared stage affects those entities in that project.
 
 Both the browser and the headless verification host resolve the same definition.
 A missing character ID fails the load explicitly.

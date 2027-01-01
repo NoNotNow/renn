@@ -1,5 +1,5 @@
 import type { Entity, Vec3 } from '@/types/world'
-import type { TransformerDef } from '@/types/transformer'
+import type { TransformerDef, TransformerPipe } from '@/types/transformer'
 import {
   GUARD_ARM, GUARD_DRIVE, GUARD_HOVER, GUARD_INPUT, GUARD_STRIKE, GUARD_TRANSFORMERS, GUARD_WALK,
   HAULER_INPUT, NOX_GRIP, NOX_WALK,
@@ -8,6 +8,7 @@ import {
 export type GlobalCharacterDefinition = {
   entity: Omit<Entity, 'id'>
   transformers: Record<string, TransformerDef>
+  transformerPipes?: Record<string, TransformerPipe>
 }
 
 const camera = (distance: number, height: number) => ({

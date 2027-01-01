@@ -25,6 +25,26 @@ function agentDevProjectBundlePlugin(): Plugin {
   }
 }
 
+function sharedCharacterLibraryPlugin(): Plugin {
+  return {
+    name: 'renn-shared-character-library',
+    apply: 'serve',
+    configureServer(server) {
+      if (process.env.NODE_ENV === 'production' || process.env.VITEST) return
+      server.middlewares.use((req, res, next) => {
+        if (!/^\/(?:renn\/)?__renn\/shared-characters\//.test(req.url ?? '')) { next(); return }
+        void server.ssrLoadModule('/src/globalCharacters/sharedCharacterSaveServer.ts')
+          .then(({ handleSharedCharacterSave }) => handleSharedCharacterSave(req, res, next))
+          .catch(() => { res.statusCode = 500; res.end('Shared character save is unavailable.') })
+      })
+    },
+    handleHotUpdate(context) {
+      // The save button updates the in-memory library after the write. Keep the editor open.
+      if (context.file.endsWith('/src/globalCharacters/sharedCharacterDefinitions.json')) return []
+    },
+  }
+}
+
 function buildSha(): string {
   try {
     const sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
@@ -38,7 +58,7 @@ function buildSha(): string {
 export default defineConfig({
   define: { __BUILD_SHA__: JSON.stringify(buildSha()) },
   base: '/renn/',
-  plugins: [react(), logicVerificationBrowserBridgeVitePlugin(), agentDevProjectBundlePlugin()],
+  plugins: [react(), logicVerificationBrowserBridgeVitePlugin(), agentDevProjectBundlePlugin(), sharedCharacterLibraryPlugin()],
   resolve: {
     alias: { '@': path.resolve(__dirname, 'src') },
   },
