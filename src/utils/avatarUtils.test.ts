@@ -72,3 +72,9 @@ describe('buildAvatarFocusSnapshotFromPreferred', () => {
     expect(snap.targetVerticalAngle).toBe(45)
   })
 })
+
+it('uses the avatar target offset or falls back to the world offset', () => {
+  const world = { mode: 'thirdPerson' as const, target: 'player', followTargetOffset: [1, 2, 3] as [number, number, number] }
+  expect(buildAvatarFocusSnapshotFromPreferred(world, undefined, 'player').followTargetOffset).toEqual([1, 2, 3])
+  expect(buildAvatarFocusSnapshotFromPreferred(world, { followTargetOffset: [-2, 0, 1] }, 'player').followTargetOffset).toEqual([-2, 0, 1])
+})

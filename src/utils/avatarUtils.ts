@@ -85,5 +85,6 @@ export function buildAvatarFocusSnapshotFromPreferred(
     orbitPitch,
     orbitDistance,
     targetVerticalAngle,
+    ...((p.followTargetOffset ?? w?.followTargetOffset) ? { followTargetOffset: [...(p.followTargetOffset ?? w!.followTargetOffset!)] as [number, number, number] } : {}),
   }
 }

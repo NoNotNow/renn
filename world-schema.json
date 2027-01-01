@@ -422,6 +422,10 @@
         "target": { "type": "string" },
         "distance": { "type": "number" },
         "height": { "type": "number" },
+        "followTargetOffset": {
+          "$ref": "#/$defs/Vec3",
+          "description": "World-space offset applied to the follow camera focus point."
+        },
         "targetVerticalAngle": {
           "type": "number",
           "description": "Degrees; vertical look-at offset relative to camera–target distance (positive tilts view up so subject sits lower in frame)"
@@ -455,6 +459,17 @@
           "type": "boolean",
           "description": "Enable collision-aware third-person following and the V overview toggle."
         },
+        "adaptiveFollow": {
+          "type": "object",
+          "description": "Optional tuning for the adaptive third-person follow camera.",
+          "properties": {
+            "smoothing": { "type": "number", "minimum": 3, "maximum": 20 },
+            "lookAhead": { "type": "number", "minimum": 0, "maximum": 0.4 },
+            "recoveryDelay": { "type": "number", "minimum": 0, "maximum": 1 },
+            "overviewHeight": { "type": "number", "minimum": 5, "maximum": 40 }
+          },
+          "additionalProperties": false
+        },
         "fov": { "type": "number" },
         "defaultPosition": { "$ref": "#/$defs/Vec3" },
         "defaultRotation": { "$ref": "#/$defs/Rotation" },
@@ -476,6 +491,7 @@
             "distance": { "type": "number" },
             "height": { "type": "number" },
             "targetVerticalAngle": { "type": "number" },
+            "followTargetOffset": { "$ref": "#/$defs/Vec3" },
             "fluidOrbitSpeed": { "type": "number" },
             "fluidOrbitDirection": { "type": "number", "enum": [1, -1] },
             "fluidOrbitHeight": { "type": "number" },

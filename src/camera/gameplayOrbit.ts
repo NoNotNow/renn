@@ -179,6 +179,7 @@ export class GameplayOrbit {
       orbitPitch: this.pitch,
       orbitDistance: this.distance,
       targetVerticalAngle: c.targetVerticalAngle ?? 0,
+      ...(c.followTargetOffset ? { followTargetOffset: [...c.followTargetOffset] } : {}),
     }
   }
 
@@ -190,6 +191,7 @@ export class GameplayOrbit {
     c.distance = state.distance
     c.height = state.height
     c.targetVerticalAngle = state.targetVerticalAngle ?? 0
+    c.followTargetOffset = state.followTargetOffset ? [...state.followTargetOffset] : undefined
     this.yaw = Number.isFinite(state.orbitYaw) ? Math.atan2(Math.sin(state.orbitYaw), Math.cos(state.orbitYaw)) : 0
     this.pitch = Number.isFinite(state.orbitPitch) ? state.orbitPitch : 0
     this.distance = state.orbitDistance

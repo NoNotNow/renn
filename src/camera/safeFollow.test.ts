@@ -112,3 +112,38 @@ describe('safe follow camera', () => {
     expect(sweep.sweep(new THREE.Vector3(), new THREE.Vector3(0, 0, 4), 0.15, 'runner')).toBeCloseTo(4)
   })
 })
+
+describe('adaptive camera settings', () => {
+  it('detects an authored wall whose source mesh was hidden by instancing before enabling', () => {
+    const scene = wallScene()
+    const wall = scene.children[0]
+    wall.userData.entity = { id: 'wall', visible: true, bodyType: 'static' }
+    wall.visible = false
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const config = { control: 'follow' as const, mode: 'thirdPerson' as const, target: 'runner', distance: 4, height: 1 }
+    const controller = new CameraController({ camera, scene, cameraConfig: config, getEntityPosition: () => new THREE.Vector3() })
+    controller.update(1 / 60)
+    controller.setConfig({ ...config, safeFollow: true })
+    controller.update(1 / 60)
+    expect(controller.getSafeFollowDiagnostics()).toMatchObject({ obstruction: true, visibility: true })
+    controller.toggleSafeFollowOverview()
+    controller.setConfig({ ...config, safeFollow: false })
+    expect(controller.getSafeFollowDiagnostics().overview).toBe(false)
+    controller.setConfig({ ...config, safeFollow: true })
+    controller.update(1 / 60)
+    expect(controller.getSafeFollowDiagnostics().overview).toBe(false)
+  })
+
+  it('uses the configured overview height and clamps unsafe values', () => {
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1)
+    const controller = new CameraController({
+      camera, scene: new THREE.Scene(), getEntityPosition: () => new THREE.Vector3(),
+      cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', safeFollow: true,
+        distance: 4, height: 1, adaptiveFollow: { overviewHeight: 100 } },
+    })
+    controller.update(1 / 60)
+    controller.toggleSafeFollowOverview()
+    for (let i = 0; i < 300; i++) controller.update(1 / 60)
+    expect(camera.position.y).toBeCloseTo(40, 1)
+  })
+})

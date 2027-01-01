@@ -42,9 +42,19 @@ export class FollowObstacles {
 
   constructor(private readonly scene: THREE.Scene) {}
 
+  /** Rebuild the spatial index after a change to the scene or camera mode. */
+  invalidate(): void {
+    this.initialized = false
+    this.entries.length = this.globalEntries.length = this.dynamicEntries.length = 0
+    this.cells.clear()
+    this.query = 0
+  }
+
   private prepare(): void {
     this.scene.updateMatrixWorld(true)
-    this.scene.traverseVisible(object => {
+    // Batched entities hide their source meshes while the instances remain
+    // visible. Their authored visibility is carried by the entity.
+    this.scene.traverse(object => {
       if (!(object instanceof THREE.Mesh) || !object.geometry?.attributes.position) return
       let owner: THREE.Object3D | null = object
       let entity = object.userData.entity
@@ -59,7 +69,7 @@ export class FollowObstacles {
       bodyType ??= entity?.bodyType
       // World meshes carry an entity ID. Exclude editor gizmos and other
       // unowned scene helpers from camera collision.
-      if (!entityId || entity?.visible === false) return
+      if (!entityId || entity?.visible === false || (!entity && !object.visible)) return
       const materials = Array.isArray(object.material) ? object.material : [object.material]
       if (materials.every(material => material.transparent && material.opacity < 0.5)) return
       const geometry = object.geometry

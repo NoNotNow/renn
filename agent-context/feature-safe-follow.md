@@ -1,5 +1,7 @@
 # Collision-aware follow camera
 
+In Builder, open the Camera panel and enable **Adaptive camera**. Expand **Adaptive camera settings** to adjust responsiveness, movement lookahead, obstacle release delay and overview height. The settings are saved with the world. The switch is active with Control **Follow** and Mode **Third person**. Other modes retain their usual behavior. Reset adaptive settings restores the original tuning values.
+
 Set `world.camera.safeFollow` to `true` with `control: "follow"` and
 `mode: "thirdPerson"` to enable the swept camera. Other camera modes and
 worlds retain their existing behavior.
@@ -18,3 +20,13 @@ reduce flicker around edges.
 
 The Sky Steps example enables this setting in
 `scripts/generate-sky-steps.mjs` and its shipped world document.
+
+Optional `world.camera.adaptiveFollow` values are `smoothing` (3–20, default 9; higher responds faster), `lookAhead` (0–0.4 seconds, default 0.12), `recoveryDelay` (0–1 seconds, default 0.25), and `overviewHeight` (5–40 world units, default 16). Worlds without `safeFollow` remain unchanged until enabled.
+
+## Follow target offset
+
+The Camera panel's **Follow target offset** shifts the focus point in world
+coordinates for all follow modes. The default is `[0, 0, 0]`. Camera placement,
+the entity position and collision checks remain unchanged. First person uses a
+focus point ten world units along the current viewing direction before applying
+the offset. The setting is stored as `world.camera.followTargetOffset`.

@@ -25,6 +25,8 @@ import { sidebarLabelStyle, sidebarRowStyle } from '../sharedStyles'
 import { avatarEntityIconLetter, getAvatarRosterEntityIds } from '@/utils/avatarUtils'
 import CopyableArea from '../CopyableArea'
 import AvatarDialog from '../AvatarDialog'
+import AdaptiveFollowControls from './AdaptiveFollowControls'
+import FollowTargetOffsetControls from './FollowTargetOffsetControls'
 import EntitySearchPicker from '@/components/entitySearch/EntitySearchPicker'
 
 export type CameraControl = 'free' | 'follow' | 'top' | 'front' | 'right'
@@ -195,6 +197,11 @@ export default function EntityCameraPanel({
               <option value="right">Right</option>
             </select>
           </div>
+          <AdaptiveFollowControls camera={world.world.camera} control={cameraControl} mode={cameraMode} onChange={patch => {
+            onWorldChange({ ...world, world: { ...world.world, camera: {
+              mode: cameraMode, target: cameraTarget, ...world.world.camera, ...patch,
+            } } })
+          }} />
           {cameraControl === 'follow' && (
             <>
               {avatarRosterEntities.length > 0 ? (
@@ -320,6 +327,11 @@ export default function EntityCameraPanel({
                   ))}
                 </select>
               </div>
+              <FollowTargetOffsetControls value={world.world.camera?.followTargetOffset} onChange={followTargetOffset => {
+                onWorldChange({ ...world, world: { ...world.world, camera: {
+                  mode: cameraMode, target: cameraTarget, ...world.world.camera, followTargetOffset,
+                } } })
+              }} />
               <div style={sidebarRowStyle}>
                 <label
                   htmlFor="camera-fov"

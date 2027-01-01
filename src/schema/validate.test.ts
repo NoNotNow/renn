@@ -220,3 +220,21 @@ describe('getValidationErrors', () => {
     expect(errors.some((e) => e.includes('id') || e.includes('required'))).toBe(true)
   })
 })
+
+it('validates adaptive camera tuning within its supported bounds', () => {
+  const world = structuredClone(sampleWorld)
+  world.world.camera = { mode: 'thirdPerson', control: 'follow', target: 'ball', safeFollow: true,
+    adaptiveFollow: { smoothing: 9, lookAhead: 0.12, recoveryDelay: 0.25, overviewHeight: 16 } }
+  expect(() => validateWorldDocument(world)).not.toThrow()
+  world.world.camera.adaptiveFollow!.smoothing = 100
+  expect(() => validateWorldDocument(world)).toThrow()
+})
+
+it('accepts a three-axis follow target offset', () => {
+  const world = structuredClone(sampleWorld)
+  world.world.camera = { mode: 'thirdPerson', control: 'follow', target: 'ball', followTargetOffset: [1, -2, 0.5] }
+  expect(() => validateWorldDocument(world)).not.toThrow()
+  const invalid = structuredClone(world) as unknown as { world: { camera: { followTargetOffset: number[] } } }
+  invalid.world.camera.followTargetOffset = [1, 2]
+  expect(() => validateWorldDocument(invalid as unknown as RennWorld)).toThrow()
+})

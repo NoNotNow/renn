@@ -70,12 +70,25 @@ export interface EditorFreePose {
   quaternion: [number, number, number, number]
 }
 
+export interface AdaptiveFollowSettings {
+  /** Critically damped camera response in inverse seconds. */
+  smoothing?: number
+  /** Seconds of filtered movement used to lead the look target. */
+  lookAhead?: number
+  /** Seconds to hold a shortened camera distance after an obstruction. */
+  recoveryDelay?: number
+  /** Height of the V-key overview above the followed target, in world units. */
+  overviewHeight?: number
+}
+
 export interface CameraConfig {
   control?: CameraControl
   mode: CameraMode
   target: string
   distance?: number
   height?: number
+  /** World-space offset applied to the follow camera focus point. */
+  followTargetOffset?: Vec3
   /** Degrees; shifts look-at above/below target pivot so subject moves down/up in frame (positive → looks higher → subject lower). */
   targetVerticalAngle?: number
   /** Fluid mode: horizontal orbit speed in degrees per second. Default {@link DEFAULT_FLUID_ORBIT_SPEED_DEG}. */
@@ -92,6 +105,7 @@ export interface CameraConfig {
   cameraPositionLag?: number
   /** Opt in to swept, visibility-aware third-person following. V toggles the overview in play. */
   safeFollow?: boolean
+  adaptiveFollow?: AdaptiveFollowSettings
   defaultPosition?: Vec3
   defaultRotation?: Rotation
   editorFreePose?: EditorFreePose
@@ -110,6 +124,7 @@ export interface AvatarFocusSnapshot {
   orbitYaw: number
   orbitPitch: number
   orbitDistance: number
+  followTargetOffset?: Vec3
   /** Degrees; vertical framing vs target pivot (−45…45). */
   targetVerticalAngle?: number
 }

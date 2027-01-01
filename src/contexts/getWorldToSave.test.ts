@@ -125,3 +125,16 @@ describe('buildWorldToSave', () => {
     expect(saved.world.camera?.targetVerticalAngle).toBe(-12)
   })
 })
+
+it('preserves adaptive camera settings when saving the live camera state', () => {
+  const world = makeWorld({ mode: 'thirdPerson', target: 'box', safeFollow: true,
+    adaptiveFollow: { smoothing: 14, lookAhead: 0.2 } })
+  expect(buildWorldToSave(world, CAMERA, null).world.camera).toMatchObject({
+    safeFollow: true, adaptiveFollow: { smoothing: 14, lookAhead: 0.2 },
+  })
+})
+
+it('preserves the follow target offset through a world save', () => {
+  const world = makeWorld({ mode: 'tracking', target: 'box', followTargetOffset: [1, -2, 3] })
+  expect(buildWorldToSave(world, CAMERA, null).world.camera?.followTargetOffset).toEqual([1, -2, 3])
+})

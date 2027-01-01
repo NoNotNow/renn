@@ -139,6 +139,7 @@ export default function AvatarDialog({
       orbitPitch: snap.orbitPitch,
       orbitDistance: snap.orbitDistance,
       targetVerticalAngle: snap.targetVerticalAngle ?? 0,
+      followTargetOffset: snap.followTargetOffset,
     }
     onWorldChange({
       ...world,

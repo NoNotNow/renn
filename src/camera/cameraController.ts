@@ -5,6 +5,7 @@ import { GameplayOrbit, ORBIT_SENSITIVITY } from './gameplayOrbit'
 import { FollowObstacles, springVector } from './safeFollow'
 import { FollowCharacterVisibility } from './followCharacterVisibility'
 import { FollowRecovery } from './followRecovery'
+import { adaptiveFollowSettings } from './adaptiveFollowSettings'
 
 export {
   FIRST_PERSON_DOLLY_SEAT,
@@ -65,6 +66,7 @@ export class CameraController {
   private getEntityQuaternion: (entityId: string) => THREE.Quaternion | null
   private getEntityTraversal: (entityId: string) => boolean
   private readonly orbit: GameplayOrbit
+  private adaptiveSettings = adaptiveFollowSettings()
   private readonly followObstacles: FollowObstacles
   private readonly characterVisibility: FollowCharacterVisibility
   private readonly followRecovery: FollowRecovery
@@ -128,6 +130,9 @@ export class CameraController {
   private readonly editNavSelectionPivot = new THREE.Vector3()
   private editNavUseSelectionPivot = false
   private readonly followLookAtScratch = new THREE.Vector3()
+  private readonly focusOffset = new THREE.Vector3()
+  private readonly offsetForward = new THREE.Vector3()
+  private readonly offsetRotation = new THREE.Quaternion()
   private readonly lookYawQuaternion = new THREE.Quaternion()
   private readonly lookPitchQuaternion = new THREE.Quaternion()
   private readonly localRight = new THREE.Vector3(1, 0, 0)
@@ -173,6 +178,7 @@ export class CameraController {
       distance: 10,
       height: 2,
     }
+    this.adaptiveSettings = adaptiveFollowSettings(cam.adaptiveFollow)
     this.orbit = new GameplayOrbit(cam)
     this.applyPresetIfControl()
   }
@@ -183,7 +189,15 @@ export class CameraController {
   }
 
   setConfig(config: CameraConfig): void {
-    if (config.target !== this.config.target || config.safeFollow !== this.config.safeFollow) this.resetSafeFollow()
+    if (config.target !== this.config.target || config.safeFollow !== this.config.safeFollow ||
+      config.control !== this.config.control || config.mode !== this.config.mode) {
+      this.resetSafeFollow()
+      this.safeOverview = false
+      this.followObstacles.invalidate()
+    }
+    const settings = adaptiveFollowSettings(config.adaptiveFollow)
+    if (settings.overviewHeight !== this.adaptiveSettings.overviewHeight) this.safeOverviewAnchorValid = false
+    this.adaptiveSettings = settings
     this.orbit.setConfig(config)
     this.applyPresetIfControl()
   }
@@ -406,6 +420,16 @@ export class CameraController {
       this.desiredCameraPosition.addScaledVector(this.forward, -this.orbit.firstPersonDolly)
       this.applySmoothedCameraPosition(this.desiredCameraPosition, dt)
       this.orbit.firstPersonLook(entityQ, this.camera.quaternion)
+      if (this.readFollowTargetOffset()) {
+        // First person has a direction rather than a nearby orbit pivot. Aim at
+        // a point ten units along that direction, shifted in world space.
+        this.offsetForward.set(0, 0, -1).applyQuaternion(this.camera.quaternion)
+        this.forward.copy(this.offsetForward).multiplyScalar(10).add(this.focusOffset)
+        if (this.forward.lengthSq() > 1e-10) {
+          this.offsetRotation.setFromUnitVectors(this.offsetForward, this.forward.normalize())
+          this.camera.quaternion.premultiply(this.offsetRotation).normalize()
+        }
+      }
       this.camera.up.set(0, 1, 0)
       return
     }
@@ -432,6 +456,7 @@ export class CameraController {
   }
 
   private placeSafeFollowCamera(pos: THREE.Vector3, offset: THREE.Vector3, targetId: string, dt: number): void {
+    const settings = this.adaptiveSettings
     const step = Math.min(Math.max(dt, 0), 0.1)
     const first = !this.safeInitialized || this.safeTargetId !== targetId ||
       this.safePrevious.distanceToSquared(pos) > 25
@@ -452,7 +477,7 @@ export class CameraController {
     // the climb and horizontal movement using a filtered, bounded velocity.
     this.safePivot.copy(pos)
     this.safePivot.y += 0.35
-    this.safeGoal.copy(pos).addScaledVector(this.safeIntent, 0.12)
+    this.safeGoal.copy(pos).addScaledVector(this.safeIntent, settings.lookAhead)
     this.safeGoal.y += 0.25
     if (first) this.safeLook.copy(this.safeGoal)
     else springVector(this.safeLook, this.safeLookVelocity, this.safeGoal, 10, step)
@@ -490,7 +515,7 @@ export class CameraController {
       const futureFree = this.followObstacles.sweep(this.safeFuturePivot, this.safeFutureGoal, radius, targetId)
       if (futureFree < futureDistance - 0.001) futureLimit = Math.min(futureLimit, Math.max(2.7, futureFree - 0.035))
       if (!first && !this.safeOverview) {
-        this.safeFutureGoal.copy(this.camera.position).addScaledVector(this.safeIntent, 0.12)
+        this.safeFutureGoal.copy(this.camera.position).addScaledVector(this.safeIntent, settings.lookAhead)
         const corridorDistance = this.safeFuturePivot.distanceTo(this.safeFutureGoal)
         const corridorFree = this.followObstacles.sweep(this.safeFuturePivot, this.safeFutureGoal, radius, targetId)
         if (corridorFree < corridorDistance - 0.001) corridorLimit = Math.min(corridorLimit, Math.max(2.7, corridorFree - 0.035))
@@ -503,7 +528,7 @@ export class CameraController {
     ))
     if (!Number.isFinite(this.safeLimit) || available < this.safeLimit) {
       this.safeLimit = available
-      this.safeHold = 0.25
+      this.safeHold = settings.recoveryDelay
     } else {
       this.safeHold = Math.max(0, this.safeHold - step)
       if (this.safeHold === 0) {
@@ -535,7 +560,7 @@ export class CameraController {
     if (first) {
       this.safePosition.copy(this.safeGoal)
     } else {
-      springVector(this.safePosition, this.safeVelocity, this.safeGoal, 9, step)
+      springVector(this.safePosition, this.safeVelocity, this.safeGoal, settings.smoothing, step)
       this.safeTravel.copy(this.safePosition).sub(this.camera.position).clampLength(0, 12 * step)
       this.safePosition.copy(this.camera.position).add(this.safeTravel)
       this.safeVelocity.clampLength(0, 12)
@@ -594,7 +619,7 @@ export class CameraController {
     let best = -Infinity
     // Prefer the same world corner when it is open. Other corners help under cover.
     for (const [x, z] of [[12, 12], [-12, 12], [12, -12], [-12, -12]]) {
-      this.safeOverviewCandidate.set(pos.x + x, pos.y + 16, pos.z + z)
+      this.safeOverviewCandidate.set(pos.x + x, pos.y + this.adaptiveSettings.overviewHeight, pos.z + z)
       const length = this.safePivot.distanceTo(this.safeOverviewCandidate)
       const free = this.followObstacles.sweep(this.safePivot, this.safeOverviewCandidate, radius, targetId)
       if (free > best) {
@@ -693,10 +718,21 @@ export class CameraController {
     current.lerp(target, alpha)
   }
 
+  private readFollowTargetOffset(): boolean {
+    const offset = this.config.followTargetOffset
+    this.focusOffset.set(
+      Number.isFinite(offset?.[0]) ? offset![0] : 0,
+      Number.isFinite(offset?.[1]) ? offset![1] : 0,
+      Number.isFinite(offset?.[2]) ? offset![2] : 0,
+    )
+    return this.focusOffset.lengthSq() > 0
+  }
+
   /** Shift look-at vertically using {@link CameraConfig.targetVerticalAngle} (degrees). */
   private lookAtFollowTarget(worldTarget: THREE.Vector3): void {
     const deg = this.config.targetVerticalAngle ?? 0
     this.followLookAtScratch.copy(worldTarget)
+    if (this.readFollowTargetOffset()) this.followLookAtScratch.add(this.focusOffset)
     if (Math.abs(deg) >= 1e-9) {
       const dist = this.camera.position.distanceTo(worldTarget)
       this.followLookAtScratch.y += dist * Math.tan(THREE.MathUtils.degToRad(deg))
