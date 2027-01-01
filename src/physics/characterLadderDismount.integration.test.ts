@@ -48,9 +48,9 @@ async function ladder(feet: number, ladderPosition: [number, number, number], ya
     return ready()
   }
   const attach = () => {
-    raw.keys.w = true
+    raw.keys.arrowUp = true
     const attached = tickUntil(() => state().ladderPhase !== undefined, 8)
-    raw.keys.w = false
+    raw.keys.arrowUp = false
     return attached
   }
   return { physics, raw, tick, pose, state, attach, tickUntil, feet: () => pose().y - HALF }
@@ -63,7 +63,7 @@ describe('ladder lateral dismount in the shipped world', () => {
       await ladder(22.23, [-15.6, 22.8, -24.8], 0.24)
     try {
       expect(attach()).toBe(true)
-      expect(feet()).toBeCloseTo(22.23, 2)
+      expect(feet()).toBeCloseTo(22.23 + 2.2 * dt, 2)
       raw.keys.arrowRight = true
       const left = tickUntil(() => state().ladderPhase === undefined, 90)
       raw.keys.arrowRight = false

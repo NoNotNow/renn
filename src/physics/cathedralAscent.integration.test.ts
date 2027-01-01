@@ -41,7 +41,15 @@ describe('Sky Steps cathedral ascent', () => {
     const pose = () => physics.getBody(id)!.translation()
     const state = () => physics.getCharacterMotionState(id)!
     const until = (ready: () => boolean, frames = 400, label = 'step') => {
-      for (let i = 0; i < frames && !ready(); i++) tick()
+      for (let i = 0; i < frames && !ready(); i++) {
+        if (label === 'ladder attach') {
+          const p = pose()
+          raw.keys.arrowUp = world.entities.some(e => e.ladder && e.position &&
+            Math.abs(p.x - e.position[0]) < 0.65 && p.z >= e.position[2] && p.z - e.position[2] < 0.9 &&
+            Math.abs(p.y - e.position[1]) < (e.shape?.type === 'box' ? e.shape.height / 2 : 0) + 1)
+        }
+        tick()
+      }
       expect(ready(), label + ' ' + JSON.stringify({ position: pose(), motion: state() })).toBe(true)
     }
     const tap = (key: 'space' | 'arrowUp' | 'arrowLeft' | 'arrowRight') => {

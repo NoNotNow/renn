@@ -102,7 +102,15 @@ async function course(position: [number, number, number], yaw = 0, world: RennWo
   }
   const until = (ready: () => boolean, frames = 400, label = 'step') => {
     let used = 0
-    for (; used < frames && !ready(); used++) tick()
+    for (; used < frames && !ready(); used++) {
+      if (label.endsWith(' attach')) {
+        const p = pose()
+        raw.keys.arrowUp = resolved.entities.some(e => e.ladder && e.position &&
+          Math.abs(p.x - e.position[0]) < 0.65 && p.z >= e.position[2] && p.z - e.position[2] < 0.9 &&
+          Math.abs(p.y - e.position[1]) < (e.shape?.type === 'box' ? e.shape.height / 2 : 0) + 1)
+      }
+      tick()
+    }
     expect(ready(), label + ' ' + JSON.stringify({ position: pose(), motion: state() })).toBe(true)
     return used
   }
@@ -397,8 +405,15 @@ describe('Sky Steps exterior: route D, the turret', () => {
       for (const [stage, landing] of [[1, 8.7], [2, 17.4], [3, 26.0]] as const) {
         c.climbLadder('turret ladder ' + stage, landing)
         expect(feetOf(c.pose().y), 'landing ' + stage).toBeCloseTo(landing, 0)
-        c.raw.keys.w = true
-        for (let i = 0; i < 4; i++) c.tick()
+        if (stage < 3) {
+          // The next ladder starts on the front edge of this landing.
+          // Back toward its rungs while keeping the character facing them.
+          c.raw.keys.w = false
+          c.raw.keys.s = true
+          const nextFront = stage === 1 ? -24.8 : -25.4
+          c.until(() => c.pose().z >= nextFront, 120, 'next turret ladder approach')
+          c.raw.keys.s = false
+        }
       }
     } finally { c.physics.dispose() }
   })
