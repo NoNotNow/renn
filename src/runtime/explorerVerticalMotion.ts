@@ -135,6 +135,9 @@ export class ExplorerVerticalMotion {
     const mantle = input.mantle && Number.isFinite(input.mantle.progress) && Number.isFinite(input.mantle.height)
       ? input.mantle : undefined
     const ladderPhase = Number.isFinite(input.ladderPhase) ? input.ladderPhase : undefined
+    const crossing = input.ladder?.transition
+    const crossingProgress = crossing && Number.isFinite(crossing.progress)
+      ? THREE.MathUtils.clamp(crossing.kind === 'enter' ? 1 - crossing.progress : crossing.progress, 0, 1) : 0
     const airborne = input.airborne && !mantle && !input.sitting && ladderPhase === undefined
     if (input.sitting || ladderPhase !== undefined) {
       this.landingTime = 1
@@ -159,7 +162,8 @@ export class ExplorerVerticalMotion {
     this.crouch = approach(this.crouch, THREE.MathUtils.clamp(input.crouch, 0, 1))
     this.seated += ((input.sitting ? 1 : 0) - this.seated) *
       (1 - Math.exp(-(input.traversal ? 7 : 14) * Math.min(dt, 0.25)))
-    this.ladder = approach(this.ladder, ladderPhase === undefined ? 0 : 1)
+    this.ladder = approach(this.ladder, ladderPhase === undefined ? 0 :
+      1 - THREE.MathUtils.smoothstep(crossingProgress, 0.82, 1))
     // Return to the planted run promptly at touchdown.
     this.air = !airborne && this.runningLeap
       ? this.air * Math.exp(-30 * Math.min(dt, 0.25))
@@ -230,9 +234,6 @@ export class ExplorerVerticalMotion {
     const swing = mantle?.phase === 'hang' && Number.isFinite(mantle.swing)
       ? THREE.MathUtils.clamp(mantle.swing!, -1.2, 1.2) : 0
     this.hips.position.y -= 0.045 * mantleWeight * mantleHeight
-    const crossing = input.ladder?.transition
-    const crossingProgress = crossing && Number.isFinite(crossing.progress)
-      ? THREE.MathUtils.clamp(crossing.kind === 'enter' ? 1 - crossing.progress : crossing.progress, 0, 1) : 0
     const brace = THREE.MathUtils.smoothstep(crossingProgress, 0.08, 0.45) *
       (1 - THREE.MathUtils.smoothstep(crossingProgress, 0.73, 1))
     // Lower the pelvis and lean over the landing while the palms support the crossing.

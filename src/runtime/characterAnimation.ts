@@ -442,10 +442,14 @@ export class CharacterAnimation {
         ladderPhase: posture?.ladderPhase, ladder: posture?.ladder,
         fallHeight: posture?.fallHeight }, Math.min(dt, 0.25))
     }
-    if (posture?.sitting || Number.isFinite(posture?.ladderPhase) || posture?.mantle) {
+    // The controller holds the body on the landing while it turns toward the
+    // ladder. Keep the planted-foot turn active until the first step begins.
+    const ladderTurn = posture?.ladder?.transition?.kind === 'enter' && posture.ladder.transition.progress === 0
+    if (posture?.sitting || (Number.isFinite(posture?.ladderPhase) && !ladderTurn) || posture?.mantle) {
       this.footPlant?.clear()
     } else if (this.footPlant && groundQuery && this.getUpState === 'done') {
-      this.footPlant.advanceAndApply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, Math.min(dt, 0.25), posture ?? undefined,
+      this.footPlant.advanceAndApply(wrapGaitPhase(this.gaitPhase), this.gaitWeight(), groundQuery, Math.min(dt, 0.25),
+        ladderTurn ? { ...posture!, airborne: false } : posture ?? undefined,
         THREE.MathUtils.lerp(0.6, THREE.MathUtils.lerp(explorerGaitProfile.runStanceFraction,
           explorerGaitProfile.fastRunStanceFraction, this.gaitFastBlend), this.gaitRunBlend), this.gaitRunBlend)
     }
