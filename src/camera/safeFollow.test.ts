@@ -13,6 +13,25 @@ function wallScene(): THREE.Scene {
 }
 
 describe('safe follow camera', () => {
+  it('locks to the current player position and rotation in an open scene', () => {
+    const target = new THREE.Vector3()
+    const rotation = new THREE.Quaternion()
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const controller = new CameraController({
+      camera, scene: new THREE.Scene(), getEntityPosition: () => target, getEntityQuaternion: () => rotation,
+      cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1,
+        safeFollow: true, adaptiveFollow: { lookAhead: 0 } },
+    })
+    controller.update(1 / 60)
+    target.set(3, 2, -1)
+    rotation.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
+    controller.update(1 / 60)
+    expect(camera.position.distanceTo(new THREE.Vector3(7, 3, -1))).toBeLessThan(0.001)
+    const look = camera.getWorldDirection(new THREE.Vector3())
+    const expected = new THREE.Vector3(3, 2.25, -1).sub(camera.position).normalize()
+    expect(look.distanceTo(expected)).toBeLessThan(0.001)
+  })
+
   it('sweeps the camera volume past a grazing edge', () => {
     const sweep = new FollowObstacles(wallScene())
     const from = new THREE.Vector3(1.1, 1, 0)

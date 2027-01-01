@@ -75,9 +75,12 @@ export class CameraController {
   private readonly safeGoal = new THREE.Vector3()
   private readonly safePivot = new THREE.Vector3()
   private readonly safePrevious = new THREE.Vector3()
+  private readonly safePreviousRotation = new THREE.Quaternion()
+  private readonly safeRotationDelta = new THREE.Quaternion()
+  private readonly followRotation = new THREE.Quaternion()
+  private readonly safeCarriedPosition = new THREE.Vector3()
   private readonly safeIntent = new THREE.Vector3()
   private readonly safeLook = new THREE.Vector3()
-  private readonly safeLookVelocity = new THREE.Vector3()
   private readonly safeDirection = new THREE.Vector3()
   private readonly safeTravel = new THREE.Vector3()
   private readonly safeSlide = new THREE.Vector3()
@@ -275,7 +278,6 @@ export class CameraController {
     this.safeInitialized = false
     this.safeTargetId = null
     this.safeVelocity.set(0, 0, 0)
-    this.safeLookVelocity.set(0, 0, 0)
     this.safeGoalOffsetVelocity.set(0, 0, 0)
     this.safeIntent.set(0, 0, 0)
     this.safeHold = 0
@@ -435,6 +437,7 @@ export class CameraController {
     }
 
     const targetRotation = this.orbit.isEntityRelative ? this.getEntityQuaternion(targetId) : null
+    this.followRotation.identity()
     this.orbit.writeOffset(dt, this.currentOffset)
     if (targetRotation) {
       if (this.getEntityTraversal(targetId)) {
@@ -442,9 +445,11 @@ export class CameraController {
         forward.y = 0
         if (forward.lengthSq() > 1e-10) {
           const yaw = Math.atan2(-forward.x, -forward.z)
+          this.followRotation.setFromAxisAngle(this.up, yaw)
           this.currentOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
         }
       } else {
+        this.followRotation.copy(targetRotation)
         this.currentOffset.applyQuaternion(targetRotation)
       }
     }
@@ -472,15 +477,24 @@ export class CameraController {
       this.safeDirection.clampLength(0, 8)
       this.safeIntent.lerp(this.safeDirection, 1 - Math.exp(-step * 8))
     }
-    this.safePrevious.copy(pos)
-    // The visibility pivot follows the body immediately. The look target leads
-    // the climb and horizontal movement using a filtered, bounded velocity.
+    // Keep the pivot and look target in the current player frame.
     this.safePivot.copy(pos)
     this.safePivot.y += 0.35
     this.safeGoal.copy(pos).addScaledVector(this.safeIntent, settings.lookAhead)
     this.safeGoal.y += 0.25
-    if (first) this.safeLook.copy(this.safeGoal)
-    else springVector(this.safeLook, this.safeLookVelocity, this.safeGoal, 10, step)
+    this.safeLook.copy(this.safeGoal)
+    // Carry the camera and its offset with the player before smoothing only
+    // changes to the framing. The actual movement is swept below.
+    this.safeCarriedPosition.copy(this.camera.position)
+    if (!first && !this.safeOverview) {
+      this.safeRotationDelta.copy(this.safePreviousRotation).invert().premultiply(this.followRotation)
+      this.safeCarriedPosition.sub(this.safePrevious).applyQuaternion(this.safeRotationDelta).add(pos)
+      this.safeGoalOffset.applyQuaternion(this.safeRotationDelta)
+      this.safeGoalOffsetVelocity.applyQuaternion(this.safeRotationDelta)
+      this.safeVelocity.applyQuaternion(this.safeRotationDelta)
+    }
+    this.safePreviousRotation.copy(this.followRotation)
+    this.safePrevious.copy(pos)
 
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.near
     const radius = Math.max(0.08, Math.hypot(this.camera.near, halfHeight, halfHeight * this.camera.aspect) + 0.025)
@@ -560,9 +574,10 @@ export class CameraController {
     if (first) {
       this.safePosition.copy(this.safeGoal)
     } else {
+      this.safePosition.copy(this.safeCarriedPosition)
       springVector(this.safePosition, this.safeVelocity, this.safeGoal, settings.smoothing, step)
-      this.safeTravel.copy(this.safePosition).sub(this.camera.position).clampLength(0, 12 * step)
-      this.safePosition.copy(this.camera.position).add(this.safeTravel)
+      this.safeTravel.copy(this.safePosition).sub(this.safeCarriedPosition).clampLength(0, 12 * step)
+      this.safePosition.copy(this.safeCarriedPosition).add(this.safeTravel)
       this.safeVelocity.clampLength(0, 12)
       // Sweep the actual movement. Slide along a contacted surface so the
       // camera can round a corner without snapping through the wall.
