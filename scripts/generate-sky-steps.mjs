@@ -1334,9 +1334,9 @@ for (const side of [-1, 1]) {
   }
 }
 
-// The directional light is the only scene light. Sky colour and fog remain
-// available for the background and atmospheric depth.
+// Global ambient fill keeps the shaded nave visible alongside the sun.
 const lighting = {
+  ambientLight: [0.33, 0.31, 0.27],
   skyColor: [0.05, 0.18, 0.22],
   directionalLight: { direction: [1, 2, 1], color: [1, 0.78, 0.5], intensity: 4.5 },
   fog: { color: [0.045, 0.105, 0.17], near: 18, far: 85 },
