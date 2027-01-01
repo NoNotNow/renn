@@ -15,11 +15,12 @@ export function assistExplorerEdge(
   dt: number,
   maxStepHeight = 0.3,
   stopped = false,
+  braking = false,
 ): boolean {
   const distance = Math.hypot(delta.x, delta.z)
   if (distance < 1e-6 || dt <= 0) return false
   const speed = distance / dt
-  const cautious = stopped || speed < 4
+  const cautious = stopped || braking || speed < 4
   const dx = delta.x / distance, dz = delta.z / distance
   const sideX = -dz, sideZ = dx
   const center = collider.translation()
@@ -39,8 +40,22 @@ export function assistExplorerEdge(
     const hit = world.castRayAndGetNormal(ray, 2 * allowance, true, flags, groups, collider, body)
     return !!hit && hit.normal.y >= 0.65
   }
+  // Once input is released, shorten the braking stride as the lip approaches.
+  // Never apply that speed limit to a player actively running through the edge.
+  if (braking && speed > 1 && !stopped) {
+    const look = Math.min(1.2, 0.22 + speed * 0.12)
+    for (let d = 0.22; d <= look; d += 0.08) {
+      if (supported(center.x + dx * d, center.z + dz * d)) continue
+      if (d > 0.22) {
+        const stride = Math.min(distance, (d - 0.16) * Math.min(1, dt * 12))
+        delta.x = dx * stride
+        delta.z = dz * stride
+      }
+      break
+    }
+  }
   // Look ahead before the centre passes the lip, even at running speeds.
-  const ahead = cautious ? 0.22 : Math.max(0.22, Math.min(0.55, speed * 0.07))
+  const ahead = cautious ? Math.max(0.22, distance + 0.04) : Math.max(0.22, Math.min(0.55, speed * 0.07))
   const x = center.x + dx * ahead, z = center.z + dz * ahead
   const flank = 0.28
   const middle = supported(x, z)

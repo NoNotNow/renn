@@ -23,9 +23,9 @@ function course(traversal: boolean, x: number, z: number, height: number, lip = 
     input: object, dt: number, params: object, state: object,
   ) => { characterMotion: CharacterMotionInput; setPose?: { position: [number, number, number]; rotation: [number, number, number] } }
   const state = {}
-  function step(w: boolean, up: boolean) {
+  function step(w: boolean, up: boolean, walk = false) {
     const p = body.translation(), q = body.rotation()
-    const actions = { forward: +w, [traversal ? 'ladder_up' : 'jump']: +up }
+    const actions = { forward: +w, walk: +walk, [traversal ? 'ladder_up' : 'jump']: +up }
     const output = transform({ isControlled: true, actions, position: [p.x, p.y, p.z],
       quaternion: [q.x, q.y, q.z, q.w] }, dt, config.params, state)
     if (output.setPose) world.setNextKinematicPose('actor', ...output.setPose.position, output.setPose.rotation)
@@ -88,4 +88,18 @@ it('prepares in place on flat ground and leaves Up alone immediate', () => {
       expect(p.z).toBeLessThan(-1)
     } finally { world.dispose() }
   }
+})
+
+it('distinguishes braking from a renewed walk command through the Explorer movement script', () => {
+  const { world, step } = course(true, 0, -10, 0, 3.5)
+  try {
+    let p = step(true, false)
+    for (let i = 0; i < 80 && p.z > -3.1; i++) p = step(true, false)
+    expect(p.z).toBeLessThan(-3)
+    for (let i = 0; i < 90; i++) p = step(false, false)
+    expect(p.grounded).toBe(true)
+    expect(p.z).toBeGreaterThan(-3.5)
+    for (let i = 0; i < 35; i++) p = step(true, false, true)
+    expect(p.grounded).toBe(false)
+  } finally { world.dispose() }
 })

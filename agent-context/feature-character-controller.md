@@ -61,8 +61,12 @@ The explorer in `self_hunt_rebuild` uses W/S to move and A/D to turn. Holding
 Shift walks at 1.8 m/s. All Explorer variants run at up to 8 m/s.
 The Explorer walking transformer opts into `characterMotion.explorerAssist`.
 Below 4 m/s, a direct approach to a drop stops about 0.22 m from the lip.
-Continued acceleration cannot push the stopped character over it. Jump or
-turn away to leave the edge. A faster direct run can still cross the lip.
+Keeping the same command held after this stop keeps the Explorer safe. Release
+and press movement again to step over the lip. The override clears once the
+Explorer moves away, jumps, or loses support. During a faster direct run,
+holding movement through the edge allows a run-off. Releasing it while still
+supported shortens the braking stride near the drop. `characterMotion.explorerDrive`
+distinguishes held movement from the walking transformer's residual speed.
 Along a walkway or stairs, support probes steer shallow approaches inward
 by up to 12°. A running jump can turn up to 12° at takeoff for a supported
 landing across a gap without changing horizontal speed. Running starts

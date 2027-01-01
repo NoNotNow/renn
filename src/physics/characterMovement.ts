@@ -11,7 +11,7 @@ import { assistExplorerEdge } from './explorerEdgeAssist'
 import { aimRunningJump } from './runningJumpAim'
 import { prepareStandingLongJump, stepStandingJumpPreparation, type StandingLongJumpState } from './standingLongJumpMotion'
 
-export type CharacterMotionInput = { jump: boolean; crouch: boolean; sit?: boolean; ladderUp?: boolean; ladderDown?: boolean; standingJumpForward?: boolean; explorerAssist?: boolean }
+export type CharacterMotionInput = { jump: boolean; crouch: boolean; sit?: boolean; ladderUp?: boolean; ladderDown?: boolean; standingJumpForward?: boolean; explorerAssist?: boolean; explorerDrive?: boolean }
 
 export type CharacterControllerMotionSnapshot = {
   velocity: [number, number, number]
@@ -50,7 +50,7 @@ export type CharacterState = {
   traversalPeakY?: number
   standingJump?: StandingLongJumpState
   standingJumpRecovery?: number
-  edgeStopped?: boolean
+  edgeStop?: 'held' | 'released' | 'crossing'
   /** Controller step height, shared by mantle and ladder dismount probes. */
   maxStepHeight?: number
   ladders?: { x: number; y: number; z: number; width: number; height: number;
@@ -181,12 +181,16 @@ export function stepCharacterMovement(
   const jumpPressed = motion?.jump === true && !character.jumpHeld
   const horizontalSpeed = Math.hypot(delta.x, delta.z) / dt
   if (jumpPressed && motion?.standingJumpForward && character.grounded && !character.sitting &&
-    !character.standingJump && (horizontalSpeed <= 0.8 || character.edgeStopped) && (character.posture?.crouch ?? 0) < 0.1) {
+    !character.standingJump && (horizontalSpeed <= 0.8 || character.edgeStop === 'held' || character.edgeStop === 'released') && (character.posture?.crouch ?? 0) < 0.1) {
     const jumpSpeed = Number.isFinite(vertical?.jumpSpeed) && vertical!.jumpSpeed! > 0 ? vertical!.jumpSpeed! : 5.2
     const gravityMagnitude = Math.abs(gravity.y * character.gravityScale)
     if (vertical && gravityMagnitude > 0) prepareStandingLongJump(world, body, collider, character, gravityMagnitude, jumpSpeed)
   }
-  if (jumpPressed || !wasGrounded || !motion?.explorerAssist) character.edgeStopped = false
+  // The speed command can outlast the key press. Only a fresh press after a
+  // stop overrides the guard, and only while crossing this particular lip.
+  const driving = motion?.explorerDrive ?? motion?.explorerAssist ?? false
+  if (jumpPressed || !wasGrounded) character.edgeStop = undefined
+  else if (!driving && character.edgeStop) character.edgeStop = 'released'
   let standingLaunch = false
   const standing = character.standingJump
   if (standing?.phase === 'prepare') {
@@ -282,8 +286,17 @@ export function stepCharacterMovement(
   if (traversal) clipLadderApproach(collider, character, delta)
   if (motion?.explorerAssist && wasGrounded && !effectiveJumpPressed && !character.standingJump &&
     character.traversalJumpTime === undefined && !mantleStep) {
-    character.edgeStopped = assistExplorerEdge(world, body, collider, delta, dt,
-      character.maxStepHeight ?? 0.45, character.edgeStopped)
+    const override = driving && (character.edgeStop === 'released' || character.edgeStop === 'crossing')
+    const { x, z } = delta
+    const blocked = assistExplorerEdge(world, body, collider, delta, dt,
+      character.maxStepHeight ?? 0.45, !!character.edgeStop, !driving)
+    if (override && blocked) {
+      delta.x = x
+      delta.z = z
+      character.edgeStop = 'crossing'
+    } else if (blocked) {
+      character.edgeStop = driving ? 'held' : 'released'
+    } else if (horizontalSpeed > 0.001) character.edgeStop = undefined
   }
   let result = character.controller.computeMovement(collider, delta, filter)
   let climbed = false

@@ -17,11 +17,11 @@ function course() {
   world.addEntity({ ...EXPLORER_TRAVERSAL.entity, id: 'actor', position: [0, 0.95, 0] }, mesh())
   const body = world.getBody('actor')!
   const settle = () => { for (let i = 0; i < 10; i++) world.step(dt) }
-  function step(speed: number, angle = 0, jump = false, explorerAssist = true) {
+  function step(speed: number, angle = 0, jump = false, explorerAssist = true, explorerDrive = true) {
     const p = body.translation()
     world.setNextKinematicPose('actor', p.x + Math.sin(angle) * speed * dt, p.y,
       p.z - Math.cos(angle) * speed * dt, [0, -angle, 0])
-    world.setCharacterMotion('actor', { jump, crouch: false, standingJumpForward: true, explorerAssist })
+    world.setCharacterMotion('actor', { jump, crouch: false, standingJumpForward: explorerDrive, explorerAssist, explorerDrive })
     world.step(dt)
     return { ...body.translation(), grounded: world.isCharacterGrounded('actor') }
   }
@@ -106,5 +106,34 @@ it('does not redirect a running jump toward a platform far off the intended line
     step(8, 0, true)
     for (let i = 0; i < 20; i++) step(8)
     expect(step(8).x).toBeCloseTo(0, 3)
+  } finally { world.dispose() }
+})
+
+it.each([1, 45])('lets a second walk press cross the lip after %i released frames', pause => {
+  const { world, settle, step } = course()
+  try {
+    settle()
+    for (let i = 0; i < 40; i++) step(1.8)
+    const stop = step(1.8)
+    expect(stop.grounded).toBe(true)
+    for (let i = 0; i < pause; i++) {
+      const p = i < 5 ? step(1.6, 0, false, true, false) : step(0, 0, false, false, false)
+      expect(p.z).toBeCloseTo(stop.z, 3)
+    }
+    for (let i = 0; i < 22; i++) step(1.8)
+    expect(step(1.8).grounded).toBe(false)
+  } finally { world.dispose() }
+})
+
+it.each([4, 7])('brakes a released run before the drop after %i full-speed steps', frames => {
+  const { world, settle, step } = course()
+  try {
+    settle()
+    for (let i = 0; i < frames; i++) step(8)
+    for (let i = 0; i < 28; i++) step(Math.max(0, 8 - i * 0.3), 0, false, true, false)
+    const p = step(0, 0, false, false, false)
+    expect(p.grounded).toBe(true)
+    expect(p.z).toBeGreaterThan(-1)
+    expect(p.z).toBeLessThan(-0.65)
   } finally { world.dispose() }
 })
