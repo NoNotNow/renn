@@ -40,7 +40,7 @@ describe('safe follow camera', () => {
     expect(sweep.sweep(from, to, 0.05, 'runner')).toBeCloseTo(4)
   })
 
-  it('retracts in front of a wall, then releases smoothly after clearing it', () => {
+  it('holds through brief clearance changes and aligns after the path stays clear', () => {
     const target = new THREE.Vector3()
     const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
     const scene = wallScene()
@@ -53,12 +53,35 @@ describe('safe follow camera', () => {
     const sight = pivot.distanceTo(camera.position)
     expect(new FollowObstacles(scene).sweep(pivot, camera.position, 0.15, 'runner')).toBeGreaterThanOrEqual(sight - 0.001)
     expect(controller.getSafeFollowDiagnostics()).toMatchObject({ obstruction: true, visibility: true })
+    const offset = camera.position.clone().sub(target)
     target.x = 3
     controller.update(1 / 60)
     expect(camera.position.z).toBeLessThan(3)
+    for (let i = 0; i < 15; i++) {
+      target.x = i % 2 ? 3.02 : 2.98
+      controller.update(1 / 60)
+      expect(camera.position.clone().sub(target).distanceTo(offset)).toBeLessThan(0.001)
+    }
+    target.x = 3
     for (let i = 0; i < 180; i++) controller.update(1 / 60)
-    expect(camera.position.z).toBeCloseTo(4, 1)
+    expect(camera.position.distanceTo(new THREE.Vector3(3, 1, 4))).toBeLessThan(0.05)
     expect(controller.getSafeFollowDiagnostics()).toMatchObject({ obstruction: false, visibility: true })
+  })
+
+  it('allows explicit orbit and zoom input to change a held view', () => {
+    const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1)
+    const controller = new CameraController({
+      camera, scene: new THREE.Scene(), getEntityPosition: () => new THREE.Vector3(),
+      cameraConfig: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4, height: 1, safeFollow: true },
+    })
+    controller.update(1 / 60)
+    controller.setOrbitDelta(300, 0)
+    for (let i = 0; i < 180; i++) controller.update(1 / 60)
+    expect(camera.position.x).toBeLessThan(-2)
+    const distance = camera.position.length()
+    controller.zoomByLog(0.4)
+    for (let i = 0; i < 180; i++) controller.update(1 / 60)
+    expect(camera.position.length()).toBeGreaterThan(distance + 1)
   })
 
   it('toggles a stable elevated overview only for opted-in cameras', () => {

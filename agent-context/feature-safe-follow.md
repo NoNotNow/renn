@@ -15,9 +15,11 @@ cover. Mouse orbit and zoom remain available in the normal view.
 The camera sweeps a sphere enclosing its near plane against opaque world
 meshes, checks the sightline to the followed entity and slides along contacts.
 The normal view follows the player's current position and orientation each
-frame. Framing changes from obstacles and orbit adjustments use damped motion.
-Filtered movement provides bounded lookahead during climbs. Obstruction release
-is delayed and eased to reduce flicker around edges.
+frame. It keeps its chosen framing while the player remains visible and the
+camera can move safely. Brief interruptions at edges do not trigger a new view.
+Once the path to the character's aligned view stays clear, the camera eases back
+into alignment. Orbit and zoom input can change the view directly. Filtered
+movement provides bounded lookahead for obstacle checks.
 
 The Sky Steps example enables this setting in
 `scripts/generate-sky-steps.mjs` and its shipped world document.

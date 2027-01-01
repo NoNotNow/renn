@@ -103,6 +103,14 @@ export class CameraController {
   private safeOverviewBlockedTime = 0
   private safeTargetId: string | null = null
   private safeInitialized = false
+  private safeViewHeld = false
+  private safeSeekingView = false
+  private safeViewBlockedTime = 0
+  private safeViewClearTime = 0
+  private safeAligning = false
+  private safeAdjustmentStart = false
+  private safeManualAdjustment = false
+  private safeManualIdle = 0
   private safeOverview = false
   private safeHold = 0
   private safeLimit = Infinity
@@ -217,6 +225,7 @@ export class CameraController {
       this.editNavOrbitPixelDy += dy
       return
     }
+    if (dx !== 0 || dy !== 0) this.requestSafeManualAdjustment()
     this.orbit.drag(dx, dy)
   }
 
@@ -226,6 +235,7 @@ export class CameraController {
       this.editNavZoomDelta += delta
       return
     }
+    if (delta !== 0 && Number.isFinite(delta)) this.requestSafeManualAdjustment()
     this.orbit.zoomByDistance(delta)
   }
 
@@ -248,6 +258,7 @@ export class CameraController {
       this.freeFlyFocusDistance = nextDistance
       return
     }
+    this.requestSafeManualAdjustment()
     this.orbit.zoomByLog(logDelta)
   }
 
@@ -259,6 +270,14 @@ export class CameraController {
   toggleSafeFollowOverview(): boolean {
     if (!this.config.safeFollow || this.config.control !== 'follow' || this.config.mode !== 'thirdPerson') return false
     this.safeOverview = !this.safeOverview
+    this.safeViewHeld = false
+    this.safeSeekingView = false
+    this.safeViewBlockedTime = 0
+    this.safeViewClearTime = 0
+    this.safeAligning = false
+    this.safeAdjustmentStart = !this.safeOverview
+    this.safeManualAdjustment = !this.safeOverview
+    this.safeManualIdle = 0
     this.safeOverviewAnchorValid = false
     this.safeOverviewBlockedTime = 0
     this.safeAlternateIndex = -1
@@ -276,6 +295,14 @@ export class CameraController {
   private resetSafeFollow(): void {
     this.followRecovery.reset()
     this.safeInitialized = false
+    this.safeViewHeld = false
+    this.safeSeekingView = false
+    this.safeViewBlockedTime = 0
+    this.safeViewClearTime = 0
+    this.safeAligning = false
+    this.safeAdjustmentStart = false
+    this.safeManualAdjustment = false
+    this.safeManualIdle = 0
     this.safeTargetId = null
     this.safeVelocity.set(0, 0, 0)
     this.safeGoalOffsetVelocity.set(0, 0, 0)
@@ -287,6 +314,20 @@ export class CameraController {
     this.safeOverviewAnchorValid = false
     this.safeOverviewBlockedTime = 0
     this.safeAlternateIndex = -1
+  }
+
+  private requestSafeManualAdjustment(): void {
+    if (!this.config.safeFollow || this.config.control !== 'follow' ||
+      this.config.mode !== 'thirdPerson' || this.safeOverview) return
+    if (this.safeViewHeld) this.safeAdjustmentStart = true
+    this.safeViewHeld = false
+    this.safeSeekingView = false
+    this.safeViewBlockedTime = 0
+    this.safeViewClearTime = 0
+    this.safeAligning = false
+    this.safeManualAdjustment = true
+    this.safeManualIdle = 0
+    this.followRecovery.reset()
   }
 
   setFreeFlyInput(keys: Partial<FreeFlyKeys>): void {
@@ -480,9 +521,8 @@ export class CameraController {
     // Keep the pivot and look target in the current player frame.
     this.safePivot.copy(pos)
     this.safePivot.y += 0.35
-    this.safeGoal.copy(pos).addScaledVector(this.safeIntent, settings.lookAhead)
-    this.safeGoal.y += 0.25
-    this.safeLook.copy(this.safeGoal)
+    this.safeLook.copy(pos)
+    this.safeLook.y += 0.25
     // Carry the camera and its offset with the player before smoothing only
     // changes to the framing. The actual movement is swept below.
     this.safeCarriedPosition.copy(this.camera.position)
@@ -498,6 +538,58 @@ export class CameraController {
 
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camera.near
     const radius = Math.max(0.08, Math.hypot(this.camera.near, halfHeight, halfHeight * this.camera.aspect) + 0.025)
+    if (this.safeViewHeld && !this.safeOverview && !first) {
+      const travel = this.camera.position.distanceTo(this.safeCarriedPosition)
+      const bodyClear = travel < 1e-6 ||
+        this.followObstacles.sweep(this.camera.position, this.safeCarriedPosition, radius, targetId) >= travel - 0.001
+      const sight = this.safePivot.distanceTo(this.safeCarriedPosition)
+      const visible = this.followObstacles.sweep(this.safePivot, this.safeCarriedPosition, 0.035, targetId) >= sight - 0.001
+      this.safeViewBlockedTime = visible ? 0 : this.safeViewBlockedTime + step
+      // Brief occlusion at an edge should not make the camera change sides.
+      if (bodyClear && this.safeViewBlockedTime < 0.05) {
+        this.updateAlignedFollowView(offset, radius, targetId, step, visible);
+        this.camera.position.copy(this.safeCarriedPosition)
+        this.safePosition.copy(this.camera.position)
+        this.safeObstruction = !visible
+        this.safeVisibility = visible
+        this.followRecovery.observe(this.safePivot, this.camera.position)
+        this.lookAtFollowTarget(this.safeLook)
+        return
+      }
+      this.safeViewHeld = false
+      this.safeSeekingView = true
+      this.safeAligning = false
+      this.safeViewClearTime = 0
+      this.safeAdjustmentStart = true
+      this.safeViewBlockedTime = 0
+    }
+    if (this.safeAdjustmentStart) {
+      this.safeGoalOffset.copy(this.safeCarriedPosition).sub(this.safePivot)
+      this.safeGoalOffsetVelocity.set(0, 0, 0)
+      this.safeVelocity.set(0, 0, 0)
+      this.safeLimit = Infinity
+      this.safeHold = 0
+      this.safeAdjustmentStart = false
+    }
+    if (this.safeSeekingView && !this.safeOverview && this.findVisibleFollowPosition(radius, targetId)) {
+      this.safeTravel.copy(this.safeAlternate).sub(this.camera.position)
+      const distance = this.safeTravel.length()
+      const fraction = distance > 1e-6 ? Math.min(1, 18 * step / distance) : 1
+      this.camera.position.addScaledVector(this.safeTravel, fraction)
+      this.safePosition.copy(this.camera.position)
+      const sight = this.safePivot.distanceTo(this.camera.position)
+      this.safeVisibility = this.followObstacles.sweep(this.safePivot, this.camera.position, 0.035, targetId) >= sight - 0.001
+      this.safeObstruction = !this.safeVisibility
+      this.followRecovery.observe(this.safePivot, this.camera.position)
+      this.lookAtFollowTarget(this.safeLook)
+      if (this.safeVisibility && this.followObstacles.sweep(this.safePivot, this.camera.position, radius * 2, targetId) >= sight - 0.001) {
+        this.safeViewHeld = true
+        this.safeSeekingView = false
+        this.followRecovery.reset()
+        this.followRecovery.observe(this.safePivot, this.camera.position)
+      }
+      return
+    }
     if (this.safeOverview) {
       const anchorDistance = this.safePivot.distanceTo(this.safeOverviewAnchor)
       const anchorBlocked = this.safeOverviewAnchorValid &&
@@ -626,6 +718,84 @@ export class CameraController {
       this.safeLook.lerp(this.followRecovery.goal, 1 - Math.exp(-8 * step))
     }
     this.lookAtFollowTarget(this.safeLook)
+    if (!this.safeOverview) {
+      if (this.safeManualAdjustment) {
+        this.safeManualIdle += step
+        if (this.safeManualIdle > 0.2 && this.safePosition.distanceTo(this.safeGoal) < 0.05 &&
+          this.safeGoalOffset.distanceTo(this.safeGoalOffsetTarget) < 0.05) this.safeManualAdjustment = false
+      }
+      if (this.safeVisibility && !this.safeManualAdjustment) {
+        this.safeViewHeld = true
+        this.safeViewBlockedTime = 0
+        this.followRecovery.reset()
+        this.followRecovery.observe(this.safePivot, this.camera.position)
+      }
+    }
+  }
+
+  private findVisibleFollowPosition(radius: number, targetId: string): boolean {
+    this.safeDirection.copy(this.safeCarriedPosition).sub(this.safePivot)
+    const length = this.safeDirection.length()
+    if (length < 0.5) return false
+    let best = Infinity
+    // Prefer the smallest change that restores a clear view and can be reached
+    // without crossing a surface.
+    for (const scale of [1, 0.75, 0.5, 0.25]) {
+      for (const lift of [0, 0.35, -0.2]) {
+        for (let i = 0; i < 24; i++) {
+          this.safeCandidateOffset.copy(this.safeDirection).applyAxisAngle(this.safeUp, i * Math.PI / 12)
+          this.safeCandidateOffset.y += length * lift
+          this.safeCandidateOffset.setLength(length * scale)
+          this.safeCandidate.copy(this.safePivot).add(this.safeCandidateOffset)
+          const sight = this.safeCandidateOffset.length()
+          if (this.followObstacles.sweep(this.safePivot, this.safeCandidate, radius * 2, targetId) < sight - 0.001) continue
+          const travel = this.camera.position.distanceTo(this.safeCandidate)
+          if (this.followObstacles.sweep(this.camera.position, this.safeCandidate, radius, targetId) < travel - 0.001) continue
+          const score = this.safeCarriedPosition.distanceToSquared(this.safeCandidate) + travel * 0.05
+          if (score < best) {
+            best = score
+            this.safeAlternate.copy(this.safeCandidate)
+          }
+        }
+      }
+    }
+    return Number.isFinite(best)
+  }
+
+  private updateAlignedFollowView(offset: THREE.Vector3, radius: number, targetId: string, dt: number, visible: boolean): void {
+    this.safeFutureGoal.copy(this.safePivot).add(offset)
+    this.safeFutureGoal.y -= 0.35
+    const remaining = this.safeCarriedPosition.distanceTo(this.safeFutureGoal)
+    if (!visible || remaining < 0.05) {
+      this.safeViewClearTime = 0
+      this.safeAligning = false
+      return
+    }
+    const sight = this.safePivot.distanceTo(this.safeFutureGoal)
+    const travel = this.camera.position.distanceTo(this.safeFutureGoal)
+    this.safeCandidate.copy(this.safeCarriedPosition).lerp(this.safeFutureGoal, 0.5)
+    const middleSight = this.safePivot.distanceTo(this.safeCandidate)
+    const clear = this.followObstacles.sweep(this.safePivot, this.safeFutureGoal, radius * 2, targetId) >= sight - 0.001 &&
+      this.followObstacles.sweep(this.camera.position, this.safeFutureGoal, radius, targetId) >= travel - 0.001 &&
+      this.followObstacles.sweep(this.safePivot, this.safeCandidate, radius * 2, targetId) >= middleSight - 0.001
+    if (!clear) {
+      this.safeViewClearTime = 0
+      this.safeAligning = false
+      return
+    }
+    this.safeViewClearTime += dt
+    if (this.safeViewClearTime >= Math.max(0.6, this.adaptiveSettings.recoveryDelay)) this.safeAligning = true
+    if (!this.safeAligning) return
+    this.safeCandidate.copy(this.safeCarriedPosition).lerp(this.safeFutureGoal, 1 - Math.exp(-this.adaptiveSettings.smoothing * dt))
+    const nextTravel = this.camera.position.distanceTo(this.safeCandidate)
+    const nextSight = this.safePivot.distanceTo(this.safeCandidate)
+    if (this.followObstacles.sweep(this.camera.position, this.safeCandidate, radius, targetId) >= nextTravel - 0.001 &&
+      this.followObstacles.sweep(this.safePivot, this.safeCandidate, 0.035, targetId) >= nextSight - 0.001) {
+      this.safeCarriedPosition.copy(this.safeCandidate)
+    } else {
+      this.safeViewClearTime = 0
+      this.safeAligning = false
+    }
   }
 
   /** Pick a high corner once, then hold it until the player leaves its view. */

@@ -36,14 +36,19 @@ export class FollowRecovery {
     if (trail.length > limit) trail.shift()
   }
 
+  /** Keep the traversed path while the current view remains usable. */
+  observe(pivot: THREE.Vector3, camera: THREE.Vector3): void {
+    this.record(this.playerTrail, pivot, PLAYER_HISTORY_LIMIT)
+    if (!this.recovering) this.record(this.cameraTrail, camera, CAMERA_HISTORY_LIMIT)
+  }
+
   /** Returns true while a swept recovery waypoint should replace the normal goal. */
   update(
     pivot: THREE.Vector3, camera: THREE.Vector3, desiredDistance: number,
     radius: number, targetId: string, dt: number,
     intent?: THREE.Vector3, velocity?: THREE.Vector3, normalGoal?: THREE.Vector3,
   ): boolean {
-    this.record(this.playerTrail, pivot, PLAYER_HISTORY_LIMIT)
-    if (!this.recovering) this.record(this.cameraTrail, camera, CAMERA_HISTORY_LIMIT)
+    this.observe(pivot, camera)
     const sight = camera.distanceTo(pivot)
     const visible = this.obstacles.sweep(pivot, camera, radius, targetId) >= sight - 0.001
     const separated = sight > desiredDistance + 4
