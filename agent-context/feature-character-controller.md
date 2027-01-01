@@ -182,6 +182,16 @@ target selection, occlusion, running attenuation, camera glances, blink recovery
 and compatibility with mixer-authored head tracks. Closed-lid coverage and elbow
 deformation are also inspected on the exported model in local renders.
 
+## Explorer running stairs
+
+A capsule can briefly lose support or slide backwards when Rapier resolves
+a tall riser. The Explorer checks the leading tread and sweeps the capsule up
+and forward for clearance. The physics body reaches the tread immediately.
+Display interpolation spreads this rise across several frames while gait
+distance and ground queries keep using physics poses. As the gait blends
+into running, the trailing foot releases its downward pull on the pelvis.
+See `explorerStairStep.integration.test.ts` and `explorerStairMotion.integration.test.ts`.
+
 ## Explorer gait and foot contact
 
 The explorer opts into distance-driven walking through `characterRig.explorerGait`

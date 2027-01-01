@@ -33,7 +33,7 @@ import type {
   RawInput,
 } from '@/types/transformer'
 import { clearActionRecord, hasTrackedKeyboardActivity } from '@/types/transformer'
-import { interpolateVisualPose } from './visualPoseInterpolation'
+import { clampInterpolationAlpha, interpolateVisualPose } from './visualPoseInterpolation'
 import {
   bakeMeshScaleIntoModelScaleEntity,
   bakeScaleIntoPrimitiveShape,
@@ -61,7 +61,7 @@ import type { TransformerChain } from '@/transformers/transformer'
 import { clearCoordinateEntries } from '@/runtime/coordinateOverlayBridge'
 import { applyTransformerPhysicsOutput } from '@/runtime/transformerPhysicsOutput'
 import type { EntityHandlePort, SceneEditPort, SimulationFramePort } from '@/runtime/renderItemRegistryPorts'
-import { VisualPoseStateRegistry } from '@/runtime/renderItemRegistryVisualPose'
+import { smoothExplorerStep, VisualPoseStateRegistry } from '@/runtime/renderItemRegistryVisualPose'
 import type { InstanceBatchManager } from '@/runtime/instanceBatches'
 import { RenderItemInstancing } from '@/runtime/renderItemInstancing'
 export { MIN_INSTANCES_PER_BATCH, BATCH_BOUNDS_REFRESH_FRAMES } from '@/runtime/renderItemInstancing'
@@ -1469,8 +1469,11 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
           ? point => this.physicsWorld?.sampleGround(point, id) ?? null : undefined)
       }
       if (item.characterAnimation?.usesFootPlant) {
+        const posture = this.physicsWorld.getCharacterMotionState(id)
+        smoothExplorerStep(state, dt, !!posture?.grounded && !posture.mantle && !posture.sitting &&
+          posture.ladderPhase === undefined && !posture.standingJump)
         item.characterAnimation.advance(state.currentPosition, dt, point => this.physicsWorld?.sampleGround(point, id) ?? null,
-          this.physicsWorld.getCharacterMotionState(id))
+          posture)
       } else {
         item.characterAnimation?.advance(state.currentPosition, dt)
       }
@@ -1542,6 +1545,10 @@ export class RenderItemRegistry implements SimulationFramePort, SceneEditPort, E
         state.currentRotation,
         alpha,
       )
+      if (state.previousStepOffset || state.stepOffset) {
+        state.visualPosition.y -= THREE.MathUtils.lerp(state.previousStepOffset, state.stepOffset,
+          clampInterpolationAlpha(alpha))
+      }
       item.mesh.position.copy(state.visualPosition)
       item.mesh.quaternion.copy(state.visualRotation)
       applyVisualBase(item.mesh.quaternion, item.mesh)

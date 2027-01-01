@@ -718,7 +718,9 @@ export class ExplorerFootPlant {
           drop = Math.max(drop, hip.y - ankle.y - Math.sqrt(reach * reach - horizontalSq))
         }
         const unit = Math.abs(this.legs[0]!.foot.getWorldScale(new THREE.Vector3()).x)
-        drop = Math.min(drop, 0.35 * unit)
+        // A running stance releases the trailing foot. Pulling the pelvis
+        // down to its old tread until toe-off causes a full-riser snap.
+        drop = Math.min(drop, 0.35 * unit) * (1 - this.rollStrength)
         if (drop > 1e-5) {
           this.pelvisBase = { node: pelvis, position: pelvis.position.clone() }
           const position = pelvis.getWorldPosition(new THREE.Vector3())

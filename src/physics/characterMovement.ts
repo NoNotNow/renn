@@ -1,4 +1,5 @@
 import type RAPIER from '@dimforge/rapier3d-compat'
+import { resolveExplorerStairStep } from './explorerStairStep'
 import { eulerToRapierQuaternion } from '@/utils/rotationUtils'
 import type { CharacterController, CharacterVerticalMotionSettings } from './characterController'
 import type { CharacterPosture } from './characterPosture'
@@ -55,6 +56,8 @@ export type CharacterState = {
   standingJump?: StandingLongJumpState
   landingRecovery?: number
   edgeStop?: 'held' | 'released' | 'crossing'
+  /** Support retained while the Explorer's capsule crosses a stair lip. */
+  explorerStepSupport?: number
   /** Controller step height, shared by mantle and ladder dismount probes. */
   maxStepHeight?: number
   ladders?: { x: number; y: number; z: number; width: number; height: number;
@@ -442,6 +445,11 @@ export function stepCharacterMovement(
     result = character.controller.computeMovement(collider, delta, filter)
     character.pendingJumpTime = undefined
   }
+  if (motion?.explorerAssist && wasGrounded && horizontalSpeed >= 2.5 && !effectiveJumpPressed && !motion.crouch &&
+    !motion.sit && character.ladderPhase === undefined && !mantleStep && !character.standingJump) {
+    result = resolveExplorerStairStep(world, body, collider, character, delta, result,
+      Math.max(character.maxStepHeight ?? 0.45, vertical?.automaticClimb ? vertical.climbHeight ?? 0 : 0))
+  } else character.explorerStepSupport = undefined
   character.jumpHeld = motion?.jump === true
   if (vertical && velocity.y > 0 && result.movement.y < delta.y - 0.005) velocity.y = 0
   character.grounded = result.grounded && (!vertical || velocity.y <= 0)

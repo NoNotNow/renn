@@ -9,6 +9,8 @@ export type VisualPoseState = {
   currentRotation: THREE.Quaternion
   visualRotation: THREE.Quaternion
   initialized: boolean
+  previousStepOffset: number
+  stepOffset: number
 }
 
 /** Per-entity visual pose buffers for physics→mesh sync and display interpolation. */
@@ -38,6 +40,8 @@ export class VisualPoseStateRegistry {
         currentRotation: new THREE.Quaternion(),
         visualRotation: new THREE.Quaternion(),
         initialized: false,
+        previousStepOffset: 0,
+        stepOffset: 0,
       }
       this.states.set(id, state)
     }
@@ -49,10 +53,31 @@ export class VisualPoseStateRegistry {
       state.previousRotation.set(cached.rotation.x, cached.rotation.y, cached.rotation.z, cached.rotation.w)
       state.initialized = true
     }
+    state.previousStepOffset = state.stepOffset
+    state.stepOffset = 0
     state.currentPosition.set(cached.position.x, cached.position.y, cached.position.z)
     state.currentRotation.set(cached.rotation.x, cached.rotation.y, cached.rotation.z, cached.rotation.w)
     state.visualPosition.copy(state.currentPosition)
     state.visualRotation.copy(state.currentRotation)
     return state
   }
+}
+
+/** Spread an instant capsule step over a few display frames. Physics, gait
+ * distance and support queries continue to use the resolved body pose. */
+export function smoothExplorerStep(state: VisualPoseState, dt: number, grounded: boolean): void {
+  const previous = state.previousPosition
+  const current = state.currentPosition
+  const distance = Math.hypot(current.x - previous.x, current.z - previous.z)
+  const rise = current.y - previous.y
+  if (!(dt > 0) || dt > 0.1 || distance > 1 || Math.abs(rise) > 0.9) {
+    state.previousStepOffset = 0
+    return
+  }
+  const step = grounded && distance >= 2.5 * dt && rise > 0.035 ? rise : 0
+  const remaining = state.previousStepOffset + step
+  if (remaining <= 0) return
+  // At running speed the next tread can arrive in under 0.1 s. Limit lag
+  // on consecutive steps, and release the offset even if movement stops.
+  state.stepOffset = Math.min(0.55, Math.max(0, remaining - Math.max(3 * dt, distance * 0.85)))
 }
