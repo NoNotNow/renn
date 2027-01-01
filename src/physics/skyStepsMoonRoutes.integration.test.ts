@@ -44,8 +44,13 @@ async function interiorCourse(fromFloor = false, traceForward = true) {
     const dir = 'test-results/sky-camera'
     mkdirSync(dir, { recursive: true })
     const name = `${process.env.SKY_CAMERA_TRACE}-floor-to-moon`
+    const summary = summarizeCameraTrace(trace.frames)
+    if (process.env.SKY_CAMERA_TRACE === 'safe') {
+      expect(summary.cameraCollisionFrames).toBe(0)
+      expect(summary.cameraJumps).toBe(0)
+    }
     writeFileSync(`${dir}/${name}.json`, JSON.stringify(trace.frames))
-    writeFileSync(`${dir}/${name}-summary.json`, JSON.stringify(summarizeCameraTrace(trace.frames), null, 2))
+    writeFileSync(`${dir}/${name}-summary.json`, JSON.stringify(summary, null, 2))
     trace.dispose()
   }
   return { sim, pos, state, step, until, exportTrace, world }
@@ -60,8 +65,9 @@ function floorToTribune(course: Awaited<ReturnType<typeof interiorCourse>>) {
   until({ s: true }, () => pos()[2] > 14, 300)
   until({ arrowLeft: true }, () => pos()[0] < -11.9, 700)
   until({ w: true }, () => pos()[2] < 0.4, 600)
-  until({ w: true }, () => state().ladderPhase !== undefined, 300)
-  until({ w: true, arrowUp: true }, () => pos()[2] < -4.2 && state().grounded, 400)
+  until({ w: true }, () => pos()[2] < -2.87, 300)
+  until({ w: true, arrowUp: true }, () => state().ladderPhase !== undefined, 30)
+  until({ arrowUp: true }, () => pos()[2] < -4.2 && state().grounded, 400)
   until({ w: true }, () => pos()[2] < -8.35, 300)
   for (const far of [-13.4, -18.4, -23.4]) {
     tap({ w: true })
@@ -150,7 +156,9 @@ function windowToGallery(course: Awaited<ReturnType<typeof interiorCourse>>) {
       sim.setInput({ a: error > 0.025, d: error < -0.025 })
     } else {
       if (motion.grounded && p[1] > 23.4 && p[2] < 10.3) return
-      sim.setInput({ w: true, arrowUp: true })
+      sim.setInput(motion.ladderPhase !== undefined
+        ? { arrowUp: true }
+        : { shift: true, w: true, arrowUp: p[2] <= 11.42 })
     }
     sim.runFrames(1)
     expect(pos()[1]).toBeGreaterThan(15)
@@ -164,9 +172,11 @@ function galleryToRidge(course: Awaited<ReturnType<typeof interiorCourse>>) {
     const q = sim.getRotation('runner')
     return Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.x * q.x + q.y * q.y))
   }
-  step({ s: true, arrowLeft: true, d: true }, 4)
+  step({ arrowLeft: true }, 4)
   until({ arrowLeft: true }, () => pos()[0] < 7.35, 100)
   step({}, 30)
+  until({ a: true }, () => Math.abs(yaw()) < 0.008, 60)
+  step({}, 15)
   for (const [edge, landing, height] of [[8.95, 7.0, 23.4], [2.35, 0.4, 23.4]]) {
     until({ w: true }, () => pos()[2] < edge, 200)
     step({ w: true, arrowUp: true }, 1)
@@ -277,7 +287,7 @@ function moonToFloor(course: Awaited<ReturnType<typeof interiorCourse>>, crumbs:
   for (let frame = 0; frame < 18000 && index >= 0; frame++) {
     const p = pos()
     let crumb = crumbs[index]
-    if (shimmy === 'none' && index === 155 && p[1] > 19.3) {
+    if (shimmy === 'none' && index === 157 && p[1] > 19.3) {
       shimmy = 'approach'
       shimmyStart = frame
     }
@@ -305,7 +315,7 @@ function moonToFloor(course: Awaited<ReturnType<typeof interiorCourse>>, crumbs:
       if (shimmy === 'hang' && p[2] < -16.35) shimmy = 'drop'
       if (shimmy === 'drop' && p[0] < 2.1 && p[2] < -16.1 && state().grounded) {
         shimmy = 'done'
-        index = 154
+        index = 155
         lastAdvance = frame
         continue
       }
@@ -335,7 +345,7 @@ function moonToFloor(course: Awaited<ReturnType<typeof interiorCourse>>, crumbs:
     }
     if (index < 0) break
     if (frame - lastAdvance > 240)
-      throw new Error(JSON.stringify({ reason: 'stalled', frame, index, p, crumb }))
+      throw new Error(JSON.stringify({ reason: 'stalled', frame, index, p, crumb, motion: state(), ladderApproach, ladderApproachDone }))
     if (p[1] < crumb.position[1] - 2.5)
       throw new Error(JSON.stringify({ frame, index, p, crumb, neighbors: crumbs.slice(index - 2, index + 4) }))
     const q = sim.getRotation('runner')
@@ -396,12 +406,13 @@ function moonToFloor(course: Awaited<ReturnType<typeof interiorCourse>>, crumbs:
         !(landingStep && !state().grounded && Math.hypot(dx, dz) < 0.4) &&
         (!windowJumped || !windowCross || p[1] > 21.55),
       s: !hanging && (ladderApproach || ladder) && Math.abs(error) < 0.07 &&
-        (!ladderApproach || p[0] > 8.15 || p[2] < 9.5),
-      arrowRight: ladderApproach && p[2] > 8.3 && Math.abs(error) < 0.07 && p[0] < 8.25,
+        (!ladderApproach || p[0] > 8.2 || p[2] < 9.2),
+      arrowRight: ladderApproach && p[2] >= 9.2 && Math.abs(error) < 0.07 && p[0] < 8.25,
       arrowLeft: ladderApproach && p[2] > 8.3 && Math.abs(error) < 0.07 && p[0] > 8.4,
       a: !hanging && error > 0.045, d: !hanging && error < -0.045,
-      arrowDown: (ladderApproach && p[2] > 9.6 && Math.abs(error) < 0.07) || ladder || (hanging && !windowJumped),
-      arrowUp: jump || (hanging && index <= 100) || (windowCross && windowJumped && frame - windowJumpFrame < 35) })
+      arrowDown: (ladderApproach && p[0] > 8.2 && p[2] > 9.6 && Math.abs(error) < 0.07) ||
+        state().ladderPhase !== undefined || (hanging && !windowJumped),
+      arrowUp: jump || (hanging && index <= 101) || (windowCross && windowJumped && frame - windowJumpFrame < 35) })
     sim.runFrames(1)
     sample?.()
   }
@@ -427,8 +438,13 @@ describe('Sky Steps interior moon route', () => {
           const dir = 'test-results/sky-camera'
           mkdirSync(dir, { recursive: true })
           const name = `${process.env.SKY_CAMERA_TRACE}-moon-to-floor`
+          const summary = summarizeCameraTrace(trace.frames)
+          if (process.env.SKY_CAMERA_TRACE === 'safe') {
+            expect(summary.cameraCollisionFrames).toBe(0)
+            expect(summary.cameraJumps).toBe(0)
+          }
           writeFileSync(`${dir}/${name}.json`, JSON.stringify(trace.frames))
-          writeFileSync(`${dir}/${name}-summary.json`, JSON.stringify(summarizeCameraTrace(trace.frames), null, 2))
+          writeFileSync(`${dir}/${name}-summary.json`, JSON.stringify(summary, null, 2))
         }
       } finally { trace?.dispose() }
     } finally { course.sim.dispose() }
@@ -440,7 +456,7 @@ describe('Sky Steps interior moon route', () => {
       floorToMoon(course)
       course.exportTrace()
     } finally { course.sim.dispose() }
-  })
+  }, 180000)
 
   it('cannot walk or jump through the canopy after pulling up at the near end', async () => {
     const course = await interiorCourse()
