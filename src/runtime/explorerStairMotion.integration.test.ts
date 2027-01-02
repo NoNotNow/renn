@@ -10,14 +10,14 @@ import { RenderItemRegistry } from './renderItemRegistry'
 
 beforeAll(async () => { await initRapier() })
 
-it.each([0.6, 0.8, 0.9])('keeps the rendered Explorer moving smoothly up large stairs with %s m treads', async depth => {
+async function stairScene(depth?: number) {
   const bytes = readFileSync('public/global/characters/explorer.glb')
   const model = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   const actor: Entity = { ...EXPLORER_TRAVERSAL.entity, transformers: [], id: 'actor', position: [0, 0.95, 0] }
   const box = (id: string, z: number, depth: number, top: number): Entity => ({
     id, bodyType: 'static', position: [0, top - 0.5, z], shape: { type: 'box', width: 4, height: 1, depth },
   })
-  const entities = [actor, box('ground', 0, 6, 0),
+  const entities = depth === undefined ? [actor, box('ground', 0, 6, 0), box('ledge', -5, 4, 1)] : [actor, box('ground', 0, 6, 0),
     ...Array.from({ length: 6 }, (_, i) => box('step' + i, -3 - (i + 0.5) * depth, depth, 0.5 * (i + 1))),
     box('deck', -6 - 6 * depth, 6, 3)]
   const world: RennWorld = { version: '1.0', world: { gravity: [0, -60, 0] }, entities }
@@ -39,7 +39,13 @@ it.each([0.6, 0.8, 0.9])('keeps the rendered Explorer moving smoothly up large s
   const physics = await createPhysicsWorld(world, loaded)
   const registry = RenderItemRegistry.create(loaded, physics, undefined, { current: 'actor' })
   registry.get(actor.id)!.characterAnimation!.restoreGetUpState()
-  const dt = 1 / 60
+  return { physics, registry, model, root, hips }
+}
+
+const dt = 1 / 60
+
+it.each([0.6, 0.8, 0.9])('keeps the rendered Explorer moving smoothly up large stairs with %s m treads', async depth => {
+  const { physics, registry, model, root, hips } = await stairScene(depth)
   const samples: number[] = [], roots: number[] = []
   const feet = ['L', 'R'].map(side => ({
     bone: model.scene.getObjectByName(`Explorer_${side}_Foot`)!,
@@ -70,5 +76,43 @@ it.each([0.6, 0.8, 0.9])('keeps the rendered Explorer moving smoothly up large s
     expect(physics.getBody('actor')!.translation().y).toBeGreaterThan(3.8)
     expect(Math.max(...changes)).toBeLessThan(0.13)
     expect(Math.min(...changes)).toBeGreaterThan(-0.09)
+  } finally { registry.clear(); physics.dispose() }
+})
+
+it('braces both palms on the actual ledge during a forward climb', async () => {
+  const { physics, registry, model, hips } = await stairScene()
+  const hands = ['L', 'R'].map(side => model.scene.getObjectByName(`Explorer_${side}_Hand`)!)
+  const feet = ['L', 'R'].map(side => model.scene.getObjectByName(`Explorer_${side}_Foot`)!)
+  const heights: number[] = []
+  let planted = false
+  try {
+    for (let frame = -10; frame < 110; frame++) {
+      const p = physics.getBody('actor')!.translation()
+      physics.setNextKinematicPose('actor', 0, p.y, p.z - (frame < 0 ? 0 : 8 * dt), [0, 0, 0])
+      physics.setCharacterMotion('actor', { jump: false, crouch: false, explorerAssist: true, explorerDrive: true, standingJumpForward: true })
+      physics.step(dt)
+      registry.syncFromPhysics(dt)
+      registry.applyInterpolatedVisualPoses(1)
+      const m = physics.getCharacterMotionState('actor')?.mantle
+      if (!m) continue
+      const palms = hands.map((hand, i) => hand.localToWorld(new THREE.Vector3(i ? -0.012 : 0.012, -0.035, -0.0136)))
+      const soles = feet.map(foot => foot.localToWorld(new THREE.Vector3(0, -0.13, 0.042)))
+      if (m.progress > 0.15 && m.progress < 0.75) {
+        for (const sole of soles) expect(sole.y).toBeGreaterThan(-0.02)
+      }
+      if (m.progress > 0.75 && m.progress < 0.9) {
+        planted ||= soles.every(sole => Math.abs(sole.y - 1) < 0.035 && sole.z < -3.1)
+      }
+      if (m.progress < 0.23 || m.progress > 0.55) continue
+      expect(m.style).toBe('step')
+      for (const [i, palm] of palms.entries()) {
+        const grip = i ? m.handTargets!.right : m.handTargets!.left
+        expect(palm.distanceTo(new THREE.Vector3(grip.x, grip.y, grip.z))).toBeLessThan(0.04)
+      }
+      heights.push(hips.getWorldPosition(new THREE.Vector3()).y)
+    }
+    expect(planted).toBe(true)
+    expect(heights.length).toBeGreaterThan(10)
+    expect(heights[heights.length - 1]! - Math.min(...heights)).toBeGreaterThan(0.15)
   } finally { registry.clear(); physics.dispose() }
 })

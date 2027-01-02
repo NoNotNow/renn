@@ -15,7 +15,8 @@ export interface ExplorerVerticalInput {
   ladderPhase?: number
   ladder?: ExplorerLadder
   fallHeight?: number
-  mantle?: { progress: number; height: number; handTarget?: { x: number; y: number; z: number };
+  mantle?: { progress: number; height: number; style?: 'step'; landingTarget?: { x: number; y: number; z: number };
+    handTarget?: { x: number; y: number; z: number };
     handTargets?: { left: { x: number; y: number; z: number }; right: { x: number; y: number; z: number } };
     phase?: 'catch' | 'hang' | 'climb'; swing?: number; shimmy?: number }
 }
@@ -162,6 +163,8 @@ export class ExplorerVerticalMotion {
       this.runningLeap = false
     }
     const phaseProgress = mantle ? THREE.MathUtils.clamp(mantle.progress, 0, 1) : 0
+    const step = mantle?.style === 'step' && mantle.handTarget && mantle.landingTarget
+      ? mantle : undefined
     const progress = mantle?.phase === 'catch' ? 0.22 * phaseProgress
       : mantle?.phase === 'hang' ? 0.22 : mantle?.phase === 'climb' ? 0.22 + 0.78 * phaseProgress : phaseProgress
     const hang = mantle?.phase ? 1 - THREE.MathUtils.smoothstep(progress, 0.22, 0.42) : 0
@@ -242,7 +245,9 @@ export class ExplorerVerticalMotion {
       pose.node.quaternion.copy(pose.rotation).multiply(this.offset)
     }
     // Keep the chest upright while hanging. Lean over only after the pull begins.
-    const pull = mantle?.phase
+    const stepBrace = step ? THREE.MathUtils.smoothstep(progress, 0.015, 0.20) *
+      (1 - THREE.MathUtils.smoothstep(progress, 0.57, 0.90)) : 0
+    const pull = step ? 0 : mantle?.phase
       ? mantle.phase === 'climb' ? mantleWeight * THREE.MathUtils.smoothstep(phaseProgress, 0.28, 0.7) *
         (1 - THREE.MathUtils.smoothstep(phaseProgress, 0.78, 1)) : 0
       : mantleWeight * (1 - THREE.MathUtils.smoothstep(progress, 0.6, 0.92))
@@ -265,8 +270,17 @@ export class ExplorerVerticalMotion {
     this.hips.position.y -= 0.72 * brace * (1 - 0.55 * THREE.MathUtils.smoothstep(crossingProgress, 0.58, 0.82))
     const reachOverDeck = THREE.MathUtils.smoothstep(crossingProgress, 0.48, 0.62) *
       (1 - THREE.MathUtils.smoothstep(crossingProgress, 0.70, 0.90))
-    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull + 0.62 * press + hangLean + swing + 1.12 * leanBrace + 0.22 * reachOverDeck)
-    rotate(this.chest, 0.10 * crouch - 0.04 * this.airPitch + 0.20 * pull + 0.5 * hangLean + 0.30 * leanBrace)
+    rotate(this.spine, 0.20 * crouch - 0.08 * this.airPitch + 0.16 * landing + 0.38 * pull + 0.62 * press + hangLean + swing + 1.12 * leanBrace + 0.22 * reachOverDeck + 0.92 * stepBrace)
+    rotate(this.chest, 0.10 * crouch - 0.04 * this.airPitch + 0.20 * pull + 0.5 * hangLean + 0.30 * leanBrace + 0.24 * stepBrace)
+    if (step?.handTarget && stepBrace > 0) {
+      // Keep the shoulders over the planted palms as the collision body rises.
+      const shoulderY = (this.leftArm.node.getWorldPosition(new THREE.Vector3()).y +
+        this.rightArm.node.getWorldPosition(new THREE.Vector3()).y) / 2
+      const scale = this.hips.getWorldScale(new THREE.Vector3()).y
+      if (scale > 0) this.hips.position.y -= Math.min(0.65, Math.max(0,
+        (shoulderY - step.handTarget.y) / scale - 0.12)) * stepBrace *
+        THREE.MathUtils.smoothstep(progress, 0.16, 0.32)
+    }
     if (pullingUp && press > 0) {
       const shoulder = this.leftArm.node.getWorldPosition(new THREE.Vector3())
       const right = this.rightArm.node.getWorldPosition(new THREE.Vector3())
@@ -340,14 +354,20 @@ export class ExplorerVerticalMotion {
         const tuck = THREE.MathUtils.smoothstep(progress, 0.30, 0.65)
         const stand = THREE.MathUtils.smoothstep(progress, 0.73, 1)
         const climbThigh = lead ? -0.55 - (0.50 + 0.35 * mantleHeight) * tuck : 0.45 - 0.95 * tuck
-        const thigh = THREE.MathUtils.lerp(climbThigh, lead ? -0.15 : 0.12, hang)
+        const stepTuck = step ? THREE.MathUtils.smoothstep(progress, lead ? 0.16 : 0.40, lead ? 0.55 : 0.77) *
+          (1 - THREE.MathUtils.smoothstep(progress, lead ? 0.76 : 0.87, 1)) : 0
+        const thigh = step
+          ? THREE.MathUtils.lerp(lead ? -0.12 : 0.05, lead ? -1.20 : -0.78, stepTuck)
+          : THREE.MathUtils.lerp(climbThigh, lead ? -0.15 : 0.12, hang)
+        const legWeight = mantleWeight * (step ? THREE.MathUtils.smoothstep(progress, 0.15, 0.29) : 1)
         rotate(leg.thigh, 0)
         rotate(leg.shin, 0)
         rotate(leg.foot, 0)
-        aim(leg.thigh, thigh * (1 - 0.4 * stand) + swing - (lead ? 0.4 : 0.55) * press, mantleWeight)
-        const shin = THREE.MathUtils.lerp(lead ? 0.65 + 1.05 * tuck : 0.3 + 0.9 * tuck, 0.32, hang)
-        aim(leg.shin, shin * (1 - 0.45 * stand) + 0.48 * press, mantleWeight)
-        aim(leg.foot, lead ? -0.25 : 0.65 * (1 - tuck), mantleWeight)
+        aim(leg.thigh, thigh * (1 - 0.4 * stand) + swing - (lead ? 0.4 : 0.55) * press, legWeight)
+        const shin = step ? 0.18 + 1.20 * stepTuck
+          : THREE.MathUtils.lerp(lead ? 0.65 + 1.05 * tuck : 0.3 + 0.9 * tuck, 0.32, hang)
+        aim(leg.shin, shin * (1 - 0.45 * stand) + 0.48 * press, legWeight)
+        aim(leg.foot, lead ? -0.25 : 0.65 * (1 - tuck), legWeight)
         continue
       }
       if (this.runningLeap) {
@@ -380,6 +400,9 @@ export class ExplorerVerticalMotion {
       rotate(leg.thigh, thigh - 0.22 * landing)
       rotate(leg.shin, shin + 0.44 * landing)
       rotate(leg.foot, -(thigh + shin) - 0.22 * landing)
+    }
+    if (step?.landingTarget && step.handTarget) {
+      this.placeStepFeet(step.landingTarget, step.handTarget, step.height, progress)
     }
     if (mantleWeight > 0) {
       const push = THREE.MathUtils.smoothstep(progress, 0.34, 0.78)
@@ -414,9 +437,12 @@ export class ExplorerVerticalMotion {
           side.normalize()
           const up = new THREE.Vector3(0, 1, 0)
           const forward = side.clone().cross(up).normalize()
-          const handWeight = THREE.MathUtils.smoothstep(progress, 0.025, 0.22) *
-            (1 - THREE.MathUtils.smoothstep(progress, 0.62, 0.88))
           for (const [index, arm] of this.arms.entries()) {
+            const handWeight = step
+              ? THREE.MathUtils.smoothstep(progress, 0, 0.13) *
+                (1 - THREE.MathUtils.smoothstep(progress, index ? 0.62 : 0.57, index ? 0.92 : 0.86))
+              : THREE.MathUtils.smoothstep(progress, 0.025, 0.22) *
+                (1 - THREE.MathUtils.smoothstep(progress, 0.62, 0.88))
             if (!arm.fore || !arm.hand || handWeight <= 0) continue
             const outward = side.clone().multiplyScalar(index === 0 ? 1 : -1)
             const explicit = index === 0 ? mantle?.handTargets?.left : mantle?.handTargets?.right
@@ -424,8 +450,10 @@ export class ExplorerVerticalMotion {
               ? new THREE.Vector3(explicit.x, explicit.y, explicit.z)
               : new THREE.Vector3(target.x, target.y, target.z).addScaledVector(outward, Math.min(0.17, span * 0.95))
             // Approach from outside the face before settling the palm onto the top.
-            const approach = mantle?.phase === 'catch' ? 1 - THREE.MathUtils.smoothstep(phaseProgress, 0.25, 0.9) : 0
-            palm.addScaledVector(forward, -span * 0.4 * approach).addScaledVector(up, span * 0.2 * approach)
+            const approach = step ? 1 - THREE.MathUtils.smoothstep(progress, 0, 0.14)
+              : mantle?.phase === 'catch' ? 1 - THREE.MathUtils.smoothstep(phaseProgress, 0.25, 0.9) : 0
+            palm.addScaledVector(forward, -span * (step ? 1 : 0.4) * approach)
+              .addScaledVector(up, span * (step ? 0.45 : 0.2) * approach)
             this.reachHand(arm, palm, outward.clone().add(new THREE.Vector3(0, -0.65, 0)), handWeight,
               forward, index === 0 ? 1 : -1, span)
           }
@@ -434,6 +462,66 @@ export class ExplorerVerticalMotion {
     }
     if (input.ladder) applyLadderContacts(this.root, input.ladder)
     this.applied = true
+  }
+
+  /** Guide each foot onto the deck as weight passes over the braced hands. */
+  private placeStepFeet(landing: { x: number; y: number; z: number },
+    hand: { x: number; y: number; z: number }, height: number, progress: number): void {
+    if (![landing.x, landing.y, landing.z, hand.x, hand.y, hand.z].every(Number.isFinite)) return
+    const side = this.leftArm.node.getWorldPosition(new THREE.Vector3())
+      .sub(this.rightArm.node.getWorldPosition(new THREE.Vector3())).normalize()
+    const up = new THREE.Vector3(0, 1, 0)
+    const forward = side.clone().cross(up).normalize()
+    if (forward.lengthSq() < 0.5) return
+    const flat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, up, forward))
+    for (const [index, leg] of this.legs.entries()) {
+      const lead = index === this.mantleLead
+      const amount = THREE.MathUtils.smoothstep(progress, lead ? 0.40 : 0.60, lead ? 0.78 : 0.94) *
+        (1 - THREE.MathUtils.smoothstep(progress, lead ? 0.88 : 0.96, 1))
+      const thigh = leg.thigh.node, shin = leg.shin.node, foot = leg.foot.node
+      const scale = Math.abs(foot.getWorldScale(new THREE.Vector3()).x)
+      if (!(scale > 1e-5)) continue
+      const toeOffset = new THREE.Vector3(0, -0.13, 0.042).multiplyScalar(scale)
+      const currentToe = foot.localToWorld(toeOffset.clone())
+      const currentRotation = foot.getWorldQuaternion(new THREE.Quaternion())
+      const target = new THREE.Vector3(landing.x, landing.y + 0.005 * scale, landing.z)
+        .addScaledVector(side, (index === 0 ? 0.13 : -0.13) * scale)
+        .addScaledVector(forward, (lead ? 0.08 : -0.09) * scale)
+      const toe = currentToe.clone().lerp(target, amount)
+      toe.y = Math.max(toe.y, landing.y - height + 0.003 * scale)
+      // The toe must pass above the front face before it crosses the lip.
+      // The palm anchor sits 0.10 m beyond that face.
+      const edge = new THREE.Vector3(hand.x, hand.y, hand.z).addScaledVector(forward, -0.10)
+      const clear = THREE.MathUtils.smoothstep(toe.y - landing.y, -0.06 * scale, 0.07 * scale)
+      const maxAhead = (-0.08 + 1.2 * clear) * scale
+      const ahead = toe.clone().sub(edge).dot(forward)
+      if (amount <= 0 && ahead <= maxAhead && currentToe.y >= landing.y - height) continue
+      if (ahead > maxAhead) toe.addScaledVector(forward, maxAhead - ahead)
+      const rotation = currentRotation.slerp(flat, amount)
+      const ankle = toe.sub(toeOffset.applyQuaternion(rotation))
+      const start = thigh.getWorldPosition(new THREE.Vector3())
+      const joint = shin.getWorldPosition(new THREE.Vector3())
+      const end = foot.getWorldPosition(new THREE.Vector3())
+      const clearKnee = THREE.MathUtils.smoothstep((start.y + ankle.y) * 0.5 - landing.y, 0, 0.24 * scale)
+      const pole = forward.clone().multiplyScalar(THREE.MathUtils.lerp(-0.25, 1, clearKnee))
+        .addScaledVector(side, (index === 0 ? 1 : -1) * THREE.MathUtils.lerp(0.45, 0.08, clearKnee))
+      const solution = solveTwoBoneContact(start, ankle, pole, start.distanceTo(joint), joint.distanceTo(end))
+      if (!solution) continue
+      const aimLink = (bone: THREE.Object3D, child: THREE.Object3D, destination: THREE.Vector3) => {
+        const origin = bone.getWorldPosition(new THREE.Vector3())
+        const current = child.getWorldPosition(new THREE.Vector3()).sub(origin).normalize()
+        const desired = destination.clone().sub(origin).normalize()
+        const rotation = new THREE.Quaternion().setFromUnitVectors(current, desired)
+          .multiply(bone.getWorldQuaternion(new THREE.Quaternion()))
+        if (bone.parent) rotation.premultiply(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert())
+        bone.quaternion.copy(rotation)
+        bone.updateWorldMatrix(true, true)
+      }
+      aimLink(thigh, shin, solution.joint)
+      aimLink(shin, foot, solution.end)
+      if (foot.parent) rotation.premultiply(foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert())
+      foot.quaternion.copy(rotation)
+    }
   }
 
   /** Limit forward torso lean until the head clears the ledge. */

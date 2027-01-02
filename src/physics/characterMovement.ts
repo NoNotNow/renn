@@ -310,6 +310,9 @@ export function stepCharacterMovement(
     dt, delta, controlDelta: character.target ? {
       x: character.target.x - position.x, y: character.target.y - position.y, z: character.target.z - position.z,
     } : undefined,
+    hipStep: motion?.explorerAssist === true && motion.standingJumpForward === true && driving &&
+      !character.sitting && !character.runningApproach && !character.standingJump && !motion.jump &&
+      character.ladderPhase === undefined && character.landingRecovery === undefined,
     jumpPressed: effectiveJumpPressed && !character.sitting, jumpHeld: motion?.jump === true && !character.sitting,
     grounded: character.grounded, crouch: motion?.crouch === true,
     crouchAmount: character.posture?.crouch ?? 0, gravityScale: character.gravityScale,
@@ -317,6 +320,8 @@ export function stepCharacterMovement(
   if (mantleStep) {
     velocity.x = velocity.y = velocity.z = 0
     character.grounded = mantleStep.grounded
+    // Restore forward drive progressively after the feet take the load.
+    if (mantleStep.completedHipStep) character.landingRecovery = 0.28
     if (mantleStep.position) {
       // Keep body alignment fixed until the measured hand contacts release;
       // only an opt-in corner transfer may turn the body while hanging.

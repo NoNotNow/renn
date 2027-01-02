@@ -10,6 +10,9 @@ type MantleState = {
   support: number
   handTarget: RAPIER.Vector
   approachFraction: number
+  style?: 'step'
+  landingTarget?: RAPIER.Vector
+  handTargets?: { left: RAPIER.Vector; right: RAPIER.Vector }
 }
 
 type LedgeGrabState = {
@@ -409,6 +412,7 @@ function findCornerTransfer(world: RAPIER.World, body: RAPIER.RigidBody, collide
 function findCharacterMantle(
   world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider,
   maxHeight: number, stepHeight: number,
+  step?: { minHeight: number; travel: RAPIER.Vector },
 ): MantleState | null {
   const shape = collider.shape
   if (!(shape instanceof RAPIER.Capsule) && !(shape instanceof RAPIER.Cuboid)) return null
@@ -426,7 +430,10 @@ function findCharacterMantle(
   const flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS | RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC
   const groups = collider.collisionGroups()
   const faceRay = new RAPIER.Ray({ x: c.x, y: bottom + 0.15, z: c.z }, { x: forward.x, y: 0, z: forward.z })
-  const face = world.castRayAndGetNormal(faceRay, radius + 0.42, true, flags, groups, collider, body)
+  // An automatic step starts only when this frame's forward motion reaches the
+  // face.  The small margin accommodates the controller's contact offset.
+  const faceReach = step ? radius + Math.hypot(step.travel.x, step.travel.z) + 0.02 : radius + 0.42
+  const face = world.castRayAndGetNormal(faceRay, faceReach, true, flags, groups, collider, body)
   if (!face || face.normal.x * forward.x + face.normal.z * forward.z > -0.65) return null
   const wall = faceRay.pointAt(face.timeOfImpact)
   const topX = wall.x + forward.x * (radius + 0.10)
@@ -435,7 +442,13 @@ function findCharacterMantle(
   const top = world.castRayAndGetNormal(topRay, maxHeight + 0.05, true, flags, groups, collider, body)
   if (!top || top.collider.handle !== face.collider.handle || top.normal.y < 0.75) return null
   const height = maxHeight + 0.05 - top.timeOfImpact
-  if (height <= stepHeight + 0.04 || height > maxHeight) return null
+  // Contact resolution can leave the capsule a few millimetres below the
+  // support plane. Measure the riser from that plane for the height limit.
+  const floorRay = new RAPIER.Ray({ x: c.x, y: bottom + 0.1, z: c.z }, { x: 0, y: -1, z: 0 })
+  const floor = step ? world.castRayAndGetNormal(floorRay, 0.25, true, flags, groups, collider, body) : null
+  const riserHeight = floor && floor.normal.y >= 0.75
+    ? bottom + height - (floorRay.origin.y - floor.timeOfImpact) : height
+  if (riserHeight <= Math.max(stepHeight + 0.04, step?.minHeight ?? 0) || riserHeight > maxHeight + (step ? 1e-4 : 0)) return null
   // Require a patch of the same top under the landing footprint.
   for (const [along, side] of [[radius * 0.5, 0], [-radius * 0.5, 0], [0, radius * 0.5], [0, -radius * 0.5]]) {
     const sample = world.castRayAndGetNormal(new RAPIER.Ray({
@@ -444,6 +457,28 @@ function findCharacterMantle(
     }, { x: 0, y: -1, z: 0 }), maxHeight + 0.05, true, flags, groups, collider, body)
     if (!sample || sample.collider.handle !== top.collider.handle || sample.normal.y < 0.75 ||
       Math.abs(sample.timeOfImpact - top.timeOfImpact) > 0.08) return null
+  }
+  let handTargets: MantleState['handTargets']
+  if (step) {
+    const palm = (side: number): RAPIER.Vector | null => {
+      const x = wall.x + forward.x * 0.1 - forward.z * side
+      const z = wall.z + forward.z * 0.1 + forward.x * side
+      const ray = new RAPIER.Ray({ x, y: bottom + height + 0.05, z }, { x: 0, y: -1, z: 0 })
+      const top = world.castRayAndGetNormal(ray, 0.10, true, flags, groups, collider, body)
+      if (!top || top.collider.handle !== face.collider.handle || top.normal.y < 0.75) return null
+      const y = ray.origin.y - top.timeOfImpact
+      if (Math.abs(y - (bottom + height)) > 0.04) return null
+      // Check the lip directly beneath each palm, including on an angled face.
+      const faceRay = new RAPIER.Ray({ x: x - forward.x * 0.4, y: y - 0.06, z: z - forward.z * 0.4 },
+        { x: forward.x, y: 0, z: forward.z })
+      const lip = world.castRayAndGetNormal(faceRay, 0.4, true, flags, groups, collider, body)
+      if (!lip || lip.collider.handle !== face.collider.handle ||
+        lip.normal.x * forward.x + lip.normal.z * forward.z > -0.65 || lip.timeOfImpact < 0.15 || lip.timeOfImpact > 0.38) return null
+      return { x, y, z }
+    }
+    const left = palm(-0.17), right = palm(0.17)
+    if (!left || !right) return null
+    handTargets = { left, right }
   }
   const lift = height + 0.025
   const dx = topX - c.x, dz = topZ - c.z
@@ -461,7 +496,10 @@ function findCharacterMantle(
     height, elapsed: 0, duration: Math.max(0.65, Math.min(1.15, 0.55 + height * 0.32)),
     support: top.collider.handle,
     handTarget: { x: wall.x + forward.x * 0.1, y: bottom + height, z: wall.z + forward.z * 0.1 },
-    approachFraction: Math.min(0.18, Math.max(0, face.timeOfImpact - radius - 0.035)) / Math.hypot(dx, dz),
+    // At speed the face can enter the probe before contact. Hold horizontal
+    // position while rising so a grounded step never drifts into the riser.
+    approachFraction: step ? 0 : Math.min(0.18, Math.max(0, face.timeOfImpact - radius - 0.035)) / Math.hypot(dx, dz),
+    ...(step ? { style: 'step' as const, landingTarget: { x: topX, y: bottom + height, z: topZ }, handTargets } : {}),
   }
 }
 
@@ -484,6 +522,34 @@ function mantleStepClear(world: RAPIER.World, body: RAPIER.RigidBody, collider: 
   if (Math.hypot(delta.x, delta.y, delta.z) < 1e-7) return true
   return !world.castShape(c, collider.rotation(), delta, collider.shape, 0, 1, false,
     RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, collider.collisionGroups(), collider, body)
+}
+
+/** Reach first, then rise and transfer as soon as the capsule clears the lip. */
+function hipStepPosition(world: RAPIER.World, body: RAPIER.RigidBody, collider: RAPIER.Collider,
+  mantle: MantleState, progress: number): RAPIER.Vector {
+  const lift = smooth(clamp((progress - 0.16) / 0.54))
+  const transfer = smooth(clamp((progress - 0.46) / 0.54))
+  const { start, end } = mantle
+  const next = { x: start.x + (end.x - start.x) * transfer,
+    y: start.y + (end.y - start.y) * lift, z: start.z + (end.z - start.z) * transfer }
+  // Once lifted, the full transfer must be clear. Let the caller abort on
+  // a new obstruction instead of reporting a partial transfer as grounded.
+  if (progress >= 0.70 || mantleStepClear(world, body, collider, next)) return next
+  const current = body.translation()
+  // Hold the current horizontal position until the rising capsule can move
+  // farther. Sweep the diagonal motion as well as the final position.
+  const held = { x: current.x, y: next.y, z: current.z }
+  if (!mantleStepClear(world, body, collider, held)) return next
+  let low = 0, high = 1
+  for (let i = 0; i < 10; i++) {
+    const t = (low + high) / 2
+    const candidate = { x: current.x + (next.x - current.x) * t, y: next.y,
+      z: current.z + (next.z - current.z) * t }
+    if (mantleStepClear(world, body, collider, candidate)) low = t
+    else high = t
+  }
+  return { x: current.x + (next.x - current.x) * low, y: next.y,
+    z: current.z + (next.z - current.z) * low }
 }
 
 /** Palms during a corner turn: the lead hand reaches the corner before the body swings. */
@@ -690,6 +756,10 @@ export type CharacterMantleMotion = {
   shimmy?: number
   /** World-space palm contact points. */
   handTargets?: { left: RAPIER.Vector; right: RAPIER.Vector }
+  /** Grounded, hand-assisted step onto a hip-height ledge. */
+  style?: 'step'
+  /** World-space centre of the landing footprint, at its top surface. */
+  landingTarget?: RAPIER.Vector
 }
 
 type MantleStepInput = {
@@ -699,6 +769,7 @@ type MantleStepInput = {
   controlDelta?: RAPIER.Vector
   jumpPressed: boolean
   jumpHeld?: boolean
+  hipStep?: boolean
   grounded: boolean
   crouch: boolean
   crouchAmount: number
@@ -706,6 +777,7 @@ type MantleStepInput = {
 }
 
 type MantleStep = {
+  completedHipStep?: boolean
   position?: RAPIER.Vector
   grounded: boolean
   /** Eased turn applied while the body swings around a lip corner. */
@@ -736,7 +808,8 @@ export class CharacterMantle {
       ...(grab.handTargets === undefined ? {} : { handTargets: grab.handTargets }) }
     const mantle = this.direct
     if (mantle) return { progress: Math.min(1, mantle.elapsed / mantle.duration),
-      height: mantle.height, handTarget: mantle.handTarget }
+      height: mantle.height, handTarget: mantle.handTarget,
+      ...(mantle.style ? { style: mantle.style, landingTarget: mantle.landingTarget, handTargets: mantle.handTargets } : {}) }
     return undefined
   }
 
@@ -801,7 +874,7 @@ export class CharacterMantle {
     }
     // Refresh only the nearby reach window in flight. This also discovers
     // opposite ledges that were outside the takeoff search or appeared later.
-    if (rig && (this.searchActive || vertical.traversal === true) && !grounded && !this.grab &&
+    if (rig && (this.searchActive || vertical.traversal === true) && !grounded && !this.grab && !this.direct &&
       !crouch && crouchAmount < 0.1) {
       const q = body.rotation()
       const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
@@ -938,8 +1011,20 @@ export class CharacterMantle {
         if (mantleStepClear(world, body, collider, next)) return { position: next, grounded: false }
       }
     }
-    // Direct mantles remain available to controllers that explicitly request them.
+    // Forward motion can request a supported hip step without consuming Up.
     const mantleHeight = vertical.mantleHeight
+    if (input.hipStep && !this.direct && !this.grab && grounded && !jumpPressed &&
+      !crouch && crouchAmount < 0.1) {
+      const q = body.rotation()
+      const fx = -2 * (q.x * q.z + q.w * q.y), fz = -(1 - 2 * (q.x * q.x + q.y * q.y))
+      const distance = Math.hypot(controlDelta.x, controlDelta.z)
+      // Sideways and backward input must continue through normal collision resolution.
+      if (distance > 1e-5 && controlDelta.x * fx + controlDelta.z * fz >= distance * 0.75) {
+        const minHeight = Number.isFinite(vertical.climbHeight) ? vertical.climbHeight! : 0.85
+        this.direct = findCharacterMantle(world, body, collider, 1.15, this.stepHeight,
+          { minHeight, travel: delta }) ?? undefined
+      }
+    }
     if (!this.direct && jumpPressed && grounded &&
       crouchAmount < 0.1 && mantleHeight !== undefined &&
       Number.isFinite(mantleHeight) && mantleHeight > 0) {
@@ -958,12 +1043,14 @@ export class CharacterMantle {
     if (this.direct) {
       const mantle = this.direct
       mantle.elapsed = Math.min(mantle.duration, mantle.elapsed + dt)
-      const next = mantlePosition(mantle, mantle.elapsed / mantle.duration)
+      const progress = mantle.elapsed / mantle.duration
+      const next = mantle.style === 'step' ? hipStepPosition(world, body, collider, mantle, progress) : mantlePosition(mantle, progress)
       if (world.colliders.contains(mantle.support) && mantleStepClear(world, body, collider, next)) {
         grounded = false
         if (mantle.elapsed >= mantle.duration) {
           this.direct = undefined
           grounded = true
+          if (mantle.style === 'step') return { position: next, grounded, completedHipStep: true }
         }
         return { position: next, grounded }
       }
