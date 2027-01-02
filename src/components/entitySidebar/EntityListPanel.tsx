@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { Entity, RennWorld } from '@/types/world'
 import type { AddableShapeType } from '@/data/entityDefaults'
 import CopyableArea from '../CopyableArea'
@@ -9,10 +9,12 @@ import { fieldLabelStyle } from '../sharedStyles'
 import { GLOBAL_CHARACTER_NAMES } from '@/globalCharacters/resolveGlobalCharacters'
 import EntitySearchPicker from '@/components/entitySearch/EntitySearchPicker'
 import { useEntitySearchPicker } from '@/components/entitySearch/useEntitySearchPicker'
+import WorldLightList from './WorldLightList'
 
 export interface EntityListPanelProps {
   entities: Entity[]
   world: RennWorld
+  onWorldChange: (world: RennWorld) => void
   selectedEntityIds: string[]
   selectedGroupIds: string[]
   entityWorkHistory: string[]
@@ -35,6 +37,7 @@ export interface EntityListPanelProps {
 export default function EntityListPanel({
   entities,
   world,
+  onWorldChange,
   selectedEntityIds,
   selectedGroupIds,
   entityWorkHistory,
@@ -52,6 +55,7 @@ export default function EntityListPanel({
   const addEntitySelectRef = useRef<HTMLSelectElement>(null)
   const pickerState = useEntitySearchPicker(entities, entityWorkHistory)
   const { filteredEntities, entityListEmptyMessage } = pickerState
+  const [listType, setListType] = useState<'all' | 'entities' | 'point' | 'spot'>('all')
 
   const handleAddEntity = useCallback(
     (shapeType: AddableShapeType) => {
@@ -139,7 +143,21 @@ export default function EntityListPanel({
             testId="sidebar-entity-search"
           />
         </div>
+        <label style={{ ...fieldLabelStyle, display: 'block' }}>
+          Show
+          <select aria-label="Filter list type" value={listType}
+            onChange={event => setListType(event.target.value as typeof listType)}
+            style={{ display: 'block', width: '100%', marginTop: 4 }}>
+            <option value="all">Entities and lights</option>
+            <option value="entities">Entities only</option>
+            <option value="point">Point lights</option>
+            <option value="spot">Spot lights</option>
+          </select>
+        </label>
       </div>
+      <WorldLightList world={world} onWorldChange={onWorldChange} type={listType}
+        query={pickerState.searchQuery} hidden={pickerState.hasActiveEntityFilters} />
+      {listType !== 'point' && listType !== 'spot' && (
       <EntityExplorerTree
         world={world}
         visibleEntities={filteredEntities}
@@ -153,8 +171,11 @@ export default function EntityListPanel({
         onRemoveSelectedFromGroup={onRemoveSelectedFromGroup}
         onToggleGroupCollapsed={onToggleGroupCollapsed}
         onRenameGroup={onRenameGroup}
-        emptyMessage={entityListEmptyMessage}
+        emptyMessage={listType === 'all' && !pickerState.searchQuery && !pickerState.hasActiveEntityFilters &&
+          ((world.world.pointLights?.length ?? 0) + (world.world.spotLights?.length ?? 0) > 0) &&
+          filteredEntities.length === 0 ? '' : entityListEmptyMessage}
       />
+      )}
     </CopyableArea>
   )
 }

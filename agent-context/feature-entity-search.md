@@ -9,6 +9,10 @@ Shared entity search + filter UI used in the Workspace shell, Transformers/Scrip
 - [`EntitySearchFilterPopover.tsx`](../src/components/entitySearch/EntitySearchFilterPopover.tsx) — fixed 280px-wide filter panel (independent of search input width); **Sort by history** + **Playable avatar** on one row; sidebar-equivalent dropdown filters.
 - [`useEntitySearchPicker.ts`](../src/components/entitySearch/useEntitySearchPicker.ts) — wraps [`useEntityListFilters`](../src/components/entitySidebar/useEntityListFilters.ts) for shared state (sidebar passes `pickerState` into the picker).
 
+## World lights in the sidebar list
+
+`WorldLightList.tsx` lists `world.pointLights` and `world.spotLights` above the entity tree. World lights live in world settings and have no entity body, so they never appeared in the list before. Each row expands to its position, target, colour, intensity, distance, decay, angle and penumbra, and writes through `onWorldChange`. The **Show** select in the sidebar header switches between entities and lights, and the search box filters rows by `point light N` / `spot light N`. Rows hide while an entity-only filter is active. The rows use the same inline `<details>` disclosure as the transformer panels, not `CollapsibleSection`, which is for panel-level sections.
+
 ## Filters (parity with left sidebar)
 
 | Control | Maps to |

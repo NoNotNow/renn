@@ -131,6 +131,7 @@ export default function EntitySidebar({
           <EntityListPanel
             entities={entities}
             world={world}
+            onWorldChange={onWorldChange}
             entityWorkHistory={entityWorkHistory}
             selectedEntityIds={selectedEntityIds}
             selectedGroupIds={selectedGroupIds}
