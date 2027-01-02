@@ -34,6 +34,15 @@ The Sky Steps example enables this setting in
 
 Optional `world.camera.adaptiveFollow` values are `smoothing` (3–20, default 9; higher responds faster), `lookAhead` (0–0.4 seconds, default 0.12), `recoveryDelay` (0–1 seconds, default 0.25), and `overviewHeight` (5–40 world units, default 16). Worlds without `safeFollow` remain unchanged until enabled.
 
+## Character fade near the lens
+
+`world.camera.fadeFollowCharacter` fades the followed character when the
+third-person camera comes close enough to clip its surface. The Camera panel
+exposes it as **Fade followed character**. It defaults to off and only applies
+to Control **Follow** with Mode **Third person**. Turning it off restores the
+original materials. Sky Steps opts in through its generator and world document,
+next to `safeFollow`.
+
 ## Follow target offset
 
 The Camera panel's **Follow target offset** shifts the focus point in world

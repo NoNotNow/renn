@@ -197,6 +197,14 @@ export default function EntityCameraPanel({
               <option value="right">Right</option>
             </select>
           </div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, margin: '10px 0' }}
+            title="Fade the followed character when the third-person camera approaches its surface.">
+            <input type="checkbox" role="switch" checked={world.world.camera?.fadeFollowCharacter === true}
+              onChange={event => onWorldChange({ ...world, world: { ...world.world, camera: {
+                mode: cameraMode, target: cameraTarget, ...world.world.camera, fadeFollowCharacter: event.target.checked,
+              } } })} />
+            Fade followed character
+          </label>
           <AdaptiveFollowControls camera={world.world.camera} control={cameraControl} mode={cameraMode} onChange={patch => {
             onWorldChange({ ...world, world: { ...world.world, camera: {
               mode: cameraMode, target: cameraTarget, ...world.world.camera, ...patch,

@@ -459,6 +459,10 @@
           "type": "boolean",
           "description": "Enable collision-aware third-person following and the V overview toggle."
         },
+        "fadeFollowCharacter": {
+          "type": "boolean",
+          "description": "Fade the followed character near the camera lens. Defaults to off."
+        },
         "adaptiveFollow": {
           "type": "object",
           "description": "Optional tuning for the adaptive third-person follow camera.",

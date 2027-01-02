@@ -415,7 +415,7 @@ export class CameraController {
   update(dt: number): void {
     this.updateBase(dt)
     const config = this.config
-    const target = !this.forceFreeFlyNavigation && config.safeFollow && config.control === 'follow' &&
+    const target = !this.forceFreeFlyNavigation && config.fadeFollowCharacter === true && config.control === 'follow' &&
       config.mode === 'thirdPerson' && config.target ? this.getEntityPosition(config.target) : null
     if (target) this.characterVisibility.update(config.target, this.camera.position, target)
     else this.characterVisibility.restore()

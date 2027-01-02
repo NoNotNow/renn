@@ -58,7 +58,8 @@
       "distance": 4.5,
       "height": 2,
       "targetVerticalAngle": 3,
-      "safeFollow": true
+      "safeFollow": true,
+      "fadeFollowCharacter": true
     },
     "showFrameStats": false
   },

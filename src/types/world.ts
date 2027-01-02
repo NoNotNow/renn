@@ -105,6 +105,8 @@ export interface CameraConfig {
   cameraPositionLag?: number
   /** Opt in to swept, visibility-aware third-person following. V toggles the overview in play. */
   safeFollow?: boolean
+  /** Fade the followed character near the camera lens. Defaults to off. */
+  fadeFollowCharacter?: boolean
   adaptiveFollow?: AdaptiveFollowSettings
   defaultPosition?: Vec3
   defaultRotation?: Rotation

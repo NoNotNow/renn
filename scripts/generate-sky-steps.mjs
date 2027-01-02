@@ -1356,7 +1356,7 @@ const world = {
     // The player wakes on the nave floor: open from near-black instead of cutting to the room.
     wakeUp: { from: 0.06, seconds: 3.4 },
   },
-  camera: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4.5, height: 2, targetVerticalAngle: 3, safeFollow: true },
+  camera: { control: 'follow', mode: 'thirdPerson', target: 'runner', distance: 4.5, height: 2, targetVerticalAngle: 3, safeFollow: true, fadeFollowCharacter: true },
   showFrameStats: false,
 }
 appendCarapace({ box })
