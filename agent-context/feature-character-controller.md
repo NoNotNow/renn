@@ -192,7 +192,9 @@ capsule up and over the edge. The step uses a direct mantle with
 weight before forward drive resumes. Reversing or crouching cancels the
 move. The climbable surface has to stand on the floor so its face reaches
 the feet. A slab floating above a gap leaves no face at foot height and
-does not start a step. Higher walls retain the jump and ledge-grab
+does not start a step. A floor finish laid on the structural box may be a
+separate collider from the face below it, as in the `sky_steps` aisle
+vault. Higher walls retain the jump and ledge-grab
 controls. See the
 [coaching examples and animation notes](research-explorer-hip-step.md).
 

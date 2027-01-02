@@ -440,7 +440,12 @@ function findCharacterMantle(
   const topZ = wall.z + forward.z * (radius + 0.10)
   const topRay = new RAPIER.Ray({ x: topX, y: bottom + maxHeight + 0.05, z: topZ }, { x: 0, y: -1, z: 0 })
   const top = world.castRayAndGetNormal(topRay, maxHeight + 0.05, true, flags, groups, collider, body)
-  if (!top || top.collider.handle !== face.collider.handle || top.normal.y < 0.75) return null
+  if (!top || top.normal.y < 0.75) return null
+  // A floor finish lies on top of the structural box, so the walkable surface
+  // and the blocking face below it can be separate colliders. The face only
+  // has to be present at foot height. Palms, the lip and the landing patch
+  // below are all measured against this top surface.
+  const surface = top.collider.handle
   const height = maxHeight + 0.05 - top.timeOfImpact
   // Contact resolution can leave the capsule a few millimetres below the
   // support plane. Measure the riser from that plane for the height limit.
@@ -465,14 +470,15 @@ function findCharacterMantle(
       const z = wall.z + forward.z * 0.1 + forward.x * side
       const ray = new RAPIER.Ray({ x, y: bottom + height + 0.05, z }, { x: 0, y: -1, z: 0 })
       const top = world.castRayAndGetNormal(ray, 0.10, true, flags, groups, collider, body)
-      if (!top || top.collider.handle !== face.collider.handle || top.normal.y < 0.75) return null
+      if (!top || top.collider.handle !== surface || top.normal.y < 0.75) return null
       const y = ray.origin.y - top.timeOfImpact
       if (Math.abs(y - (bottom + height)) > 0.04) return null
       // Check the lip directly beneath each palm, including on an angled face.
       const faceRay = new RAPIER.Ray({ x: x - forward.x * 0.4, y: y - 0.06, z: z - forward.z * 0.4 },
         { x: forward.x, y: 0, z: forward.z })
       const lip = world.castRayAndGetNormal(faceRay, 0.4, true, flags, groups, collider, body)
-      if (!lip || lip.collider.handle !== face.collider.handle ||
+      // The lip sits where the finish meets the face, so it may be either.
+      if (!lip || (lip.collider.handle !== face.collider.handle && lip.collider.handle !== surface) ||
         lip.normal.x * forward.x + lip.normal.z * forward.z > -0.65 || lip.timeOfImpact < 0.15 || lip.timeOfImpact > 0.38) return null
       return { x, y, z }
     }

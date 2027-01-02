@@ -104,3 +104,40 @@ it('returns to gravity when the step is removed during the press', () => {
     expect(p.y).toBeCloseTo(0.935, 1)
   } finally { world.dispose() }
 })
+
+// sky_steps lays a floor finish on the structural box, so the blocking face and
+// the walkable surface are different colliders (aisle-vault-east under
+// aisle-roof-deck-e). The step has to accept that stack.
+it('steps onto a deck whose finish layer sits on a separate collider', () => {
+  const world = new PhysicsWorld([0, -60, 0])
+  const mesh = () => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial())
+  const box = (id: string, z: number, top: number, height: number, depth: number) =>
+    world.addEntity({ id, bodyType: 'static', position: [0, top - height / 2, z],
+      shape: { type: 'box', width: 6, height, depth } }, mesh())
+  try {
+    box('floor', 0, 0, 1, 14)
+    box('vault', -4, 1, 1, 8)
+    box('deck', -4.05, 1.06, 0.06, 7.9)
+    world.addEntity({ ...EXPLORER_TRAVERSAL.entity, id: 'actor', position: [0, 0.95, 0.35] }, mesh())
+    for (let i = 0; i < 10; i++) world.step(dt)
+    const body = world.getBody('actor')!
+    const step = (speed: number) => {
+      const p = body.translation()
+      world.setNextKinematicPose('actor', p.x, p.y, p.z - speed * dt, [0, 0, 0])
+      world.setCharacterMotion('actor', { jump: false, crouch: false, explorerAssist: true,
+        explorerDrive: true, standingJumpForward: true })
+      world.step(dt)
+      return { ...body.translation(), ...world.getCharacterMotionState('actor')! }
+    }
+    let p = step(8)
+    for (let i = 0; i < 45 && !p.mantle; i++) p = step(8)
+    expect(p.mantle?.style).toBe('step')
+    expect(p.mantle?.handTarget.y).toBeCloseTo(1.06, 2)
+    let frames = 0
+    while (p.mantle && frames++ < 90) p = step(0)
+    expect(frames).toBeGreaterThan(20)
+    expect(p.grounded).toBe(true)
+    expect(p.y).toBeCloseTo(1.06 + 0.94, 1)
+    expect(p.z).toBeLessThan(-0.2)
+  } finally { world.dispose() }
+})
