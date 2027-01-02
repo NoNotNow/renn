@@ -31,7 +31,7 @@ function setup(height: number, traversal = false, depth = 3, ceiling = false) {
   return { world, step }
 }
 
-it.each([[0.9, 1.8, false], [1, 8, true], [1.15, 1.8, true]] as const)(
+it.each([[0.9, 1.8, false], [1, 8, true], [1.15, 1.8, true], [1.3, 8, false], [1.5, 1.8, true], [1.55, 8, true]] as const)(
   'presses onto a %s m step at %s m/s without Up (traversal %s)', (height, speed, traversal) => {
     const { world, step } = setup(height, traversal)
     try {
@@ -56,7 +56,7 @@ it.each([[0.9, 1.8, false], [1, 8, true], [1.15, 1.8, true]] as const)(
   })
 
 it.each([
-  [1.3, 3, false, true, true], [1, 0.2, false, true, true], [1, 3, true, true, true],
+  [1.65, 3, false, true, true], [1, 0.2, false, true, true], [1, 3, true, true, true],
   [1, 3, false, false, true], [1, 3, false, true, false],
 ] as const)('rejects unsafe or unintended climbs (%s, %s, %s, %s, %s)', (height, depth, ceiling, forward, assist) => {
   const { world, step } = setup(height, true, depth, ceiling)

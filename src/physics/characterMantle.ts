@@ -756,7 +756,7 @@ export type CharacterMantleMotion = {
   shimmy?: number
   /** World-space palm contact points. */
   handTargets?: { left: RAPIER.Vector; right: RAPIER.Vector }
-  /** Grounded, hand-assisted step onto a hip-height ledge. */
+  /** Grounded, hand-assisted step onto a hip- to shoulder-height ledge. */
   style?: 'step'
   /** World-space centre of the landing footprint, at its top surface. */
   landingTarget?: RAPIER.Vector
@@ -1021,7 +1021,9 @@ export class CharacterMantle {
       // Sideways and backward input must continue through normal collision resolution.
       if (distance > 1e-5 && controlDelta.x * fx + controlDelta.z * fz >= distance * 0.75) {
         const minHeight = Number.isFinite(vertical.climbHeight) ? vertical.climbHeight! : 0.85
-        this.direct = findCharacterMantle(world, body, collider, 1.15, this.stepHeight,
+        // The 1.85 m Explorer can brace on a shoulder-high surface with
+        // arms reaching just above the shoulder joint.
+        this.direct = findCharacterMantle(world, body, collider, 1.55, this.stepHeight,
           { minHeight, travel: delta }) ?? undefined
       }
     }

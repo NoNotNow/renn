@@ -182,15 +182,18 @@ target selection, occlusion, running attenuation, camera glances, blink recovery
 and compatibility with mixer-authored head tracks. Closed-lid coverage and elbow
 deformation are also inspected on the exported model in local renders.
 
-## Explorer hip-height step
+## Explorer hip- to shoulder-height step
 
 Walk or run forward against a fixed step above the Explorer’s regular 0.85 m
-climb limit and up to 1.15 m. No jump input is required. The controller checks
+climb limit and up to 1.55 m. No jump input is required. The controller checks
 both palm contacts, the top surface and standing clearance, then sweeps the
 capsule up and over the edge. The step uses a direct mantle with
 `style: 'step'`. The hands brace, knees tuck, and a lead foot takes the
 weight before forward drive resumes. Reversing or crouching cancels the
-move. Higher walls retain the jump and ledge-grab controls. See the
+move. The climbable surface has to stand on the floor so its face reaches
+the feet. A slab floating above a gap leaves no face at foot height and
+does not start a step. Higher walls retain the jump and ledge-grab
+controls. See the
 [coaching examples and animation notes](research-explorer-hip-step.md).
 
 ## Explorer running stairs

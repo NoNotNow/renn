@@ -51,7 +51,7 @@ function makeExplorer(enabled = true) {
 }
 
 describe('explorer vertical posture', () => {
-  it('braces and steps over a hip-height lip with the authored rig', () => {
+  it.each([1.05, 1.30, 1.50])('braces and steps over a %s m lip with the authored rig', height => {
     const frame = new THREE.Group()
     frame.position.set(3, 0.25, -2)
     frame.rotation.y = 0.8
@@ -59,8 +59,8 @@ describe('explorer vertical posture', () => {
     frame.add(root)
     const motion = ExplorerVerticalMotion.create(root)!
     const world = (x: number, y: number, z: number) => frame.localToWorld(new THREE.Vector3(x, y, z))
-    const handTarget = world(0, 1.05, 0.1)
-    const landingTarget = world(0, 1.05, 0.38)
+    const handTarget = world(0, height, 0.1)
+    const landingTarget = world(0, height, 0.38)
     const smooth = (t: number) => {
       t = THREE.MathUtils.clamp(t, 0, 1)
       return t * t * (3 - 2 * t)
@@ -70,25 +70,25 @@ describe('explorer vertical posture', () => {
     for (let i = 0; i <= 100; i++) {
       const progress = i / 100
       motion.restoreBase()
-      root.position.set(0, 1.05 * smooth((progress - 0.16) / 0.54),
+      root.position.set(0, height * smooth((progress - 0.16) / 0.54),
         -0.34 + 0.72 * smooth((progress - 0.46) / 0.54))
       motion.captureBase()
       motion.advance({ crouch: 0, airborne: true, verticalSpeed: 0, traversal: true,
-        mantle: { progress, height: 1.05, style: 'step', handTarget, landingTarget } }, 1 / 60)
+        mantle: { progress, height, style: 'step', handTarget, landingTarget } }, 1 / 60)
       for (const [index, side] of ['L', 'R'].entries()) {
         const palm = root.getObjectByName(`Explorer_${side}_Hand`)!
           .localToWorld(new THREE.Vector3(index ? -0.012 : 0.012, -0.035, -0.0136))
-        if (progress >= 0.20 && progress <= 0.46) {
-          expect(Math.abs(frame.worldToLocal(palm.clone()).y - 1.05)).toBeLessThan(0.025)
+        if (progress >= 0.14 && progress <= 0.46) {
+          expect(Math.abs(frame.worldToLocal(palm.clone()).y - height)).toBeLessThan(0.025)
         }
         const sole = frame.worldToLocal(root.getObjectByName(`Explorer_${side}_Foot`)!
           .localToWorld(new THREE.Vector3(0, -0.13, 0.042)))
         expect(sole.y).toBeGreaterThanOrEqual(-0.02)
-        if (sole.z > 0) expect(sole.y).toBeGreaterThanOrEqual(1.01)
+        if (sole.z > 0) expect(sole.y).toBeGreaterThanOrEqual(height - 0.04)
         const knee = frame.worldToLocal(root.getObjectByName(`Explorer_${side}_Shin`)!
           .getWorldPosition(new THREE.Vector3()))
-        if (knee.z > 0.02) expect(knee.y).toBeGreaterThanOrEqual(0.99)
-        if (progress >= 0.75 && progress <= 0.85 && index === 0 && Math.abs(sole.y - 1.05) < 0.02) planted = true
+        if (knee.z > 0.02) expect(knee.y).toBeGreaterThanOrEqual(height - 0.06)
+        if (progress >= 0.75 && progress <= 0.85 && index === 0 && Math.abs(sole.y - height) < 0.02) planted = true
       }
       if (progress >= 0.20 && progress <= 0.55) {
         const hipY = frame.worldToLocal(root.getObjectByName('Explorer_Hips')!.getWorldPosition(new THREE.Vector3())).y

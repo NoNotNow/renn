@@ -19,3 +19,5 @@ Use the step-vault reference for the supported climb, with an explicit knee tuck
 | 80–100% | Extend the support leg and recover the torso. |
 
 The Explorer finishes standing on the platform. Each palm has its own support point. The controller checks the top surface and headroom before starting, then checks the path again during the movement.
+
+The same progression covers a shoulder-height wall, up to 1.55 m on the 1.85 m Explorer. Palm contacts, the landing footprint and the pelvis rise all come from the measured surface, so the pose follows the height without a separate animation. The higher climb needs the full arm press before the knee tuck can reach the lip. The wall has to stand on the floor, since the controller finds the rise by probing the face at foot height.

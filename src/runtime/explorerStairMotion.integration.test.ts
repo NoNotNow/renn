@@ -10,14 +10,17 @@ import { RenderItemRegistry } from './renderItemRegistry'
 
 beforeAll(async () => { await initRapier() })
 
-async function stairScene(depth?: number) {
+async function stairScene(depth?: number, height = 1) {
   const bytes = readFileSync('public/global/characters/explorer.glb')
   const model = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')
   const actor: Entity = { ...EXPLORER_TRAVERSAL.entity, transformers: [], id: 'actor', position: [0, 0.95, 0] }
-  const box = (id: string, z: number, depth: number, top: number): Entity => ({
-    id, bodyType: 'static', position: [0, top - 0.5, z], shape: { type: 'box', width: 4, height: 1, depth },
+  const box = (id: string, z: number, depth: number, top: number, thickness = 1): Entity => ({
+    id, bodyType: 'static', position: [0, top - thickness / 2, z],
+    shape: { type: 'box', width: 4, height: thickness, depth },
   })
-  const entities = depth === undefined ? [actor, box('ground', 0, 6, 0), box('ledge', -5, 4, 1)] : [actor, box('ground', 0, 6, 0),
+  // A climbable wall stands on the floor, so its face reaches foot height.
+  const entities = depth === undefined
+    ? [actor, box('ground', 0, 6, 0), box('ledge', -5, 4, height, height)] : [actor, box('ground', 0, 6, 0),
     ...Array.from({ length: 6 }, (_, i) => box('step' + i, -3 - (i + 0.5) * depth, depth, 0.5 * (i + 1))),
     box('deck', -6 - 6 * depth, 6, 3)]
   const world: RennWorld = { version: '1.0', world: { gravity: [0, -60, 0] }, entities }
@@ -79,8 +82,8 @@ it.each([0.6, 0.8, 0.9])('keeps the rendered Explorer moving smoothly up large s
   } finally { registry.clear(); physics.dispose() }
 })
 
-it('braces both palms on the actual ledge during a forward climb', async () => {
-  const { physics, registry, model, hips } = await stairScene()
+it.each([1, 1.5])('braces both palms on the actual %s m ledge during a forward climb', async height => {
+  const { physics, registry, model, hips } = await stairScene(undefined, height)
   const hands = ['L', 'R'].map(side => model.scene.getObjectByName(`Explorer_${side}_Hand`)!)
   const feet = ['L', 'R'].map(side => model.scene.getObjectByName(`Explorer_${side}_Foot`)!)
   const heights: number[] = []
@@ -101,7 +104,7 @@ it('braces both palms on the actual ledge during a forward climb', async () => {
         for (const sole of soles) expect(sole.y).toBeGreaterThan(-0.02)
       }
       if (m.progress > 0.75 && m.progress < 0.9) {
-        planted ||= soles.every(sole => Math.abs(sole.y - 1) < 0.035 && sole.z < -3.1)
+        planted ||= soles.every(sole => Math.abs(sole.y - height) < 0.035 && sole.z < -3.1)
       }
       if (m.progress < 0.23 || m.progress > 0.55) continue
       expect(m.style).toBe('step')
